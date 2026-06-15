@@ -1,0 +1,169 @@
+/**
+ * Domain model: the authoritative type surface for the RPG tower (contracts/engine-api.md).
+ *
+ * This module is the type hub that replaces the former `economy.ts`. It is data-only
+ * (no logic), framework-free, and imported by every engine/content/state module. All
+ * unbounded gameplay numbers are `Decimal` (Constitution III); only `src/lib/decimal.ts`
+ * imports break_infinity.js. Authored content constants and position indices are native
+ * `number`.
+ */
+import type { Decimal } from "../lib/decimal";
+
+// ============================================================================
+// Content types (declarative data — see contracts/content-schema.md)
+// ============================================================================
+
+/** A named base-stat template enemies reference. Multipliers default to 1. */
+export interface EnemyArchetype {
+  id: string;
+  name: string;
+  hpMul?: number;
+  attackMul?: number;
+  defenceMul?: number;
+}
+
+/** A single enemy placement: identity + archetype reference + authored level (≥ 1). */
+export interface EnemyDef {
+  id: string;
+  name: string;
+  archetype: string; // EnemyArchetype.id
+  level: number; // Le ≥ 1
+}
+
+/** An ordered, arbitrary-length list of enemies. `id` is persisted in clearedZones. */
+export interface ZoneDef {
+  id: string;
+  name: string;
+  enemies: EnemyDef[];
+}
+
+/** An ordered, arbitrary-length list of zones. */
+export interface FloorDef {
+  id: string;
+  name: string;
+  zones: ZoneDef[];
+}
+
+/** The tower: an ordered list of floors (index = F, 0-based). */
+export interface TowerContent {
+  floors: FloorDef[];
+}
+
+/** All balancing constants (FR-015). Native numbers; lifted to Decimal in math. */
+export interface TuningConfig {
+  baseStr: number;
+  baseAgi: number;
+  baseInt: number;
+
+  hpPerStr: number;
+  attackPerStr: number;
+  defencePerAgi: number;
+  mpPerInt: number;
+
+  pointsPerLevel: number;
+
+  xpBase: number;
+  xpExponent: number;
+
+  mitigationConstant: number;
+
+  enemyBaseHp: number;
+  enemyBaseAtk: number;
+  enemyBaseDef: number;
+  enemyHpFloorFactor: number;
+  enemyHpZoneFactor: number;
+  enemyAtkFloorFactor: number;
+  enemyAtkZoneFactor: number;
+  enemyDefFloorFactor: number;
+  enemyDefZoneFactor: number;
+
+  xpRewardBase: number;
+  xpRewardFloorFactor: number;
+  xpRewardZoneFactor: number;
+  stonesRewardBase: number;
+  stonesFloorFactor: number;
+  stonesZoneFactor: number;
+}
+
+/** Aggregate static content consumed by the generic engine. */
+export interface GameContent {
+  tuning: TuningConfig;
+  archetypes: EnemyArchetype[];
+  tower: TowerContent;
+}
+
+// ============================================================================
+// State types (serializable player progress — see data-model.md)
+// ============================================================================
+
+/** Primary attributes — the single source of truth for derived stats. */
+export interface Attributes {
+  str: Decimal;
+  agi: Decimal;
+  int: Decimal;
+}
+
+/** Derived combat stats — computed from attributes, never stored. */
+export interface DerivedStats {
+  maxHp: Decimal;
+  maxMp: Decimal;
+  attack: Decimal;
+  defence: Decimal;
+}
+
+/** Current position in the tower (all 0-based indices into finite arrays). */
+export interface Position {
+  floorIndex: number;
+  zoneIndex: number;
+  enemyIndex: number;
+}
+
+/** The player character (dao). Derived stats are computed from `attributes`. */
+export interface PlayerState {
+  level: Decimal;
+  xp: Decimal; // banked toward next level
+  attributes: Attributes;
+  unspentPoints: Decimal;
+  currentHp: Decimal;
+  currentMp: Decimal;
+}
+
+/** Lifetime counters (display + future achievements). */
+export interface GameStats {
+  totalSpiritStonesEarned: Decimal;
+  totalEnemiesDefeated: number;
+  totalPunches: number;
+}
+
+/** Parked v1 economy data — opaque, never read by the engine (FR-028). */
+export interface LegacyV1 {
+  ownedGenerators: Record<string, string>;
+  unlockedSkills: string[];
+}
+
+/** The full serializable game state (save schema version 2). */
+export interface GameState {
+  version: number;
+  spiritStones: Decimal;
+  player: PlayerState;
+  position: Position;
+  enemyHp: Decimal; // remaining HP of the CURRENT enemy
+  clearedZones: string[]; // unlock frontier: cleared ZoneDef.id set
+  stats: GameStats;
+  legacy?: LegacyV1;
+  lastTick: number; // epoch ms, caller-supplied (seam for future auto-attack)
+}
+
+/** The current enemy resolved from content + position, with effective stats. */
+export interface ActiveEnemy {
+  id: string;
+  name: string;
+  maxHp: Decimal;
+  attack: Decimal;
+  defence: Decimal;
+  xpReward: Decimal;
+  stonesReward: Decimal;
+}
+
+/** A primary-attribute key for allocation intents. */
+export type AttributeKey = "str" | "agi" | "int";

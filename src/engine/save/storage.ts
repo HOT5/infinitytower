@@ -3,7 +3,7 @@
  * localStorage, the wall clock, and DOM lifecycle events. The load pipeline never
  * throws to the UI and never overwrites a rejected-but-present save (no silent wipe).
  */
-import type { GameContent, GameState } from "../economy";
+import type { GameContent, GameState } from "../model";
 import { createInitialState } from "../state";
 import { migrate, reconcileWithContent } from "./migrate";
 import {

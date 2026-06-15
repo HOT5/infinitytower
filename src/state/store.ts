@@ -1,26 +1,31 @@
 /**
- * Store wiring (state layer): holds the single GameState, runs the simulation loop
- * (advanceTo), dispatches pure action reducers, and notifies subscribers. Framework-
- * agnostic — the UI binds via subscribe/getState (e.g. React useSyncExternalStore).
+ * Store wiring (state layer): holds the single GameState, dispatches pure action reducers,
+ * and notifies subscribers. Framework-agnostic — the UI binds via subscribe/getState
+ * (e.g. React useSyncExternalStore). Combat is event-driven (each `punch` is an intent),
+ * so there is no passive income loop; the store only runs autosave.
  */
 import { content } from "../content";
-import { applyClick, buyGenerator, unlockSkill } from "../engine/actions";
-import type { GameState } from "../engine/economy";
-import { createInitialState } from "../engine/state";
-import { advanceTo } from "../engine/tick";
 import {
-  exportSave,
-  importSave,
-  loadGame,
-  resetGame,
-  saveGame,
-  startAutosave,
+  applyAllocate,
+  applyAscend,
+  applyAutoAllocate,
+  applyPunch,
+  applySelectZone,
+} from "../engine/actions";
+import type { AttributeKey, GameState } from "../engine/model";
+import { createInitialState } from "../engine/state";
+import { loadGame, resetGame, saveGame, startAutosave } from "../engine/save/storage";
+import {
+  exportSave as exportSaveString,
+  importSave as importSaveString,
 } from "../engine/save/storage";
 
 export type Action =
-  | { type: "click" }
-  | { type: "buy"; id: string }
-  | { type: "unlock"; id: string }
+  | { type: "punch" }
+  | { type: "allocate"; attr: AttributeKey }
+  | { type: "autoAllocate" }
+  | { type: "selectZone"; floorIndex: number; zoneIndex: number }
+  | { type: "ascend" }
   | { type: "reset" };
 
 type Listener = () => void;
@@ -33,31 +38,25 @@ export interface Store {
   exportSave(): string;
   /** Load state from a portable save string; persists and notifies on success. */
   importSave(text: string): void;
-  /** Start the simulation loop + autosave. Returns a disposer. */
+  /** Start autosave. Returns a disposer that persists a final snapshot. */
   start(): () => void;
 }
 
 function reduce(state: GameState, action: Action): GameState {
   switch (action.type) {
-    case "click":
-      return applyClick(state, content);
-    case "buy":
-      return buyGenerator(state, content, action.id);
-    case "unlock":
-      return unlockSkill(state, content, action.id);
+    case "punch":
+      return applyPunch(state, content);
+    case "allocate":
+      return applyAllocate(state, content, action.attr);
+    case "autoAllocate":
+      return applyAutoAllocate(state, content);
+    case "selectZone":
+      return applySelectZone(state, content, action.floorIndex, action.zoneIndex);
+    case "ascend":
+      return applyAscend(state, content);
     default:
       return state;
   }
-}
-
-/** Schedule one frame, preferring rAF but falling back to a timer (e.g. in jsdom). */
-function scheduleFrame(cb: () => void): () => void {
-  if (typeof requestAnimationFrame === "function") {
-    const id = requestAnimationFrame(cb);
-    return () => cancelAnimationFrame(id);
-  }
-  const id = setTimeout(cb, 16);
-  return () => clearTimeout(id);
 }
 
 export function createStore(): Store {
@@ -75,36 +74,16 @@ export function createStore(): Store {
       emit();
       return;
     }
-    // Settle pending passive production up to now (refreshing lastTick) BEFORE the
-    // discrete action, so a purchase can't bank time accumulated while idle.
-    state = advanceTo(state, Date.now(), content);
-    state = reduce(state, action);
-    emit();
+    const next = reduce(state, action);
+    if (next !== state) {
+      state = next;
+      emit();
+    }
   };
 
   const start = (): (() => void) => {
-    let running = true;
-    let cancelFrame: () => void = () => {};
-
-    const loop = () => {
-      if (!running) return;
-      const next = advanceTo(state, Date.now(), content);
-      // Only commit + notify when Essence actually changed (i.e. production > 0).
-      // While idle (eps = 0) the state ref stays stable — no needless re-renders,
-      // and dispatch() refreshes lastTick so no dt is ever banked.
-      if (!next.essence.eq(state.essence)) {
-        state = next;
-        emit();
-      }
-      cancelFrame = scheduleFrame(loop);
-    };
-    cancelFrame = scheduleFrame(loop);
-
     const stopAutosave = startAutosave(() => state);
-
     return () => {
-      running = false;
-      cancelFrame();
       stopAutosave();
       saveGame(state, Date.now()); // persist a final snapshot on teardown
     };
@@ -117,9 +96,9 @@ export function createStore(): Store {
       return () => listeners.delete(listener);
     },
     dispatch,
-    exportSave: () => exportSave(state),
+    exportSave: () => exportSaveString(state),
     importSave: (text: string) => {
-      state = importSave(text, content);
+      state = importSaveString(text, content);
       saveGame(state, Date.now());
       emit();
     },

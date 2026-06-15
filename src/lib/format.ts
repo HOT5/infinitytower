@@ -56,3 +56,21 @@ function formatPositive(abs: Decimal, decimals: number): string {
 function trimZeros(s: string): string {
   return s.includes(".") ? s.replace(/\.?0+$/, "") : s;
 }
+
+/**
+ * Format a Decimal as a whole-number string for compact display (HP, MP, XP, Spirit
+ * Stones). Reuses {@link formatDecimal} with no fractional places so small values render
+ * as exact integers ("100", "42") and large ones use suffix/scientific notation. Never
+ * emits "NaN"/"Infinity" (SC-002, SC-006).
+ */
+export function formatInt(value: Decimal): string {
+  return formatDecimal(value, 0);
+}
+
+/**
+ * Format a "current / max" pair for resource bars, e.g. "84 / 100". Both sides use
+ * {@link formatInt} so they stay compact and finite at any magnitude.
+ */
+export function formatPair(current: Decimal, max: Decimal): string {
+  return `${formatInt(current)} / ${formatInt(max)}`;
+}

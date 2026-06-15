@@ -7,20 +7,23 @@ describe("App smoke (US1)", () => {
     localStorage.clear();
   });
 
-  it("renders the tower and Essence counter", () => {
+  it("renders the character, combat view, and Punch action", () => {
     render(<App />);
-    expect(screen.getByText("Essence")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /channel essence/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Infinity Tower")).toBeInTheDocument();
+    expect(screen.getByText(/Spirit Stones/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /punch/i })).toBeInTheDocument();
   });
 
-  it("increments the counter when the tower is clicked", () => {
+  it("reduces the enemy's HP and awards XP when Punch is clicked", () => {
     render(<App />);
-    const button = screen.getByRole("button", { name: /channel essence/i });
-    fireEvent.click(button);
-    expect(screen.getByText("1")).toBeInTheDocument();
-    fireEvent.click(button);
-    expect(screen.getByText("2")).toBeInTheDocument();
+    // First enemy is a grunt L1 with 20 HP; the starter dao deals 20 damage → defeat.
+    const before = screen.getByLabelText("Combat").textContent ?? "";
+    expect(before).toMatch(/20 \/ 20 HP/);
+
+    fireEvent.click(screen.getByRole("button", { name: /punch/i }));
+
+    // After defeating it, the next enemy is presented and the XP counter advanced.
+    const character = screen.getByLabelText("Character").textContent ?? "";
+    expect(character).toMatch(/XP 5 \//);
   });
 });
