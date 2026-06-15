@@ -1,6 +1,48 @@
+/* ============================================================
+   Whiteboard UI Theme (Excalidraw-style) — feature 002.
+   Presentation-only: tokens + shared sketch visual language.
+   ============================================================ */
 :root {
-  color-scheme: dark;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+
+  /* Surfaces */
+  --paper: #f7f4ec;
+  --paper-edge: #ece7da;
+
+  /* Ink + text */
+  --ink: #1e1e1e;
+  --ink-soft: #54514b;
+
+  /* Marker accents — all AA >= 4.5:1 on --paper */
+  --accent-green: #2b8a3e;
+  --accent-violet: #6741d9;
+  --accent-amber: #e8590c;
+  --accent-danger: #c92a2a;
+
+  /* Typography — hand-drawn family with graceful system fallback */
+  --ink-font: "Excalifont", "Virgil", "Segoe Print", "Comic Sans MS",
+    "Comic Neue", ui-rounded, system-ui, sans-serif;
+  --num-features: tabular-nums;
+
+  /* Sketch shape */
+  --sketch-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  --sketch-radius-alt: 15px 225px 15px 255px / 255px 15px 225px 15px;
+  --sketch-stroke: 2px;
+  --sketch-filter: url(#roughen);
+
+  /* Motion */
+  --motion-wobble: 0.12s ease-in-out;
+  --motion-float: 0.7s ease-out;
+
+  font-family: var(--ink-font);
+  color: var(--ink);
+}
+
+/* Self-hosted hand-drawn font (offline; degrades to the stack above on failure) */
+@font-face {
+  font-family: "Excalifont";
+  src: url("/fonts/excalifont.woff2") format("woff2");
+  font-display: swap;
 }
 
 * {
@@ -10,16 +52,101 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: radial-gradient(circle at 50% 0%, #1b1f3b 0%, #0b0d1a 60%);
-  color: #e8e9f3;
+  background-color: var(--paper);
+  /* Faint paper grain: inline SVG noise, very low opacity (keeps text contrast) */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  color: var(--ink);
+  font-family: var(--ink-font);
   display: flex;
   justify-content: center;
+}
+
+/* ---------- Reusable sketch utilities (shared visual language) ---------- */
+
+/* Rough hand-drawn page frame */
+.sketch-frame {
+  background: var(--paper);
+  border: var(--sketch-stroke) solid var(--ink);
+  border-radius: var(--sketch-radius);
+  box-shadow: 4px 5px 0 -1px var(--ink);
+}
+
+/* Sticky-note / sketched card */
+.sketch-card {
+  background: var(--paper);
+  border: var(--sketch-stroke) solid var(--ink);
+  border-radius: var(--sketch-radius-alt);
+  box-shadow: 2px 3px 0 0 var(--ink);
+}
+
+/* Hand-drawn button */
+.sketch-btn {
+  font-family: var(--ink-font);
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--sketch-stroke) solid var(--ink);
+  border-radius: var(--sketch-radius);
+  cursor: pointer;
+  box-shadow: 2px 2px 0 0 var(--ink);
+  transition: transform var(--motion-wobble), box-shadow var(--motion-wobble);
+}
+
+.sketch-btn:hover:not(:disabled) {
+  transform: rotate(-0.6deg);
+}
+
+.sketch-btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 0 var(--ink);
+}
+
+/* State expressed by outline + opacity, not color alone */
+.sketch-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  border-style: dashed;
+  box-shadow: none;
+}
+
+/* Ghost (outline-only) button */
+.sketch-ghost {
+  font-family: var(--ink-font);
+  color: var(--ink);
+  background: transparent;
+  border: var(--sketch-stroke) solid var(--ink);
+  border-radius: var(--sketch-radius-alt);
+  cursor: pointer;
+  transition: background var(--motion-wobble), transform var(--motion-wobble);
+}
+
+.sketch-ghost:hover {
+  background: rgba(30, 30, 30, 0.06);
+  transform: rotate(0.5deg);
+}
+
+/* Visible hand-drawn focus ring for every interactive control */
+:where(button, a, [tabindex]):focus-visible {
+  outline: var(--sketch-stroke) dashed var(--accent-violet);
+  outline-offset: 3px;
+}
+
+/* ---------- Reduced motion: suppress non-essential motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .app {
   width: 100%;
   max-width: 420px;
-  padding: 2rem 1.5rem 3rem;
+  margin: 1.5rem 1rem 2.5rem;
+  padding: 1.75rem 1.5rem 2.25rem;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -27,14 +154,20 @@ body {
   text-align: center;
 }
 
+/* SVG filter holder takes no layout space */
+.sketch-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
 .app__title {
   margin: 0;
-  font-size: 1.75rem;
-  letter-spacing: 0.04em;
-  background: linear-gradient(90deg, #7f9cf5, #c084fc);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  font-family: var(--ink-font);
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--accent-violet);
 }
 
 .essence {
@@ -44,23 +177,27 @@ body {
 }
 
 .essence__value {
-  font-size: 3rem;
+  font-family: var(--ink-font);
+  font-size: 3.25rem;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
+  font-variant-numeric: var(--num-features);
+  line-height: 1.05;
+  color: var(--ink);
+  word-break: break-word;
 }
 
 .essence__label {
   font-size: 0.9rem;
   text-transform: uppercase;
   letter-spacing: 0.18em;
-  color: #9aa0c7;
+  color: var(--ink-soft);
 }
 
 .essence__rate {
-  font-size: 0.95rem;
-  color: #7ee0b8;
-  font-variant-numeric: tabular-nums;
+  font-size: 1rem;
+  color: var(--accent-green);
+  font-weight: 600;
+  font-variant-numeric: var(--num-features);
 }
 
 .tower {
@@ -68,33 +205,29 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 0.5rem;
-  padding: 1.5rem 2rem;
-  border: none;
-  border-radius: 1rem;
-  background: linear-gradient(160deg, #3b3f78, #232649);
-  color: #fff;
-  cursor: pointer;
+  padding: 1.25rem 2rem;
   user-select: none;
-  transition: transform 0.06s ease, box-shadow 0.2s ease;
-  box-shadow: 0 8px 24px rgba(99, 102, 241, 0.25);
-}
-
-.tower:hover {
-  box-shadow: 0 10px 30px rgba(129, 140, 248, 0.4);
-}
-
-.tower:active {
-  transform: scale(0.97);
 }
 
 .tower__icon {
-  font-size: 3rem;
+  display: block;
+  width: 64px;
+  height: 64px;
+  color: var(--ink);
+  filter: var(--sketch-filter);
+}
+
+.tower__icon svg {
+  width: 100%;
+  height: 100%;
 }
 
 .tower__cta {
-  font-size: 1rem;
+  font-family: var(--ink-font);
+  font-size: 1.05rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.03em;
+  color: var(--ink);
 }
 
 /* ---------- Panels (Floors / Skills) ---------- */
@@ -105,9 +238,12 @@ body {
 
 .panel__title {
   margin: 0 0 0.75rem;
-  font-size: 1.05rem;
-  letter-spacing: 0.05em;
-  color: #c8ccf0;
+  font-family: var(--ink-font);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
 }
 
 .list {
@@ -116,7 +252,7 @@ body {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.7rem;
 }
 
 .list__item {
@@ -124,15 +260,12 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.75rem 0.9rem;
-  border-radius: 0.75rem;
-  background: rgba(40, 44, 84, 0.55);
-  border: 1px solid rgba(124, 132, 196, 0.18);
+  padding: 0.8rem 0.95rem;
 }
 
+/* Unlocked state: green ink border (paired with the ✓ mark below) */
 .list__item--unlocked {
-  border-color: rgba(126, 224, 184, 0.5);
-  background: rgba(36, 64, 58, 0.45);
+  border-color: var(--accent-green);
 }
 
 .list__info {
@@ -143,19 +276,22 @@ body {
 }
 
 .list__name {
-  font-weight: 600;
-  font-size: 0.98rem;
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .list__meta {
   font-size: 0.82rem;
-  color: #8ea0e0;
-  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+  font-variant-numeric: var(--num-features);
 }
 
 .list__desc {
   font-size: 0.78rem;
-  color: #9aa0c7;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
 }
 
 .list__action {
@@ -164,78 +300,118 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 0.1rem;
-  min-width: 84px;
-  padding: 0.5rem 0.75rem;
-  border: none;
-  border-radius: 0.6rem;
-  background: linear-gradient(160deg, #5b63b8, #3a3f78);
-  color: #fff;
-  cursor: pointer;
-  transition: filter 0.15s ease, transform 0.06s ease;
-}
-
-.list__action:hover:not(:disabled) {
-  filter: brightness(1.12);
-}
-
-.list__action:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.list__action:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+  min-width: 92px;
+  padding: 0.45rem 0.7rem;
 }
 
 .list__action-label {
   font-size: 0.72rem;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
 }
 
 .list__action-cost {
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: var(--num-features);
+  color: var(--accent-amber);
 }
 
+/* Hand-drawn "unlocked" mark — green + check glyph (state not by color alone) */
 .list__tag {
   flex: 0 0 auto;
-  min-width: 84px;
+  min-width: 92px;
   text-align: center;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  color: #7ee0b8;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--accent-green);
+}
+
+.list__tag::before {
+  content: "✓ ";
 }
 
 /* ---------- Footer actions ---------- */
 .app__footer {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 0.6rem;
   margin-top: 0.5rem;
 }
 
 .ghost-btn {
-  padding: 0.45rem 0.9rem;
-  border-radius: 0.6rem;
-  border: 1px solid rgba(124, 132, 196, 0.4);
+  font-family: var(--ink-font);
+  padding: 0.4rem 0.95rem;
+  border: var(--sketch-stroke) solid var(--ink);
+  border-radius: var(--sketch-radius-alt);
   background: transparent;
-  color: #c8ccf0;
-  font-size: 0.85rem;
+  color: var(--ink);
+  font-size: 0.9rem;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background var(--motion-wobble), transform var(--motion-wobble);
 }
 
 .ghost-btn:hover {
-  background: rgba(124, 132, 196, 0.15);
+  background: rgba(30, 30, 30, 0.06);
+  transform: rotate(0.5deg);
 }
 
 .ghost-btn--danger {
-  color: #f0a0a0;
-  border-color: rgba(240, 160, 160, 0.4);
+  color: var(--accent-danger);
+  border-color: var(--accent-danger);
 }
 
 .ghost-btn--danger:hover {
-  background: rgba(240, 160, 160, 0.12);
+  background: rgba(201, 42, 42, 0.08);
+}
+
+/* ---------- Micro-interactions (US3) ---------- */
+
+/* Positioning context so the click "+N" float can overlay the Tower */
+.tower-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+@keyframes essence-float {
+  from {
+    opacity: 1;
+    transform: translate(-50%, 0) rotate(-3deg);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -52px) rotate(4deg);
+  }
+}
+
+.essence-float {
+  position: absolute;
+  left: 50%;
+  top: -0.25rem;
+  font-family: var(--ink-font);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--accent-green);
+  font-variant-numeric: var(--num-features);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: essence-float var(--motion-float) ease-out forwards;
+}
+
+/* Suppress non-essential motion: hide the float and freeze the hover wobble */
+@media (prefers-reduced-motion: reduce) {
+  .essence-float {
+    display: none;
+  }
+
+  .tower:hover:not(:disabled),
+  .sketch-btn:hover:not(:disabled),
+  .sketch-ghost:hover,
+  .ghost-btn:hover {
+    transform: none;
+  }
 }

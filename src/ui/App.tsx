@@ -1,6 +1,7 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { content } from "../content";
-import { essencePerSecond } from "../engine/economy";
+import { clickValue, essencePerSecond } from "../engine/economy";
+import { formatDecimal } from "../lib/format";
 import { store } from "../state/store";
 import { ClickTower } from "./components/ClickTower";
 import { EssenceCounter } from "./components/EssenceCounter";
@@ -14,6 +15,20 @@ export function App() {
   useEffect(() => store.start(), []);
 
   const perSecond = essencePerSecond(state, content);
+
+  // Transient hand-drawn "+N" floats on click (US3, presentation-only).
+  const [floats, setFloats] = useState<{ id: number; text: string }[]>([]);
+  const floatId = useRef(0);
+
+  const handleTowerClick = () => {
+    const gain = clickValue(state, content);
+    store.dispatch({ type: "click" });
+    const id = floatId.current++;
+    setFloats((prev) => [...prev, { id, text: `+${formatDecimal(gain)}` }]);
+  };
+
+  const removeFloat = (id: number) =>
+    setFloats((prev) => prev.filter((f) => f.id !== id));
 
   const handleReset = () => {
     if (window.confirm("Reset all progress? This cannot be undone.")) {
@@ -36,10 +51,41 @@ export function App() {
   };
 
   return (
-    <main className="app">
+    <main className="app sketch-frame">
+      {/* Hand-drawn "roughen" filter (referenced by --sketch-filter). Progressive
+          enhancement: if unsupported, surfaces fall back to the CSS blob border. */}
+      <svg
+        className="sketch-defs"
+        width="0"
+        height="0"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <filter id="roughen">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.012"
+            numOctaves="2"
+            result="noise"
+          />
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" />
+        </filter>
+      </svg>
       <h1 className="app__title">Infinity Tower</h1>
       <EssenceCounter essence={state.essence} perSecond={perSecond} />
-      <ClickTower onClick={() => store.dispatch({ type: "click" })} />
+      <div className="tower-wrap">
+        <ClickTower onClick={handleTowerClick} />
+        {floats.map((f) => (
+          <span
+            key={f.id}
+            className="essence-float"
+            aria-hidden="true"
+            onAnimationEnd={() => removeFloat(f.id)}
+          >
+            {f.text}
+          </span>
+        ))}
+      </div>
       <FloorList state={state} onBuy={(id) => store.dispatch({ type: "buy", id })} />
       <SkillList state={state} onUnlock={(id) => store.dispatch({ type: "unlock", id })} />
       <footer className="app__footer">

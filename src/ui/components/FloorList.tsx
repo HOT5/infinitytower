@@ -20,7 +20,7 @@ export function FloorList({ state, onBuy }: FloorListProps) {
           const perSec = floorProduction(state, content, gen.id);
           const affordable = state.essence.gte(cost);
           return (
-            <li key={gen.id} className="list__item">
+            <li key={gen.id} className="list__item sketch-card">
               <div className="list__info">
                 <span className="list__name">{gen.name}</span>
                 <span className="list__meta">
@@ -29,7 +29,7 @@ export function FloorList({ state, onBuy }: FloorListProps) {
                 <span className="list__desc">{gen.description}</span>
               </div>
               <button
-                className="list__action"
+                className="list__action sketch-btn"
                 type="button"
                 disabled={!affordable}
                 onClick={() => onBuy(gen.id)}

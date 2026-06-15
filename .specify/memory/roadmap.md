@@ -5,7 +5,7 @@
 > end of every feature (it is a Constitution quality gate). New SDD features should
 > read this first to understand the system before writing a spec.
 
-**Last updated**: 2026-06-14 · **Schema/Save version**: 1 · **Current spec**: `001-core-clicker-mvp` (✅ implemented)
+**Last updated**: 2026-06-15 · **Schema/Save version**: 1 · **Current spec**: `002-whiteboard-ui-theme` (✅ implemented)
 
 ---
 
@@ -23,13 +23,15 @@
 
 ## 2. Current State Snapshot
 
-> Edit these as the project evolves. The Core Clicker MVP (spec 001) is implemented.
+> Edit these as the project evolves. The Core Clicker MVP (spec 001) is implemented;
+> the whiteboard UI theme (spec 002) reskins the surface presentation-only.
 
 - **Playable loop**: ✅ click → earn Essence → buy Floors → earn passively → unlock Skills
-- **Save version**: 1 (baseline; no migrations yet)
+- **Save version**: 1 (baseline; no migrations yet — unchanged by 002)
 - **Content counts**: Generators: 3 · Upgrades: 0 · Skills: 3 · Prestige layers: 0
 - **Engine**: ✅ pure deterministic tick + Decimal economy + versioned local saves
-- **Test coverage**: 49 tests (economy, tick, actions, content, save/migrate, format, UI smoke)
+- **Presentation**: ✅ hand-drawn Excalidraw-style whiteboard theme (spec 002) — CSS design tokens + SVG roughen filter + self-hosted font; presentation-only, no engine/save change
+- **Test coverage**: 49 tests (economy, tick, actions, content, save/migrate, format, UI smoke) — unchanged & green through the reskin
 
 ---
 
@@ -44,6 +46,11 @@
 | F-004 | Number formatting + Decimal wrapper | ✅ | 001 | break_infinity.js |
 | F-005 | Local-first save/load + autosave | ✅ | 001 | versioned JSON |
 | F-006 | Deterministic tick engine | ✅ | 001 | `tick(state, dt, content)` |
+
+### UI / presentation
+| ID | Feature | Status | Spec | Notes |
+|----|---------|--------|------|-------|
+| F-007 | Whiteboard UI theme (Excalidraw-style) | ✅ | 002 | presentation-only reskin; CSS tokens + SVG `#roughen` filter + self-hosted hand-drawn font; reduced-motion aware; save `version` unchanged |
 
 ### Growth backlog (the "near-infinite scaling" layers)
 | ID | Feature | Status | Notes |
@@ -98,3 +105,5 @@
 | 2026-06-14 | Local-first versioned saves | Offline-capable; player-respecting; simple MVP |
 | 2026-06-14 | Layered prestige as growth path | Proven model (Antimatter Dimensions, Clicker Heroes) for infinite scaling |
 | 2026-06-14 | Shipped Core Clicker MVP (001) | US1 click + US2 floors + US3 skills, versioned saves, 49 tests green |
+| 2026-06-15 | Whiteboard UI reskin (002) | Excalidraw-style hand-drawn theme via CSS design tokens + one SVG `feTurbulence`/`feDisplacementMap` roughen filter + self-hosted font; **presentation-only** (no engine/economy/content/save change), graceful font fallback, reduced-motion aware; 49 tests still green |
+| 2026-06-15 | Rejected rough.js for sketch effect (002) | Pure-CSS/SVG roughen filter meets the look with **zero new runtime JS dependency** (Constitution VII offline/lean) |

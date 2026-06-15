@@ -20,6 +20,7 @@ Incident docs live in `work/incidents/`. See `Incidents.base` for overview.
 ## Active Projects
 
 - [[001-core-clicker-mvp]] — Core Clicker MVP
+- [[002-whiteboard-ui-theme]] — Whiteboard UI Theme (Excalidraw-style reskin)
 -
 
 ## Review Prep
@@ -46,7 +47,7 @@ Incident docs live in `work/incidents/`. See `Incidents.base` for overview.
 
 | Date | Decision | Status | Link |
 |------|----------|--------|------|
-|      |          |        |      |
+| 2026-06-15 | Whiteboard UI reskin is presentation-only (CSS tokens + SVG roughen filter + self-hosted font; rough.js rejected) | ✅ Shipped | [[002-whiteboard-ui-theme]] |
 
 ## Open Questions
 

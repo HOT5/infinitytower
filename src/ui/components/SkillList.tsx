@@ -19,7 +19,7 @@ export function SkillList({ state, onUnlock }: SkillListProps) {
           return (
             <li
               key={skill.id}
-              className={`list__item${unlocked ? " list__item--unlocked" : ""}`}
+              className={`list__item sketch-card${unlocked ? " list__item--unlocked" : ""}`}
             >
               <div className="list__info">
                 <span className="list__name">{skill.name}</span>
@@ -29,7 +29,7 @@ export function SkillList({ state, onUnlock }: SkillListProps) {
                 <span className="list__tag">Unlocked</span>
               ) : (
                 <button
-                  className="list__action"
+                  className="list__action sketch-btn"
                   type="button"
                   disabled={!affordable}
                   onClick={() => onUnlock(skill.id)}
