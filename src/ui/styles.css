@@ -417,6 +417,290 @@ body {
 }
 
 /* ============================================================
+   Tablet shell (feature 004) — landscape app shell: top bar,
+   icon nav rail, screen router. Reuses the whiteboard tokens.
+   ============================================================ */
+
+.app-shell {
+  width: 100%;
+  max-width: 1024px;
+  margin: 1.25rem 1rem 2rem;
+  padding: 1rem 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  text-align: left;
+}
+
+/* ---------- Top bar ---------- */
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+
+.top-bar__title {
+  margin: 0;
+  font-family: var(--ink-font);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--accent-violet);
+}
+
+/* Pushes the gear (last child) to the right edge. */
+.top-bar__actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* ---------- Shell body: nav rail + active screen ---------- */
+.shell-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.nav-rail__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.nav-rail__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  width: 4.75rem;
+  padding: 0.5rem 0.3rem;
+}
+
+.nav-rail__item--active {
+  border-color: var(--accent-violet);
+  box-shadow: 2px 2px 0 0 var(--accent-violet);
+}
+
+.nav-rail__icon svg {
+  display: block;
+  width: 26px;
+  height: 26px;
+}
+
+.nav-rail__label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+.screen-area {
+  min-width: 0;
+}
+
+.screen-placeholder {
+  margin: 0;
+  padding: 1.5rem;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+/* ---------- Home screen: compact status + mob fighter ---------- */
+.home-screen {
+  display: grid;
+  grid-template-columns: minmax(11rem, 16rem) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.compact-status {
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.compact-status__level {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.compact-status__bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+@media (max-width: 640px) {
+  .home-screen {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Stats screen: full sheet + resource summary ---------- */
+.stats-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(11rem, 16rem);
+  gap: 1rem;
+  align-items: start;
+}
+
+.resource-summary {
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.resource-summary__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+}
+
+.resource-summary__list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.resource-summary__list > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.resource-summary__list dt {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+
+.resource-summary__list dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: var(--num-features);
+  color: var(--accent-violet);
+}
+
+@media (max-width: 640px) {
+  .stats-screen {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Settings gear + popover ---------- */
+.gear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0.4rem;
+}
+
+.gear-btn__icon svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+.settings-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(30, 30, 30, 0.18);
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 4.75rem 1.5rem 1.5rem;
+}
+
+.settings-menu {
+  padding: 1rem 1.1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 13rem;
+  max-width: 18rem;
+}
+
+.settings-menu__title {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.settings-menu__item {
+  padding: 0.5rem 0.8rem;
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+.settings-menu__item--danger {
+  color: var(--accent-danger);
+  border-color: var(--accent-danger);
+}
+
+.settings-menu__close {
+  margin-top: 0.15rem;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* ---------- Landscape-only: portrait rotate hint (FR-025) ---------- */
+.rotate-hint {
+  display: none;
+}
+
+@media (orientation: portrait) {
+  /* Non-blocking banner: the hint shows, but nav + actions stay reachable. */
+  .rotate-hint {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 0.9rem;
+    border: var(--sketch-stroke) dashed var(--accent-amber);
+    border-radius: var(--sketch-radius-alt);
+    color: var(--accent-amber);
+    font-weight: 700;
+    font-size: 0.85rem;
+  }
+}
+
+/* Narrow viewports: stack the nav above the screen so nothing is hidden. */
+@media (max-width: 640px) {
+  .shell-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nav-rail__list {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+/* ============================================================
    RPG Tower Progression (feature 003) — character, combat, map.
    Reuses the whiteboard tokens + sketch utilities above.
    ============================================================ */
@@ -648,22 +932,23 @@ body {
   min-width: 9rem;
 }
 
-/* ---------- Tower map ---------- */
-.tower-map {
+/* ---------- Tower screen (feature 004) ---------- */
+.tower-screen {
+  position: relative;
   padding: 1rem 1.1rem;
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
 }
 
-.tower-map__header {
+.tower-screen__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
 }
 
-.tower-map__title {
+.tower-screen__title {
   margin: 0;
   font-size: 1.1rem;
   font-weight: 700;
@@ -671,58 +956,181 @@ body {
   text-transform: uppercase;
 }
 
-.tower-map__ascend {
+.tower-screen__ascend {
   padding: 0.35rem 0.85rem;
   font-size: 0.85rem;
 }
 
-.tower-map__floors {
+.tower-screen__floors {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
+  gap: 0.8rem;
 }
 
-.tower-map__floor-name {
+.tower-screen__floor-name {
   display: block;
   font-size: 0.85rem;
   font-weight: 700;
   color: var(--ink);
-  margin-bottom: 0.35rem;
+  margin-bottom: 0.4rem;
 }
 
-.tower-map__floor--locked {
-  opacity: 0.55;
+/* Locked floors: grey the floor name only. NOT `opacity` on the container — that would
+   cascade into the centered zone preview and render it semi-transparent. */
+.tower-screen__floor--locked .tower-screen__floor-name {
+  color: var(--ink-soft);
 }
 
-.tower-map__zones {
+.tower-screen__zones {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.5rem;
 }
 
-.tower-map__zone {
-  padding: 0.35rem 0.7rem;
-  font-size: 0.82rem;
+.tower-screen__zone {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  min-width: 8.5rem;
+  padding: 0.45rem 0.7rem;
+  text-align: left;
 }
 
-.tower-map__zone--current {
+.tower-screen__zone--current {
   border-color: var(--accent-violet);
   box-shadow: 2px 2px 0 0 var(--accent-violet);
 }
 
-.tower-map__zone--cleared {
-  color: var(--accent-green);
+.tower-screen__zone--cleared {
   border-color: var(--accent-green);
 }
 
+.tower-screen__zone-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.tower-screen__zone--cleared .tower-screen__zone-name {
+  color: var(--accent-green);
+}
+
+.tower-screen__zone-count {
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+  font-variant-numeric: var(--num-features);
+}
+
+/* Locked zones are greyed out + dashed normally; they use aria-disabled (not `disabled`)
+   so they stay previewable. On hover/focus they brighten to look like an unlocked zone
+   and reveal a corner lock badge. */
+.tower-screen__zone[aria-disabled="true"] {
+  opacity: 0.5;
+  border-style: dashed;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.tower-screen__zone[aria-disabled="true"]:hover,
+.tower-screen__zone[aria-disabled="true"]:focus-visible {
+  opacity: 1;
+}
+
+/* ---------- Zone preview popover (US4) ---------- */
+/* Centered INSIDE the tower block with a dimmed spotlight backdrop so it is the focal
+   point. The overlay is non-interactive so it never interrupts the hover/focus that
+   opened it. */
+.zone-preview-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(30, 30, 30, 0.2);
+  pointer-events: none;
+}
+
+.zone-preview {
+  position: relative;
+  width: min(24rem, 92vw);
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  text-align: left;
+  background: var(--paper);
+  box-shadow: 5px 6px 0 -1px var(--ink);
+  pointer-events: none;
+}
+
+/* Lock sign in the preview's top-right corner when the previewed zone is locked. */
+.zone-preview__lock {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.9rem;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.zone-preview__title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--accent-violet);
+}
+
+.zone-preview__line {
+  margin: 0;
+  color: var(--ink);
+  font-variant-numeric: var(--num-features);
+}
+
+.zone-preview__label {
+  display: inline-block;
+  min-width: 6.5rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+
+.zone-preview__roster {
+  list-style: none;
+  margin: 0.15rem 0 0;
+  padding: 0.3rem 0 0;
+  border-top: 1px dashed var(--paper-edge);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.zone-preview__enemy {
+  display: flex;
+  flex-direction: column;
+}
+
+.zone-preview__enemy-name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.zone-preview__enemy-stats {
+  color: var(--ink-soft);
+  font-variant-numeric: var(--num-features);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .tower-map__zone:hover:not(:disabled),
+  .tower-screen__zone:hover:not(:disabled),
   .punch-btn:hover:not(:disabled) {
     transform: none;
   }

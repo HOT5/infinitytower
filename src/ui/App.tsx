@@ -1,13 +1,19 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSyncExternalStore } from "react";
 import { store } from "../state/store";
-import { CharacterPanel } from "./components/CharacterPanel";
-import { CombatView } from "./components/CombatView";
+import { NavRail } from "./components/NavRail";
+import { SettingsMenu } from "./components/SettingsMenu";
 import { SpiritStonesCounter } from "./components/SpiritStonesCounter";
-import { TowerMap } from "./components/TowerMap";
+import { HomeScreen } from "./screens/HomeScreen";
+import { TowerScreen } from "./screens/TowerScreen";
+import { StatsScreen } from "./screens/StatsScreen";
+import type { Screen } from "./screens/types";
 
 export function App() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
+  const [screen, setScreen] = useState<Screen>("home");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const gearRef = useRef<HTMLButtonElement>(null);
 
   // Start autosave once, on mount.
   useEffect(() => store.start(), []);
@@ -33,7 +39,7 @@ export function App() {
   };
 
   return (
-    <main className="app sketch-frame">
+    <main className="app-shell sketch-frame">
       {/* Hand-drawn "roughen" filter (referenced by --sketch-filter). Progressive
           enhancement: if unsupported, surfaces fall back to the CSS blob border. */}
       <svg
@@ -54,38 +60,73 @@ export function App() {
         </filter>
       </svg>
 
-      <header className="app__top">
-        <h1 className="app__title">Infinity Tower</h1>
-        <SpiritStonesCounter stones={state.spiritStones} />
-      </header>
-
-      <div className="app__layout">
-        <CharacterPanel
-          state={state}
-          onAllocate={(attr) => store.dispatch({ type: "allocate", attr })}
-          onAutoAllocate={() => store.dispatch({ type: "autoAllocate" })}
-        />
-        <CombatView state={state} onPunch={() => store.dispatch({ type: "punch" })} />
-        <TowerMap
-          state={state}
-          onSelectZone={(floorIndex, zoneIndex) =>
-            store.dispatch({ type: "selectZone", floorIndex, zoneIndex })
-          }
-          onAscend={() => store.dispatch({ type: "ascend" })}
-        />
+      {/* Landscape-only: a non-blocking hint in portrait (FR-025). */}
+      <div className="rotate-hint" role="note">
+        ↺ Rotate your device to landscape for the best view.
       </div>
 
-      <footer className="app__footer">
-        <button type="button" className="ghost-btn" onClick={handleExport}>
-          Export
-        </button>
-        <button type="button" className="ghost-btn" onClick={handleImport}>
-          Import
-        </button>
-        <button type="button" className="ghost-btn ghost-btn--danger" onClick={handleReset}>
-          Reset
-        </button>
-      </footer>
+      <header className="top-bar">
+        <h1 className="top-bar__title">Infinity Tower</h1>
+        <div className="top-bar__actions">
+          <SpiritStonesCounter stones={state.spiritStones} />
+          <button
+            ref={gearRef}
+            type="button"
+            className="gear-btn sketch-btn"
+            aria-haspopup="dialog"
+            aria-expanded={settingsOpen}
+            aria-label="Settings"
+            onClick={() => setSettingsOpen(true)}
+          >
+            <span className="gear-btn__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <circle cx="12" cy="12" r="3" />
+                <path
+                  d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
+          </button>
+        </div>
+      </header>
+
+      <div className="shell-body">
+        <NavRail active={screen} onNavigate={setScreen} />
+
+        <section className="screen-area">
+          {screen === "home" && (
+            <HomeScreen state={state} onPunch={() => store.dispatch({ type: "punch" })} />
+          )}
+          {screen === "tower" && (
+            <TowerScreen
+              state={state}
+              onSelectZone={(floorIndex, zoneIndex) =>
+                store.dispatch({ type: "selectZone", floorIndex, zoneIndex })
+              }
+              onAscend={() => store.dispatch({ type: "ascend" })}
+            />
+          )}
+          {screen === "stats" && (
+            <StatsScreen
+              state={state}
+              onAllocate={(attr) => store.dispatch({ type: "allocate", attr })}
+              onAutoAllocate={() => store.dispatch({ type: "autoAllocate" })}
+            />
+          )}
+        </section>
+      </div>
+
+      {settingsOpen && (
+        <SettingsMenu
+          returnFocusRef={gearRef}
+          onClose={() => setSettingsOpen(false)}
+          onExport={handleExport}
+          onImport={handleImport}
+          onReset={handleReset}
+        />
+      )}
     </main>
   );
 }
