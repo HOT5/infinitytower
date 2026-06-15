@@ -14,6 +14,21 @@
       },
       "registered_skills": [],
       "installed_at": "2026-06-14T00:02:05.305948+00:00"
+    },
+    "obsidian-mind": {
+      "version": "1.0.0",
+      "source": "local",
+      "manifest_hash": "sha256:39302db2e7cf76cefde484b088a762a0e08b5014a9d94f523a9779470799a702",
+      "enabled": true,
+      "priority": 10,
+      "registered_commands": {
+        "copilot": [
+          "speckit.obsidian-mind.log-plan",
+          "speckit.obsidian-mind.log-implement"
+        ]
+      },
+      "registered_skills": [],
+      "installed_at": "2026-06-15T00:00:00.000000+00:00"
     }
   }
 }

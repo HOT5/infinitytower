@@ -1,6 +1,15 @@
 # Infinity Tower Constitution
 
 <!--
+  Sync Impact Report (2026-06-15):
+  - Version: 1.0.0 -> 1.1.0 (MINOR: added Principle VIII)
+  - Added: VIII. Project Knowledge Lives in Obsidian
+  - Added: Development Workflow quality gate #5 (Obsidian vault updated)
+  - Updated: Constitution Check now spans Principles I-VIII
+  - Vault: kb/click-kb (wired via the obsidian-mind Spec Kit extension)
+-->
+
+<!--
   This constitution governs the Infinity Tower idle/incremental game.
   It is the highest-authority document in the repository. Specs, plans, and
   tasks must comply. Amend it deliberately (see Governance).
@@ -72,6 +81,25 @@ required. The MVP is single-player and offline-capable; no account, no network, 
 tracking is required to play. Monetization (if ever added) requires its own spec
 and an amendment review against this principle.
 
+### VIII. Project Knowledge Lives in Obsidian (NON-NEGOTIABLE)
+All durable project knowledge — decisions and their rationale, recurring patterns,
+gotchas, and the running status of every feature and user story — MUST be captured
+in the project's Obsidian vault at `kb/click-kb`. The vault is the single source of
+truth for "what was decided and why" and "what actually shipped." Specs, plans, and
+tasks continue to live in `specs/`, but their outcomes and learnings MUST be
+reflected in the vault.
+
+Capture cadence:
+- After **each completed user story**, the vault MUST be updated: the feature's
+  work note (`work/active/<feature>.md`) records the story's completion, and any
+  decisions/patterns/gotchas discovered are written to the relevant `brain/` note
+  (`Key Decisions.md`, `Patterns.md`, `Gotchas.md`, `Memories.md`).
+- The **obsidian-mind Spec Kit extension** automates capture at the `plan` and
+  `implement` lifecycle hooks. Per-user-story updates use
+  `/speckit.obsidian-mind.log-implement` (or a direct vault edit) and are
+  REQUIRED, not optional.
+- A feature is not "done" until its vault notes reflect reality.
+
 ## Technical Standards
 
 - **Language/Runtime**: TypeScript (strict mode) on the web; React + Vite.
@@ -98,8 +126,10 @@ and an amendment review against this principle.
   3. Economy/migration logic has tests; save load/upgrade verified.
   4. The Feature Ledger (`.specify/memory/roadmap.md`) is updated to reflect new
      current state.
+  5. The Obsidian vault (`kb/click-kb`) is updated — the feature work note and any
+     new decisions/patterns/gotchas reflect the current state (see Principle VIII).
 - **Constitution Check**: every `plan.md` MUST include a "Constitution Check"
-  section asserting compliance with Principles I–VII (or justifying any exception
+  section asserting compliance with Principles I–VIII (or justifying any exception
   in a Complexity Tracking table).
 - **Definition of new content**: adding a generator/upgrade/skill = new data entry
   + tests; if it needs engine changes, that signals the engine isn't generic
@@ -121,4 +151,4 @@ constitution wins; resolve by amendment, not by exception-in-code.
 - **Compliance review**: every spec/plan must be checkable against these
   principles; reviewers verify the Constitution Check before implementation.
 
-**Version**: 1.0.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2026-06-14
+**Version**: 1.1.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2026-06-15

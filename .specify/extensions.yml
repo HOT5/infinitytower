@@ -1,5 +1,6 @@
 installed:
 - agent-context
+- obsidian-mind
 settings:
   auto_execute_hooks: true
 hooks:
@@ -20,4 +21,21 @@ hooks:
     priority: 10
     prompt: Execute speckit.agent-context.update?
     description: Refresh agent context after planning
+    condition: null
+  - extension: obsidian-mind
+    command: speckit.obsidian-mind.log-plan
+    enabled: true
+    optional: true
+    priority: 10
+    prompt: Execute speckit.obsidian-mind.log-plan?
+    description: Log the planned feature into the obsidian-mind vault
+    condition: null
+  after_implement:
+  - extension: obsidian-mind
+    command: speckit.obsidian-mind.log-implement
+    enabled: true
+    optional: true
+    priority: 10
+    prompt: Execute speckit.obsidian-mind.log-implement?
+    description: Record the shipped feature into the obsidian-mind vault memory
     condition: null
