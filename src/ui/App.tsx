@@ -1,34 +1,16 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { content } from "../content";
-import { clickValue, essencePerSecond } from "../engine/economy";
-import { formatDecimal } from "../lib/format";
+import { useEffect } from "react";
+import { useSyncExternalStore } from "react";
 import { store } from "../state/store";
-import { ClickTower } from "./components/ClickTower";
-import { EssenceCounter } from "./components/EssenceCounter";
-import { FloorList } from "./components/FloorList";
-import { SkillList } from "./components/SkillList";
+import { CharacterPanel } from "./components/CharacterPanel";
+import { CombatView } from "./components/CombatView";
+import { SpiritStonesCounter } from "./components/SpiritStonesCounter";
+import { TowerMap } from "./components/TowerMap";
 
 export function App() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
 
-  // Start the simulation loop + autosave once, on mount.
+  // Start autosave once, on mount.
   useEffect(() => store.start(), []);
-
-  const perSecond = essencePerSecond(state, content);
-
-  // Transient hand-drawn "+N" floats on click (US3, presentation-only).
-  const [floats, setFloats] = useState<{ id: number; text: string }[]>([]);
-  const floatId = useRef(0);
-
-  const handleTowerClick = () => {
-    const gain = clickValue(state, content);
-    store.dispatch({ type: "click" });
-    const id = floatId.current++;
-    setFloats((prev) => [...prev, { id, text: `+${formatDecimal(gain)}` }]);
-  };
-
-  const removeFloat = (id: number) =>
-    setFloats((prev) => prev.filter((f) => f.id !== id));
 
   const handleReset = () => {
     if (window.confirm("Reset all progress? This cannot be undone.")) {
@@ -71,23 +53,28 @@ export function App() {
           <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" />
         </filter>
       </svg>
-      <h1 className="app__title">Infinity Tower</h1>
-      <EssenceCounter essence={state.essence} perSecond={perSecond} />
-      <div className="tower-wrap">
-        <ClickTower onClick={handleTowerClick} />
-        {floats.map((f) => (
-          <span
-            key={f.id}
-            className="essence-float"
-            aria-hidden="true"
-            onAnimationEnd={() => removeFloat(f.id)}
-          >
-            {f.text}
-          </span>
-        ))}
+
+      <header className="app__top">
+        <h1 className="app__title">Infinity Tower</h1>
+        <SpiritStonesCounter stones={state.spiritStones} />
+      </header>
+
+      <div className="app__layout">
+        <CharacterPanel
+          state={state}
+          onAllocate={(attr) => store.dispatch({ type: "allocate", attr })}
+          onAutoAllocate={() => store.dispatch({ type: "autoAllocate" })}
+        />
+        <CombatView state={state} onPunch={() => store.dispatch({ type: "punch" })} />
+        <TowerMap
+          state={state}
+          onSelectZone={(floorIndex, zoneIndex) =>
+            store.dispatch({ type: "selectZone", floorIndex, zoneIndex })
+          }
+          onAscend={() => store.dispatch({ type: "ascend" })}
+        />
       </div>
-      <FloorList state={state} onBuy={(id) => store.dispatch({ type: "buy", id })} />
-      <SkillList state={state} onUnlock={(id) => store.dispatch({ type: "unlock", id })} />
+
       <footer className="app__footer">
         <button type="button" className="ghost-btn" onClick={handleExport}>
           Export

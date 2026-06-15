@@ -415,3 +415,315 @@ body {
     transform: none;
   }
 }
+
+/* ============================================================
+   RPG Tower Progression (feature 003) — character, combat, map.
+   Reuses the whiteboard tokens + sketch utilities above.
+   ============================================================ */
+
+.app__top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.app__layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  text-align: left;
+}
+
+/* ---------- Spirit Stones counter ---------- */
+.spirit-stones {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
+.spirit-stones__value {
+  font-size: 1.4rem;
+  font-weight: 700;
+  font-variant-numeric: var(--num-features);
+  color: var(--accent-violet);
+}
+
+.spirit-stones__label {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--ink-soft);
+}
+
+/* ---------- Character panel ---------- */
+.character-panel {
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.character-panel__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.character-panel__level {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.character-panel__xp {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  font-variant-numeric: var(--num-features);
+}
+
+.stat-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.stat-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-variant-numeric: var(--num-features);
+}
+
+.stat-bar__label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.stat-bar--hp .stat-bar__value {
+  color: var(--accent-danger);
+  font-weight: 700;
+}
+
+.stat-bar--mp .stat-bar__value {
+  color: var(--accent-violet);
+  font-weight: 700;
+}
+
+.derived-stats,
+.attributes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0;
+}
+
+.derived-stats > div,
+.attributes > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.derived-stats dt,
+.attributes dt {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.derived-stats dd,
+.attributes dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: var(--num-features);
+  color: var(--ink);
+}
+
+/* ---------- Attribute allocator ---------- */
+.allocator {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-top: 0.4rem;
+  border-top: 1px dashed var(--paper-edge);
+}
+
+.allocator__points {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--accent-amber);
+}
+
+.allocator__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.allocator__buttons .sketch-btn {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+.allocator__auto {
+  margin-left: auto;
+}
+
+/* ---------- Combat view ---------- */
+.combat-view {
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  align-items: stretch;
+}
+
+.combat-view__enemy {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.combat-view__name {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.combat-view__hp {
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: var(--num-features);
+  color: var(--accent-danger);
+}
+
+.combat-view__stats {
+  display: flex;
+  gap: 1.25rem;
+  margin: 0;
+}
+
+.combat-view__stats > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.combat-view__stats dt {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+
+.combat-view__stats dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: var(--num-features);
+}
+
+.combat-view__empty {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.punch-btn {
+  padding: 0.7rem 1.1rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  align-self: center;
+  min-width: 9rem;
+}
+
+/* ---------- Tower map ---------- */
+.tower-map {
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.tower-map__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.tower-map__title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tower-map__ascend {
+  padding: 0.35rem 0.85rem;
+  font-size: 0.85rem;
+}
+
+.tower-map__floors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.tower-map__floor-name {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 0.35rem;
+}
+
+.tower-map__floor--locked {
+  opacity: 0.55;
+}
+
+.tower-map__zones {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.tower-map__zone {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.82rem;
+}
+
+.tower-map__zone--current {
+  border-color: var(--accent-violet);
+  box-shadow: 2px 2px 0 0 var(--accent-violet);
+}
+
+.tower-map__zone--cleared {
+  color: var(--accent-green);
+  border-color: var(--accent-green);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tower-map__zone:hover:not(:disabled),
+  .punch-btn:hover:not(:disabled) {
+    transform: none;
+  }
+}

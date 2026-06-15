@@ -5,7 +5,7 @@
 > end of every feature (it is a Constitution quality gate). New SDD features should
 > read this first to understand the system before writing a spec.
 
-**Last updated**: 2026-06-15 · **Schema/Save version**: 1 · **Current spec**: `002-whiteboard-ui-theme` (✅ implemented)
+**Last updated**: 2026-06-15 · **Schema/Save version**: 2 · **Current spec**: `003-rpg-tower-progression` (✅ implemented)
 
 ---
 
@@ -24,14 +24,18 @@
 ## 2. Current State Snapshot
 
 > Edit these as the project evolves. The Core Clicker MVP (spec 001) is implemented;
-> the whiteboard UI theme (spec 002) reskins the surface presentation-only.
+> the whiteboard UI theme (spec 002) reskins the surface presentation-only; the RPG Tower
+> Progression rework (spec 003) replaces the passive Essence loop with a character-driven
+> combat climb.
 
-- **Playable loop**: ✅ click → earn Essence → buy Floors → earn passively → unlock Skills
-- **Save version**: 1 (baseline; no migrations yet — unchanged by 002)
-- **Content counts**: Generators: 3 · Upgrades: 0 · Skills: 3 · Prestige layers: 0
-- **Engine**: ✅ pure deterministic tick + Decimal economy + versioned local saves
-- **Presentation**: ✅ hand-drawn Excalidraw-style whiteboard theme (spec 002) — CSS design tokens + SVG roughen filter + self-hosted font; presentation-only, no engine/save change
-- **Test coverage**: 49 tests (economy, tick, actions, content, save/migrate, format, UI smoke) — unchanged & green through the reskin
+- **Playable loop**: ✅ punch enemies → earn XP + Spirit Stones → level up → allocate STR/AGI/INT → climb Floors → Zones → Enemies
+- **Save version**: 2 (v1→v2 migration: `essence`→`spiritStones`, fresh dao seeded, legacy generators/skills parked)
+- **Content counts**: Archetypes: 3 · Floors: 3 · Zones: 10 · Enemies: 27 · (legacy generators/skills parked, not in active play)
+- **Player model**: ✅ STR/AGI/INT → HP/MP/Attack/Defence (linear coefficients); Level via `XPreq(L)=round(100×L^1.5)`; +5 allocatable points/level
+- **Combat**: ✅ active click-to-Punch with per-exchange counterattack; deterministic damage `max(1, round(atk×100/(100+def)))`; idle auto-attack deferred (purchasable, gated on out-of-scope spend system)
+- **Engine**: ✅ pure deterministic math split into `stats`/`combat`/`leveling`/`progression`/`validate`; `tick` retained as an inert seam for future auto-attack
+- **Presentation**: ✅ character panel + combat view + tower map, themed with the whiteboard tokens (spec 002)
+- **Test coverage**: 85 tests (stats, combat, leveling, progression, content/validation, save/migrate, format, UI smoke) — all green
 
 ---
 
@@ -51,6 +55,19 @@
 | ID | Feature | Status | Spec | Notes |
 |----|---------|--------|------|-------|
 | F-007 | Whiteboard UI theme (Excalidraw-style) | ✅ | 002 | presentation-only reskin; CSS tokens + SVG `#roughen` filter + self-hosted hand-drawn font; reduced-motion aware; save `version` unchanged |
+| F-008 | RPG character UI (panel/combat/tower map) | ✅ | 003 | character sheet, combat view + Punch, tower map with lock/cleared states; whiteboard-themed |
+
+### RPG progression (spec 003 rework)
+| ID | Feature | Status | Spec | Notes |
+|----|---------|--------|------|-------|
+| F-030 | Player attributes → derived stats | ✅ | 003 | STR/AGI/INT → HP/MP/Attack/Defence (linear, data-tuned) |
+| F-031 | Leveling + attribute allocation | ✅ | 003 | `XPreq(L)=round(100×L^1.5)`; +5 points/level; manual + auto/even-split |
+| F-032 | Active combat (Punch + counterattack) | ✅ | 003 | deterministic damage w/ diminishing-returns mitigation; defeat → heal + zone respawn |
+| F-033 | Floors → Zones → Enemies (data-driven) | ✅ | 003 | arbitrary cardinality; effective stats/rewards derived from floor/zone/level |
+| F-034 | Sequential unlock + navigation | ✅ | 003 | clear→unlock next; player-confirmed Ascend; free re-select of unlocked zones |
+| F-035 | Spirit Stones (renamed Essence loot) | ✅ | 003 | dropped by enemies, tracked/saved; **spending out of scope** (future spec) |
+| F-036 | Save v1→v2 migration | ✅ | 003 | `essence`→`spiritStones`, fresh dao seeded, legacy economy parked |
+| F-037 | Idle auto-attack | 🧭 | — | reserved purchasable upgrade; engine seam (`tick`) ready; needs spend system |
 
 ### Growth backlog (the "near-infinite scaling" layers)
 | ID | Feature | Status | Notes |
@@ -107,3 +124,8 @@
 | 2026-06-14 | Shipped Core Clicker MVP (001) | US1 click + US2 floors + US3 skills, versioned saves, 49 tests green |
 | 2026-06-15 | Whiteboard UI reskin (002) | Excalidraw-style hand-drawn theme via CSS design tokens + one SVG `feTurbulence`/`feDisplacementMap` roughen filter + self-hosted font; **presentation-only** (no engine/economy/content/save change), graceful font fallback, reduced-motion aware; 49 tests still green |
 | 2026-06-15 | Rejected rough.js for sketch effect (002) | Pure-CSS/SVG roughen filter meets the look with **zero new runtime JS dependency** (Constitution VII offline/lean) |
+| 2026-06-15 | RPG Tower Progression rework (003) | Replaced the passive Essence loop with a character-driven combat climb: STR/AGI/INT → derived stats, leveling, active Punch combat, Floors→Zones→Enemies content. Kept all architecture principles; split `economy.ts` into `stats`/`combat`/`leveling`/`progression`/`validate`; 85 tests green |
+| 2026-06-15 | Essence → Spirit Stones as loot (003) | Renamed currency to fit dao/cultivation lore; enemies drop it; **spending deferred** to a future spec; legacy generators/skills parked via save migration (never deleted) |
+| 2026-06-15 | Save bumped v1→v2 (003) | New player model required a forward migration; carries `essence` value to `spiritStones`, seeds a fresh level-1 dao, parks legacy economy data (Constitution V — never lose progress) |
+| 2026-06-15 | Linear stat coefficients + multiplicative depth scaling (003) | Teachable “+1 STR = +10 HP / +2 ATK” previews; enemy stats/rewards scale multiplicatively by floor×zone×level; damage uses diminishing-returns mitigation so nothing is unbeatable (SC-007) |
+| 2026-06-15 | Active combat now, idle auto-attack later (003) | Ships click-to-Punch; `tick` kept as an inert pure seam so a future purchasable auto-attack reuses the same deterministic resolution (FR-007) |

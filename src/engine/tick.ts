@@ -1,34 +1,27 @@
 /**
- * Deterministic simulation (Constitution IV). Time is an input; no clock reads here.
+ * Deterministic simulation seam (Constitution IV). Time is an input; no clock reads here.
+ *
+ * Combat in this feature is ACTIVE (event-driven via the `punch` intent), so the tick
+ * currently produces no passive change — it is a pure, inert seam reserved as the home
+ * for a future idle **auto-attack** upgrade, which will drive the SAME deterministic
+ * combat resolution as a manual punch (Q2 / FR-007). Keeping it here means auto-attack is
+ * additive later with no re-architecture.
  */
-import type { GameContent, GameState } from "./economy";
-import { essencePerSecond } from "./economy";
+import type { GameContent, GameState } from "./model";
 
 /**
- * Advance the simulation by `dtSeconds`. Pure & deterministic. `dt <= 0` (or NaN)
- * produces no income (guards clock skew). Accrues essence and totalEssenceEarned.
+ * Advance the simulation by `dtSeconds`. Pure & deterministic. No-op today (active
+ * combat); a future auto-attack would resolve queued exchanges here based on `dtSeconds`.
  */
-export function tick(state: GameState, dtSeconds: number, content: GameContent): GameState {
-  if (!(dtSeconds > 0)) return state;
-  const gained = essencePerSecond(state, content).mul(dtSeconds);
-  if (gained.lte(0)) return state;
-  return {
-    ...state,
-    essence: state.essence.add(gained),
-    stats: {
-      ...state.stats,
-      totalEssenceEarned: state.stats.totalEssenceEarned.add(gained),
-    },
-  };
+export function tick(state: GameState, _dtSeconds: number, _content: GameContent): GameState {
+  return state;
 }
 
 /**
- * Loop convenience: compute dt from `nowMs` and `state.lastTick` (clamped to >= 0),
- * call `tick`, and set `lastTick = nowMs`. Still pure (now is an argument).
+ * Loop convenience: advance from `state.lastTick` to `nowMs` and stamp `lastTick = nowMs`.
+ * Still pure (now is an argument). No income is banked while idle.
  */
-export function advanceTo(state: GameState, nowMs: number, content: GameContent): GameState {
-  const dtMs = nowMs - state.lastTick;
-  const dtSeconds = dtMs > 0 ? dtMs / 1000 : 0;
-  const advanced = tick(state, dtSeconds, content);
-  return { ...advanced, lastTick: nowMs };
+export function advanceTo(state: GameState, nowMs: number, _content: GameContent): GameState {
+  if (nowMs === state.lastTick) return state;
+  return { ...state, lastTick: nowMs };
 }

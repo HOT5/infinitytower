@@ -1,116 +1,106 @@
 import { describe, expect, it } from "vitest";
-import { content } from "../../src/content";
 import { d } from "../../src/lib/decimal";
+import { tuning } from "../../src/content/tuning";
+import type { EnemyArchetype, GameContent, GameState } from "../../src/engine/model";
+import { activeEnemy } from "../../src/engine/combat";
 import { createInitialState } from "../../src/engine/state";
-import { applyClick, buyGenerator, unlockSkill } from "../../src/engine/actions";
-import { clickValue, nextCost, ownedOf } from "../../src/engine/economy";
+import {
+  applyAllocate,
+  applyAutoAllocate,
+  applyPunch,
+  applySelectZone,
+} from "../../src/engine/actions";
 
-const NOW = 1_700_000_000_000;
+const grunt: EnemyArchetype = { id: "grunt", name: "Grunt" };
 
-describe("applyClick (US1)", () => {
-  it("increments essence by clickValue and counts the click", () => {
-    const s0 = createInitialState(content, NOW);
-    const s1 = applyClick(s0, content);
-    expect(s1.essence.eq(d(1))).toBe(true);
-    expect(s1.stats.totalClicks).toBe(1);
-    expect(s1.stats.totalEssenceEarned.eq(d(1))).toBe(true);
+// Zone with a weak L1 enemy (one-punch) then two tanky L5 enemies (survive a punch).
+const content: GameContent = {
+  tuning,
+  archetypes: [grunt],
+  tower: {
+    floors: [
+      {
+        id: "f0",
+        name: "F0",
+        zones: [
+          {
+            id: "f0z0",
+            name: "z",
+            enemies: [
+              { id: "weak", name: "Weak", archetype: "grunt", level: 1 },
+              { id: "tough1", name: "Tough", archetype: "grunt", level: 5 },
+              { id: "tough2", name: "Tough", archetype: "grunt", level: 5 },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+};
+
+function atEnemy(enemyIndex: number, hpOverride?: number): GameState {
+  const base = createInitialState(content, 0);
+  let s: GameState = { ...base, position: { ...base.position, enemyIndex } };
+  const enemy = activeEnemy(s, content);
+  s = { ...s, enemyHp: enemy ? enemy.maxHp : d(0) };
+  if (hpOverride !== undefined) s = { ...s, player: { ...s.player, currentHp: d(hpOverride) } };
+  return s;
+}
+
+describe("applyPunch (US1)", () => {
+  it("defeats a weak enemy, awards XP + Spirit Stones, advances to the next enemy", () => {
+    const next = applyPunch(atEnemy(0), content);
+    expect(next.player.xp.toNumber()).toBe(5); // enemyXp(0,0,1)
+    expect(next.spiritStones.toNumber()).toBe(2); // stonesDrop(0,0,1)
+    expect(next.stats.totalEnemiesDefeated).toBe(1);
+    expect(next.stats.totalPunches).toBe(1);
+    expect(next.position.enemyIndex).toBe(1);
   });
 
-  it("does not mutate the input state", () => {
-    const s0 = createInitialState(content, NOW);
-    applyClick(s0, content);
-    expect(s0.essence.eq(d(0))).toBe(true);
-    expect(s0.stats.totalClicks).toBe(0);
+  it("a surviving enemy counterattacks once (both HP drop)", () => {
+    const next = applyPunch(atEnemy(1), content); // L5: HP 100, ATK 20, DEF 10
+    expect(next.enemyHp.toNumber()).toBe(82); // 100 - damage(20,10)=18
+    expect(next.player.currentHp.toNumber()).toBe(82); // 100 - damage(20,10)=18
+    expect(next.stats.totalEnemiesDefeated).toBe(0);
+    expect(next.stats.totalPunches).toBe(1);
   });
 
-  it("reflects the global multiplier in click value", () => {
-    const s0 = {
-      ...createInitialState(content, NOW),
-      unlockedSkills: ["focused-mind", "overcharge"], // click ×2, global ×2
+  it("on player defeat: heal to full and respawn at enemy 0 of the zone (FR-008a)", () => {
+    const next = applyPunch(atEnemy(2, 3), content); // low HP, enemy survives & counters for 18
+    expect(next.player.currentHp.toNumber()).toBe(100); // healed to max
+    expect(next.position.enemyIndex).toBe(0); // respawn at zone start
+  });
+
+  it("is a no-op when there is no active enemy", () => {
+    const s = atEnemy(99);
+    expect(applyPunch(s, content)).toBe(s);
+  });
+});
+
+describe("allocate / selectZone reducers (US2/US3)", () => {
+  it("applyAllocate spends a point and recomputes derived stats", () => {
+    const base = createInitialState(content, 0);
+    const withPoints: GameState = {
+      ...base,
+      player: { ...base.player, unspentPoints: d(3) },
     };
-    const s1 = applyClick(s0, content);
-    expect(s1.essence.eq(d(4))).toBe(true);
+    const next = applyAllocate(withPoints, content, "str");
+    expect(next.player.attributes.str.toNumber()).toBe(11);
+    expect(next.player.unspentPoints.toNumber()).toBe(2);
   });
 
-  it("registers many rapid clicks without loss", () => {
-    let s = createInitialState(content, NOW);
-    for (let i = 0; i < 1000; i++) s = applyClick(s, content);
-    expect(s.essence.eq(d(1000))).toBe(true);
-    expect(s.stats.totalClicks).toBe(1000);
-  });
-});
-
-describe("buyGenerator (US2)", () => {
-  it("deducts exact cost and increments owned when affordable", () => {
-    const s0 = { ...createInitialState(content, NOW), essence: d(10) };
-    const cost = nextCost(s0, content, "spark-floor"); // 10
-    const s1 = buyGenerator(s0, content, "spark-floor");
-    expect(s1.essence.eq(s0.essence.sub(cost))).toBe(true);
-    expect(s1.essence.eq(d(0))).toBe(true); // exactly enough → balance 0
-    expect(ownedOf(s1, "spark-floor").eq(d(1))).toBe(true);
-  });
-
-  it("rejects the purchase when unaffordable (identity)", () => {
-    const s0 = { ...createInitialState(content, NOW), essence: d(5) };
-    const s1 = buyGenerator(s0, content, "spark-floor"); // costs 10
-    expect(s1).toBe(s0);
-  });
-
-  it("raises the next cost along the growth curve after buying", () => {
-    const s0 = { ...createInitialState(content, NOW), essence: d(1000) };
-    const before = nextCost(s0, content, "spark-floor");
-    const s1 = buyGenerator(s0, content, "spark-floor");
-    const after = nextCost(s1, content, "spark-floor");
-    expect(after.gt(before)).toBe(true);
-    // nextCost = baseCost × growth^owned → 10 × 1.15^1
-    expect(after.eq(d(10).mul(d(1.15)))).toBe(true);
-  });
-
-  it("does not mutate the input state", () => {
-    const s0 = { ...createInitialState(content, NOW), essence: d(10) };
-    buyGenerator(s0, content, "spark-floor");
-    expect(s0.essence.eq(d(10))).toBe(true);
-    expect(ownedOf(s0, "spark-floor").eq(d(0))).toBe(true);
-  });
-});
-
-describe("unlockSkill (US3)", () => {
-  it("deducts cost and unlocks when affordable and locked", () => {
-    const s0 = { ...createInitialState(content, NOW), essence: d(100) };
-    const s1 = unlockSkill(s0, content, "focused-mind"); // cost 100
-    expect(s1.essence.eq(d(0))).toBe(true);
-    expect(s1.unlockedSkills).toContain("focused-mind");
-  });
-
-  it("applies the modifier to the relevant value (click doubles)", () => {
-    const s0 = { ...createInitialState(content, NOW), essence: d(100) };
-    expect(clickValue(s0, content).eq(d(1))).toBe(true);
-    const s1 = unlockSkill(s0, content, "focused-mind"); // click ×2
-    expect(clickValue(s1, content).eq(d(2))).toBe(true);
-  });
-
-  it("rejects when unaffordable (identity)", () => {
-    const s0 = { ...createInitialState(content, NOW), essence: d(50) };
-    const s1 = unlockSkill(s0, content, "focused-mind"); // costs 100
-    expect(s1).toBe(s0);
-  });
-
-  it("prevents re-purchasing an already-unlocked skill (identity, no double charge)", () => {
-    const s0 = {
-      ...createInitialState(content, NOW),
-      essence: d(1000),
-      unlockedSkills: ["focused-mind"],
+  it("applyAutoAllocate spends all points", () => {
+    const base = createInitialState(content, 0);
+    const withPoints: GameState = {
+      ...base,
+      player: { ...base.player, unspentPoints: d(6) },
     };
-    const s1 = unlockSkill(s0, content, "focused-mind");
-    expect(s1).toBe(s0);
-    expect(s1.unlockedSkills.filter((id) => id === "focused-mind")).toHaveLength(1);
+    const next = applyAutoAllocate(withPoints, content);
+    expect(next.player.unspentPoints.toNumber()).toBe(0);
   });
 
-  it("does not mutate the input state", () => {
-    const s0 = { ...createInitialState(content, NOW), essence: d(100) };
-    unlockSkill(s0, content, "focused-mind");
-    expect(s0.essence.eq(d(100))).toBe(true);
-    expect(s0.unlockedSkills).toHaveLength(0);
+  it("applySelectZone refuses a locked zone (identity)", () => {
+    const base = createInitialState(content, 0);
+    expect(applySelectZone(base, content, 5, 0)).toBe(base);
   });
 });
-

@@ -1,22 +1,41 @@
 /**
- * GameState construction (pure). createInitialState produces a valid, fresh state
- * at version = CURRENT_SAVE_VERSION.
+ * GameState construction (pure). createInitialState produces a valid, fresh dao at
+ * version = CURRENT_SAVE_VERSION (FR-003). No clock read here — `nowMs` is supplied.
  */
-import { ZERO } from "../lib/decimal";
-import type { GameContent, GameState } from "./economy";
+import { ZERO, d } from "../lib/decimal";
+import { activeEnemy } from "./combat";
+import { deriveStats } from "./stats";
+import type { Attributes, GameContent, GameState } from "./model";
 import { CURRENT_SAVE_VERSION } from "./save/schema";
 
-/** Build a fresh GameState. `nowMs` is supplied by the caller (no clock read here). */
-export function createInitialState(_content: GameContent, nowMs: number): GameState {
-  return {
+/** Build a fresh GameState: a level-1 dao on Floor 0 / Zone 1 with full HP/MP. */
+export function createInitialState(content: GameContent, nowMs: number): GameState {
+  const { baseStr, baseAgi, baseInt } = content.tuning;
+  const attributes: Attributes = { str: d(baseStr), agi: d(baseAgi), int: d(baseInt) };
+  const derived = deriveStats(attributes, content);
+
+  const base: GameState = {
     version: CURRENT_SAVE_VERSION,
-    essence: ZERO,
-    ownedGenerators: {},
-    unlockedSkills: [],
-    lastTick: nowMs,
-    stats: {
-      totalEssenceEarned: ZERO,
-      totalClicks: 0,
+    spiritStones: ZERO,
+    player: {
+      level: d(1),
+      xp: ZERO,
+      attributes,
+      unspentPoints: ZERO,
+      currentHp: derived.maxHp,
+      currentMp: derived.maxMp,
     },
+    position: { floorIndex: 0, zoneIndex: 0, enemyIndex: 0 },
+    enemyHp: ZERO, // set from the first enemy below
+    clearedZones: [],
+    stats: {
+      totalSpiritStonesEarned: ZERO,
+      totalEnemiesDefeated: 0,
+      totalPunches: 0,
+    },
+    lastTick: nowMs,
   };
+
+  const firstEnemy = activeEnemy(base, content);
+  return { ...base, enemyHp: firstEnemy ? firstEnemy.maxHp : ZERO };
 }
