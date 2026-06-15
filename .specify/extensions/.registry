@@ -29,6 +29,20 @@
       },
       "registered_skills": [],
       "installed_at": "2026-06-15T00:00:00.000000+00:00"
+    },
+    "git": {
+      "version": "1.0.0",
+      "source": "local",
+      "manifest_hash": "sha256:abe71309b6da46b7b436169bd551d0f0a91a2eb87c1a2ea000554b90d9d7b2cc",
+      "enabled": true,
+      "priority": 10,
+      "registered_commands": {
+        "copilot": [
+          "speckit.git.create-branch"
+        ]
+      },
+      "registered_skills": [],
+      "installed_at": "2026-06-15T00:00:00.000000+00:00"
     }
   }
 }

@@ -1,0 +1,18 @@
+# Configuration for the git "before_specify" branch-creation hook.
+# All keys are flat so the bundled scripts can parse them without a YAML library.
+
+# Prefix added before the feature number (e.g. "feature/" => feature/003-user-auth).
+# Leave empty to match the spec-directory convention exactly (003-user-auth).
+branch_prefix: ""
+
+# Numbering style for the branch name:
+#   inherit    - follow .specify/init-options.json "feature_numbering" (default)
+#   sequential - zero-padded counter (NNN) based on existing specs/ directories
+#   timestamp  - YYYYMMDD-HHMMSS
+branch_numbering: "inherit"
+
+# Base ref to create the new branch from. Empty = branch from the current HEAD.
+branch_base: ""
+
+# When true, switch to the branch if it already exists instead of erroring.
+allow_existing: true

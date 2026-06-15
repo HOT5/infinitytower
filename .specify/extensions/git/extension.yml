@@ -1,0 +1,31 @@
+schema_version: "1.0"
+
+extension:
+  id: git
+  name: "Git Feature Branch"
+  version: "1.0.0"
+  description: "Creates (or switches to) a git branch for each new feature via a before_specify hook, mirroring the <NNN>-<short-name> convention used by spec directories."
+  author: local
+  repository: https://github.com/github/spec-kit
+  license: MIT
+
+requires:
+  speckit_version: ">=0.2.0"
+
+provides:
+  commands:
+    - name: speckit.git.create-branch
+      file: commands/speckit.git.create-branch.md
+      description: "Create or switch to a git branch for the active feature"
+
+hooks:
+  before_specify:
+    command: speckit.git.create-branch
+    optional: false
+    description: "Create a git branch for the new feature before specifying"
+
+tags:
+  - git
+  - branch
+  - vcs
+  - core

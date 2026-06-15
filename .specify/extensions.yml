@@ -1,9 +1,19 @@
 installed:
 - agent-context
 - obsidian-mind
+- git
 settings:
   auto_execute_hooks: true
 hooks:
+  before_specify:
+  - extension: git
+    command: speckit.git.create-branch
+    enabled: true
+    optional: false
+    priority: 10
+    prompt: Execute speckit.git.create-branch?
+    description: Create a git branch for the new feature before specifying
+    condition: null
   after_specify:
   - extension: agent-context
     command: speckit.agent-context.update
