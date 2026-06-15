@@ -28,6 +28,9 @@ export function CombatView({ state, onPunch }: CombatViewProps) {
       <header className="combat-view__enemy">
         <span className="combat-view__name">{enemy.name}</span>
         <span className="combat-view__hp">{formatPair(state.enemyHp, enemy.maxHp)} HP</span>
+        <span className="combat-view__hp">
+          Enemy {state.position.enemyIndex + 1} / {state.activeRun.roster.length}
+        </span>
       </header>
 
       <dl className="combat-view__stats">

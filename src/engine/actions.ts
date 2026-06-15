@@ -45,6 +45,7 @@ export function applyPunch(state: GameState, content: GameContent): GameState {
       ...state,
       player: { ...state.player, currentHp: derived.maxHp, currentMp: derived.maxMp },
       position: { ...state.position, enemyIndex: 0 },
+      activeRun: { ...state.activeRun, enemyIndex: 0 },
       stats,
     };
     const firstEnemy = activeEnemy(respawned, content);

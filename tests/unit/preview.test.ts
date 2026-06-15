@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { content } from "../../src/content";
-import { enemyXp, stonesDrop } from "../../src/engine/combat";
 import { createInitialState } from "../../src/engine/state";
 import {
   zoneAverageDrop,
@@ -96,7 +95,7 @@ describe("zoneEnemyRoster (US4)", () => {
       for (let zi = 0; zi < floor.zones.length; zi++) {
         const roster = zoneEnemyRoster(fi, zi, content);
         const total = roster.reduce((n, r) => n + r.count, 0);
-        expect(total).toBe(floor.zones[zi].enemies.length);
+        expect(total).toBe(floor.zones[zi].encounter?.enemies.length);
         for (const r of roster) {
           expect(r.minHp.lte(r.maxHp)).toBe(true);
           expect(r.minAttack.lte(r.maxAttack)).toBe(true);
@@ -109,13 +108,13 @@ describe("zoneEnemyRoster (US4)", () => {
 
 describe("zoneAverageDrop (US4)", () => {
   it("equals the mean of the existing reward formulas (FR-019)", () => {
-    const enemies = content.tower.floors[0].zones[0].enemies;
+    const enemies = content.tower.floors[0].zones[0].encounter?.enemies ?? [];
     const n = enemies.length;
     let xp = d(0);
     let st = d(0);
     for (const e of enemies) {
-      xp = xp.add(enemyXp(0, 0, e.level, content));
-      st = st.add(stonesDrop(0, 0, e.level, content));
+      xp = xp.add(e.xpReward.min);
+      st = st.add(e.stonesReward.min);
     }
     const drop = zoneAverageDrop(0, 0, content);
     expect(drop.avgXp.toString()).toBe(xp.div(n).round().toString());
@@ -149,6 +148,28 @@ describe("zoneRecommendedStats (US4)", () => {
 });
 
 describe("zonePreview (US4)", () => {
+  it("includes quantity and reward ranges for dynamic zones", () => {
+    const preview = zonePreview(freshState(), 0, 0, content);
+    expect(preview.quantity).toEqual({ min: 3, max: 3 });
+    const dust = preview.roster.find((entry) => entry.name === "Dust Wisp");
+    expect(dust?.minXpReward.toString()).toBe("5");
+    expect(dust?.maxXpReward.toString()).toBe("10");
+    expect(dust?.minStonesReward.toString()).toBe("2");
+    expect(dust?.maxStonesReward.toString()).toBe("4");
+  });
+
+  it("shows reused enemy names with zone-specific ranges", () => {
+    const first = zonePreview(freshState(), 0, 0, content).roster.find(
+      (entry) => entry.name === "Pebble Imp",
+    );
+    const second = zonePreview(freshState(), 0, 1, content).roster.find(
+      (entry) => entry.name === "Pebble Imp",
+    );
+
+    expect(first?.maxHp.toString()).toBe("60");
+    expect(second?.maxHp.toString()).toBe("112");
+  });
+
   it("is deterministic and still informs for a locked zone", () => {
     const state = freshState();
     const a = zonePreview(state, 2, 0, content); // Echo Gallery is locked from a fresh save

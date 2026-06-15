@@ -1,11 +1,11 @@
 /**
  * Combat math (pure, Constitution IV). Implements contracts/formulas.md §4–6.
  *
- * Enemy effective stats and rewards derive from (archetype × floor × zone × level) — the
- * data-driven scaling that lets new content be authored without engine changes
- * (Constitution II). No randomness; combat is a deterministic function of state + content.
+ * Legacy formula helpers remain for tests/backward compatibility. Active combat reads resolved
+ * generated enemy instances from GameState so dynamic rewards never reroll on defeat/reload.
  */
 import { Decimal, d } from "../lib/decimal";
+import { currentGeneratedEnemy } from "./encounters";
 import { deriveStats, damage } from "./stats";
 import type {
   ActiveEnemy,
@@ -18,11 +18,6 @@ import type {
 /** Multiplicative depth factor: (1 + factor × step). `step` is 0-based (F, or Z−1). */
 function growth(base: number, factor: number, step: number): Decimal {
   return d(base).mul(d(1).add(d(factor).mul(step)));
-}
-
-/** Look up an archetype by id (falls back to neutral 1/1/1 if missing — reconciled elsewhere). */
-function findArchetype(content: GameContent, id: string): EnemyArchetype | undefined {
-  return content.archetypes.find((a) => a.id === id);
 }
 
 /**
@@ -95,23 +90,18 @@ export function stonesDrop(
 }
 
 /** Resolve the current enemy (identity + effective stats + rewards). Undefined if position invalid. */
-export function activeEnemy(state: GameState, content: GameContent): ActiveEnemy | undefined {
-  const { floorIndex, zoneIndex, enemyIndex } = state.position;
-  const floor = content.tower.floors[floorIndex];
-  const zone = floor?.zones[zoneIndex];
-  const enemy = zone?.enemies[enemyIndex];
+export function activeEnemy(state: GameState, _content: GameContent): ActiveEnemy | undefined {
+  const enemy = currentGeneratedEnemy(state);
   if (!enemy) return undefined;
 
-  const archetype = findArchetype(content, enemy.archetype);
-  const stats = enemyEffectiveStats(archetype, floorIndex, zoneIndex, enemy.level, content);
   return {
     id: enemy.id,
     name: enemy.name,
-    maxHp: stats.maxHp,
-    attack: stats.attack,
-    defence: stats.defence,
-    xpReward: enemyXp(floorIndex, zoneIndex, enemy.level, content),
-    stonesReward: stonesDrop(floorIndex, zoneIndex, enemy.level, content),
+    maxHp: enemy.maxHp,
+    attack: enemy.attack,
+    defence: enemy.defence,
+    xpReward: enemy.xpReward,
+    stonesReward: enemy.stonesReward,
   };
 }
 

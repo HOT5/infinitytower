@@ -8,10 +8,35 @@
  * caller treats as "start fresh" — never a silent wipe of a *valid* save).
  */
 import { Decimal, d } from "../../lib/decimal";
-import type { GameState } from "../model";
+import type { ActiveZoneRun, GameState, GeneratedEnemy, RngState } from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 2;
+export const CURRENT_SAVE_VERSION = 3;
+
+export interface SerializedRngState {
+  seed: string;
+  counter: number;
+}
+
+export interface SerializedGeneratedEnemy {
+  id: string;
+  enemyType: string;
+  name: string;
+  maxHp: string;
+  attack: string;
+  defence: string;
+  xpReward: string;
+  stonesReward: string;
+}
+
+export interface SerializedActiveZoneRun {
+  runId: string;
+  zoneId: string;
+  floorIndex: number;
+  zoneIndex: number;
+  enemyIndex: number;
+  roster: SerializedGeneratedEnemy[];
+}
 
 /** Decimals serialized as strings; everything JSON-safe (v2). */
 export interface SerializedState {
@@ -26,6 +51,8 @@ export interface SerializedState {
   };
   position: { floorIndex: number; zoneIndex: number; enemyIndex: number };
   enemyHp: string;
+  rng: SerializedRngState;
+  activeRun: SerializedActiveZoneRun;
   clearedZones: string[];
   stats: { totalSpiritStonesEarned: string; totalEnemiesDefeated: number; totalPunches: number };
   legacy?: { ownedGenerators: Record<string, string>; unlockedSkills: string[] };
@@ -71,6 +98,71 @@ function asInt(value: unknown, field: string): number {
   return value;
 }
 
+function asString(value: unknown, field: string): string {
+  if (typeof value !== "string") {
+    throw new Error(`Expected string for ${field}, got ${typeof value}`);
+  }
+  return value;
+}
+
+function serializeGeneratedEnemy(enemy: GeneratedEnemy): SerializedGeneratedEnemy {
+  return {
+    id: enemy.id,
+    enemyType: enemy.enemyType,
+    name: enemy.name,
+    maxHp: enemy.maxHp.toString(),
+    attack: enemy.attack.toString(),
+    defence: enemy.defence.toString(),
+    xpReward: enemy.xpReward.toString(),
+    stonesReward: enemy.stonesReward.toString(),
+  };
+}
+
+function serializeActiveRun(run: ActiveZoneRun): SerializedActiveZoneRun {
+  return {
+    runId: run.runId,
+    zoneId: run.zoneId,
+    floorIndex: run.floorIndex,
+    zoneIndex: run.zoneIndex,
+    enemyIndex: run.enemyIndex,
+    roster: run.roster.map(serializeGeneratedEnemy),
+  };
+}
+
+function deserializeRng(raw: unknown): RngState {
+  const rng = asObject(raw, "rng");
+  const counter = asInt(rng.counter, "rng.counter");
+  if (counter < 0) throw new Error("rng.counter must be non-negative");
+  return { seed: asString(rng.seed, "rng.seed"), counter };
+}
+
+function deserializeGeneratedEnemy(raw: unknown, index: number): GeneratedEnemy {
+  const enemy = asObject(raw, `activeRun.roster[${index}]`);
+  return {
+    id: asString(enemy.id, `activeRun.roster[${index}].id`),
+    enemyType: asString(enemy.enemyType, `activeRun.roster[${index}].enemyType`),
+    name: asString(enemy.name, `activeRun.roster[${index}].name`),
+    maxHp: parseDecimal(enemy.maxHp, `activeRun.roster[${index}].maxHp`),
+    attack: parseDecimal(enemy.attack, `activeRun.roster[${index}].attack`),
+    defence: parseDecimal(enemy.defence, `activeRun.roster[${index}].defence`),
+    xpReward: parseDecimal(enemy.xpReward, `activeRun.roster[${index}].xpReward`),
+    stonesReward: parseDecimal(enemy.stonesReward, `activeRun.roster[${index}].stonesReward`),
+  };
+}
+
+function deserializeActiveRun(raw: unknown): ActiveZoneRun {
+  const run = asObject(raw, "activeRun");
+  const rosterRaw = Array.isArray(run.roster) ? run.roster : [];
+  return {
+    runId: asString(run.runId, "activeRun.runId"),
+    zoneId: asString(run.zoneId, "activeRun.zoneId"),
+    floorIndex: asInt(run.floorIndex, "activeRun.floorIndex"),
+    zoneIndex: asInt(run.zoneIndex, "activeRun.zoneIndex"),
+    enemyIndex: asInt(run.enemyIndex, "activeRun.enemyIndex"),
+    roster: rosterRaw.map(deserializeGeneratedEnemy),
+  };
+}
+
 /** GameState -> SerializedState (Decimal.toString()). */
 export function serialize(state: GameState): SerializedState {
   const s: SerializedState = {
@@ -89,6 +181,8 @@ export function serialize(state: GameState): SerializedState {
     },
     position: { ...state.position },
     enemyHp: state.enemyHp.toString(),
+    rng: { ...state.rng },
+    activeRun: serializeActiveRun(state.activeRun),
     clearedZones: [...state.clearedZones],
     stats: {
       totalSpiritStonesEarned: state.stats.totalSpiritStonesEarned.toString(),
@@ -138,6 +232,8 @@ export function deserialize(s: SerializedState): GameState {
       enemyIndex: asInt(position.enemyIndex, "position.enemyIndex"),
     },
     enemyHp: parseDecimal(s.enemyHp, "enemyHp"),
+    rng: deserializeRng(s.rng),
+    activeRun: deserializeActiveRun(s.activeRun),
     clearedZones,
     stats: {
       totalSpiritStonesEarned: parseDecimal(

@@ -1,13 +1,41 @@
-import type { TowerContent } from "../engine/model";
+import type { NumberRange, TowerContent, ZoneDef, ZoneEnemyRule } from "../engine/model";
+
+function exact(value: number): NumberRange {
+  return { min: value, max: value };
+}
+
+function enemy(
+  enemyType: string,
+  hp: number,
+  attack: number,
+  defence: number,
+  xpReward: number,
+  stonesReward: number,
+): ZoneEnemyRule {
+  return {
+    enemyType,
+    hp: exact(hp),
+    attack: exact(attack),
+    defence: exact(defence),
+    xpReward: exact(xpReward),
+    stonesReward: exact(stonesReward),
+  };
+}
+
+function zone(id: string, name: string, enemies: ZoneEnemyRule[]): ZoneDef {
+  return {
+    id,
+    name,
+    encounter: {
+      quantity: { min: enemies.length, max: enemies.length },
+      enemies,
+    },
+  };
+}
 
 /**
- * Seed tower content (declarative data, Constitution II / FR-016–020).
- *
- * Floors → Zones → Enemies are ordered, arbitrary-length arrays. The floor index (F,
- * 0-based) and zone index (Z) come from array position; each enemy carries its own level.
- * Effective stats and rewards derive from position + level in engine/combat (no per-enemy
- * absolute tuning). Ids are stable save keys (zone ids persist in clearedZones) — never
- * rename or reuse. Add content by editing these arrays; no engine change is required.
+ * Seed tower content (declarative data, Constitution II). Zones define dynamic encounter
+ * rules with exact ranges for the first feature slice so current balance is preserved.
  */
 export const tower: TowerContent = {
   floors: [
@@ -15,105 +43,65 @@ export const tower: TowerContent = {
       id: "floor-0",
       name: "The Threshold",
       zones: [
-        {
-          id: "f0-z1",
-          name: "Cracked Steps",
-          enemies: [
-            { id: "f0-z1-e1", name: "Dust Wisp", archetype: "grunt", level: 1 },
-            { id: "f0-z1-e2", name: "Dust Wisp", archetype: "grunt", level: 2 },
-            { id: "f0-z1-e3", name: "Pebble Imp", archetype: "grunt", level: 3 },
-          ],
-        },
-        {
-          id: "f0-z2",
-          name: "Dim Landing",
-          enemies: [
-            { id: "f0-z2-e1", name: "Pebble Imp", archetype: "grunt", level: 3 },
-            { id: "f0-z2-e2", name: "Cave Darter", archetype: "skirmisher", level: 4 },
-            { id: "f0-z2-e3", name: "Pebble Imp", archetype: "grunt", level: 4 },
-          ],
-        },
-        {
-          id: "f0-z3",
-          name: "Hollow Hall",
-          enemies: [
-            { id: "f0-z3-e1", name: "Cave Darter", archetype: "skirmisher", level: 5 },
-            { id: "f0-z3-e2", name: "Stone Knuckle", archetype: "brute", level: 5 },
-            { id: "f0-z3-e3", name: "Grave Moth", archetype: "grunt", level: 6 },
-          ],
-        },
-        {
-          id: "f0-z4",
-          name: "Sunken Arch",
-          enemies: [
-            { id: "f0-z4-e1", name: "Grave Moth", archetype: "grunt", level: 6 },
-            { id: "f0-z4-e2", name: "Cave Darter", archetype: "skirmisher", level: 7 },
-            { id: "f0-z4-e3", name: "Stone Knuckle", archetype: "brute", level: 7 },
-          ],
-        },
-        {
-          id: "f0-z5",
-          name: "Warden's Rest",
-          enemies: [
-            { id: "f0-z5-e1", name: "Hollow Sentinel", archetype: "grunt", level: 8 },
-            { id: "f0-z5-e2", name: "Stone Warden", archetype: "brute", level: 9 },
-          ],
-        },
+        zone("f0-z1", "Cracked Steps", [
+          enemy("dust-wisp", 20, 4, 2, 5, 2),
+          enemy("dust-wisp", 40, 8, 4, 10, 4),
+          enemy("pebble-imp", 60, 12, 6, 15, 6),
+        ]),
+        zone("f0-z2", "Dim Landing", [
+          enemy("pebble-imp", 84, 15, 7, 20, 8),
+          enemy("cave-darter", 90, 28, 7, 26, 10),
+          enemy("pebble-imp", 112, 20, 10, 26, 10),
+        ]),
+        zone("f0-z3", "Hollow Hall", [
+          enemy("cave-darter", 144, 42, 10, 40, 16),
+          enemy("stone-knuckle", 288, 36, 18, 40, 16),
+          enemy("grave-moth", 216, 36, 17, 48, 19),
+        ]),
+        zone("f0-z4", "Sunken Arch", [
+          enemy("grave-moth", 264, 42, 19, 57, 23),
+          enemy("cave-darter", 246, 69, 16, 67, 27),
+          enemy("stone-knuckle", 493, 59, 29, 67, 27),
+        ]),
+        zone("f0-z5", "Warden's Rest", [
+          enemy("hollow-sentinel", 416, 64, 29, 88, 35),
+          enemy("stone-warden", 749, 86, 42, 99, 40),
+        ]),
       ],
     },
     {
       id: "floor-1",
       name: "Ash Landing",
       zones: [
-        {
-          id: "f1-z1",
-          name: "Cinder Walk",
-          enemies: [
-            { id: "f1-z1-e1", name: "Ash Crawler", archetype: "grunt", level: 9 },
-            { id: "f1-z1-e2", name: "Ash Crawler", archetype: "grunt", level: 10 },
-            { id: "f1-z1-e3", name: "Ember Darter", archetype: "skirmisher", level: 10 },
-          ],
-        },
-        {
-          id: "f1-z2",
-          name: "Smoldering Tier",
-          enemies: [
-            { id: "f1-z2-e1", name: "Ember Darter", archetype: "skirmisher", level: 11 },
-            { id: "f1-z2-e2", name: "Slag Brute", archetype: "brute", level: 11 },
-            { id: "f1-z2-e3", name: "Cinder Shade", archetype: "grunt", level: 12 },
-          ],
-        },
-        {
-          id: "f1-z3",
-          name: "Molten Gate",
-          enemies: [
-            { id: "f1-z3-e1", name: "Cinder Shade", archetype: "grunt", level: 13 },
-            { id: "f1-z3-e2", name: "Slag Warden", archetype: "brute", level: 14 },
-          ],
-        },
+        zone("f1-z1", "Cinder Walk", [
+          enemy("ash-crawler", 270, 50, 23, 68, 27),
+          enemy("ash-crawler", 300, 56, 26, 75, 30),
+          enemy("ember-darter", 240, 78, 18, 75, 30),
+        ]),
+        zone("f1-z2", "Smoldering Tier", [
+          enemy("ember-darter", 370, 108, 24, 107, 43),
+          enemy("slag-brute", 739, 92, 45, 107, 43),
+          enemy("cinder-shade", 504, 84, 37, 117, 47),
+        ]),
+        zone("f1-z3", "Molten Gate", [
+          enemy("cinder-shade", 702, 109, 47, 156, 62),
+          enemy("slag-warden", 1210, 141, 66, 168, 67),
+        ]),
       ],
     },
     {
       id: "floor-2",
       name: "Echo Gallery",
       zones: [
-        {
-          id: "f2-z1",
-          name: "Whisper Vault",
-          enemies: [
-            { id: "f2-z1-e1", name: "Echo Wraith", archetype: "skirmisher", level: 15 },
-            { id: "f2-z1-e2", name: "Echo Wraith", archetype: "skirmisher", level: 16 },
-            { id: "f2-z1-e3", name: "Resonant Hulk", archetype: "brute", level: 16 },
-          ],
-        },
-        {
-          id: "f2-z2",
-          name: "Silent Apex",
-          enemies: [
-            { id: "f2-z2-e1", name: "Hollow Choir", archetype: "grunt", level: 17 },
-            { id: "f2-z2-e2", name: "Apex Warden", archetype: "brute", level: 18 },
-          ],
-        },
+        zone("f2-z1", "Whisper Vault", [
+          enemy("echo-wraith", 480, 151, 34, 150, 60),
+          enemy("echo-wraith", 512, 161, 36, 160, 64),
+          enemy("resonant-hulk", 1024, 138, 67, 160, 64),
+        ]),
+        zone("f2-z2", "Silent Apex", [
+          enemy("hollow-choir", 952, 153, 65, 221, 88),
+          enemy("apex-warden", 1613, 194, 90, 234, 94),
+        ]),
       ],
     },
   ],

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { d } from "../../src/lib/decimal";
+import { content as gameContent } from "../../src/content";
 import { tuning } from "../../src/content/tuning";
 import type { ActiveEnemy, EnemyArchetype, GameContent, PlayerState } from "../../src/engine/model";
+import { createInitialState } from "../../src/engine/state";
 import {
+  activeEnemy,
   enemyEffectiveStats,
   enemyXp,
   resolvePunch,
@@ -51,6 +54,35 @@ describe("rewards (formulas.md §5, Table C)", () => {
   it.each(cases)("F%i Z%i L%i ⇒ XP %i, Stones %i", (f, z, l, xp, stones) => {
     expect(enemyXp(f, z, l, content).toNumber()).toBe(xp);
     expect(stonesDrop(f, z, l, content).toNumber()).toBe(stones);
+  });
+});
+
+describe("activeEnemy", () => {
+  it("uses the generated active-run instance instead of recomputing legacy formulas", () => {
+    const base = createInitialState(gameContent, 0);
+    const state = {
+      ...base,
+      activeRun: {
+        ...base.activeRun,
+        roster: [
+          {
+            id: "generated",
+            enemyType: "dust-wisp",
+            name: "Generated Wisp",
+            maxHp: d(123),
+            attack: d(45),
+            defence: d(6),
+            xpReward: d(77),
+            stonesReward: d(9),
+          },
+        ],
+      },
+      enemyHp: d(123),
+    };
+    const enemy = activeEnemy(state, gameContent);
+    expect(enemy?.maxHp.toString()).toBe("123");
+    expect(enemy?.xpReward.toString()).toBe("77");
+    expect(enemy?.stonesReward.toString()).toBe("9");
   });
 });
 

@@ -2,10 +2,19 @@
 
 <!--
   Sync Impact Report (2026-06-15):
-  - Version: 1.0.0 -> 1.1.0 (MINOR: added Principle VIII)
-  - Added: VIII. Project Knowledge Lives in Obsidian
-  - Added: Development Workflow quality gate #5 (Obsidian vault updated)
-  - Updated: Constitution Check now spans Principles I-VIII
+  - Version: 1.1.0 -> 1.2.0 (MINOR: expanded Principle IV to sanction seeded randomness)
+  - Renamed: IV. "Deterministic, Testable Engine" -> "Deterministic, Seedable, Testable Engine"
+  - Expanded: IV now permits randomness via a seeded PRNG (seed in serialized state),
+    bounded min-max reward ranges, and a luck factor that biases rolls within bounds
+  - Updated: Technical Standards (engine forbids Math.random(); RNG is seeded + threaded
+    through state) and Testing (stochastic functions tested by seeding the RNG)
+  - Templates: plan/spec/tasks use generic Constitution Check gates -> no changes required
+    (.specify/templates/plan-template.md, spec-template.md, tasks-template.md) (V aligned)
+  - Runtime docs: README.md constitution version string updated to v1.2.0 (V updated)
+  - Deferred follow-ups (for the future loot/luck feature spec, NOT this amendment):
+      * src/engine/combat.ts comment "No randomness..." and contracts/formulas.md will be
+        revised when drops/luck are specified
+      * a content/tuning schema for per-source min-max drop ranges + luck inputs
   - Vault: kb/click-kb (wired via the obsidian-mind Spec Kit extension)
 -->
 
@@ -54,13 +63,29 @@ formatting. Numbers will routinely exceed `1e308`; code that assumes `number`
 silently breaks the game. Comparisons, costs, and growth MUST go through the
 Decimal abstraction.
 
-### IV. Deterministic, Testable Engine
+### IV. Deterministic, Seedable, Testable Engine
 The simulation is a **pure tick function**: `nextState = tick(state, dtSeconds,
-content)`. Given the same inputs it MUST produce the same outputs (no hidden
-globals, no wall-clock reads inside the engine — time is an input). All economy
-math (production, cost scaling, prestige gains, offline earnings) lives in pure,
-unit-tested functions. UI/React never computes economy; it only renders state and
-dispatches intents.
+content)`. Given the same inputs — **including any random seed** — it MUST produce
+the same outputs (no hidden globals, no wall-clock reads inside the engine — time is
+an input). All gameplay math (combat, production, cost scaling, rewards, prestige
+gains, offline earnings) lives in pure, unit-tested functions. UI/React never computes
+gameplay; it only renders state and dispatches intents.
+
+**Randomness is permitted, but it MUST be deterministic.** Stochastic outcomes (loot
+drops today; other luck-based mechanics later) MUST be produced by an explicit
+**seeded** pseudo-random generator whose seed/stream is part of the serialized state
+(i.e. an engine input) — never from `Math.random()`, `Date.now()`, or any hidden
+entropy. Reproducibility is NON-NEGOTIABLE: replaying a tick from the same state and
+seed MUST yield identical results, so random logic stays unit-testable (seed the RNG,
+assert exact outcomes).
+
+**Random rewards MUST be bounded.** Every drop is defined by an authored **min–max
+range** (per enemy / zone / source); a roll MUST fall within that inclusive range. A
+**luck factor** — a state value that MAY be increased by various means (attributes,
+gear, buffs, prestige, etc.) — biases rolls toward the favorable end of the range and
+MAY raise drop chance, but it MUST NEVER yield a result outside the authored min–max
+bounds. Ranges and luck effects are declarative content/tuning (Principle II), not
+bespoke per-source code.
 
 ### V. Save Compatibility & Versioned State
 Player progress is sacred. The save schema MUST carry a `version`, and every
@@ -107,14 +132,17 @@ Capture cadence:
   module (`src/lib/decimal.ts`) is the only place that imports it directly.
 - **Architecture layers** (dependencies point downward only):
   1. `content/` — declarative game data (generators, upgrades, skills, curves).
-  2. `engine/` — pure simulation: tick, economy, cost/production, prestige, save
-     migrations. No React, no DOM, no `Date.now()` inside pure functions.
+  2. `engine/` — pure simulation: tick, economy, cost/production, prestige, rewards,
+     save migrations, and any randomness via a **seeded PRNG threaded through state**.
+     No React, no DOM, no `Date.now()` and no `Math.random()` inside pure functions.
   3. `state/` — store + actions/intents (the only mutation surface).
   4. `ui/` — React components; render state, dispatch intents, format numbers.
 - **Persistence**: local-first (localStorage) with versioned, migratable JSON
   saves; autosave on an interval and on visibility change.
-- **Testing**: Vitest. Economy and migration functions require unit tests. Each
-  spec's acceptance scenarios should map to tests.
+- **Testing**: Vitest. Economy and migration functions require unit tests. Stochastic
+  functions (drops, luck-based rolls) MUST be tested by seeding the RNG and asserting
+  exact outcomes, including the min–max range bounds. Each spec's acceptance scenarios
+  should map to tests.
 - **Performance**: target 60 fps UI; engine tick decoupled from render; offline
   catch-up computed in O(1)/bounded steps, never by replaying every frame.
 
@@ -151,4 +179,4 @@ constitution wins; resolve by amendment, not by exception-in-code.
 - **Compliance review**: every spec/plan must be checkable against these
   principles; reviewers verify the Constitution Check before implementation.
 
-**Version**: 1.1.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2026-06-15
+**Version**: 1.2.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2026-06-15

@@ -3,7 +3,8 @@
  * version = CURRENT_SAVE_VERSION (FR-003). No clock read here — `nowMs` is supplied.
  */
 import { ZERO, d } from "../lib/decimal";
-import { activeEnemy } from "./combat";
+import { generateZoneRun } from "./encounters";
+import { createRng } from "./rng";
 import { deriveStats } from "./stats";
 import type { Attributes, GameContent, GameState } from "./model";
 import { CURRENT_SAVE_VERSION } from "./save/schema";
@@ -13,8 +14,11 @@ export function createInitialState(content: GameContent, nowMs: number): GameSta
   const { baseStr, baseAgi, baseInt } = content.tuning;
   const attributes: Attributes = { str: d(baseStr), agi: d(baseAgi), int: d(baseInt) };
   const derived = deriveStats(attributes, content);
+  const rng = createRng(nowMs);
+  const generated = generateZoneRun(content, 0, 0, rng);
+  const firstEnemy = generated.run.roster[0];
 
-  const base: GameState = {
+  return {
     version: CURRENT_SAVE_VERSION,
     spiritStones: ZERO,
     player: {
@@ -26,7 +30,9 @@ export function createInitialState(content: GameContent, nowMs: number): GameSta
       currentMp: derived.maxMp,
     },
     position: { floorIndex: 0, zoneIndex: 0, enemyIndex: 0 },
-    enemyHp: ZERO, // set from the first enemy below
+    enemyHp: firstEnemy ? firstEnemy.maxHp : ZERO,
+    rng: generated.rng,
+    activeRun: generated.run,
     clearedZones: [],
     stats: {
       totalSpiritStonesEarned: ZERO,
@@ -35,7 +41,4 @@ export function createInitialState(content: GameContent, nowMs: number): GameSta
     },
     lastTick: nowMs,
   };
-
-  const firstEnemy = activeEnemy(base, content);
-  return { ...base, enemyHp: firstEnemy ? firstEnemy.maxHp : ZERO };
 }

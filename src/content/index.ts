@@ -1,6 +1,7 @@
 import type { GameContent } from "../engine/model";
 import { validateTower } from "../engine/validate";
 import { archetypes } from "./archetypes";
+import { enemyTypes } from "./enemies";
 import { tower } from "./tower";
 import { tuning } from "./tuning";
 
@@ -8,6 +9,7 @@ import { tuning } from "./tuning";
 export const content: GameContent = {
   tuning,
   archetypes,
+  enemyTypes,
   tower,
 };
 

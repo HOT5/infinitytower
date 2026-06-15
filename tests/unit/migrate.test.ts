@@ -4,6 +4,7 @@ import { content } from "../../src/content";
 import type { GameState } from "../../src/engine/model";
 import { createInitialState } from "../../src/engine/state";
 import { migrate, reconcileWithContent } from "../../src/engine/save/migrate";
+import { exportSave, importSave } from "../../src/engine/save/storage";
 import {
   CURRENT_SAVE_VERSION,
   deserialize,
@@ -40,7 +41,22 @@ describe("migrate v1 → v2 (FR-026, SC-005)", () => {
     expect(state.stats.totalSpiritStonesEarned.toNumber()).toBe(9999);
     expect(state.legacy?.ownedGenerators["spark-floor"]).toBe("3");
     expect(state.legacy?.unlockedSkills).toEqual(["focused-mind"]);
-    expect(state.enemyHp.toNumber()).toBe(20); // first seed enemy (grunt L1) max HP
+    expect(state.activeRun.roster.length).toBeGreaterThan(0);
+    expect(state.enemyHp.toString()).toBe(state.activeRun.roster[state.position.enemyIndex].maxHp.toString());
+  });
+
+  it("migrates a v2 save to v3 with RNG and an active run", () => {
+    const base = createInitialState(content, 5000);
+    const v2State = toEnvelope(base, 5000).state as unknown as Record<string, unknown>;
+    delete v2State.rng;
+    delete v2State.activeRun;
+    const migrated = migrate({ version: 2, savedAt: 5000, state: v2State });
+    const state = reconcileWithContent(deserialize(migrated.state), content);
+    expect(migrated.version).toBe(CURRENT_SAVE_VERSION);
+    expect(state.rng.seed).toBeTruthy();
+    expect(state.activeRun.roster.length).toBeGreaterThan(0);
+    expect(state.position.floorIndex).toBe(base.position.floorIndex);
+    expect(state.position.zoneIndex).toBe(base.position.zoneIndex);
   });
 
   it("throws for an unknown (unmigratable) version → caller starts fresh", () => {
@@ -69,7 +85,16 @@ describe("reconcileWithContent (clamping)", () => {
     const base = createInitialState(content, 0);
     const overcap: GameState = { ...base, enemyHp: d("1e9") };
     const fixed = reconcileWithContent(overcap, content);
-    expect(fixed.enemyHp.toNumber()).toBe(20);
+    expect(fixed.enemyHp.toString()).toBe(fixed.activeRun.roster[fixed.position.enemyIndex].maxHp.toString());
+  });
+
+  it("repairs a missing/stale active run without losing progress", () => {
+    const base = createInitialState(content, 0);
+    const broken: GameState = { ...base, activeRun: { ...base.activeRun, zoneId: "ghost", roster: [] } };
+    const fixed = reconcileWithContent(broken, content);
+    expect(fixed.activeRun.zoneId).toBe(content.tower.floors[0].zones[0].id);
+    expect(fixed.activeRun.roster.length).toBeGreaterThan(0);
+    expect(fixed.player.level.toString()).toBe(base.player.level.toString());
   });
 });
 
@@ -103,6 +128,23 @@ describe("v2 round-trip (SC-005)", () => {
     expect(back.position).toEqual({ floorIndex: 0, zoneIndex: 2, enemyIndex: 1 });
     expect(back.enemyHp.toNumber()).toBe(44);
     expect(back.clearedZones).toEqual(["f0-z1", "f0-z2"]);
+    expect(back.rng).toEqual(mutated.rng);
+    expect(back.activeRun.runId).toBe(mutated.activeRun.runId);
+    expect(back.activeRun.roster).toHaveLength(mutated.activeRun.roster.length);
+  });
+
+  it("preserves the active run exactly through envelope round-trip", () => {
+    const base = createInitialState(content, 9000);
+    const back = deserialize(toEnvelope(base, 9000).state);
+    expect(back.activeRun).toEqual(base.activeRun);
+    expect(back.enemyHp.toString()).toBe(base.enemyHp.toString());
+  });
+
+  it("export/import preserves the active run and current enemy HP", () => {
+    const base = createInitialState(content, 9000);
+    const imported = importSave(exportSave(base), content);
+    expect(imported.activeRun).toEqual(base.activeRun);
+    expect(imported.enemyHp.toString()).toBe(base.enemyHp.toString());
   });
 });
 
