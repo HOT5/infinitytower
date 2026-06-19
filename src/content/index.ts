@@ -2,6 +2,7 @@ import type { GameContent } from "../engine/model";
 import { validateTower } from "../engine/validate";
 import { archetypes } from "./archetypes";
 import { enemyTypes } from "./enemies";
+import { skills } from "./skills";
 import { tower } from "./tower";
 import { tuning } from "./tuning";
 
@@ -11,6 +12,7 @@ export const content: GameContent = {
   archetypes,
   enemyTypes,
   tower,
+  skills,
 };
 
 // Validate authored content on load (FR-021): surface problems instead of shipping a

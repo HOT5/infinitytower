@@ -13,6 +13,19 @@ import type { Decimal } from "../lib/decimal";
 // Content types (declarative data — see contracts/content-schema.md)
 // ============================================================================
 
+/**
+ * A passive combat skill (declarative content, Constitution II). Bought once with Spirit
+ * Stones, then refines at `refineRatePerMin` levels/min; each level adds `attackPerLevel`
+ * to total attack. `refineRatePerMin` is reserved for a future rate-upgrade feature.
+ */
+export interface CombatSkill {
+  id: string;
+  name: string;
+  attackPerLevel: number;
+  unlockCost: number;
+  refineRatePerMin: number;
+}
+
 /** A named base-stat template enemies reference. Multipliers default to 1. */
 export interface EnemyArchetype {
   id: string;
@@ -129,6 +142,7 @@ export interface GameContent {
   archetypes: EnemyArchetype[];
   enemyTypes?: EnemyTypeDef[];
   tower: TowerContent;
+  skills?: CombatSkill[];
 }
 
 // ============================================================================
@@ -215,6 +229,7 @@ export interface GameState {
   player: PlayerState;
   position: Position;
   enemyHp: Decimal; // remaining HP of the CURRENT enemy
+  skills: Record<string, number>; // owned combat skills → unlock epoch ms (level derived from elapsed time)
   rng: RngState;
   activeRun: ActiveZoneRun;
   clearedZones: string[]; // unlock frontier: cleared ZoneDef.id set

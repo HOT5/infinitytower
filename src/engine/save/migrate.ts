@@ -231,6 +231,12 @@ export function reconcileWithContent(state: GameState, content: GameContent): Ga
     }
   }
 
+  const knownSkillIds = new Set((content.skills ?? []).map((s) => s.id));
+  const skills: Record<string, number> = {};
+  for (const [id, unlockedAt] of Object.entries(state.skills ?? {})) {
+    if (knownSkillIds.has(id)) skills[id] = unlockedAt;
+  }
+
   const derived = deriveStats(state.player.attributes, content);
   const currentHp = state.player.currentHp.lte(0)
     ? derived.maxHp
@@ -248,6 +254,7 @@ export function reconcileWithContent(state: GameState, content: GameContent): Ga
     rng: validRng(state.rng),
     position,
     clearedZones,
+    skills,
     player: { ...state.player, currentHp, currentMp },
   };
 

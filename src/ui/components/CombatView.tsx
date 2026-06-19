@@ -1,5 +1,6 @@
 import { content } from "../../content";
 import { activeEnemy } from "../../engine/combat";
+import { totalAttack } from "../../engine/skills";
 import type { GameState } from "../../engine/model";
 import { formatInt, formatPair } from "../../lib/format";
 
@@ -9,7 +10,8 @@ interface CombatViewProps {
 }
 
 /**
- * The active fight (US1): the current enemy's name, remaining HP, and the Punch action.
+ * The active fight (US1): the current enemy's name, remaining HP, and the Attack action.
+ * Attack deals damage from the player's TOTAL attack (base + owned combat skills, FR-002).
  * The enemy's effective stats derive from its floor/zone/level (no per-enemy tuning).
  */
 export function CombatView({ state, onPunch }: CombatViewProps) {
@@ -22,6 +24,8 @@ export function CombatView({ state, onPunch }: CombatViewProps) {
       </section>
     );
   }
+
+  const playerAttack = totalAttack(state, content, Date.now());
 
   return (
     <section className="combat-view sketch-card" aria-label="Combat">
@@ -48,8 +52,12 @@ export function CombatView({ state, onPunch }: CombatViewProps) {
         </div>
       </dl>
 
+      <p className="combat-view__player-atk">
+        Your Attack <strong>{formatInt(playerAttack)}</strong>
+      </p>
+
       <button type="button" className="punch-btn sketch-btn" onClick={onPunch}>
-        Punch
+        Attack
       </button>
     </section>
   );

@@ -31,6 +31,7 @@ export function createInitialState(content: GameContent, nowMs: number): GameSta
     },
     position: { floorIndex: 0, zoneIndex: 0, enemyIndex: 0 },
     enemyHp: firstEnemy ? firstEnemy.maxHp : ZERO,
+    skills: {},
     rng: generated.rng,
     activeRun: generated.run,
     clearedZones: [],

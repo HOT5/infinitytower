@@ -51,6 +51,7 @@ export interface SerializedState {
   };
   position: { floorIndex: number; zoneIndex: number; enemyIndex: number };
   enemyHp: string;
+  skills: Record<string, number>;
   rng: SerializedRngState;
   activeRun: SerializedActiveZoneRun;
   clearedZones: string[];
@@ -103,6 +104,20 @@ function asString(value: unknown, field: string): string {
     throw new Error(`Expected string for ${field}, got ${typeof value}`);
   }
   return value;
+}
+
+/**
+ * Owned skills as { skillId: unlockEpochMs }. Tolerant by design: a save written before
+ * combat skills existed has no `skills` field, so it loads as "none owned" (FR-015, dev-only
+ * — no migration). Non-numeric entries are dropped rather than throwing.
+ */
+function deserializeSkills(raw: unknown): Record<string, number> {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
+  const out: Record<string, number> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === "number" && Number.isFinite(value)) out[key] = value;
+  }
+  return out;
 }
 
 function serializeGeneratedEnemy(enemy: GeneratedEnemy): SerializedGeneratedEnemy {
@@ -181,6 +196,7 @@ export function serialize(state: GameState): SerializedState {
     },
     position: { ...state.position },
     enemyHp: state.enemyHp.toString(),
+    skills: { ...state.skills },
     rng: { ...state.rng },
     activeRun: serializeActiveRun(state.activeRun),
     clearedZones: [...state.clearedZones],
@@ -232,6 +248,7 @@ export function deserialize(s: SerializedState): GameState {
       enemyIndex: asInt(position.enemyIndex, "position.enemyIndex"),
     },
     enemyHp: parseDecimal(s.enemyHp, "enemyHp"),
+    skills: deserializeSkills(s.skills),
     rng: deserializeRng(s.rng),
     activeRun: deserializeActiveRun(s.activeRun),
     clearedZones,
