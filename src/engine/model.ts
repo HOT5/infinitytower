@@ -251,3 +251,59 @@ export interface ActiveEnemy {
 
 /** A primary-attribute key for allocation intents. */
 export type AttributeKey = "str" | "agi" | "int";
+
+// ============================================================================
+// Combat resolution types (transient — see specs/009 data-model.md)
+// Built per exchange from serialized state and discarded; never persisted, so
+// the save schema is unchanged (Constitution V; spec 009 FR-014/SC-006).
+// ============================================================================
+
+/** Offensive/defensive damage channel key. Today only "physical" exists (FR-010). */
+export type CombatChannel = string;
+
+/** The combat action being resolved; the resolver maps it to an ordered stage list. */
+export type CombatAction = "punch";
+
+/** Shared open shape for any fighter (player, enemy, future ally/summon/boss). */
+export interface Combatant {
+  id: string;
+  hp: Decimal;
+  attack: Record<CombatChannel, Decimal>;
+  defence: Record<CombatChannel, Decimal>;
+}
+
+/** Immutable snapshot one resolution runs over; stages return a NEW context (Constitution IV). */
+export interface CombatContext {
+  action: CombatAction;
+  player: Combatant;
+  enemy: Combatant;
+  rng: RngState; // seeded PRNG threaded through; undrawn this slice (FR-008)
+  damageToEnemy: Decimal; // accumulated this resolution
+  damageToPlayer: Decimal;
+}
+
+/** One pure step in the ordered pipeline: reads the context, returns a new one. */
+export type EffectStage = (ctx: CombatContext, content: GameContent) => CombatContext;
+
+/** The result a caller applies to state — PunchResult fields plus the threaded rng. */
+export interface Outcome {
+  enemyHpAfter: Decimal; // clamped ≥ 0
+  damageToEnemy: Decimal;
+  enemyDefeated: boolean;
+  damageToPlayer: Decimal; // 0 when the enemy was defeated (no counter)
+  playerHpAfter: Decimal; // clamped ≥ 0
+  playerDefeated: boolean;
+  rng: RngState; // threaded through; unchanged this slice
+}
+
+/** Authored data describing a mechanic — a SEAM ONLY in this feature (none shipped). */
+export interface CombatMechanic {
+  id: string;
+  kind: string; // dispatch key into the EffectRegistry
+}
+
+/** A pure handler that contributes a stage for a mechanic `kind`. */
+export type EffectHandler = (mechanic: CombatMechanic) => EffectStage;
+
+/** Generic registry: kind → handler. Empty in shipped content this slice. */
+export type EffectRegistry = Record<string, EffectHandler>;

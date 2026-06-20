@@ -16,7 +16,7 @@ Development (SDD)**: the spec is the source of truth; code is generated to satis
 ```
 .specify/
   memory/
-    constitution.md     # ★ Project principles (governance) — Infinity Tower Constitution v1.4.0
+    constitution.md     # ★ Project principles (governance) — Infinity Tower Constitution v1.5.0
     roadmap.md          # ★ FEATURE LEDGER: current state + backlog (room to grow)
   templates/            # Spec Kit templates (spec/plan/tasks/constitution/checklist)
   scripts/              # Spec Kit helper scripts (PowerShell + bash)
@@ -90,11 +90,12 @@ US3 → Polish). Start by shipping **US1** (click-to-earn) — it's a playable M
 
 ## Constitution (the rules that keep growth safe)
 
-See [`.specify/memory/constitution.md`](.specify/memory/constitution.md). Ten principles:
+See [`.specify/memory/constitution.md`](.specify/memory/constitution.md). Eleven principles:
 SDD-first, data-driven content, Decimal-everywhere, deterministic pure engine, save
 versioning, incremental slices, player-respecting design, Obsidian-vault knowledge,
-model-tiered agent delegation, and ponytail lazy-by-default minimalism (no code is written
-unless the ponytail skill is engaged). Every `plan.md` includes a Constitution Check.
+model-tiered agent delegation, ponytail lazy-by-default minimalism (no code is written
+unless the ponytail skill is engaged), and composable data-driven combat (fights extend as
+data + pure effects, never a resolver rewrite). Every `plan.md` includes a Constitution Check.
 
 ---
 
