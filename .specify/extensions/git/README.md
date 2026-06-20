@@ -22,6 +22,7 @@ hook you can opt out of:
 | Command | Description |
 |---------|-------------|
 | `speckit.git.create-branch` | Create or switch to a git branch for the active feature. |
+| `speckit.git.commit-push` | Commit all changes and push the current feature branch (runs as the `after_implement` hook). |
 
 ## Configuration
 
@@ -40,6 +41,20 @@ allow_existing: true        # switch to the branch if it already exists
   `sequential` uses a zero-padded counter (`NNN`); `timestamp` uses `YYYYMMDD-HHMMSS`.
 - `branch_base` — the ref to branch from; empty branches from the current HEAD.
 - `allow_existing` — when `true`, an existing branch is checked out instead of erroring.
+
+The `commit-push` hook (`after_implement`) adds:
+
+```yaml
+commit_message_prefix: "feat"  # auto subject => "feat: <feature-dir-name>"
+commit_add_all: true            # stage all changes (git add -A) before committing
+auto_push: true                 # push after committing; false = local commit only
+push_remote: "origin"           # remote to push to (first push sets upstream)
+```
+
+- `commit_message_prefix` — prefix for the auto commit subject when no `--message` is given.
+- `commit_add_all` — stage every change before committing; `false` commits only what is staged.
+- `auto_push` — push the branch after committing; `false` commits locally only.
+- `push_remote` — remote to push to; the first push runs `git push -u <remote> <branch>`.
 
 ## Behavior & safety
 

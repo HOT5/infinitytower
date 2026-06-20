@@ -16,3 +16,19 @@ branch_base: ""
 
 # When true, switch to the branch if it already exists instead of erroring.
 allow_existing: true
+
+# --- commit-push hook (after_implement) ------------------------------------
+
+# Prefix for the auto-generated commit subject when no explicit message is given
+# (e.g. "feat" => "feat: 007-static-hud-layout").
+commit_message_prefix: "feat"
+
+# Stage every change (git add -A) before committing. false = commit only what is
+# already staged.
+commit_add_all: true
+
+# Push the branch after committing. false = commit locally only.
+auto_push: true
+
+# Remote to push to. First push sets upstream (git push -u <remote> <branch>).
+push_remote: "origin"

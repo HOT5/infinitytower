@@ -56,3 +56,46 @@ describe("App smoke (shell + US1)", () => {
     expect(screen.queryByLabelText("Player status")).toBeNull();
   });
 });
+
+describe("App smoke (feature 007 — static HUD)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("moves combat skills to their own Skills tab (US2)", () => {
+    render(<App />);
+    // Skills are no longer on Home...
+    expect(screen.queryByLabelText("Combat skills")).toBeNull();
+    // ...but a Skills nav destination exists and opens the skills list.
+    fireEvent.click(screen.getByRole("button", { name: "Skills" }));
+    expect(screen.getByLabelText("Combat skills")).toBeInTheDocument();
+    // Home's combat view is not shown while on the Skills screen.
+    expect(screen.queryByLabelText("Combat")).toBeNull();
+  });
+
+  it("shows a current-zone banner with the zone name and enemies-left (US3)", () => {
+    render(<App />);
+    const banner = screen.getByLabelText("Current zone").textContent ?? "";
+    expect(banner).toMatch(/\d+\s+(enemy|enemies)\s+left/);
+    expect(banner.replace(/\d+\s+(enemy|enemies)\s+left/, "").trim().length).toBeGreaterThan(0);
+  });
+
+  it("shows Your Attack on the player panel, not the combat panel (US4)", () => {
+    render(<App />);
+    const status = screen.getByLabelText("Player status").textContent ?? "";
+    const combat = screen.getByLabelText("Combat").textContent ?? "";
+    expect(status).toMatch(/Your Attack/i);
+    expect(combat).not.toMatch(/Your Attack/i);
+  });
+
+  it("renders a live XP progress bar on the player panel (US5)", () => {
+    const { container } = render(<App />);
+    const bar = container.querySelector("progress.xp-bar") as HTMLProgressElement | null;
+    expect(bar).not.toBeNull();
+    if (bar) {
+      expect(bar.max).toBe(100);
+      expect(bar.value).toBeGreaterThanOrEqual(0);
+      expect(bar.value).toBeLessThanOrEqual(100);
+    }
+  });
+});

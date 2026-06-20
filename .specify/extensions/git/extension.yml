@@ -17,12 +17,19 @@ provides:
     - name: speckit.git.create-branch
       file: commands/speckit.git.create-branch.md
       description: "Create or switch to a git branch for the active feature"
+    - name: speckit.git.commit-push
+      file: commands/speckit.git.commit-push.md
+      description: "Commit all changes and push the current feature branch to its remote"
 
 hooks:
   before_specify:
     command: speckit.git.create-branch
     optional: false
     description: "Create a git branch for the new feature before specifying"
+  after_implement:
+    command: speckit.git.commit-push
+    optional: false
+    description: "Commit and push the feature after implementation"
 
 tags:
   - git
