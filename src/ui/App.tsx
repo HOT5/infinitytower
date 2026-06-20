@@ -4,9 +4,11 @@ import { store } from "../state/store";
 import { NavRail } from "./components/NavRail";
 import { SettingsMenu } from "./components/SettingsMenu";
 import { SpiritStonesCounter } from "./components/SpiritStonesCounter";
+import { ZoneBanner } from "./components/ZoneBanner";
 import { HomeScreen } from "./screens/HomeScreen";
 import { TowerScreen } from "./screens/TowerScreen";
 import { StatsScreen } from "./screens/StatsScreen";
+import { SkillsScreen } from "./screens/SkillsScreen";
 import type { Screen } from "./screens/types";
 
 export function App() {
@@ -75,6 +77,7 @@ export function App() {
 
       <header className="top-bar">
         <h1 className="top-bar__title">Infinity Tower</h1>
+        <ZoneBanner state={state} />
         <div className="top-bar__actions">
           <SpiritStonesCounter stones={state.spiritStones} />
           <button
@@ -108,7 +111,6 @@ export function App() {
             <HomeScreen
               state={state}
               onPunch={() => store.dispatch({ type: "punch" })}
-              onBuySkill={(skillId) => store.dispatch({ type: "buySkill", skillId })}
             />
           )}
           {screen === "tower" && (
@@ -118,6 +120,12 @@ export function App() {
                 store.dispatch({ type: "selectZone", floorIndex, zoneIndex })
               }
               onAscend={() => store.dispatch({ type: "ascend" })}
+            />
+          )}
+          {screen === "skills" && (
+            <SkillsScreen
+              state={state}
+              onBuySkill={(skillId) => store.dispatch({ type: "buySkill", skillId })}
             />
           )}
           {screen === "stats" && (

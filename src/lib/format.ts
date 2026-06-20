@@ -74,3 +74,13 @@ export function formatInt(value: Decimal): string {
 export function formatPair(current: Decimal, max: Decimal): string {
   return `${formatInt(current)} / ${formatInt(max)}`;
 }
+
+/**
+ * Fill percentage (0–100) for a progress bar, e.g. XP toward the next level (feature 007).
+ * Guards a non-positive max and never overflows past 100. Display-only: converts to a native
+ * number for the bar, gameplay math stays Decimal (Constitution III).
+ */
+export function xpFillPercent(current: Decimal, max: Decimal): number {
+  if (max.lte(0)) return 0;
+  return Math.min(100, current.div(max).toNumber() * 100);
+}

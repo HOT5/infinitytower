@@ -434,6 +434,7 @@ body {
 
 /* ---------- Top bar ---------- */
 .top-bar {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -456,6 +457,33 @@ body {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+}
+
+/* Current-zone banner (feature 007, US3).
+   ponytail: absolute-centered over the top bar; switch to a 3-column top-bar grid if it ever
+   collides with the title on narrow widths. */
+.zone-banner {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem 0.9rem;
+  padding: 0.35rem 0.9rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.zone-banner__name {
+  font-weight: 700;
+  color: var(--accent-violet);
+}
+
+.zone-banner__left {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+  font-variant-numeric: var(--num-features);
 }
 
 /* ---------- Shell body: nav rail + active screen ---------- */
@@ -517,7 +545,8 @@ body {
 /* ---------- Home screen: compact status + mob fighter ---------- */
 .home-screen {
   display: grid;
-  grid-template-columns: minmax(11rem, 16rem) minmax(0, 1fr);
+  /* Fixed left track so the player panel never resizes as numbers change width (FR-001). */
+  grid-template-columns: 16rem minmax(0, 1fr);
   gap: 1rem;
   align-items: start;
 }
@@ -539,6 +568,71 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
+}
+
+/* Total attack (base + combat skills) in the player panel (feature 007, US4). */
+.compact-status__total-atk {
+  margin: 0;
+  font-size: 0.95rem;
+  font-variant-numeric: var(--num-features);
+}
+
+.compact-status__total-atk strong {
+  color: var(--accent-amber);
+}
+
+/* XP progress meter (feature 007, US5): native <progress>, themed to the whiteboard look. */
+.xp-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.xp-meter__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.xp-meter__label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.xp-meter__value {
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-variant-numeric: var(--num-features);
+  color: var(--ink-soft);
+  min-width: 7rem;
+  text-align: right;
+}
+
+.xp-bar {
+  width: 100%;
+  height: 0.7rem;
+  appearance: none;
+  -webkit-appearance: none;
+  border: var(--sketch-stroke) solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper-edge);
+  overflow: hidden;
+}
+
+.xp-bar::-webkit-progress-bar {
+  background: var(--paper-edge);
+}
+
+.xp-bar::-webkit-progress-value {
+  background: var(--accent-green);
+}
+
+.xp-bar::-moz-progress-bar {
+  background: var(--accent-green);
 }
 
 @media (max-width: 640px) {
@@ -597,6 +691,11 @@ body {
   padding: 0.3rem 0.7rem;
   font-size: 0.85rem;
   font-weight: 700;
+}
+
+/* Skills on its own tab (feature 007): off the Home grid, so drop the column span. */
+.skills-screen .skills-panel {
+  grid-column: auto;
 }
 
 /* ---------- Stats screen: full sheet + resource summary ---------- */
@@ -843,6 +942,13 @@ body {
   color: var(--ink-soft);
 }
 
+/* ponytail: min-width sized to the compact (suffixed) format reserves space so HP/MP
+   digit-count changes never reflow the panel; widen only if longer values show. */
+.stat-bar__value {
+  min-width: 7rem;
+  text-align: right;
+}
+
 .stat-bar--hp .stat-bar__value {
   color: var(--accent-danger);
   font-weight: 700;
@@ -942,6 +1048,9 @@ body {
   font-weight: 700;
   font-variant-numeric: var(--num-features);
   color: var(--accent-danger);
+  /* ponytail: reserve space so the counting-down enemy HP doesn't reflow the header. */
+  min-width: 7rem;
+  text-align: right;
 }
 
 .combat-view__stats {

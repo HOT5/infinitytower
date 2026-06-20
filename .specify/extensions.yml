@@ -49,3 +49,11 @@ hooks:
     prompt: Execute speckit.obsidian-mind.log-implement?
     description: Record the shipped feature into the obsidian-mind vault memory
     condition: null
+  - extension: git
+    command: speckit.git.commit-push
+    enabled: true
+    optional: false
+    priority: 100
+    prompt: Execute speckit.git.commit-push?
+    description: Commit all changes and push the feature branch to its remote
+    condition: null

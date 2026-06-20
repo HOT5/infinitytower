@@ -38,6 +38,15 @@ function icon(screen: Screen): JSX.Element {
           <path d="M3 20h18" strokeLinecap="round" />
         </svg>
       );
+    case "skills":
+      // Sword
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M14.5 4H20v5.5L9 20.5 3.5 15 14.5 4z" strokeLinejoin="round" />
+          <path d="M14.5 4 20 9.5" strokeLinecap="round" />
+          <path d="M6.5 12 12 17.5" strokeLinecap="round" />
+        </svg>
+      );
   }
 }
 

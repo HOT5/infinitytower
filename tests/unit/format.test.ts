@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { d } from "../../src/lib/decimal";
-import { formatDecimal } from "../../src/lib/format";
+import { formatDecimal, xpFillPercent } from "../../src/lib/format";
 
 describe("formatDecimal (SC-002 notation)", () => {
   it("renders small integers exactly", () => {
@@ -41,5 +41,22 @@ describe("formatDecimal (SC-002 notation)", () => {
   it("handles negative values", () => {
     expect(formatDecimal(d(-5))).toBe("-5");
     expect(formatDecimal(d(-1500))).toBe("-1.5K");
+  });
+});
+
+describe("xpFillPercent (feature 007 XP bar)", () => {
+  it("is 0 at no progress and ~50 at half", () => {
+    expect(xpFillPercent(d(0), d(100))).toBe(0);
+    expect(xpFillPercent(d(50), d(100))).toBeCloseTo(50);
+  });
+
+  it("is exactly 100 when full and clamps past full", () => {
+    expect(xpFillPercent(d(100), d(100))).toBe(100);
+    expect(xpFillPercent(d(150), d(100))).toBe(100);
+  });
+
+  it("guards a non-positive max (returns 0, never NaN/Infinity)", () => {
+    expect(xpFillPercent(d(50), d(0))).toBe(0);
+    expect(xpFillPercent(d(50), d(-10))).toBe(0);
   });
 });

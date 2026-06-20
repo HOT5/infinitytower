@@ -1,6 +1,5 @@
 import { content } from "../../content";
 import { activeEnemy } from "../../engine/combat";
-import { totalAttack } from "../../engine/skills";
 import type { GameState } from "../../engine/model";
 import { formatInt, formatPair } from "../../lib/format";
 
@@ -24,8 +23,6 @@ export function CombatView({ state, onPunch }: CombatViewProps) {
       </section>
     );
   }
-
-  const playerAttack = totalAttack(state, content, Date.now());
 
   return (
     <section className="combat-view sketch-card" aria-label="Combat">
@@ -51,10 +48,6 @@ export function CombatView({ state, onPunch }: CombatViewProps) {
           <dd>{formatInt(enemy.xpReward)}</dd>
         </div>
       </dl>
-
-      <p className="combat-view__player-atk">
-        Your Attack <strong>{formatInt(playerAttack)}</strong>
-      </p>
 
       <button type="button" className="punch-btn sketch-btn" onClick={onPunch}>
         Attack
