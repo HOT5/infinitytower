@@ -13,6 +13,10 @@ function range(min: Decimal, max: Decimal): string {
   return min.eq(max) ? formatInt(min) : `${formatInt(min)}–${formatInt(max)}`;
 }
 
+function countRange(min: number, max: number): string {
+  return min === max ? min.toString() : `${min}–${max}`;
+}
+
 /**
  * Zone preview popover (US4): recommended target stats, average drop, and the enemy roster
  * (each type's min–max stats) for a hovered/focused zone (FR-017). It is **centered on the
@@ -22,7 +26,7 @@ function range(min: Decimal, max: Decimal): string {
  * Shown for locked zones too (informs while the zone stays non-selectable).
  */
 export function ZonePreview({ id, zoneName, preview }: ZonePreviewProps) {
-  const { recommended, averageDrop, roster, unlocked } = preview;
+  const { quantity, recommended, averageDrop, roster, unlocked } = preview;
   return (
     <div className="zone-preview-overlay">
       <div className="zone-preview sketch-card" role="tooltip" id={id}>
@@ -32,6 +36,10 @@ export function ZonePreview({ id, zoneName, preview }: ZonePreviewProps) {
           </span>
         )}
         <p className="zone-preview__title">{zoneName}</p>
+        <p className="zone-preview__line">
+          <span className="zone-preview__label">Enemies</span>
+          {countRange(quantity.min, quantity.max)} possible
+        </p>
         <p className="zone-preview__line">
           <span className="zone-preview__label">Recommended</span>
           Atk {formatInt(recommended.attack)} · Def {formatInt(recommended.defence)} · HP{" "}
@@ -51,6 +59,10 @@ export function ZonePreview({ id, zoneName, preview }: ZonePreviewProps) {
               <span className="zone-preview__enemy-stats">
                 HP {range(r.minHp, r.maxHp)} · ATK {range(r.minAttack, r.maxAttack)} · DEF{" "}
                 {range(r.minDefence, r.maxDefence)}
+              </span>
+              <span className="zone-preview__enemy-stats">
+                XP {range(r.minXpReward, r.maxXpReward)} · ✦{" "}
+                {range(r.minStonesReward, r.maxStonesReward)}
               </span>
             </li>
           ))}

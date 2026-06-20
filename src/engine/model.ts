@@ -22,7 +22,44 @@ export interface EnemyArchetype {
   defenceMul?: number;
 }
 
-/** A single enemy placement: identity + archetype reference + authored level (≥ 1). */
+/** A reusable predefined enemy identity that zone encounter rules can reference. */
+export interface EnemyTypeDef {
+  id: string;
+  name: string;
+  archetype: string; // EnemyArchetype.id
+  role?: string;
+}
+
+/** Inclusive finite numeric range. Equal min/max means exact fixed behavior. */
+export interface NumberRange {
+  min: number;
+  max: number;
+}
+
+/** Inclusive integer range used for generated roster quantity. */
+export interface IntRange {
+  min: number;
+  max: number;
+}
+
+/** One eligible enemy type plus zone-specific stat and reward ranges. */
+export interface ZoneEnemyRule {
+  enemyType: string; // EnemyTypeDef.id
+  weight?: number;
+  hp: NumberRange;
+  attack: NumberRange;
+  defence: NumberRange;
+  xpReward: NumberRange;
+  stonesReward: NumberRange;
+}
+
+/** Dynamic encounter rule for one zone. */
+export interface ZoneEncounterRule {
+  quantity: IntRange;
+  enemies: ZoneEnemyRule[];
+}
+
+/** Legacy fixed placement shape kept for formula tests and migrations while feature 005 lands. */
 export interface EnemyDef {
   id: string;
   name: string;
@@ -30,11 +67,12 @@ export interface EnemyDef {
   level: number; // Le ≥ 1
 }
 
-/** An ordered, arbitrary-length list of enemies. `id` is persisted in clearedZones. */
+/** A zone with dynamic encounter rules. `id` is persisted in clearedZones. */
 export interface ZoneDef {
   id: string;
   name: string;
-  enemies: EnemyDef[];
+  encounter?: ZoneEncounterRule;
+  enemies?: EnemyDef[];
 }
 
 /** An ordered, arbitrary-length list of zones. */
@@ -89,6 +127,7 @@ export interface TuningConfig {
 export interface GameContent {
   tuning: TuningConfig;
   archetypes: EnemyArchetype[];
+  enemyTypes?: EnemyTypeDef[];
   tower: TowerContent;
 }
 
@@ -135,6 +174,34 @@ export interface GameStats {
   totalPunches: number;
 }
 
+/** Explicit deterministic RNG state (Constitution IV). */
+export interface RngState {
+  seed: string;
+  counter: number;
+}
+
+/** One concrete generated enemy in the persisted active run. */
+export interface GeneratedEnemy {
+  id: string;
+  enemyType: string;
+  name: string;
+  maxHp: Decimal;
+  attack: Decimal;
+  defence: Decimal;
+  xpReward: Decimal;
+  stonesReward: Decimal;
+}
+
+/** The generated roster currently being fought. */
+export interface ActiveZoneRun {
+  runId: string;
+  zoneId: string;
+  floorIndex: number;
+  zoneIndex: number;
+  enemyIndex: number;
+  roster: GeneratedEnemy[];
+}
+
 /** Parked v1 economy data — opaque, never read by the engine (FR-028). */
 export interface LegacyV1 {
   ownedGenerators: Record<string, string>;
@@ -148,6 +215,8 @@ export interface GameState {
   player: PlayerState;
   position: Position;
   enemyHp: Decimal; // remaining HP of the CURRENT enemy
+  rng: RngState;
+  activeRun: ActiveZoneRun;
   clearedZones: string[]; // unlock frontier: cleared ZoneDef.id set
   stats: GameStats;
   legacy?: LegacyV1;

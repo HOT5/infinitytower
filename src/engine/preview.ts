@@ -6,7 +6,6 @@
  * `GameState` + `GameContent`. Generic over content cardinality (Constitution II).
  */
 import { Decimal, ZERO, d } from "../lib/decimal";
-import { enemyEffectiveStats, enemyXp, stonesDrop } from "./combat";
 import type { GameContent, GameState } from "./model";
 import { zoneUnlocked } from "./progression";
 import { damage } from "./stats";
@@ -35,15 +34,17 @@ export function zoneProgress(
   const zone = content.tower.floors[floorIndex]?.zones[zoneIndex];
   if (!zone) return { total: 0, defeated: 0, remaining: 0, cleared: false };
 
-  const total = zone.enemies.length;
+  const currentZone = state.position.floorIndex === floorIndex && state.position.zoneIndex === zoneIndex;
+  const total = currentZone
+    ? state.activeRun.roster.length
+    : (zone.encounter?.quantity.max ?? zone.enemies?.length ?? 0);
 
   if (state.clearedZones.includes(zone.id)) {
     return { total, defeated: total, remaining: 0, cleared: true };
   }
 
-  const { position } = state;
-  if (position.floorIndex === floorIndex && position.zoneIndex === zoneIndex) {
-    const defeated = Math.min(Math.max(position.enemyIndex, 0), total);
+  if (currentZone) {
+    const defeated = Math.min(Math.max(state.position.enemyIndex, 0), total);
     return { total, defeated, remaining: total - defeated, cleared: false };
   }
 
@@ -87,10 +88,15 @@ export interface ZoneEnemyRosterEntry {
   maxAttack: Decimal;
   minDefence: Decimal;
   maxDefence: Decimal;
+  minXpReward: Decimal;
+  maxXpReward: Decimal;
+  minStonesReward: Decimal;
+  maxStonesReward: Decimal;
 }
 
 /** Aggregate preview consumed by the Tower screen's popover. */
 export interface ZonePreview {
+  quantity: { min: number; max: number };
   recommended: ZoneRecommendedStats;
   averageDrop: ZoneAverageDrop;
   roster: ZoneEnemyRosterEntry[];
@@ -105,7 +111,11 @@ interface EffectiveEnemy {
   defence: Decimal;
 }
 
-/** Effective stats for every enemy placement in a zone (reuses `enemyEffectiveStats`). */
+function enemyName(content: GameContent, enemyTypeId: string): string {
+  return content.enemyTypes?.find((enemyType) => enemyType.id === enemyTypeId)?.name ?? enemyTypeId;
+}
+
+/** Max-end effective stats for every eligible enemy rule in a zone. */
 function effectiveEnemies(
   floorIndex: number,
   zoneIndex: number,
@@ -113,11 +123,13 @@ function effectiveEnemies(
 ): EffectiveEnemy[] {
   const zone = content.tower.floors[floorIndex]?.zones[zoneIndex];
   if (!zone) return [];
-  return zone.enemies.map((enemy) => {
-    const archetype = content.archetypes.find((a) => a.id === enemy.archetype);
-    const s = enemyEffectiveStats(archetype, floorIndex, zoneIndex, enemy.level, content);
-    return { name: enemy.name, maxHp: s.maxHp, attack: s.attack, defence: s.defence };
-  });
+  const rules = zone.encounter?.enemies ?? [];
+  return rules.map((rule) => ({
+    name: enemyName(content, rule.enemyType),
+    maxHp: d(rule.hp.max),
+    attack: d(rule.attack.max),
+    defence: d(rule.defence.max),
+  }));
 }
 
 /**
@@ -131,28 +143,51 @@ export function zoneEnemyRoster(
 ): ZoneEnemyRosterEntry[] {
   const order: string[] = [];
   const byName = new Map<string, ZoneEnemyRosterEntry>();
-  for (const e of effectiveEnemies(floorIndex, zoneIndex, content)) {
+  const zone = content.tower.floors[floorIndex]?.zones[zoneIndex];
+  const rules = zone?.encounter?.enemies ?? [];
+  for (const rule of rules) {
+    const e = {
+      name: enemyName(content, rule.enemyType),
+      minHp: d(rule.hp.min),
+      maxHp: d(rule.hp.max),
+      minAttack: d(rule.attack.min),
+      maxAttack: d(rule.attack.max),
+      minDefence: d(rule.defence.min),
+      maxDefence: d(rule.defence.max),
+      minXpReward: d(rule.xpReward.min),
+      maxXpReward: d(rule.xpReward.max),
+      minStonesReward: d(rule.stonesReward.min),
+      maxStonesReward: d(rule.stonesReward.max),
+    };
     const existing = byName.get(e.name);
     if (!existing) {
       order.push(e.name);
       byName.set(e.name, {
         name: e.name,
         count: 1,
-        minHp: e.maxHp,
+        minHp: e.minHp,
         maxHp: e.maxHp,
-        minAttack: e.attack,
-        maxAttack: e.attack,
-        minDefence: e.defence,
-        maxDefence: e.defence,
+        minAttack: e.minAttack,
+        maxAttack: e.maxAttack,
+        minDefence: e.minDefence,
+        maxDefence: e.maxDefence,
+        minXpReward: e.minXpReward,
+        maxXpReward: e.maxXpReward,
+        minStonesReward: e.minStonesReward,
+        maxStonesReward: e.maxStonesReward,
       });
     } else {
       existing.count += 1;
-      existing.minHp = existing.minHp.min(e.maxHp);
+      existing.minHp = existing.minHp.min(e.minHp);
       existing.maxHp = existing.maxHp.max(e.maxHp);
-      existing.minAttack = existing.minAttack.min(e.attack);
-      existing.maxAttack = existing.maxAttack.max(e.attack);
-      existing.minDefence = existing.minDefence.min(e.defence);
-      existing.maxDefence = existing.maxDefence.max(e.defence);
+      existing.minAttack = existing.minAttack.min(e.minAttack);
+      existing.maxAttack = existing.maxAttack.max(e.maxAttack);
+      existing.minDefence = existing.minDefence.min(e.minDefence);
+      existing.maxDefence = existing.maxDefence.max(e.maxDefence);
+      existing.minXpReward = existing.minXpReward.min(e.minXpReward);
+      existing.maxXpReward = existing.maxXpReward.max(e.maxXpReward);
+      existing.minStonesReward = existing.minStonesReward.min(e.minStonesReward);
+      existing.maxStonesReward = existing.maxStonesReward.max(e.maxStonesReward);
     }
   }
   return order.map((name) => byName.get(name)!);
@@ -164,15 +199,15 @@ export function zoneAverageDrop(
   zoneIndex: number,
   content: GameContent,
 ): ZoneAverageDrop {
-  const enemies = content.tower.floors[floorIndex]?.zones[zoneIndex]?.enemies ?? [];
+  const enemies = content.tower.floors[floorIndex]?.zones[zoneIndex]?.encounter?.enemies ?? [];
   const n = enemies.length;
   if (n === 0) return { avgXp: ZERO, avgStones: ZERO };
 
   let xpSum = ZERO;
   let stonesSum = ZERO;
   for (const enemy of enemies) {
-    xpSum = xpSum.add(enemyXp(floorIndex, zoneIndex, enemy.level, content));
-    stonesSum = stonesSum.add(stonesDrop(floorIndex, zoneIndex, enemy.level, content));
+    xpSum = xpSum.add(d(enemy.xpReward.min).add(enemy.xpReward.max).div(2));
+    stonesSum = stonesSum.add(d(enemy.stonesReward.min).add(enemy.stonesReward.max).div(2));
   }
   return { avgXp: xpSum.div(n).round(), avgStones: stonesSum.div(n).round() };
 }
@@ -219,7 +254,9 @@ export function zonePreview(
   zoneIndex: number,
   content: GameContent,
 ): ZonePreview {
+  const encounter = content.tower.floors[floorIndex]?.zones[zoneIndex]?.encounter;
   return {
+    quantity: encounter?.quantity ?? { min: 0, max: 0 },
     recommended: zoneRecommendedStats(floorIndex, zoneIndex, content),
     averageDrop: zoneAverageDrop(floorIndex, zoneIndex, content),
     roster: zoneEnemyRoster(floorIndex, zoneIndex, content),

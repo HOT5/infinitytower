@@ -59,6 +59,11 @@ export function TowerScreen({ state, onSelectZone, onAscend }: TowerScreenProps)
                   const unlockedZone = zoneUnlocked(state, fi, zi, content);
                   const cleared = zoneCleared(state, zone.id);
                   const progress = zoneProgress(state, fi, zi, content);
+                  const quantity = zone.encounter?.quantity;
+                  const possibleCount =
+                    quantity && quantity.min !== quantity.max
+                      ? `${quantity.min}–${quantity.max} possible`
+                      : `${progress.remaining} left`;
                   const isActive = activeZone?.fi === fi && activeZone?.zi === zi;
                   const previewId = `zone-preview-${zone.id}`;
                   const cls = [
@@ -96,7 +101,7 @@ export function TowerScreen({ state, onSelectZone, onAscend }: TowerScreenProps)
                         <span className="tower-screen__zone-count">
                           {progress.cleared
                             ? `${progress.total}/${progress.total} cleared`
-                            : `${progress.defeated} defeated · ${progress.remaining} left`}
+                            : `${progress.defeated} defeated · ${isCurrent ? `${progress.remaining} left` : possibleCount}`}
                         </span>
                       </button>
                       {isActive && (

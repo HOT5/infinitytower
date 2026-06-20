@@ -7,6 +7,7 @@
  * content changes.
  */
 import { activeEnemy } from "./combat";
+import { withGeneratedRun } from "./encounters";
 import type { GameContent, GameState } from "./model";
 
 /** True if the zone id is in the cleared set. */
@@ -63,14 +64,20 @@ export function advanceAfterDefeat(state: GameState, content: GameContent): Game
   const zone = content.tower.floors[floorIndex]?.zones[zoneIndex];
   if (!zone) return state;
 
-  const isLast = enemyIndex >= zone.enemies.length - 1;
-  const nextEnemyIndex = isLast ? 0 : enemyIndex + 1;
-  const clearedZones = isLast ? withCleared(state.clearedZones, zone.id) : state.clearedZones;
+  const total = state.activeRun.roster.length;
+  const isLast = enemyIndex >= total - 1;
+
+  if (isLast) {
+    const clearedZones = withCleared(state.clearedZones, zone.id);
+    return withGeneratedRun({ ...state, clearedZones }, content, floorIndex, zoneIndex);
+  }
+
+  const nextEnemyIndex = enemyIndex + 1;
 
   const next: GameState = {
     ...state,
-    clearedZones,
     position: { floorIndex, zoneIndex, enemyIndex: nextEnemyIndex },
+    activeRun: { ...state.activeRun, enemyIndex: nextEnemyIndex },
   };
   const enemy = activeEnemy(next, content);
   return { ...next, enemyHp: enemy ? enemy.maxHp : next.enemyHp };
@@ -88,10 +95,7 @@ export function selectZone(
   zoneIndex: number,
 ): GameState {
   if (!zoneUnlocked(state, floorIndex, zoneIndex, content)) return state;
-  const moved: GameState = { ...state, position: { floorIndex, zoneIndex, enemyIndex: 0 } };
-  const enemy = activeEnemy(moved, content);
-  if (!enemy) return state;
-  return { ...moved, enemyHp: enemy.maxHp };
+  return withGeneratedRun(state, content, floorIndex, zoneIndex);
 }
 
 /** Ascend to Zone 1 of the next floor if it is unlocked; otherwise the SAME state (FR-024). */

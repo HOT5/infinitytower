@@ -12,3 +12,4 @@ Recurring patterns discovered across work.
 - **State by more than color**: show affordable-vs-disabled and locked-vs-unlocked with **outline + opacity (and a `✓` mark), not color alone** — keeps WCAG AA + color-blind safety.
 - **Display-only micro-interactions**: the `+N` click float reads the existing `clickValue` selector and renders via `formatDecimal` — never compute economy in the UI; the UI renders state + dispatches intents.
 - **Reduced-motion guard**: gate every transition/animation behind `@media (prefers-reduced-motion: reduce)` (suppress wobble + float, keep the static sketch look).
+- **Bounded stochastic gameplay** ([[005-dynamic-enemy-system]]): author min/max ranges as content, roll with explicit seeded RNG in the engine, persist resolved outcomes that must not reroll, and keep previews read-only from content/state selectors.

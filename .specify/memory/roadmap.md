@@ -5,7 +5,7 @@
 > end of every feature (it is a Constitution quality gate). New SDD features should
 > read this first to understand the system before writing a spec.
 
-**Last updated**: 2026-06-15 · **Schema/Save version**: 2 · **Current spec**: `003-rpg-tower-progression` (✅ implemented)
+**Last updated**: 2026-06-15 · **Schema/Save version**: 3 · **Current spec**: `005-dynamic-enemy-system` (✅ implemented)
 
 ---
 
@@ -26,16 +26,17 @@
 > Edit these as the project evolves. The Core Clicker MVP (spec 001) is implemented;
 > the whiteboard UI theme (spec 002) reskins the surface presentation-only; the RPG Tower
 > Progression rework (spec 003) replaces the passive Essence loop with a character-driven
-> combat climb.
+> combat climb; the dynamic enemy system (spec 005) replaces fixed zone lists with bounded,
+> generated active runs.
 
-- **Playable loop**: ✅ punch enemies → earn XP + Spirit Stones → level up → allocate STR/AGI/INT → climb Floors → Zones → Enemies
-- **Save version**: 2 (v1→v2 migration: `essence`→`spiritStones`, fresh dao seeded, legacy generators/skills parked)
-- **Content counts**: Archetypes: 3 · Floors: 3 · Zones: 10 · Enemies: 27 · (legacy generators/skills parked, not in active play)
+- **Playable loop**: ✅ punch generated zone enemies → earn bounded XP + Spirit Stones → level up → allocate STR/AGI/INT → climb Floors → Zones → dynamic active runs
+- **Save version**: 3 (v1→v2 migration: `essence`→`spiritStones`, fresh dao seeded, legacy generators/skills parked; v2→v3 adds seeded RNG + persisted active run)
+- **Content counts**: Archetypes: 3 · Enemy Types: 16 · Floors: 3 · Zones: 10 · Encounter Rules: 27 exact-range seed rules · (legacy generators/skills parked, not in active play)
 - **Player model**: ✅ STR/AGI/INT → HP/MP/Attack/Defence (linear coefficients); Level via `XPreq(L)=round(100×L^1.5)`; +5 allocatable points/level
-- **Combat**: ✅ active click-to-Punch with per-exchange counterattack; deterministic damage `max(1, round(atk×100/(100+def)))`; idle auto-attack deferred (purchasable, gated on out-of-scope spend system)
-- **Engine**: ✅ pure deterministic math split into `stats`/`combat`/`leveling`/`progression`/`validate`; `tick` retained as an inert seam for future auto-attack
+- **Combat**: ✅ active click-to-Punch with per-exchange counterattack; generated enemy stats/rewards are persisted in `activeRun`; deterministic damage `max(1, round(atk×100/(100+def)))`; idle auto-attack deferred (purchasable, gated on out-of-scope spend system)
+- **Engine**: ✅ pure deterministic math split into `stats`/`combat`/`leveling`/`progression`/`validate`; seeded RNG in `rng`/`encounters`; `tick` retained as an inert seam for future auto-attack
 - **Presentation**: ✅ character panel + combat view + tower map, themed with the whiteboard tokens (spec 002)
-- **Test coverage**: 85 tests (stats, combat, leveling, progression, content/validation, save/migrate, format, UI smoke) — all green
+- **Test coverage**: 119 tests (stats, combat, leveling, progression, dynamic encounters, RNG, content/validation, save/migrate, preview, format, UI smoke) — all green
 
 ---
 
@@ -68,6 +69,9 @@
 | F-035 | Spirit Stones (renamed Essence loot) | ✅ | 003 | dropped by enemies, tracked/saved; **spending out of scope** (future spec) |
 | F-036 | Save v1→v2 migration | ✅ | 003 | `essence`→`spiritStones`, fresh dao seeded, legacy economy parked |
 | F-037 | Idle auto-attack | 🧭 | — | reserved purchasable upgrade; engine seam (`tick`) ready; needs spend system |
+| F-038 | Dynamic enemy system | ✅ | 005 | reusable enemy types + per-zone min/max quantity/stat/reward ranges; generated active runs persisted in save v3 |
+| F-039 | Seeded deterministic RNG | ✅ | 005 | explicit serializable RNG state; no `Math.random()` in engine; bounded rolls tested |
+| F-040 | Save v2→v3 migration | ✅ | 005 | adds RNG + activeRun, preserves progress, repairs stale/missing runs via content reconciliation |
 
 ### Growth backlog (the "near-infinite scaling" layers)
 | ID | Feature | Status | Notes |
@@ -96,7 +100,7 @@
 
 1. Content is data; the engine is generic (Constitution II).
 2. All gameplay numbers are `Decimal` (Constitution III).
-3. `tick(state, dt, content)` is pure and deterministic (Constitution IV).
+3. `tick(state, dt, content)` is pure and deterministic; stochastic engine behavior uses explicit seeded RNG state (Constitution IV).
 4. Saves are versioned + migratable; never lose progress (Constitution V).
 5. UI never computes economy; it renders state + dispatches intents.
 
@@ -129,3 +133,5 @@
 | 2026-06-15 | Save bumped v1→v2 (003) | New player model required a forward migration; carries `essence` value to `spiritStones`, seeds a fresh level-1 dao, parks legacy economy data (Constitution V — never lose progress) |
 | 2026-06-15 | Linear stat coefficients + multiplicative depth scaling (003) | Teachable “+1 STR = +10 HP / +2 ATK” previews; enemy stats/rewards scale multiplicatively by floor×zone×level; damage uses diminishing-returns mitigation so nothing is unbeatable (SC-007) |
 | 2026-06-15 | Active combat now, idle auto-attack later (003) | Ships click-to-Punch; `tick` kept as an inert pure seam so a future purchasable auto-attack reuses the same deterministic resolution (FR-007) |
+| 2026-06-15 | Dynamic enemy system shipped (005) | Fixed zone lists became reusable enemy types + per-zone encounter rules with exact min/max ranges preserving current balance; generated active runs are persisted to prevent reload/export rerolls; 119 tests + typecheck/lint/build green |
+| 2026-06-15 | Save bumped v2→v3 (005) | Persisted `rng` and `activeRun` so generated enemies and pending rewards survive reload/import; reconciliation repairs stale runs without losing level, XP, Spirit Stones, floor/zone, cleared zones, or lifetime counters |

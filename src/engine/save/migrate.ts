@@ -2,16 +2,20 @@
  * Save migration pipeline + content reconciliation (pure, Constitution V).
  *
  * `migrate` applies ordered steps v(n) -> v(n+1) until version === CURRENT, producing a
- * v2 `SaveEnvelope`. The v1 -> v2 step renames Essence -> Spirit Stones, seeds a fresh
+ * current `SaveEnvelope`. The v1 -> v2 step renames Essence -> Spirit Stones, seeds a fresh
  * level-1 dao (v1 had no character), and parks the legacy economy data (FR-026/028).
+ * The v2 -> v3 step adds deterministic RNG + active-run placeholders; content reconciliation
+ * then generates a valid active run for the loaded position.
  * `reconcileWithContent` then makes any loaded state safe against content changes: it
  * clamps the position, drops unknown cleared-zone ids, restores the current enemy's HP,
  * and clamps the player's HP/MP pools.
  */
 import { d } from "../../lib/decimal";
 import { activeEnemy } from "../combat";
+import { generateZoneRun } from "../encounters";
+import { createRng } from "../rng";
 import { deriveStats } from "../stats";
-import type { GameContent, GameState, Position } from "../model";
+import type { ActiveZoneRun, GameContent, GameState, Position, RngState } from "../model";
 import {
   CURRENT_SAVE_VERSION,
   type RawEnvelope,
@@ -22,6 +26,7 @@ import {
 /** Ordered migration steps keyed by the version they upgrade FROM. */
 const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
   1: migrateV1toV2,
+  2: migrateV2toV3,
 };
 
 /** The v1 serialized state shape (pre-rework). */
@@ -65,7 +70,7 @@ function migrateV1toV2(env: RawEnvelope): RawEnvelope {
   const essence = asDecimalString(v1.essence, "0");
   const totalEarned = asDecimalString(v1.stats?.totalEssenceEarned, essence);
 
-  const v2: SerializedState = {
+  const v2 = {
     spiritStones: essence,
     player: {
       level: "1",
@@ -90,7 +95,39 @@ function migrateV1toV2(env: RawEnvelope): RawEnvelope {
     lastTick: asNumber(v1.lastTick, 0),
   };
 
-  return { version: 2, savedAt: env.savedAt, state: v2 as unknown as Record<string, unknown> };
+  return { version: 2, savedAt: env.savedAt, state: v2 as Record<string, unknown> };
+}
+
+function migrateV2toV3(env: RawEnvelope): RawEnvelope {
+  const position =
+    typeof env.state.position === "object" && env.state.position !== null
+      ? (env.state.position as Record<string, unknown>)
+      : {};
+  const floorIndex = asNumber(position.floorIndex, 0);
+  const zoneIndex = asNumber(position.zoneIndex, 0);
+  const enemyIndex = asNumber(position.enemyIndex, 0);
+  const rng: RngState = createRng(`migration-${env.savedAt}`);
+  const activeRun: ActiveZoneRun = {
+    runId: "migration-pending-run",
+    zoneId: "migration-pending-zone",
+    floorIndex,
+    zoneIndex,
+    enemyIndex,
+    roster: [],
+  };
+
+  return {
+    version: 3,
+    savedAt: env.savedAt,
+    state: {
+      ...env.state,
+      rng,
+      activeRun: {
+        ...activeRun,
+        roster: [],
+      },
+    },
+  };
 }
 
 /**
@@ -129,9 +166,48 @@ function clampPosition(position: Position, content: GameContent): Position {
   const floorIndex = clampIndex(position.floorIndex, floors.length - 1);
   const zones = floors[floorIndex].zones;
   const zoneIndex = clampIndex(position.zoneIndex, Math.max(0, zones.length - 1));
-  const enemies = zones[zoneIndex]?.enemies ?? [];
-  const enemyIndex = clampIndex(position.enemyIndex, Math.max(0, enemies.length - 1));
+  const enemyIndex = Math.max(0, position.enemyIndex);
   return { floorIndex, zoneIndex, enemyIndex };
+}
+
+function validRng(rng: RngState): RngState {
+  if (!rng.seed || !Number.isInteger(rng.counter) || rng.counter < 0) return createRng("repair");
+  return rng;
+}
+
+function runMatchesPosition(run: ActiveZoneRun, position: Position, content: GameContent): boolean {
+  const zone = content.tower.floors[position.floorIndex]?.zones[position.zoneIndex];
+  return Boolean(
+    zone &&
+      run.zoneId === zone.id &&
+      run.floorIndex === position.floorIndex &&
+      run.zoneIndex === position.zoneIndex &&
+      run.roster.length > 0,
+  );
+}
+
+function withValidRun(state: GameState, content: GameContent): GameState {
+  const rng = validRng(state.rng);
+  const position = state.position;
+
+  if (runMatchesPosition(state.activeRun, position, content)) {
+    const maxIndex = state.activeRun.roster.length - 1;
+    const enemyIndex = clampIndex(state.activeRun.enemyIndex, maxIndex);
+    return {
+      ...state,
+      rng,
+      position: { ...position, enemyIndex },
+      activeRun: { ...state.activeRun, enemyIndex },
+    };
+  }
+
+  const generated = generateZoneRun(content, position.floorIndex, position.zoneIndex, rng);
+  return {
+    ...state,
+    rng: generated.rng,
+    activeRun: generated.run,
+    position: { ...position, enemyIndex: 0 },
+  };
 }
 
 /**
@@ -169,17 +245,20 @@ export function reconcileWithContent(state: GameState, content: GameContent): Ga
 
   const reconciled: GameState = {
     ...state,
+    rng: validRng(state.rng),
     position,
     clearedZones,
     player: { ...state.player, currentHp, currentMp },
   };
 
-  const enemy = activeEnemy(reconciled, content);
+  const withRun = withValidRun(reconciled, content);
+
+  const enemy = activeEnemy(withRun, content);
   const maxEnemyHp = enemy ? enemy.maxHp : d(0);
   const enemyHp =
-    reconciled.enemyHp.lte(0) || reconciled.enemyHp.gt(maxEnemyHp)
+    withRun.enemyHp.lte(0) || withRun.enemyHp.gt(maxEnemyHp)
       ? maxEnemyHp
-      : reconciled.enemyHp;
+      : withRun.enemyHp;
 
-  return { ...reconciled, enemyHp };
+  return { ...withRun, enemyHp };
 }

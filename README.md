@@ -16,7 +16,7 @@ Development (SDD)**: the spec is the source of truth; code is generated to satis
 ```
 .specify/
   memory/
-    constitution.md     # ★ Project principles (governance) — Infinity Tower Constitution v1.0.0
+    constitution.md     # ★ Project principles (governance) — Infinity Tower Constitution v1.2.0
     roadmap.md          # ★ FEATURE LEDGER: current state + backlog (room to grow)
   templates/            # Spec Kit templates (spec/plan/tasks/constitution/checklist)
   scripts/              # Spec Kit helper scripts (PowerShell + bash)
