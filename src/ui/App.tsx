@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSyncExternalStore } from "react";
 import { store } from "../state/store";
+import { fitScale } from "../lib/viewport";
 import { NavRail } from "./components/NavRail";
 import { SettingsMenu } from "./components/SettingsMenu";
 import { SpiritStonesCounter } from "./components/SpiritStonesCounter";
@@ -19,6 +20,21 @@ export function App() {
 
   // Start autosave once, on mount.
   useEffect(() => store.start(), []);
+
+  // Fixed 1280×720 stage (feature 008): fit the stage to the window before the
+  // first paint and on every resize. ponytail: only the --stage-scale CSS
+  // variable is mutated — never React/store state — so live resize during a
+  // fight never interrupts gameplay (FR-009).
+  useLayoutEffect(() => {
+    const apply = () =>
+      document.documentElement.style.setProperty(
+        "--stage-scale",
+        String(fitScale(window.innerWidth, window.innerHeight)),
+      );
+    apply();
+    window.addEventListener("resize", apply);
+    return () => window.removeEventListener("resize", apply);
+  }, []);
 
   // Combat skills refine off the wall clock; re-render once a second so the live attack
   // total and skill levels tick up without needing a user action.
@@ -49,7 +65,9 @@ export function App() {
   };
 
   return (
-    <main className="app-shell sketch-frame">
+    <div className="viewport-backdrop">
+      <div className="stage">
+        <main className="app-shell sketch-frame">
       {/* Hand-drawn "roughen" filter (referenced by --sketch-filter). Progressive
           enhancement: if unsupported, surfaces fall back to the CSS blob border. */}
       <svg
@@ -147,6 +165,8 @@ export function App() {
           onReset={handleReset}
         />
       )}
-    </main>
+        </main>
+      </div>
+    </div>
   );
 }
