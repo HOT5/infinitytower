@@ -48,4 +48,7 @@ export const tuning: TuningConfig = {
   stonesRewardBase: 2,
   stonesFloorFactor: 0.5,
   stonesZoneFactor: 0.3,
+
+  // Skill token market (feature 010): unlock the next chain skill at this level (FR-008).
+  skillUnlockLevel: 5,
 };

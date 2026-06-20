@@ -5,7 +5,7 @@
 > end of every feature (it is a Constitution quality gate). New SDD features should
 > read this first to understand the system before writing a spec.
 
-**Last updated**: 2026-06-20 · **Schema/Save version**: 3 · **Current spec**: `009-composable-combat-resolver` (✅ implemented)
+**Last updated**: 2026-06-21 · **Schema/Save version**: 4 · **Current spec**: `010-skill-token-allocation` (✅ implemented)
 
 ---
 
@@ -30,13 +30,14 @@
 > generated active runs.
 
 - **Playable loop**: ✅ punch generated zone enemies → earn bounded XP + Spirit Stones → level up → allocate STR/AGI/INT → climb Floors → Zones → dynamic active runs
-- **Save version**: 3 (v1→v2 migration: `essence`→`spiritStones`, fresh dao seeded, legacy generators/skills parked; v2→v3 adds seeded RNG + persisted active run)
+- **Save version**: 4 (v1→v2 migration: `essence`→`spiritStones`, fresh dao seeded, legacy generators/skills parked; v2→v3 adds seeded RNG + persisted active run; v3→v4 converts time-based skill unlocks to the token market — owned ids carried at zero progress)
 - **Content counts**: Archetypes: 3 · Enemy Types: 16 · Floors: 3 · Zones: 10 · Encounter Rules: 27 exact-range seed rules · (legacy generators/skills parked, not in active play)
 - **Player model**: ✅ STR/AGI/INT → HP/MP/Attack/Defence (linear coefficients); Level via `XPreq(L)=round(100×L^1.5)`; +5 allocatable points/level
 - **Combat**: ✅ active click-to-Punch with per-exchange counterattack, now resolved through **one composable pipeline** (`resolve(action, combat, content, rng)` folding ordered pure stages `[strike, counter]` over an immutable context — Constitution XI); generated enemy stats/rewards are persisted in `activeRun`; deterministic damage `max(1, round(atk×100/(100+def)))`; idle auto-attack deferred (purchasable, gated on out-of-scope spend system)
 - **Engine**: ✅ pure deterministic math split into `stats`/`combat`/`resolver`/`leveling`/`progression`/`validate`; seeded RNG in `rng`/`encounters` (threaded through combat, undrawn today); `combat.resolvePunch` is a thin adapter onto the resolver; `tick` retained as an inert seam for future auto-attack
 - **Presentation**: ✅ character panel + combat view + tower map, themed with the whiteboard tokens (spec 002)
-- **Test coverage**: 155 tests (stats, combat, composable resolver + extensibility seams, leveling, progression, dynamic encounters, RNG, content/validation, save/migrate, preview, format, UI smoke) — all green
+- **Skills**: ✅ token-allocation stat market — buy Spirit-Stone tokens, allocate to a skill on a per-skill escalating price curve; tokens grant passive (offline-inclusive) XP that levels the skill; each level compounds the skill's primary attribute (STR/AGI/INT) through the derived-stat pipeline, so the single Home **Attack** reflects skills with no separate term; skills unlock in a chain at the previous skill's level 5; removing a token refunds LIFO and keeps the earned level
+- **Test coverage**: 174 tests (stats, combat, composable resolver + extensibility seams, leveling, progression, dynamic encounters, **skill token market**, RNG, content/validation, save/migrate incl. v3→v4, preview, format, UI smoke) — all green
 
 ---
 
@@ -73,6 +74,7 @@
 | F-039 | Seeded deterministic RNG | ✅ | 005 | explicit serializable RNG state; no `Math.random()` in engine; bounded rolls tested |
 | F-040 | Save v2→v3 migration | ✅ | 005 | adds RNG + activeRun, preserves progress, repairs stale/missing runs via content reconciliation |
 | F-041 | Composable combat resolver | ✅ | 009 | one pure `resolve(action, combat, content, rng)` folding ordered pure stages over an immutable context; shared keyed `Combatant` (additive damage channels); mechanics = declarative data + one handler via a generic registry; `resolvePunch` re-expressed as a thin adapter — byte-identical parity (existing tests unedited), no new save fields (Constitution XI) |
+| F-042 | Skill token allocation & stat mastery | ✅ | 010 | skills became an active stat market: buy/allocate Spirit-Stone tokens on a per-skill escalating curve (`basePrice×priceGrowth^n`); tokens grant passive offline-inclusive XP → levels; each level compounds the skill's STR/AGI/INT via the derived-stat pipeline so the single Home Attack folds skills (no separate term); chain unlock at prev level 5; LIFO token removal keeps level; save v3→v4 |
 
 ### Growth backlog (the "near-infinite scaling" layers)
 | ID | Feature | Status | Notes |
@@ -139,3 +141,4 @@
 | 2026-06-15 | Save bumped v2→v3 (005) | Persisted `rng` and `activeRun` so generated enemies and pending rewards survive reload/import; reconciliation repairs stale runs without losing level, XP, Spirit Stones, floor/zone, cleared zones, or lifetime counters |
 | 2026-06-20 | Constitution v1.4.0→v1.5.0: added Principle XI (Composable, Data-Driven Combat) | Make combat the game's extensible foundation: one pure `resolve(action, combat, content, rng)` built from ordered pure effects, with abilities/status/damage-types/resistances as declarative content — fights deepen as data, not engine rewrites. Governance only; `resolvePunch` stays the minimal first resolver, refactored to the pipeline when a spec adds a mechanic |
 | 2026-06-20 | Composable combat resolver shipped (009) | Re-expressed the hardcoded punch-then-counter exchange as one pure `resolve` folding ordered pure stages `[strike, counter]` over an immutable `CombatContext`; both fighters share a keyed `Combatant` (additive `physical` channel today); mechanics compose as data + one handler via a generic registry; seeded `rng` threaded but undrawn (byte-identical parity). `resolvePunch` became a thin adapter so `applyPunch`/`store` and all existing combat/action tests stayed **unedited**; +12 seam/parity tests (155 green); no new save fields (still v3). Realizes Constitution XI |
+| 2026-06-21 | Skill token market shipped (010) | Replaced one-time time-based skill unlocks with an active token-allocation stat market: `tokenPrice = round(basePrice×priceGrowth^allocated)`, `skillStatBonus = statAmount×(g^L−1)/(g−1)` (0 at L0, so a skill-free dao is byte-identical — SC-001), passive XP `rate = xpPerTokenPerMin×tokens` levels via `settleSkills(state, content, nowMs)` (deterministic, monotonic anchor, offline-inclusive on load). Skills fold through `effectiveAttributes → deriveStats` so the single Home Attack reflects them (Constitution XI — no separate attack term); chain unlock at prev level 5; LIFO refund keeps level. Save bumped v3→v4 (owned ids carried at zero progress). 174 tests green |

@@ -7,11 +7,13 @@
 import { content } from "../content";
 import {
   applyAllocate,
+  applyAllocateToken,
   applyAscend,
   applyAutoAllocate,
-  applyBuySkill,
   applyPunch,
+  applyRemoveToken,
   applySelectZone,
+  applyTick,
 } from "../engine/actions";
 import type { AttributeKey, GameState } from "../engine/model";
 import { createInitialState } from "../engine/state";
@@ -23,11 +25,13 @@ import {
 
 export type Action =
   | { type: "punch" }
+  | { type: "tick" }
   | { type: "allocate"; attr: AttributeKey }
   | { type: "autoAllocate" }
   | { type: "selectZone"; floorIndex: number; zoneIndex: number }
   | { type: "ascend" }
-  | { type: "buySkill"; skillId: string }
+  | { type: "allocateToken"; skillId: string }
+  | { type: "removeToken"; skillId: string }
   | { type: "reset" };
 
 type Listener = () => void;
@@ -48,6 +52,8 @@ function reduce(state: GameState, action: Action): GameState {
   switch (action.type) {
     case "punch":
       return applyPunch(state, content, Date.now());
+    case "tick":
+      return applyTick(state, content, Date.now());
     case "allocate":
       return applyAllocate(state, content, action.attr);
     case "autoAllocate":
@@ -56,8 +62,10 @@ function reduce(state: GameState, action: Action): GameState {
       return applySelectZone(state, content, action.floorIndex, action.zoneIndex);
     case "ascend":
       return applyAscend(state, content);
-    case "buySkill":
-      return applyBuySkill(state, content, action.skillId, Date.now());
+    case "allocateToken":
+      return applyAllocateToken(state, content, action.skillId, Date.now());
+    case "removeToken":
+      return applyRemoveToken(state, content, action.skillId, Date.now());
     default:
       return state;
   }

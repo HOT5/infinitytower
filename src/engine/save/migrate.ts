@@ -14,8 +14,16 @@ import { d } from "../../lib/decimal";
 import { activeEnemy } from "../combat";
 import { generateZoneRun } from "../encounters";
 import { createRng } from "../rng";
+import { effectiveAttributes } from "../skills";
 import { deriveStats } from "../stats";
-import type { ActiveZoneRun, GameContent, GameState, Position, RngState } from "../model";
+import type {
+  ActiveZoneRun,
+  GameContent,
+  GameState,
+  Position,
+  RngState,
+  SkillProgress,
+} from "../model";
 import {
   CURRENT_SAVE_VERSION,
   type RawEnvelope,
@@ -27,6 +35,7 @@ import {
 const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
   1: migrateV1toV2,
   2: migrateV2toV3,
+  3: migrateV3toV4,
 };
 
 /** The v1 serialized state shape (pre-rework). */
@@ -127,6 +136,29 @@ function migrateV2toV3(env: RawEnvelope): RawEnvelope {
         roster: [],
       },
     },
+  };
+}
+
+/**
+ * v3 -> v4 (feature 010): the skill model changed from one-time time-based unlocks
+ * (`{ skillId: unlockEpochMs }`) to the token market (`{ skillId: { tokens, level, xp } }`). The
+ * new token/XP mechanic has no v3 equivalent, so each previously-unlocked skill id is carried
+ * over at the never-allocated zero state (spec-sanctioned as a tuning reset). Protected progress
+ * — Spirit Stones, player level, position, cleared zones — is untouched; `lastTick` passes
+ * through as the settle anchor for offline catch-up on load (FR-010).
+ */
+function migrateV3toV4(env: RawEnvelope): RawEnvelope {
+  const oldSkills = env.state.skills;
+  const skills: Record<string, { tokens: number; level: string; xp: string }> = {};
+  if (typeof oldSkills === "object" && oldSkills !== null && !Array.isArray(oldSkills)) {
+    for (const id of Object.keys(oldSkills)) {
+      skills[id] = { tokens: 0, level: "0", xp: "0" };
+    }
+  }
+  return {
+    version: 4,
+    savedAt: env.savedAt,
+    state: { ...env.state, skills },
   };
 }
 
@@ -232,12 +264,12 @@ export function reconcileWithContent(state: GameState, content: GameContent): Ga
   }
 
   const knownSkillIds = new Set((content.skills ?? []).map((s) => s.id));
-  const skills: Record<string, number> = {};
-  for (const [id, unlockedAt] of Object.entries(state.skills ?? {})) {
-    if (knownSkillIds.has(id)) skills[id] = unlockedAt;
+  const skills: Record<string, SkillProgress> = {};
+  for (const [id, progress] of Object.entries(state.skills ?? {})) {
+    if (knownSkillIds.has(id)) skills[id] = progress;
   }
 
-  const derived = deriveStats(state.player.attributes, content);
+  const derived = deriveStats(effectiveAttributes({ ...state, skills }, content), content);
   const currentHp = state.player.currentHp.lte(0)
     ? derived.maxHp
     : state.player.currentHp.gt(derived.maxHp)

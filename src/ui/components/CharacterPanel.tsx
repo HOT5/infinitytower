@@ -1,5 +1,6 @@
 import { content } from "../../content";
-import { deriveStats, xpRequired } from "../../engine/stats";
+import { xpRequired } from "../../engine/stats";
+import { playerDerivedStats } from "../../engine/skills";
 import type { GameState } from "../../engine/model";
 import { formatInt, formatPair } from "../../lib/format";
 import { AttributeAllocator } from "./AttributeAllocator";
@@ -17,7 +18,7 @@ interface CharacterPanelProps {
  */
 export function CharacterPanel({ state, onAllocate, onAutoAllocate }: CharacterPanelProps) {
   const { player } = state;
-  const derived = deriveStats(player.attributes, content);
+  const derived = playerDerivedStats(state, content);
   const xpNeeded = xpRequired(player.level, content);
 
   return (

@@ -7,11 +7,17 @@
  * and `deserialize` strictly parses the v2 shape (throwing on malformed input, which the
  * caller treats as "start fresh" — never a silent wipe of a *valid* save).
  */
-import { Decimal, d } from "../../lib/decimal";
-import type { ActiveZoneRun, GameState, GeneratedEnemy, RngState } from "../model";
+import { Decimal, ZERO, d } from "../../lib/decimal";
+import type {
+  ActiveZoneRun,
+  GameState,
+  GeneratedEnemy,
+  RngState,
+  SkillProgress,
+} from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 3;
+export const CURRENT_SAVE_VERSION = 4;
 
 export interface SerializedRngState {
   seed: string;
@@ -38,7 +44,14 @@ export interface SerializedActiveZoneRun {
   roster: SerializedGeneratedEnemy[];
 }
 
-/** Decimals serialized as strings; everything JSON-safe (v2). */
+/** A skill's persisted progress (Decimals as strings). */
+export interface SerializedSkillProgress {
+  tokens: number;
+  level: string;
+  xp: string;
+}
+
+/** Decimals serialized as strings; everything JSON-safe (v4). */
 export interface SerializedState {
   spiritStones: string;
   player: {
@@ -51,7 +64,7 @@ export interface SerializedState {
   };
   position: { floorIndex: number; zoneIndex: number; enemyIndex: number };
   enemyHp: string;
-  skills: Record<string, number>;
+  skills: Record<string, SerializedSkillProgress>;
   rng: SerializedRngState;
   activeRun: SerializedActiveZoneRun;
   clearedZones: string[];
@@ -107,15 +120,32 @@ function asString(value: unknown, field: string): string {
 }
 
 /**
- * Owned skills as { skillId: unlockEpochMs }. Tolerant by design: a save written before
- * combat skills existed has no `skills` field, so it loads as "none owned" (FR-015, dev-only
- * — no migration). Non-numeric entries are dropped rather than throwing.
+ * Owned skills as { skillId: SkillProgress }. Tolerant by design: a save without a `skills`
+ * field loads as "none allocated"; malformed entries default their fields rather than throwing
+ * (dev-only resilience, FR-015). Decimals are parsed from strings; tokens clamp to a non-negative
+ * integer.
  */
-function deserializeSkills(raw: unknown): Record<string, number> {
+function deserializeSkills(raw: unknown): Record<string, SkillProgress> {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
-  const out: Record<string, number> = {};
+  const out: Record<string, SkillProgress> = {};
   for (const [key, value] of Object.entries(raw)) {
-    if (typeof value === "number" && Number.isFinite(value)) out[key] = value;
+    if (typeof value !== "object" || value === null) continue;
+    const v = value as Record<string, unknown>;
+    const tokens =
+      typeof v.tokens === "number" && Number.isFinite(v.tokens) ? Math.max(0, Math.floor(v.tokens)) : 0;
+    const level = typeof v.level === "string" ? d(v.level) : ZERO;
+    const xp = typeof v.xp === "string" ? d(v.xp) : ZERO;
+    out[key] = { tokens, level, xp };
+  }
+  return out;
+}
+
+function serializeSkills(
+  skills: Record<string, SkillProgress>,
+): Record<string, SerializedSkillProgress> {
+  const out: Record<string, SerializedSkillProgress> = {};
+  for (const [id, p] of Object.entries(skills)) {
+    out[id] = { tokens: p.tokens, level: p.level.toString(), xp: p.xp.toString() };
   }
   return out;
 }
@@ -196,7 +226,7 @@ export function serialize(state: GameState): SerializedState {
     },
     position: { ...state.position },
     enemyHp: state.enemyHp.toString(),
-    skills: { ...state.skills },
+    skills: serializeSkills(state.skills),
     rng: { ...state.rng },
     activeRun: serializeActiveRun(state.activeRun),
     clearedZones: [...state.clearedZones],

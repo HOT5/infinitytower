@@ -1,48 +1,92 @@
 import { content } from "../../content";
-import { skillBonus, skillLevel } from "../../engine/skills";
+import {
+  isSkillUnlocked,
+  skillProgress,
+  skillStatBonus,
+  skillXpRequired,
+  tokenPrice,
+} from "../../engine/skills";
 import type { GameState } from "../../engine/model";
 import { formatInt } from "../../lib/format";
 
 interface SkillsPanelProps {
   state: GameState;
-  onBuySkill: (skillId: string) => void;
+  onAllocate: (skillId: string) => void;
+  onRemove: (skillId: string) => void;
 }
 
+const ATTR_LABEL: Record<string, string> = { str: "STR", agi: "AGI", int: "INT" };
+
 /**
- * Combat skills (US2/US3): buy each skill once with Spirit Stones, then it passively refines
- * at 1 level/min and adds to total attack. Owned skills show live level + bonus; unowned show
- * the unlock cost with a Buy button disabled when the player can't afford it (FR-009).
+ * Skill token market (feature 010): allocate Spirit-Stone-bought tokens to a skill. Each token
+ * grants passive XP that levels the skill, and every level compounds the skill's primary
+ * attribute (shown as +bonus). The next-token price climbs per allocation; removing refunds the
+ * last token (LIFO) and keeps the earned level. Skills unlock in order once the previous reaches
+ * the unlock level — locked skills show the gate (FR-005/006/007/008/013/014).
  */
-export function SkillsPanel({ state, onBuySkill }: SkillsPanelProps) {
-  const now = Date.now();
+export function SkillsPanel({ state, onAllocate, onRemove }: SkillsPanelProps) {
+  const skills = content.skills ?? [];
+  const unlockLevel = content.tuning.skillUnlockLevel;
 
   return (
     <section className="skills-panel sketch-card" aria-label="Combat skills">
-      <h2 className="skills-panel__title">Combat Skills</h2>
+      <h2 className="skills-panel__title">Skill Market</h2>
       <ul className="skills-panel__list">
-        {(content.skills ?? []).map((skill) => {
-          const unlockedAt = state.skills[skill.id];
-          const owned = unlockedAt !== undefined;
-          const affordable = state.spiritStones.gte(skill.unlockCost);
+        {skills.map((skill, index) => {
+          const progress = skillProgress(state, skill.id);
+          const unlocked = isSkillUnlocked(state, content, index);
+
+          if (!unlocked) {
+            const prev = skills[index - 1];
+            return (
+              <li key={skill.id} className="skills-panel__item skills-panel__item--locked">
+                <span className="skills-panel__name">{skill.name}</span>
+                <span className="skills-panel__locked">
+                  🔒 Reach Lv {unlockLevel} in {prev ? prev.name : "the previous skill"}
+                </span>
+              </li>
+            );
+          }
+
+          const price = tokenPrice(skill, progress.tokens);
+          const refundable = progress.tokens > 0;
+          const refund = refundable ? tokenPrice(skill, progress.tokens - 1) : null;
+          const affordable = state.spiritStones.gte(price);
+          const bonus = skillStatBonus(skill, progress.level);
+          const xpNeeded = skillXpRequired(skill, progress.level);
 
           return (
             <li key={skill.id} className="skills-panel__item">
-              <span className="skills-panel__name">{skill.name}</span>
-              {owned ? (
-                <span className="skills-panel__owned">
-                  Lv {Math.floor(skillLevel(unlockedAt, skill, now))} (+
-                  {formatInt(skillBonus(unlockedAt, skill, now))} atk)
+              <div className="skills-panel__head">
+                <span className="skills-panel__name">{skill.name}</span>
+                <span className="skills-panel__level">
+                  Lv {formatInt(progress.level)} · +{formatInt(bonus)} {ATTR_LABEL[skill.attribute]}
                 </span>
-              ) : (
+              </div>
+              <div className="skills-panel__meta">
+                <span className="skills-panel__tokens">{progress.tokens} tokens</span>
+                <span className="skills-panel__xp">
+                  XP {formatInt(progress.xp)} / {formatInt(xpNeeded)}
+                </span>
+              </div>
+              <div className="skills-panel__actions">
                 <button
                   type="button"
-                  className="skills-panel__buy sketch-btn"
+                  className="skills-panel__alloc sketch-btn"
                   disabled={!affordable}
-                  onClick={() => onBuySkill(skill.id)}
+                  onClick={() => onAllocate(skill.id)}
                 >
-                  Buy · {skill.unlockCost.toLocaleString()}
+                  + Token · {formatInt(price)}
                 </button>
-              )}
+                <button
+                  type="button"
+                  className="skills-panel__remove sketch-btn"
+                  disabled={!refundable}
+                  onClick={() => onRemove(skill.id)}
+                >
+                  − Token{refund !== null ? ` · +${formatInt(refund)}` : ""}
+                </button>
+              </div>
             </li>
           );
         })}

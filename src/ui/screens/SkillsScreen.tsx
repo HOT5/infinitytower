@@ -3,14 +3,15 @@ import { SkillsPanel } from "../components/SkillsPanel";
 
 interface SkillsScreenProps {
   state: GameState;
-  onBuySkill: (skillId: string) => void;
+  onAllocate: (skillId: string) => void;
+  onRemove: (skillId: string) => void;
 }
 
-/** Skills screen (feature 007): the combat-skills panel on its own tab, moved off Home. */
-export function SkillsScreen({ state, onBuySkill }: SkillsScreenProps) {
+/** Skills screen (feature 010): the skill token market on its own tab. */
+export function SkillsScreen({ state, onAllocate, onRemove }: SkillsScreenProps) {
   return (
     <div className="skills-screen">
-      <SkillsPanel state={state} onBuySkill={onBuySkill} />
+      <SkillsPanel state={state} onAllocate={onAllocate} onRemove={onRemove} />
     </div>
   );
 }

@@ -4,6 +4,7 @@
  * throws to the UI and never overwrites a rejected-but-present save (no silent wipe).
  */
 import type { GameContent, GameState } from "../model";
+import { settleSkills } from "../skills";
 import { createInitialState } from "../state";
 import { migrate, reconcileWithContent } from "./migrate";
 import {
@@ -18,7 +19,8 @@ const DEFAULT_AUTOSAVE_MS = 30_000;
 /**
  * Read + parse + validate + migrate + deserialize + reconcile. On ANY failure,
  * returns a fresh initial state and logs a warning — never throws, never writes.
- * `lastTick` is reset to `nowMs` so the MVP does not award offline time (FR edge case).
+ * Offline catch-up: `settleSkills` credits passive skill XP for the elapsed wall time between
+ * the saved `lastTick` and `nowMs`, then re-anchors `lastTick` to `nowMs` (FR-010).
  */
 export function loadGame(content: GameContent, nowMs: number): GameState {
   try {
@@ -35,8 +37,8 @@ export function loadGame(content: GameContent, nowMs: number): GameState {
     const migrated = migrate(validation.value);
     const state = deserialize(migrated.state);
     const reconciled = reconcileWithContent(state, content);
-    // MVP: no offline progress — anchor the clock to now to avoid a huge first dt.
-    return { ...reconciled, lastTick: nowMs };
+    // Settle from the saved lastTick so offline time grants skill XP, then anchor to now.
+    return settleSkills(reconciled, content, nowMs);
   } catch (err) {
     console.warn("[save] load failed, starting fresh:", err);
     return createInitialState(content, nowMs);
@@ -111,5 +113,6 @@ export function importSave(text: string, content: GameContent): GameState {
   if (!validation.ok) throw new Error(`Invalid save: ${validation.error}`);
   const migrated = migrate(validation.value);
   const state = deserialize(migrated.state);
-  return { ...reconcileWithContent(state, content), lastTick: Date.now() };
+  // Settle offline skill XP from the imported save's lastTick, then anchor to now.
+  return settleSkills(reconcileWithContent(state, content), content, Date.now());
 }

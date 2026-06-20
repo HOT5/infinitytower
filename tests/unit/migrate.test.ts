@@ -64,6 +64,27 @@ describe("migrate v1 → v2 (FR-026, SC-005)", () => {
   });
 });
 
+describe("migrate v3 → v4 (feature 010 skill token market)", () => {
+  it("converts old time-based skills to zero-progress token entries, preserving progress", () => {
+    const base = createInitialState(content, 5000);
+    const v3State = toEnvelope(base, 5000).state as unknown as Record<string, unknown>;
+    // Re-shape into a v3 save: old skills were { skillId: unlockEpochMs }.
+    v3State.spiritStones = "4321";
+    v3State.skills = { "iron-body": 1_700_000_000_000 };
+
+    const migrated = migrate({ version: 3, savedAt: 5000, state: v3State });
+    expect(migrated.version).toBe(CURRENT_SAVE_VERSION);
+
+    const state = reconcileWithContent(deserialize(migrated.state), content);
+    expect(state.spiritStones.toNumber()).toBe(4321); // protected progress preserved
+    const iron = state.skills["iron-body"];
+    expect(iron).toBeDefined();
+    expect(iron.tokens).toBe(0); // token mechanic resets to zero (spec-sanctioned)
+    expect(iron.level.toNumber()).toBe(0);
+    expect(iron.xp.toNumber()).toBe(0);
+  });
+});
+
 describe("reconcileWithContent (clamping)", () => {
   it("clamps an out-of-range position and drops stale cleared ids", () => {
     const base = createInitialState(content, 0);

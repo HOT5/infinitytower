@@ -92,12 +92,13 @@ describe("App smoke (feature 007 — static HUD)", () => {
     expect(banner.replace(/\d+\s+(enemy|enemies)\s+left/, "").trim().length).toBeGreaterThan(0);
   });
 
-  it("shows Your Attack on the player panel, not the combat panel (US4)", () => {
+  it("shows a single player Attack stat on the status panel and one Attack action (FR-003)", () => {
     render(<App />);
     const status = screen.getByLabelText("Player status").textContent ?? "";
-    const combat = screen.getByLabelText("Combat").textContent ?? "";
-    expect(status).toMatch(/Your Attack/i);
-    expect(combat).not.toMatch(/Your Attack/i);
+    // The player's Attack (base + skills, folded via effective attributes) is shown once here.
+    expect(status).toMatch(/Attack/i);
+    // Home exposes exactly one Attack action button — the combat punch (no duplicate attack).
+    expect(screen.getAllByRole("button", { name: "Attack" })).toHaveLength(1);
   });
 
   it("renders a live XP progress bar on the player panel (US5)", () => {

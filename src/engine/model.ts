@@ -14,16 +14,24 @@ import type { Decimal } from "../lib/decimal";
 // ============================================================================
 
 /**
- * A passive combat skill (declarative content, Constitution II). Bought once with Spirit
- * Stones, then refines at `refineRatePerMin` levels/min; each level adds `attackPerLevel`
- * to total attack. `refineRatePerMin` is reserved for a future rate-upgrade feature.
+ * A combat skill in the token market (declarative content, Constitution II). The player
+ * allocates Spirit-Stone-bought tokens to a skill; tokens grant passive XP that levels it,
+ * and each level compounds the skill's primary `attribute` (geometric series — FR-001).
+ * Chain position is implicit in array order: skill[i] unlocks once skill[i-1] reaches
+ * `tuning.skillUnlockLevel` (FR-008). All numbers are authored tuning (FR-015), lifted to
+ * Decimal by the engine. Adding a 6th skill is a data-only change (SC-008).
  */
 export interface CombatSkill {
   id: string;
   name: string;
-  attackPerLevel: number;
-  unlockCost: number;
-  refineRatePerMin: number;
+  attribute: AttributeKey; // which primary attribute this skill compounds
+  statAmount: number; // a: base per-level stat magnitude
+  statGrowth: number; // g_s: stat compound factor (> 1)
+  basePrice: number; // P0: first-token Spirit Stone price
+  priceGrowth: number; // g_p: per-token price compound factor (> 1)
+  xpBase: number; // xpB: XP curve base
+  xpExponent: number; // xpE: XP curve exponent
+  xpPerTokenPerMin: number; // r1: passive XP per minute per allocated token
 }
 
 /** A named base-stat template enemies reference. Multipliers default to 1. */
@@ -134,6 +142,9 @@ export interface TuningConfig {
   stonesRewardBase: number;
   stonesFloorFactor: number;
   stonesZoneFactor: number;
+
+  // Skill token market (feature 010): level a skill must reach to unlock the next in the chain.
+  skillUnlockLevel: number;
 }
 
 /** Aggregate static content consumed by the generic engine. */
@@ -222,14 +233,21 @@ export interface LegacyV1 {
   unlockedSkills: string[];
 }
 
-/** The full serializable game state (save schema version 2). */
+/** Per-skill mutable progress (state). An absent key means never allocated (level 0, no tokens). */
+export interface SkillProgress {
+  tokens: number; // allocated skill tokens (≥ 0)
+  level: Decimal; // earned level (≥ 0)
+  xp: Decimal; // XP banked toward the next level
+}
+
+/** The full serializable game state (save schema version 4). */
 export interface GameState {
   version: number;
   spiritStones: Decimal;
   player: PlayerState;
   position: Position;
   enemyHp: Decimal; // remaining HP of the CURRENT enemy
-  skills: Record<string, number>; // owned combat skills → unlock epoch ms (level derived from elapsed time)
+  skills: Record<string, SkillProgress>; // skillId → token/level/xp progress (absent = level 0)
   rng: RngState;
   activeRun: ActiveZoneRun;
   clearedZones: string[]; // unlock frontier: cleared ZoneDef.id set

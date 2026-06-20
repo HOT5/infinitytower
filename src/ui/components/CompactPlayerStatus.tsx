@@ -1,6 +1,6 @@
 import { content } from "../../content";
-import { deriveStats, xpRequired } from "../../engine/stats";
-import { totalAttack } from "../../engine/skills";
+import { xpRequired } from "../../engine/stats";
+import { playerDerivedStats } from "../../engine/skills";
 import type { GameState } from "../../engine/model";
 import { formatInt, formatPair, xpFillPercent } from "../../lib/format";
 
@@ -9,16 +9,15 @@ interface CompactPlayerStatusProps {
 }
 
 /**
- * Home's player panel (feature 007): level, an XP progress bar, HP/MP, derived combat stats,
- * and the player's TOTAL attack (base + owned combat skills). Derived stats are computed from
- * attributes (never stored), so they always match the documented formulas and the Stats screen.
+ * Home's player panel (feature 007/010): level, an XP progress bar, HP/MP, and the player's
+ * derived combat stats. Derived stats compute from EFFECTIVE attributes (base + skill bonuses),
+ * so the single Attack already reflects combat skills (FR-003) — there is no separate total.
  * Numeric values reserve fixed width (CSS) so ticking HP/XP never reflows the panel. Display-only.
  */
 export function CompactPlayerStatus({ state }: CompactPlayerStatusProps) {
   const { player } = state;
-  const derived = deriveStats(player.attributes, content);
+  const derived = playerDerivedStats(state, content);
   const xpNeeded = xpRequired(player.level, content);
-  const yourAttack = totalAttack(state, content, Date.now());
 
   return (
     <section className="compact-status sketch-card" aria-label="Player status">
@@ -58,10 +57,6 @@ export function CompactPlayerStatus({ state }: CompactPlayerStatusProps) {
           <dd>{formatInt(derived.defence)}</dd>
         </div>
       </dl>
-
-      <p className="compact-status__total-atk">
-        Your Attack <strong>{formatInt(yourAttack)}</strong>
-      </p>
     </section>
   );
 }

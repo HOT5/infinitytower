@@ -36,11 +36,10 @@ export function App() {
     return () => window.removeEventListener("resize", apply);
   }, []);
 
-  // Combat skills refine off the wall clock; re-render once a second so the live attack
-  // total and skill levels tick up without needing a user action.
-  const [, setClock] = useState(0);
+  // Skills level passively off allocated tokens; settle once a second so levels and the stats
+  // they grant tick up live without needing a user action.
   useEffect(() => {
-    const id = setInterval(() => setClock((c) => c + 1), 1000);
+    const id = setInterval(() => store.dispatch({ type: "tick" }), 1000);
     return () => clearInterval(id);
   }, []);
 
@@ -143,7 +142,8 @@ export function App() {
           {screen === "skills" && (
             <SkillsScreen
               state={state}
-              onBuySkill={(skillId) => store.dispatch({ type: "buySkill", skillId })}
+              onAllocate={(skillId) => store.dispatch({ type: "allocateToken", skillId })}
+              onRemove={(skillId) => store.dispatch({ type: "removeToken", skillId })}
             />
           )}
           {screen === "stats" && (
