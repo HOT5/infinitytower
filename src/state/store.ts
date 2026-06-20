@@ -9,6 +9,7 @@ import {
   applyAllocate,
   applyAscend,
   applyAutoAllocate,
+  applyBuySkill,
   applyPunch,
   applySelectZone,
 } from "../engine/actions";
@@ -26,6 +27,7 @@ export type Action =
   | { type: "autoAllocate" }
   | { type: "selectZone"; floorIndex: number; zoneIndex: number }
   | { type: "ascend" }
+  | { type: "buySkill"; skillId: string }
   | { type: "reset" };
 
 type Listener = () => void;
@@ -45,7 +47,7 @@ export interface Store {
 function reduce(state: GameState, action: Action): GameState {
   switch (action.type) {
     case "punch":
-      return applyPunch(state, content);
+      return applyPunch(state, content, Date.now());
     case "allocate":
       return applyAllocate(state, content, action.attr);
     case "autoAllocate":
@@ -54,6 +56,8 @@ function reduce(state: GameState, action: Action): GameState {
       return applySelectZone(state, content, action.floorIndex, action.zoneIndex);
     case "ascend":
       return applyAscend(state, content);
+    case "buySkill":
+      return applyBuySkill(state, content, action.skillId, Date.now());
     default:
       return state;
   }

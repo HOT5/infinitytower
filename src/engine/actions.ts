@@ -5,6 +5,7 @@
 import { activeEnemy, resolvePunch } from "./combat";
 import { allocatePoint, applyXp, autoAllocate, clampPools } from "./leveling";
 import { advanceAfterDefeat, ascend, selectZone } from "./progression";
+import { buySkill, totalAttack } from "./skills";
 import { deriveStats } from "./stats";
 import type { AttributeKey, GameContent, GameState } from "./model";
 
@@ -14,12 +15,22 @@ import type { AttributeKey, GameContent, GameState } from "./model";
  * enemy (clearing/respawning the zone when it was the last). If the enemy survives it
  * counterattacks once; if that defeats the player they heal to full and respawn at the
  * first enemy of the current zone (FR-005/006/007/008a). Returns a new state.
+ *
+ * Damage uses the player's TOTAL attack — base attack plus owned combat-skill bonuses
+ * (FR-002); `nowMs` resolves passive skill refinement and defaults to the last tick so
+ * skill-free callers (tests) stay deterministic without a clock.
  */
-export function applyPunch(state: GameState, content: GameContent): GameState {
+export function applyPunch(state: GameState, content: GameContent, nowMs = state.lastTick): GameState {
   const enemy = activeEnemy(state, content);
   if (!enemy) return state; // no enemy to punch → identity
 
-  const result = resolvePunch(state.player, enemy, state.enemyHp, content);
+  const result = resolvePunch(
+    state.player,
+    enemy,
+    state.enemyHp,
+    content,
+    totalAttack(state, content, nowMs),
+  );
   const stats = { ...state.stats, totalPunches: state.stats.totalPunches + 1 };
 
   if (result.enemyDefeated) {
@@ -94,4 +105,14 @@ export function applySelectZone(
 /** Ascend to Zone 1 of the next floor if unlocked (FR-024). Identity otherwise. */
 export function applyAscend(state: GameState, content: GameContent): GameState {
   return ascend(state, content);
+}
+
+/** Unlock a combat skill with Spirit Stones (FR-008). Identity if invalid/owned/unaffordable. */
+export function applyBuySkill(
+  state: GameState,
+  content: GameContent,
+  skillId: string,
+  nowMs: number,
+): GameState {
+  return buySkill(state, content, skillId, nowMs);
 }

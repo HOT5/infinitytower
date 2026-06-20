@@ -121,15 +121,19 @@ export interface PunchResult {
  * does not counterattack (FR-005/006/007). Pure — caller applies rewards/advancement.
  *
  * Shared by the active `punch` intent and reusable by a future idle auto-attack (FR-007).
+ * `attackOverride` supplies the player's total attack (base + combat skills); when omitted the
+ * base attack from attributes is used (formula tests / legacy callers).
  */
 export function resolvePunch(
   player: PlayerState,
   enemy: ActiveEnemy,
   enemyHp: Decimal,
   content: GameContent,
+  attackOverride?: Decimal,
 ): PunchResult {
   const derived = deriveStats(player.attributes, content);
-  const damageToEnemy = damage(derived.attack, enemy.defence, content);
+  const playerAttack = attackOverride ?? derived.attack;
+  const damageToEnemy = damage(playerAttack, enemy.defence, content);
   const enemyHpAfter = enemyHp.sub(damageToEnemy).max(0);
   const enemyDefeated = enemyHpAfter.lte(0);
 

@@ -1,20 +1,27 @@
 # Infinity Tower Constitution
 
 <!--
-  Sync Impact Report (2026-06-15):
-  - Version: 1.1.0 -> 1.2.0 (MINOR: expanded Principle IV to sanction seeded randomness)
-  - Renamed: IV. "Deterministic, Testable Engine" -> "Deterministic, Seedable, Testable Engine"
-  - Expanded: IV now permits randomness via a seeded PRNG (seed in serialized state),
-    bounded min-max reward ranges, and a luck factor that biases rolls within bounds
-  - Updated: Technical Standards (engine forbids Math.random(); RNG is seeded + threaded
-    through state) and Testing (stochastic functions tested by seeding the RNG)
-  - Templates: plan/spec/tasks use generic Constitution Check gates -> no changes required
-    (.specify/templates/plan-template.md, spec-template.md, tasks-template.md) (V aligned)
-  - Runtime docs: README.md constitution version string updated to v1.2.0 (V updated)
-  - Deferred follow-ups (for the future loot/luck feature spec, NOT this amendment):
-      * src/engine/combat.ts comment "No randomness..." and contracts/formulas.md will be
-        revised when drops/luck are specified
-      * a content/tuning schema for per-source min-max drop ranges + luck inputs
+  Sync Impact Report (2026-06-19):
+  - Version: 1.3.0 -> 1.4.0 (MINOR: added Principle X. Ponytail — Lazy-by-Default
+    Minimalism; nothing removed or redefined)
+  - Added: X. Ponytail — Lazy-by-Default Minimalism (NON-NEGOTIABLE) — all
+    implementation runs with the ponytail skill engaged ("lazy senior dev mode"); the
+    YAGNI -> stdlib -> native -> existing-dep -> one-line -> minimum ladder is mandatory;
+    deliberate shortcuts carry a `ponytail:` comment naming ceiling + upgrade path;
+    NON-NEGOTIABLE gate: no code is written if the ponytail skill is not active
+  - Updated: Purpose & Vision — growth is achieved by writing less (ponytail tie-in)
+  - Updated: Technical Standards — added the Minimalism (ponytail) standard
+  - Updated: Development Workflow — new quality gate (ponytail skill engaged); the
+    Constitution Check gate now spans Principles I–X and asserts the ponytail skill is
+    active for every implementation task; "Definition of new content" applies the ladder
+  - Updated: Version line -> 1.4.0; Last Amended -> 2026-06-19
+  - Templates: plan/spec/tasks use generic Constitution Check gates -> no changes
+    required (.specify/templates/plan-template.md, spec-template.md, tasks-template.md) ✅
+  - Runtime docs: README.md constitution version string -> v1.4.0 and principle summary
+    refreshed (9 -> 10: adds ponytail lazy-by-default minimalism) ✅
+  - Extensions: no before/after_constitution hooks in .specify/extensions.yml; ponytail
+    ships as an installed skill/plugin, not a Spec Kit extension
+  - No principles removed or renamed; no deferred TODOs
   - Vault: kb/click-kb (wired via the obsidian-mind Spec Kit extension)
 -->
 
@@ -35,7 +42,8 @@ numbers toward (practical) infinity.
 The game is built to **grow forever**: new content (generators, upgrades, skills,
 prestige layers) must be addable as *data and small modules* without rewriting the
 core engine. This constitution exists to keep that growth safe, consistent, and
-fast.
+fast. Growth is achieved by writing *less*, not more: new content arrives as data and
+small modules added under the ponytail discipline (Principle X), never as a core rewrite.
 
 ## Core Principles
 
@@ -125,6 +133,79 @@ Capture cadence:
   REQUIRED, not optional.
 - A feature is not "done" until its vault notes reflect reality.
 
+### IX. Model-Tiered Agent Delegation
+Agentic development work MUST be routed to the **cheapest model capable of doing it
+well**. The primary orchestrator (the most capable reasoning model — e.g. Claude Opus)
+owns decomposition and routing: it breaks work into units, assigns each unit to a model
+tier, and verifies the result. A sub-agent MUST NOT silently escalate to a pricier
+tier; if a unit exceeds its tier's capability, the sub-agent reports back and the
+orchestrator re-routes.
+
+Default routing matrix:
+- **Opus tier — orchestration, investigation, planning**: codebase exploration,
+  research, spec/plan authoring, architectural decisions, ambiguous or cross-cutting
+  reasoning, and review of delegated output.
+- **Sonnet tier — implementation**: writing and editing code, tests, and content data
+  against an already-clear task or spec.
+- **Haiku tier — mechanical & verification**: low-judgment chores such as running
+  `npm` scripts (install, typecheck, lint, test), reporting command output, simple file
+  lookups, and pass/fail checks.
+
+The matrix is a heuristic, not a cage: the orchestrator MAY override it when a task's
+true complexity differs from its surface type, but each override SHOULD be justified on
+cost-vs-capability grounds. The objective is NON-NEGOTIABLE — keep the expensive model
+on judgment and the cheap models on throughput, minimizing cost and latency without
+sacrificing correctness. Rationale: model price and capability differ by an order of
+magnitude; spending Opus tokens on `npm test` or Haiku tokens on architecture both
+wastes budget and risks worse outcomes.
+
+### X. Ponytail — Lazy-by-Default Minimalism (NON-NEGOTIABLE)
+The best code is the code never written. All implementation work MUST be performed in
+**ponytail "lazy senior dev" mode** — lazy means efficient, not careless. The ponytail
+skill MUST be **active** whenever code is written or edited; it defaults to `full`, and
+`lite`/`ultra` select intensity per task but are never "off" while coding. **No production
+or test code is written, and no implementation task is started, unless the ponytail skill
+is engaged.** If it is off, stop and re-activate it before touching code.
+
+Before writing any code, stop at the **first rung of the ladder that holds**:
+1. Does this need to exist at all? Speculative need = skip it and say so in one line (YAGNI).
+2. Does the standard library do it? Use it.
+3. Does a native platform feature cover it? Use it (CSS over JS, a DB/engine constraint
+   over app code, `<input type="date">` over a picker lib).
+4. Does an already-installed dependency solve it? Use it — never add a new dependency for
+   what a few lines can do.
+5. Can it be one line? Make it one line.
+6. Only then: write the minimum code that works.
+
+Rules:
+- No abstractions, boilerplate, or scaffolding that weren't explicitly requested (no
+  interface with one implementation, no factory for one product, no config for a value
+  that never changes).
+- Deletion over addition; boring over clever; the shortest working diff and fewest files
+  win.
+- Two equally short stdlib options → take the edge-case-correct one. Lazy means writing
+  less code, never picking the flimsier algorithm.
+- Mark deliberate simplifications with a `ponytail:` comment. If the shortcut has a known
+  ceiling (global lock, O(n²) scan, naive heuristic), the comment names the ceiling and
+  the upgrade path (e.g. `// ponytail: naive O(n²) scan, index it if floor counts grow`).
+- Ship the lazy version and question complex requests in the same response: "Did X; Y
+  covers it. Need full X? Say so."
+
+Never lazy about (these are NOT simplified away): input validation at trust boundaries,
+error handling that prevents data loss or save corruption, security, accessibility, the
+calibration real hardware/clocks/sensors need, and **anything this constitution already
+mandates** — Decimal precision (III), determinism & seeded RNG (IV), bounded random
+rewards (IV), save migrations (V), and vault capture (VIII). Lazy code without its check
+is unfinished: non-trivial logic (a branch, loop, parser, or money/security/economy path)
+leaves behind the smallest runnable check that fails if the logic breaks, consistent with
+the engine's unit-test mandate (IV). Trivial one-liners need no test — YAGNI applies to
+tests too.
+
+Rationale: this game grows forever precisely by staying small at the core (Purpose &
+Vision; data over code, II). Minimalism keeps the engine generic, the diff reviewable, and
+content additive instead of a rewrite. The ponytail gate makes that discipline mechanical:
+if the skill isn't on, the code doesn't get written.
+
 ## Technical Standards
 
 - **Language/Runtime**: TypeScript (strict mode) on the web; React + Vite.
@@ -145,6 +226,12 @@ Capture cadence:
   should map to tests.
 - **Performance**: target 60 fps UI; engine tick decoupled from render; offline
   catch-up computed in O(1)/bounded steps, never by replaying every frame.
+- **Minimalism (ponytail)**: implementation happens in ponytail "lazy senior dev" mode
+  (Principle X). Prefer stdlib, native platform features, and already-installed
+  dependencies over new code or new dependencies; the shortest working diff wins. A new
+  dependency MUST be justified against rung 4 of the ladder. Deliberate shortcuts carry a
+  `ponytail:` comment naming the ceiling and upgrade path. Code authored without the
+  ponytail skill engaged does not meet this standard.
 
 ## Development Workflow
 
@@ -156,12 +243,21 @@ Capture cadence:
      current state.
   5. The Obsidian vault (`kb/click-kb`) is updated — the feature work note and any
      new decisions/patterns/gotchas reflect the current state (see Principle VIII).
+  6. Implementation was done with the **ponytail skill engaged** (Principle X): the
+     ladder was applied, deliberate shortcuts carry `ponytail:` comments naming their
+     ceiling and upgrade path, and each piece of non-trivial logic has its one runnable
+     check. Code produced without the ponytail skill active MUST be reverted or
+     re-derived under it.
 - **Constitution Check**: every `plan.md` MUST include a "Constitution Check"
-  section asserting compliance with Principles I–VIII (or justifying any exception
-  in a Complexity Tracking table).
+  section asserting compliance with Principles I–X (or justifying any exception in a
+  Complexity Tracking table). This includes confirming the **ponytail skill is active**
+  for every implementation task; a plan whose implementation would write code without
+  ponytail engaged does not pass the gate.
 - **Definition of new content**: adding a generator/upgrade/skill = new data entry
   + tests; if it needs engine changes, that signals the engine isn't generic
-  enough — prefer extending the engine generically over special-casing.
+  enough — prefer extending the engine generically over special-casing. Apply the
+  ponytail ladder (Principle X): reuse the existing content schema and pure helpers
+  before writing new code or adding a dependency.
 
 ## Governance
 
@@ -179,4 +275,4 @@ constitution wins; resolve by amendment, not by exception-in-code.
 - **Compliance review**: every spec/plan must be checkable against these
   principles; reviewers verify the Constitution Check before implementation.
 
-**Version**: 1.2.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2026-06-15
+**Version**: 1.4.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2026-06-19

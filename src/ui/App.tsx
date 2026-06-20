@@ -18,6 +18,14 @@ export function App() {
   // Start autosave once, on mount.
   useEffect(() => store.start(), []);
 
+  // Combat skills refine off the wall clock; re-render once a second so the live attack
+  // total and skill levels tick up without needing a user action.
+  const [, setClock] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setClock((c) => c + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
+
   const handleReset = () => {
     if (window.confirm("Reset all progress? This cannot be undone.")) {
       store.dispatch({ type: "reset" });
@@ -97,7 +105,11 @@ export function App() {
 
         <section className="screen-area">
           {screen === "home" && (
-            <HomeScreen state={state} onPunch={() => store.dispatch({ type: "punch" })} />
+            <HomeScreen
+              state={state}
+              onPunch={() => store.dispatch({ type: "punch" })}
+              onBuySkill={(skillId) => store.dispatch({ type: "buySkill", skillId })}
+            />
           )}
           {screen === "tower" && (
             <TowerScreen
