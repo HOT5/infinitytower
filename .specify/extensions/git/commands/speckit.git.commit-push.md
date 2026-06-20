@@ -5,8 +5,15 @@ description: "Commit all changes and push the current feature branch to its remo
 # Commit & Push Feature Branch
 
 Stage all changes, commit them, and push the current branch to its remote (setting upstream
-on first push). Runs as the `after_implement` hook so a finished feature is committed and
-pushed automatically; also runnable on demand via `/speckit.git.commit-push`.
+on first push). This is a **forced** `after_implement` hook: it **always runs automatically,
+with no confirmation prompt**, the moment implementation finishes, so a completed feature is
+always committed and pushed. Also runnable on demand via `/speckit.git.commit-push`.
+
+> **Forced / non-optional**: configured `optional: false`, `forced: true`, `prompt: null` in
+> `.specify/extensions.yml`. The agent MUST run it (or emit `EXECUTE_COMMAND: speckit.git.commit-push`)
+> as the final implement step without pausing to ask. It remains **non-fatal** — if git is
+> missing, this is not a repo, there is nothing to commit, or the push fails, it warns and
+> exits 0 so the workflow still completes.
 
 ## Behavior
 
