@@ -32,16 +32,20 @@ You **MUST** consider the user input before proceeding (if not empty).
     Prompt: {prompt}
     To execute: `/{command}`
     ```
-  - **Mandatory hook** (`optional: false`):
+  - **Mandatory hook** (`optional: false`) — **RUN the hook's script yourself via the shell; do NOT just print a marker** (nothing consumes `EXECUTE_COMMAND:` in this runtime). Derive the script path from the hook `command` (`speckit.<extension>.<action>`) and execute it, waiting for the result:
+    - PowerShell (Windows): `.specify/extensions/<extension>/scripts/powershell/<action>.ps1`
+    - Bash (macOS/Linux): `.specify/extensions/<extension>/scripts/bash/<action>.sh`
+
+    Then output:
     ```
     ## Extension Hooks
 
     **Automatic Pre-Hook**: {extension}
-    Executing: `/{command}`
-    EXECUTE_COMMAND: {command}
-    
-    Wait for the result of the hook command before proceeding to the Outline.
+    Ran: `{script path}`
+    Result: {one-line summary of the script output}
     ```
+
+    Wait for the script to finish before proceeding to the Outline. Hooks are non-fatal: if the script warns and exits 0 with nothing done, note it and continue.
 - If no hooks are registered or `.specify/extensions.yml` does not exist, skip silently
 
 ## Outline
@@ -181,14 +185,20 @@ Check if `.specify/extensions.yml` exists in the project root.
   - If the hook has no `condition` field, or it is null/empty, treat the hook as executable
   - If the hook defines a non-empty `condition`, skip the hook and leave condition evaluation to the HookExecutor implementation
 - For each executable hook, output the following based on its `optional` flag:
-  - **Mandatory hook** (`optional: false`) — **You MUST emit `EXECUTE_COMMAND:` for each mandatory hook**:
+  - **Mandatory hook** (`optional: false`) — **You MUST actually RUN the hook's script via the shell and wait for it; do NOT just print `EXECUTE_COMMAND:` (nothing in this runtime consumes that marker, so printing it means the hook never runs).** Derive the script path from the hook `command` (format `speckit.<extension>.<action>`):
+    - PowerShell (Windows): `.specify/extensions/<extension>/scripts/powershell/<action>.ps1`
+    - Bash (macOS/Linux): `.specify/extensions/<extension>/scripts/bash/<action>.sh`
+
+    Run it (e.g. `pwsh -NoProfile -File .specify/extensions/git/scripts/powershell/commit-push.ps1 -Json`). For `git.commit-push`, pass the repository's required `Co-authored-by` line via `-Trailer`/`--trailer`. Then output:
     ```
     ## Extension Hooks
 
     **Automatic Hook**: {extension}
-    Executing: `/{command}`
-    EXECUTE_COMMAND: {command}
+    Ran: `{script path}`
+    Result: {one-line summary, e.g. COMMITTED=true PUSHED=true}
     ```
+
+    Hooks are non-fatal: if the script warns and exits 0 (git missing, nothing to commit, push failed), report that and continue.
   - **Optional hook** (`optional: true`):
     ```
     ## Extension Hooks
