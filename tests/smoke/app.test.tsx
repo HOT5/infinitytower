@@ -23,6 +23,18 @@ describe("App smoke (shell + US1)", () => {
     expect(screen.getByRole("button", { name: /attack/i })).toBeInTheDocument();
   });
 
+  it("renders the app inside the fixed 1280×720 stage wrapper (US1)", () => {
+    const { container } = render(<App />);
+    const backdrop = container.querySelector(".viewport-backdrop");
+    const stage = container.querySelector(".stage");
+    expect(backdrop).not.toBeNull();
+    expect(stage).not.toBeNull();
+    // The app shell renders inside the fixed stage…
+    expect(stage?.querySelector(".app-shell")).not.toBeNull();
+    // …and the app still mounts (stable title present, seed-independent).
+    expect(screen.getByText("Infinity Tower")).toBeInTheDocument();
+  });
+
   it("advances the fight when Attack is clicked on the Home screen", () => {
     render(<App />);
     // The current enemy is generated from the zone's dynamic encounter (RNG-chosen roster),

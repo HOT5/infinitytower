@@ -53,7 +53,8 @@ hooks:
     command: speckit.git.commit-push
     enabled: true
     optional: false
+    forced: true
     priority: 100
-    prompt: Execute speckit.git.commit-push?
-    description: Commit all changes and push the feature branch to its remote
+    prompt: null
+    description: Always commit all changes and push the feature branch to its remote (forced auto-run after implement, no confirmation)
     condition: null
