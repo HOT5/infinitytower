@@ -1,26 +1,32 @@
 # Infinity Tower Constitution
 
 <!--
-  Sync Impact Report (2026-06-19):
-  - Version: 1.3.0 -> 1.4.0 (MINOR: added Principle X. Ponytail — Lazy-by-Default
-    Minimalism; nothing removed or redefined)
-  - Added: X. Ponytail — Lazy-by-Default Minimalism (NON-NEGOTIABLE) — all
-    implementation runs with the ponytail skill engaged ("lazy senior dev mode"); the
-    YAGNI -> stdlib -> native -> existing-dep -> one-line -> minimum ladder is mandatory;
-    deliberate shortcuts carry a `ponytail:` comment naming ceiling + upgrade path;
-    NON-NEGOTIABLE gate: no code is written if the ponytail skill is not active
-  - Updated: Purpose & Vision — growth is achieved by writing less (ponytail tie-in)
-  - Updated: Technical Standards — added the Minimalism (ponytail) standard
-  - Updated: Development Workflow — new quality gate (ponytail skill engaged); the
-    Constitution Check gate now spans Principles I–X and asserts the ponytail skill is
-    active for every implementation task; "Definition of new content" applies the ladder
-  - Updated: Version line -> 1.4.0; Last Amended -> 2026-06-19
-  - Templates: plan/spec/tasks use generic Constitution Check gates -> no changes
-    required (.specify/templates/plan-template.md, spec-template.md, tasks-template.md) ✅
-  - Runtime docs: README.md constitution version string -> v1.4.0 and principle summary
-    refreshed (9 -> 10: adds ponytail lazy-by-default minimalism) ✅
-  - Extensions: no before/after_constitution hooks in .specify/extensions.yml; ponytail
-    ships as an installed skill/plugin, not a Spec Kit extension
+  Sync Impact Report (2026-06-20):
+  - Version: 1.4.0 -> 1.5.0 (MINOR: added Principle XI. Composable, Data-Driven
+    Combat; nothing removed or redefined)
+  - Added: XI. Composable, Data-Driven Combat (NON-NEGOTIABLE) — fights resolve through
+    ONE pure resolver composed of ordered pure effect/modifier functions, not a hardcoded
+    hit-then-counter loop; combat mechanics (abilities, status effects, damage types,
+    resistances, crit/variance) are declarative content (II) interpreted by generic
+    handlers; player + enemies share one open "combatant" model whose offensive/defensive
+    channels are keyed (today's attack/defence are the first channels); variance draws from
+    the seeded PRNG (IV); persisted combat state ships migrations (V); the principle mandates
+    the SEAMS, not the mechanics — no speculative pre-building (X)
+  - Updated: Technical Standards — added the Combat architecture standard (one pure
+    resolve(action, combat, content, rng), composed effects, declarative mechanics, shared
+    combatant shape, seeded variance)
+  - Updated: Development Workflow — Constitution Check gate now spans Principles I–XI;
+    "Definition of new content" covers combat mechanics (data + at most one pure effect
+    handler, never a resolver edit)
+  - Updated: Version line -> 1.5.0; Last Amended -> 2026-06-20
+  - Templates: plan/spec/tasks use generic Constitution Check gates ("[Gates determined
+    based on constitution file]") -> no changes required
+    (.specify/templates/plan-template.md, spec-template.md, tasks-template.md) ✅
+  - Runtime docs: README.md constitution version string -> v1.5.0 and principle summary
+    refreshed (10 -> 11: adds composable data-driven combat); roadmap.md gains a combat
+    architecture invariant + Decision Log entry ✅
+  - Engine code unchanged this amendment (governance only): current `resolvePunch` is the
+    minimal first resolver, refactored into the pipeline when a spec adds a mechanic
   - No principles removed or renamed; no deferred TODOs
   - Vault: kb/click-kb (wired via the obsidian-mind Spec Kit extension)
 -->
@@ -206,6 +212,47 @@ Vision; data over code, II). Minimalism keeps the engine generic, the diff revie
 content additive instead of a rewrite. The ponytail gate makes that discipline mechanical:
 if the skill isn't on, the code doesn't get written.
 
+### XI. Composable, Data-Driven Combat (NON-NEGOTIABLE)
+Combat is the foundation this game grows on, so it MUST be built to *absorb* new mechanics
+as data and small pure functions — never as a rewrite of the fight loop. This principle
+applies Principles II (data), III (Decimal), and IV (determinism) specifically to fighting
+and fixes the extension seams.
+
+**One resolver, composable stages.** A single pure function resolves a combat action —
+`resolve(action, combat, content, rng) → outcome` — by running an **ordered list of pure
+effect/modifier functions** over an immutable combat context, not a hardcoded
+hit-then-counter sequence. New behavior is added as an effect in the pipeline; the resolver
+is never forked per mechanic. Every stage is pure and deterministic (IV): any variance
+(crit, hit/miss, damage spread) comes only from the **seeded PRNG threaded through state**,
+never `Math.random()` or a clock.
+
+**Mechanics are declarative content (II).** Abilities, status effects (buffs/debuffs/DoTs),
+damage types, resistances, and crit rules are **authored data** interpreted by generic
+handlers. Adding one is a content entry plus, at most, one small pure handler for a
+genuinely new *kind* of effect — with **zero changes to the resolver or fight loop**.
+Per-ability and per-enemy bespoke resolver branches are FORBIDDEN; an ability is a
+description the engine runs, not code.
+
+**Combatants share one open model.** The player, enemies, and any future fighters (allies,
+summons, bosses) are all **combatants** resolved by the same pipeline. Offensive and
+defensive stats are a **keyed, extensible structure**, so a new damage channel (e.g. a fire
+attack and its resist) is an additive key, not a schema rewrite; today's single
+`attack`/`defence` pair is just the first channel. Combat state that persists across
+exchanges (active statuses, cooldowns, resources) is part of the serializable state and
+ships a migration when it grows (V).
+
+**Seams, not speculation (X).** This principle mandates the *seams*, not the mechanics. Do
+**not** pre-build elements, statuses, crit, or turn order before a spec needs them (YAGNI):
+write the smallest resolver that works today, but write it as a composable pipeline so the
+next mechanic is a data entry, not a rewrite. If adding a *normal* combat mechanic forces
+editing the core resolver, the seam is missing — fix the seam generically rather than
+special-casing.
+
+Rationale: an idle/RPG climb lives or dies by how much combat content it can stack. A
+hardcoded resolver caps the game at its first design; a composable, data-driven one lets
+fights deepen forever as content (II), stays pure and unit-testable (IV), and keeps the core
+small (X).
+
 ## Technical Standards
 
 - **Language/Runtime**: TypeScript (strict mode) on the web; React + Vite.
@@ -218,6 +265,13 @@ if the skill isn't on, the code doesn't get written.
      No React, no DOM, no `Date.now()` and no `Math.random()` inside pure functions.
   3. `state/` — store + actions/intents (the only mutation surface).
   4. `ui/` — React components; render state, dispatch intents, format numbers.
+- **Combat architecture (Principle XI)**: fights resolve through one pure
+  `resolve(action, combat, content, rng)` built from ordered pure effect functions in
+  `engine/`. Abilities, status effects, damage types, and resistances live as declarative
+  data in `content/`; generic handlers interpret them — no per-ability or per-enemy resolver
+  branches. Player and enemies are the same `combatant` shape whose offensive/defensive
+  channels are keyed (the current `attack`/`defence` are the first two). Any variance (crit,
+  spread) draws from the seeded PRNG threaded through state.
 - **Persistence**: local-first (localStorage) with versioned, migratable JSON
   saves; autosave on an interval and on visibility change.
 - **Testing**: Vitest. Economy and migration functions require unit tests. Stochastic
@@ -249,7 +303,7 @@ if the skill isn't on, the code doesn't get written.
      check. Code produced without the ponytail skill active MUST be reverted or
      re-derived under it.
 - **Constitution Check**: every `plan.md` MUST include a "Constitution Check"
-  section asserting compliance with Principles I–X (or justifying any exception in a
+  section asserting compliance with Principles I–XI (or justifying any exception in a
   Complexity Tracking table). This includes confirming the **ponytail skill is active**
   for every implementation task; a plan whose implementation would write code without
   ponytail engaged does not pass the gate.
@@ -257,7 +311,10 @@ if the skill isn't on, the code doesn't get written.
   + tests; if it needs engine changes, that signals the engine isn't generic
   enough — prefer extending the engine generically over special-casing. Apply the
   ponytail ladder (Principle X): reuse the existing content schema and pure helpers
-  before writing new code or adding a dependency.
+  before writing new code or adding a dependency. Adding a combat mechanic (ability,
+  status effect, damage type, resistance) is the same (Principle XI): a content entry plus
+  at most one small pure effect handler, never a resolver edit — needing one means the
+  combat seam isn't generic enough.
 
 ## Governance
 
@@ -275,4 +332,4 @@ constitution wins; resolve by amendment, not by exception-in-code.
 - **Compliance review**: every spec/plan must be checkable against these
   principles; reviewers verify the Constitution Check before implementation.
 
-**Version**: 1.4.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2026-06-19
+**Version**: 1.5.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2026-06-20

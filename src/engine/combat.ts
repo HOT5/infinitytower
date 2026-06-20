@@ -6,13 +6,16 @@
  */
 import { Decimal, d } from "../lib/decimal";
 import { currentGeneratedEnemy } from "./encounters";
-import { deriveStats, damage } from "./stats";
+import { resolve } from "./resolver";
+import { deriveStats } from "./stats";
 import type {
   ActiveEnemy,
+  Combatant,
   EnemyArchetype,
   GameContent,
   GameState,
   PlayerState,
+  RngState,
 } from "./model";
 
 /** Multiplicative depth factor: (1 + factor × step). `step` is 0-based (F, or Z−1). */
@@ -133,30 +136,36 @@ export function resolvePunch(
 ): PunchResult {
   const derived = deriveStats(player.attributes, content);
   const playerAttack = attackOverride ?? derived.attack;
-  const damageToEnemy = damage(playerAttack, enemy.defence, content);
-  const enemyHpAfter = enemyHp.sub(damageToEnemy).max(0);
-  const enemyDefeated = enemyHpAfter.lte(0);
-
-  if (enemyDefeated) {
-    return {
-      enemyHpAfter,
-      damageToEnemy,
-      enemyDefeated: true,
-      damageToPlayer: d(0),
-      playerHpAfter: player.currentHp,
-      playerDefeated: false,
-    };
-  }
-
-  const damageToPlayer = damage(enemy.attack, derived.defence, content);
-  const playerHpAfter = player.currentHp.sub(damageToPlayer).max(0);
+  const playerCombatant: Combatant = {
+    id: "player",
+    hp: player.currentHp,
+    attack: { physical: playerAttack },
+    defence: { physical: derived.defence },
+  };
+  const enemyCombatant: Combatant = {
+    id: enemy.id,
+    hp: enemyHp,
+    attack: { physical: enemy.attack },
+    defence: { physical: enemy.defence },
+  };
+  // ponytail: punch draws no rng this slice, so this adapter passes a throwaway seed and drops
+  // the (unchanged) rng from the Outcome. When a variance mechanic lands, thread state.rng
+  // through applyPunch → resolvePunch instead of synthesizing it here. This function is a thin
+  // compatibility adapter onto the single resolver (FR-001) — not a forked resolver branch.
+  const placeholderRng: RngState = { seed: "punch", counter: 0 };
+  const outcome = resolve(
+    "punch",
+    { player: playerCombatant, enemy: enemyCombatant },
+    content,
+    placeholderRng,
+  );
   return {
-    enemyHpAfter,
-    damageToEnemy,
-    enemyDefeated: false,
-    damageToPlayer,
-    playerHpAfter,
-    playerDefeated: playerHpAfter.lte(0),
+    enemyHpAfter: outcome.enemyHpAfter,
+    damageToEnemy: outcome.damageToEnemy,
+    enemyDefeated: outcome.enemyDefeated,
+    damageToPlayer: outcome.damageToPlayer,
+    playerHpAfter: outcome.playerHpAfter,
+    playerDefeated: outcome.playerDefeated,
   };
 }
 

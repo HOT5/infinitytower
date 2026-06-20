@@ -5,7 +5,7 @@
 > end of every feature (it is a Constitution quality gate). New SDD features should
 > read this first to understand the system before writing a spec.
 
-**Last updated**: 2026-06-15 · **Schema/Save version**: 3 · **Current spec**: `005-dynamic-enemy-system` (✅ implemented)
+**Last updated**: 2026-06-20 · **Schema/Save version**: 3 · **Current spec**: `009-composable-combat-resolver` (✅ implemented)
 
 ---
 
@@ -33,10 +33,10 @@
 - **Save version**: 3 (v1→v2 migration: `essence`→`spiritStones`, fresh dao seeded, legacy generators/skills parked; v2→v3 adds seeded RNG + persisted active run)
 - **Content counts**: Archetypes: 3 · Enemy Types: 16 · Floors: 3 · Zones: 10 · Encounter Rules: 27 exact-range seed rules · (legacy generators/skills parked, not in active play)
 - **Player model**: ✅ STR/AGI/INT → HP/MP/Attack/Defence (linear coefficients); Level via `XPreq(L)=round(100×L^1.5)`; +5 allocatable points/level
-- **Combat**: ✅ active click-to-Punch with per-exchange counterattack; generated enemy stats/rewards are persisted in `activeRun`; deterministic damage `max(1, round(atk×100/(100+def)))`; idle auto-attack deferred (purchasable, gated on out-of-scope spend system)
-- **Engine**: ✅ pure deterministic math split into `stats`/`combat`/`leveling`/`progression`/`validate`; seeded RNG in `rng`/`encounters`; `tick` retained as an inert seam for future auto-attack
+- **Combat**: ✅ active click-to-Punch with per-exchange counterattack, now resolved through **one composable pipeline** (`resolve(action, combat, content, rng)` folding ordered pure stages `[strike, counter]` over an immutable context — Constitution XI); generated enemy stats/rewards are persisted in `activeRun`; deterministic damage `max(1, round(atk×100/(100+def)))`; idle auto-attack deferred (purchasable, gated on out-of-scope spend system)
+- **Engine**: ✅ pure deterministic math split into `stats`/`combat`/`resolver`/`leveling`/`progression`/`validate`; seeded RNG in `rng`/`encounters` (threaded through combat, undrawn today); `combat.resolvePunch` is a thin adapter onto the resolver; `tick` retained as an inert seam for future auto-attack
 - **Presentation**: ✅ character panel + combat view + tower map, themed with the whiteboard tokens (spec 002)
-- **Test coverage**: 119 tests (stats, combat, leveling, progression, dynamic encounters, RNG, content/validation, save/migrate, preview, format, UI smoke) — all green
+- **Test coverage**: 155 tests (stats, combat, composable resolver + extensibility seams, leveling, progression, dynamic encounters, RNG, content/validation, save/migrate, preview, format, UI smoke) — all green
 
 ---
 
@@ -72,6 +72,7 @@
 | F-038 | Dynamic enemy system | ✅ | 005 | reusable enemy types + per-zone min/max quantity/stat/reward ranges; generated active runs persisted in save v3 |
 | F-039 | Seeded deterministic RNG | ✅ | 005 | explicit serializable RNG state; no `Math.random()` in engine; bounded rolls tested |
 | F-040 | Save v2→v3 migration | ✅ | 005 | adds RNG + activeRun, preserves progress, repairs stale/missing runs via content reconciliation |
+| F-041 | Composable combat resolver | ✅ | 009 | one pure `resolve(action, combat, content, rng)` folding ordered pure stages over an immutable context; shared keyed `Combatant` (additive damage channels); mechanics = declarative data + one handler via a generic registry; `resolvePunch` re-expressed as a thin adapter — byte-identical parity (existing tests unedited), no new save fields (Constitution XI) |
 
 ### Growth backlog (the "near-infinite scaling" layers)
 | ID | Feature | Status | Notes |
@@ -103,6 +104,7 @@
 3. `tick(state, dt, content)` is pure and deterministic; stochastic engine behavior uses explicit seeded RNG state (Constitution IV).
 4. Saves are versioned + migratable; never lose progress (Constitution V).
 5. UI never computes economy; it renders state + dispatches intents.
+6. Combat is one composable resolver: new fight mechanics (abilities, status effects, damage types, resistances) are data + small pure effects, never a special-cased core exchange (Constitution XI).
 
 ---
 
@@ -135,3 +137,5 @@
 | 2026-06-15 | Active combat now, idle auto-attack later (003) | Ships click-to-Punch; `tick` kept as an inert pure seam so a future purchasable auto-attack reuses the same deterministic resolution (FR-007) |
 | 2026-06-15 | Dynamic enemy system shipped (005) | Fixed zone lists became reusable enemy types + per-zone encounter rules with exact min/max ranges preserving current balance; generated active runs are persisted to prevent reload/export rerolls; 119 tests + typecheck/lint/build green |
 | 2026-06-15 | Save bumped v2→v3 (005) | Persisted `rng` and `activeRun` so generated enemies and pending rewards survive reload/import; reconciliation repairs stale runs without losing level, XP, Spirit Stones, floor/zone, cleared zones, or lifetime counters |
+| 2026-06-20 | Constitution v1.4.0→v1.5.0: added Principle XI (Composable, Data-Driven Combat) | Make combat the game's extensible foundation: one pure `resolve(action, combat, content, rng)` built from ordered pure effects, with abilities/status/damage-types/resistances as declarative content — fights deepen as data, not engine rewrites. Governance only; `resolvePunch` stays the minimal first resolver, refactored to the pipeline when a spec adds a mechanic |
+| 2026-06-20 | Composable combat resolver shipped (009) | Re-expressed the hardcoded punch-then-counter exchange as one pure `resolve` folding ordered pure stages `[strike, counter]` over an immutable `CombatContext`; both fighters share a keyed `Combatant` (additive `physical` channel today); mechanics compose as data + one handler via a generic registry; seeded `rng` threaded but undrawn (byte-identical parity). `resolvePunch` became a thin adapter so `applyPunch`/`store` and all existing combat/action tests stayed **unedited**; +12 seam/parity tests (155 green); no new save fields (still v3). Realizes Constitution XI |
