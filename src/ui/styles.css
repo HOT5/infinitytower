@@ -1345,3 +1345,249 @@ body {
     transform: none;
   }
 }
+
+/* ============================================================
+   Mining (012-mining-pivot) — MineScreen layout + four panels.
+   Tokens reused verbatim from above; selectors namespaced under
+   .mine-* so legacy selectors stay orphaned without collision.
+   Designed in specs/012-mining-pivot/design-notes.md (T021 gate).
+   ============================================================ */
+
+.mine-screen {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 1rem;
+  height: 100%;
+  min-height: 0;
+}
+
+.mine-screen__top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.mine-screen__bottom {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+  justify-items: center;
+}
+
+/* ---------- Top-bar mini-tally (mirrors Inventory totals) ---------- */
+.mine-tally {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: var(--num-features);
+}
+.mine-tally__credits { color: var(--accent-violet); }
+.mine-tally__ore { color: var(--accent-green); }
+.mine-tally__sep { color: var(--ink-soft); }
+
+/* ---------- Vein panel ---------- */
+.mine-vein {
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.mine-vein__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+.mine-vein__bar { height: 1.1rem; }
+.mine-vein__count {
+  margin: 0;
+  font-size: 0.95rem;
+  font-variant-numeric: var(--num-features);
+  color: var(--ink-soft);
+}
+.mine-vein__remaining {
+  font-weight: 700;
+  color: var(--accent-green);
+}
+.mine-vein__depleted {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--accent-amber);
+}
+
+/* ---------- Tool panel ---------- */
+.mine-tools {
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.mine-tools__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.mine-tools__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.mine-tools__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.7rem 0.85rem;
+  background: var(--paper-edge);
+  border: var(--sketch-stroke) solid var(--ink);
+  border-radius: var(--sketch-radius-alt);
+}
+.mine-tools__item--equipped {
+  border-color: var(--accent-green);
+  box-shadow: 2px 2px 0 0 var(--accent-green);
+}
+.mine-tools__item--locked {
+  border-style: dashed;
+  opacity: 0.7;
+}
+.mine-tools__info { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.mine-tools__name { font-weight: 700; font-size: 0.95rem; color: var(--ink); }
+.mine-tools__yield {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  font-variant-numeric: var(--num-features);
+}
+.mine-tools__equipped-tag {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent-green);
+}
+.mine-tools__buy {
+  padding: 0.45rem 0.85rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--accent-amber);
+  font-variant-numeric: var(--num-features);
+  white-space: nowrap;
+}
+
+/* ---------- Swing button (the hero) ---------- */
+.mine-swing-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 2rem;
+}
+.mine-swing {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  min-width: 20rem;
+  min-height: 8.75rem;
+  padding: 1.25rem 2rem;
+  font-size: 3.5rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+.mine-swing__icon {
+  display: inline-flex;
+  width: 56px;
+  height: 56px;
+  color: var(--ink);
+  filter: var(--sketch-filter);
+}
+.mine-swing__icon svg { width: 100%; height: 100%; }
+.mine-swing:hover:not(:disabled) { transform: rotate(-1.2deg); }
+.mine-swing:active:not(:disabled) {
+  transform: translate(1px, 1px) rotate(-3deg);
+  box-shadow: 1px 1px 0 0 var(--ink);
+  filter: var(--sketch-filter);
+}
+
+/* ---------- Inventory (under the hero, left+right tally) ---------- */
+.mine-inventory {
+  padding: 0.9rem 1.1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem 1.5rem;
+  align-items: center;
+  width: 100%;
+  max-width: 38rem;
+}
+.mine-inventory__tally {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem 1.25rem;
+}
+.mine-inventory__tally > div { display: flex; flex-direction: column; gap: 0.05rem; }
+.mine-inventory__tally dt {
+  margin: 0;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+.mine-inventory__tally dd {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: var(--num-features);
+  line-height: 1.05;
+}
+.mine-inventory__ore { color: var(--accent-green); }
+.mine-inventory__credits { color: var(--accent-violet); }
+.mine-inventory__sell {
+  padding: 0.7rem 1.1rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--accent-amber);
+  font-variant-numeric: var(--num-features);
+  white-space: nowrap;
+}
+
+/* ---------- Float pop (clone of essence-float, neutral name) ---------- */
+@keyframes float-pop {
+  from { opacity: 1; transform: translate(-50%, 0) rotate(-3deg); }
+  to   { opacity: 0; transform: translate(-50%, -56px) rotate(4deg); }
+}
+.float-pop {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  font-family: var(--ink-font);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--accent-green);
+  font-variant-numeric: var(--num-features);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: float-pop var(--motion-float) ease-out forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .float-pop { display: none; }
+  .mine-swing:hover:not(:disabled),
+  .mine-swing:active:not(:disabled) {
+    transform: none;
+    filter: none;
+  }
+}

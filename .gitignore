@@ -29,3 +29,6 @@ coverage/
 
 # Vite cache
 .vite/
+
+# Playwright MCP browser session artifacts (manual playtest console/page dumps)
+.playwright-mcp/

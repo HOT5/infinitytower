@@ -1,114 +1,144 @@
+/**
+ * App smoke (012-mining-pivot US1+).
+ *
+ * Covers the binding smoke contract from design-notes.md §8:
+ *  - the four ARIA-labelled surfaces (Vein, Swing, Inventory, Pickaxes) mount
+ *  - a fresh game starts with 0 ore + 0 credits + full vein
+ *  - clicking Swing yields ore AND decrements the vein
+ *  - the viewport scaffolding (.viewport-backdrop / .stage / .app-shell) is intact
+ *  - the "combat regex gate" — NONE of the legacy combat words leak through;
+ *    this locks in the Phase 2 hard reset and would fail loudly if any
+ *    deleted module accidentally got re-introduced.
+ *
+ * IMPORTANT: localStorage is cleared in beforeEach so the store always boots
+ * a fresh `createInitialMiningState(content, nowMs)` rather than rehydrating
+ * a previous test's autosave. Without this, a "ore=0" assertion after one
+ * swing would race against an autosaved post-swing state from the prior test.
+ *
+ * The store is a module-level singleton (`src/state/store.ts`), so a
+ * `localStorage.clear()` alone is not enough to re-seed it. We force a
+ * `reset` dispatch in beforeEach to re-seed the in-memory state from a
+ * deterministic seed (`mine-${Date.now()}`). Tests then mount `<App />`
+ * fresh per case.
+ */
 import { beforeEach, describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { App } from "../../src/ui/App";
+import { store } from "../../src/state/store";
 
-describe("App smoke (shell + US1)", () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
+const COMBAT_FORBIDDEN = /HP|attack|defen[cs]e|enemy|enemies|skill|dao|spirit\s*stones?|tower|floor|zone/i;
 
-  it("renders the landscape shell: title, currency, icon nav, and the Home combat view", () => {
+beforeEach(() => {
+  localStorage.clear();
+  store.dispatch({ type: "reset" }); // re-seed the singleton store
+});
+
+describe("App smoke — mining shell", () => {
+  it("mounts the four ARIA-labelled surfaces of the MineScreen", () => {
     render(<App />);
-    expect(screen.getByText("Infinity Tower")).toBeInTheDocument();
-    expect(screen.getByText(/Spirit Stones/i)).toBeInTheDocument();
-    // Persistent icon navigation.
-    expect(screen.getByRole("button", { name: "Home" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Tower" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Stats" })).toBeInTheDocument();
-    // Home is the default screen → compact player status + mob fighter + Attack are present.
-    const status = screen.getByLabelText("Player status").textContent ?? "";
-    expect(status).toMatch(/Lv\s*\d/);
-    expect(status).toMatch(/HP/);
-    expect(screen.getByLabelText("Combat")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /attack/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Swing" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Vein")).toBeInTheDocument();
+    expect(screen.getByLabelText("Inventory")).toBeInTheDocument();
+    expect(screen.getByLabelText("Pickaxes")).toBeInTheDocument();
   });
 
-  it("renders the app inside the fixed 1280×720 stage wrapper (US1)", () => {
+  it("renders the app inside the fixed 1280×720 stage wrapper (feature 008 preserved)", () => {
     const { container } = render(<App />);
-    const backdrop = container.querySelector(".viewport-backdrop");
-    const stage = container.querySelector(".stage");
-    expect(backdrop).not.toBeNull();
-    expect(stage).not.toBeNull();
-    // The app shell renders inside the fixed stage…
-    expect(stage?.querySelector(".app-shell")).not.toBeNull();
-    // …and the app still mounts (stable title present, seed-independent).
-    expect(screen.getByText("Infinity Tower")).toBeInTheDocument();
+    expect(container.querySelector(".viewport-backdrop")).not.toBeNull();
+    expect(container.querySelector(".stage")).not.toBeNull();
+    expect(container.querySelector(".stage .app-shell")).not.toBeNull();
   });
 
-  it("advances the fight when Attack is clicked on the Home screen", () => {
-    render(<App />);
-    // The current enemy is generated from the zone's dynamic encounter (RNG-chosen roster),
-    // so assert on behavior, not exact stats: one Attack changes the combat state — the enemy
-    // loses HP, or it is defeated and the next enemy appears.
-    const combat = () => screen.getByLabelText("Combat").textContent ?? "";
-    const before = combat();
-
-    fireEvent.click(screen.getByRole("button", { name: /attack/i }));
-
-    expect(combat()).not.toBe(before);
+  it("starts a fresh game with 0 ore + 0 credits + full vein (150/150)", () => {
+    const { container } = render(<App />);
+    expect(container.querySelector(".mine-inventory__ore")?.textContent).toBe("0");
+    expect(container.querySelector(".mine-inventory__credits")?.textContent).toBe("0");
+    expect(screen.getByLabelText("Vein").textContent).toMatch(/150\s*\/\s*150/);
   });
 
-  it("navigates to the Stats screen showing the full sheet, grown XP, and resources", () => {
+  it("shows the active mine's displayName as the header title", () => {
     render(<App />);
-    // Attack enough times to guarantee at least one kill (zone enemies have 20–60 HP vs the
-    // starter's attack 20), which grows XP regardless of the RNG-chosen roster.
-    for (let i = 0; i < 50; i++) {
-      fireEvent.click(screen.getByRole("button", { name: /attack/i }));
-    }
-    // Navigate Home → Stats via the icon nav.
-    fireEvent.click(screen.getByRole("button", { name: "Stats" }));
-
-    const character = screen.getByLabelText("Character").textContent ?? "";
-    expect(character).not.toContain("XP 0 / 100"); // XP grew from the pristine start
-    expect(character).toMatch(/STR/); // full sheet (not the compact Home subset)
-    expect(character).toMatch(/Attack/);
-    // The resource summary lives on the Stats screen (no separate Inventory).
-    expect(screen.getByLabelText("Resources")).toBeInTheDocument();
-    // The compact Home status is not rendered while on the Stats screen.
-    expect(screen.queryByLabelText("Player status")).toBeNull();
+    expect(screen.getByText("Abandoned Mine")).toBeInTheDocument();
   });
 });
 
-describe("App smoke (feature 007 — static HUD)", () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  it("moves combat skills to their own Skills tab (US2)", () => {
-    render(<App />);
-    // Skills are no longer on Home...
-    expect(screen.queryByLabelText("Combat skills")).toBeNull();
-    // ...but a Skills nav destination exists and opens the skills list.
-    fireEvent.click(screen.getByRole("button", { name: "Skills" }));
-    expect(screen.getByLabelText("Combat skills")).toBeInTheDocument();
-    // Home's combat view is not shown while on the Skills screen.
-    expect(screen.queryByLabelText("Combat")).toBeNull();
-  });
-
-  it("shows a current-zone banner with the zone name and enemies-left (US3)", () => {
-    render(<App />);
-    const banner = screen.getByLabelText("Current zone").textContent ?? "";
-    expect(banner).toMatch(/\d+\s+(enemy|enemies)\s+left/);
-    expect(banner.replace(/\d+\s+(enemy|enemies)\s+left/, "").trim().length).toBeGreaterThan(0);
-  });
-
-  it("shows a single player Attack stat on the status panel and one Attack action (FR-003)", () => {
-    render(<App />);
-    const status = screen.getByLabelText("Player status").textContent ?? "";
-    // The player's Attack (base + skills, folded via effective attributes) is shown once here.
-    expect(status).toMatch(/Attack/i);
-    // Home exposes exactly one Attack action button — the combat punch (no duplicate attack).
-    expect(screen.getAllByRole("button", { name: "Attack" })).toHaveLength(1);
-  });
-
-  it("renders a live XP progress bar on the player panel (US5)", () => {
+describe("App smoke — swing loop", () => {
+  it("increments ore AND decrements the vein when Swing is clicked", () => {
     const { container } = render(<App />);
-    const bar = container.querySelector("progress.xp-bar") as HTMLProgressElement | null;
-    expect(bar).not.toBeNull();
-    if (bar) {
-      expect(bar.max).toBe(100);
-      expect(bar.value).toBeGreaterThanOrEqual(0);
-      expect(bar.value).toBeLessThanOrEqual(100);
+    const oreEl = container.querySelector(".mine-inventory__ore") as HTMLElement;
+    const remainingEl = container.querySelector(".mine-vein__remaining") as HTMLElement;
+    expect(oreEl.textContent).toBe("0");
+    const startRemaining = Number(remainingEl.textContent);
+    expect(startRemaining).toBe(150);
+
+    fireEvent.click(screen.getByRole("button", { name: "Swing" }));
+
+    const oreAfter = Number(oreEl.textContent);
+    const remainingAfter = Number(remainingEl.textContent);
+    // Rusty pickaxe yields 1–2 per swing.
+    expect(oreAfter).toBeGreaterThanOrEqual(1);
+    expect(oreAfter).toBeLessThanOrEqual(2);
+    // Decrement matches the yield exactly (FR-004).
+    expect(startRemaining - remainingAfter).toBe(oreAfter);
+  });
+});
+
+describe("App smoke — hard-reset combat regex gate", () => {
+  it("renders nothing matching any legacy combat word", () => {
+    const { container } = render(<App />);
+    const text = container.textContent ?? "";
+    const match = text.match(COMBAT_FORBIDDEN);
+    if (match) {
+      throw new Error(
+        `Combat word "${match[0]}" leaked into the mining UI. ` +
+          `Phase 2 hard-reset must remove every combat trace.`,
+      );
     }
+    expect(match).toBeNull();
+  });
+});
+
+describe("App smoke — US2 sell + buy round-trip", () => {
+  it("swing N → Sell All → Buy Iron → next swing lands in iron's 3–5 range (FR-008..FR-013)", () => {
+    const { container } = render(<App />);
+    const oreEl = container.querySelector(".mine-inventory__ore") as HTMLElement;
+    const creditsEl = container.querySelector(".mine-inventory__credits") as HTMLElement;
+    const swing = screen.getByRole("button", { name: "Swing" });
+
+    // 30 swings of rusty (1–2 ore @ 1 cr) yields 30–60 ore → more than the 10cr
+    // Iron upgradeCost no matter the seed. Keeps the test seed-independent.
+    for (let i = 0; i < 30; i++) fireEvent.click(swing);
+
+    const oreBeforeSell = Number(oreEl.textContent);
+    expect(oreBeforeSell).toBeGreaterThanOrEqual(30);
+
+    // Sell All — ore → 0, credits → oreBeforeSell × sellPrice(=1).
+    fireEvent.click(screen.getByRole("button", { name: "Sell all ore" }));
+    expect(oreEl.textContent).toBe("0");
+    expect(Number(creditsEl.textContent)).toBe(oreBeforeSell);
+
+    // Iron is "next-up" from Rusty → its Buy button should be enabled.
+    const buyIron = screen.getByRole("button", { name: "Buy Iron Pickaxe" });
+    expect(buyIron).not.toBeDisabled();
+    const creditsBeforeBuy = Number(creditsEl.textContent);
+    fireEvent.click(buyIron);
+
+    // Iron now equipped → its row gets the "Equipped" tag instead of a Buy button.
+    expect(screen.queryByRole("button", { name: "Buy Iron Pickaxe" })).toBeNull();
+    expect(screen.getAllByText("Equipped").length).toBe(1);
+    expect(Number(creditsEl.textContent)).toBe(creditsBeforeBuy - 10);
+
+    // Next swing yield must land in Iron's [3, 5] band — proves the equipped
+    // tier feeds into resolve(). A rusty-still-equipped bug would show 1 or 2.
+    fireEvent.click(swing);
+    const yieldThisSwing = Number(oreEl.textContent);
+    expect(yieldThisSwing).toBeGreaterThanOrEqual(3);
+    expect(yieldThisSwing).toBeLessThanOrEqual(5);
+  });
+
+  it("Sell All is disabled when ore is 0 and Buy Iron is disabled when credits < cost", () => {
+    render(<App />);
+    expect(screen.getByRole("button", { name: "Sell all ore" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Buy Iron Pickaxe" })).toBeDisabled();
   });
 });

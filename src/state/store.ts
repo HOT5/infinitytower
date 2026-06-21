@@ -1,43 +1,49 @@
 /**
- * Store wiring (state layer): holds the single GameState, dispatches pure action reducers,
- * and notifies subscribers. Framework-agnostic — the UI binds via subscribe/getState
- * (e.g. React useSyncExternalStore). Combat is event-driven (each `punch` is an intent),
- * so there is no passive income loop; the store only runs autosave.
+ * Store wiring (state layer): holds the single MiningState, dispatches pure
+ * action reducers, and notifies subscribers. Framework-agnostic — the UI
+ * binds via `subscribe` / `getState` (React `useSyncExternalStore`).
+ *
+ * MVP has no idle accumulation (`tick` is a no-op; research §R8 — the seam
+ * is kept for Tier 1 automation but App.tsx does not schedule it today).
+ * Every state change comes from a player action.
+ *
+ * Action union (FR-001/008/009/011/030):
+ *   - `swing`        — extract from the active site via the pure resolver
+ *   - `sellAll`      — convert all ore to credits at content.tuning.sellPrice
+ *   - `buyUpgrade`   — spend credits to switch equipped pickaxe one tier up
+ *   - `tick`         — reserved for Tier 1 automation; currently no-op
+ *   - `reset`        — clear save + re-seed a fresh starter mine
+ *
+ * The store reducer is the seam where UI intents meet pure engine functions:
+ * it enriches the bare `swing` intent with the equipped-pickaxe id and the
+ * active site's node-type id (both looked up from state + content) so the
+ * resolver's signature stays `(action, site, content, rng)`.
  */
 import { content } from "../content";
-import {
-  applyAllocate,
-  applyAllocateToken,
-  applyAscend,
-  applyAutoAllocate,
-  applyPunch,
-  applyRemoveToken,
-  applySelectZone,
-  applyTick,
-} from "../engine/actions";
-import type { AttributeKey, GameState } from "../engine/model";
-import { createInitialState } from "../engine/state";
-import { loadGame, resetGame, saveGame, startAutosave } from "../engine/save/storage";
+import { sellAll, buyUpgrade } from "../engine/economy";
+import { resolve, type MiningAction } from "../engine/mining/resolver";
+import type { KeyedYield, MiningState, SiteState } from "../engine/model";
+import { createInitialMiningState } from "../engine/state";
 import {
   exportSave as exportSaveString,
   importSave as importSaveString,
+  loadGame,
+  resetGame,
+  saveGame,
+  startAutosave,
 } from "../engine/save/storage";
 
 export type Action =
-  | { type: "punch" }
+  | { type: "swing" }
+  | { type: "sellAll" }
+  | { type: "buyUpgrade" }
   | { type: "tick" }
-  | { type: "allocate"; attr: AttributeKey }
-  | { type: "autoAllocate" }
-  | { type: "selectZone"; floorIndex: number; zoneIndex: number }
-  | { type: "ascend" }
-  | { type: "allocateToken"; skillId: string }
-  | { type: "removeToken"; skillId: string }
   | { type: "reset" };
 
 type Listener = () => void;
 
 export interface Store {
-  getState(): GameState;
+  getState(): MiningState;
   subscribe(listener: Listener): () => void;
   dispatch(action: Action): void;
   /** Encode the current save as a portable string. */
@@ -48,31 +54,70 @@ export interface Store {
   start(): () => void;
 }
 
-function reduce(state: GameState, action: Action): GameState {
+/** Pick the first (MVP: only) site of the active mine in deterministic order. */
+function activeSiteId(state: MiningState): string {
+  const mine = content.mines.find((m) => m.id === state.mine.activeMineId);
+  if (!mine || mine.sites.length === 0) {
+    throw new Error(`active mine "${state.mine.activeMineId}" has no sites`);
+  }
+  return mine.sites[0].id;
+}
+
+/** Look up the SiteDef (for nodeTypeId) for a given site id under the active mine. */
+function siteNodeTypeId(state: MiningState, siteId: string): string {
+  const mine = content.mines.find((m) => m.id === state.mine.activeMineId);
+  const def = mine?.sites.find((s) => s.id === siteId);
+  if (!def) throw new Error(`site "${siteId}" missing from active mine`);
+  return def.nodeTypeId;
+}
+
+/** Pure swing reducer — calls resolver and folds yields into inventory. */
+function reduceSwing(state: MiningState): MiningState {
+  const siteId = activeSiteId(state);
+  const site = state.mine.sites[siteId];
+  if (!site) throw new Error(`site "${siteId}" missing from state.mine.sites`);
+  const action: MiningAction = {
+    kind: "swing",
+    equippedPickaxeId: state.mine.equippedPickaxeId,
+    siteNodeTypeId: siteNodeTypeId(state, siteId),
+  };
+  const result = resolve(action, site, content, state.rng);
+  const inventory: KeyedYield = {
+    ore: state.mine.inventory.ore.add(result.yields.ore),
+  };
+  const sites: Record<string, SiteState> = {
+    ...state.mine.sites,
+    [siteId]: result.nextSite,
+  };
+  return {
+    ...state,
+    rng: result.rng,
+    mine: { ...state.mine, inventory, sites },
+  };
+}
+
+/**
+ * Dispatch reducer. `sellAll` + `buyUpgrade` are stubbed for US1 — US2 wires
+ * them to `engine/economy.ts` (T028/T029). `tick` is a no-op (research §R8).
+ */
+function reduce(state: MiningState, action: Action): MiningState {
   switch (action.type) {
-    case "punch":
-      return applyPunch(state, content, Date.now());
+    case "swing":
+      return reduceSwing(state);
+    case "sellAll":
+      return sellAll(state, content);
+    case "buyUpgrade":
+      return buyUpgrade(state, content);
     case "tick":
-      return applyTick(state, content, Date.now());
-    case "allocate":
-      return applyAllocate(state, content, action.attr);
-    case "autoAllocate":
-      return applyAutoAllocate(state, content);
-    case "selectZone":
-      return applySelectZone(state, content, action.floorIndex, action.zoneIndex);
-    case "ascend":
-      return applyAscend(state, content);
-    case "allocateToken":
-      return applyAllocateToken(state, content, action.skillId, Date.now());
-    case "removeToken":
-      return applyRemoveToken(state, content, action.skillId, Date.now());
+      // Reserved for Tier 1 automation (research §R8); MVP has nothing to settle.
+      return state;
     default:
       return state;
   }
 }
 
 export function createStore(): Store {
-  let state: GameState = loadGame(content, Date.now());
+  let state: MiningState = loadGame(content, Date.now());
   const listeners = new Set<Listener>();
 
   const emit = () => {
@@ -82,7 +127,7 @@ export function createStore(): Store {
   const dispatch = (action: Action): void => {
     if (action.type === "reset") {
       resetGame();
-      state = createInitialState(content, Date.now());
+      state = createInitialMiningState(content, Date.now());
       emit();
       return;
     }

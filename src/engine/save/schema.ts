@@ -1,75 +1,49 @@
 /**
- * Save schema v2 + pure (de)serialization (Constitution V). No I/O here.
+ * Save schema v5 + pure (de)serialization (Constitution V). No I/O here.
  * Decimals are persisted as strings so JSON round-trips losslessly.
  *
- * The load pipeline is version-aware: `validateEnvelope` does only minimal structural
- * checks (so a v1 save survives to `migrate`), `migrate` upgrades the raw state to v2,
- * and `deserialize` strictly parses the v2 shape (throwing on malformed input, which the
- * caller treats as "start fresh" — never a silent wipe of a *valid* save).
+ * The load pipeline is version-aware: `validateEnvelope` does only minimal
+ * structural checks (so a v1–v4 save survives to `migrate`), `migrate`
+ * upgrades the raw state to v5 (chain-collapse: any pre-v5 save discards
+ * legacy combat fields and re-seeds a fresh mine), and `deserialize`
+ * strictly parses the v5 shape — throwing on malformed input, which the
+ * caller treats as "start fresh" (never a silent wipe of a *valid* save).
+ *
+ * v5 shape: `{ rng, mine: { activeMineId, sites, equippedPickaxeId,
+ * inventory: { ore }, credits }, lastTick }`. Adding a yield channel in
+ * Tier 1 is an additive optional key on `KeyedYield` (Principle XI).
  */
-import { Decimal, ZERO, d } from "../../lib/decimal";
-import type {
-  ActiveZoneRun,
-  GameState,
-  GeneratedEnemy,
-  RngState,
-  SkillProgress,
-} from "../model";
+import { Decimal, d } from "../../lib/decimal";
+import type { KeyedYield, MineState, MiningState, RngState, SiteState } from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 4;
+export const CURRENT_SAVE_VERSION = 5;
 
 export interface SerializedRngState {
   seed: string;
   counter: number;
 }
 
-export interface SerializedGeneratedEnemy {
-  id: string;
-  enemyType: string;
-  name: string;
-  maxHp: string;
-  attack: string;
-  defence: string;
-  xpReward: string;
-  stonesReward: string;
+export interface SerializedSiteState {
+  remaining: string;
 }
 
-export interface SerializedActiveZoneRun {
-  runId: string;
-  zoneId: string;
-  floorIndex: number;
-  zoneIndex: number;
-  enemyIndex: number;
-  roster: SerializedGeneratedEnemy[];
+export interface SerializedKeyedYield {
+  ore: string;
 }
 
-/** A skill's persisted progress (Decimals as strings). */
-export interface SerializedSkillProgress {
-  tokens: number;
-  level: string;
-  xp: string;
+export interface SerializedMineState {
+  activeMineId: string;
+  sites: Record<string, SerializedSiteState>;
+  equippedPickaxeId: string;
+  inventory: SerializedKeyedYield;
+  credits: string;
 }
 
-/** Decimals serialized as strings; everything JSON-safe (v4). */
+/** Decimals serialized as strings; everything JSON-safe (v5). */
 export interface SerializedState {
-  spiritStones: string;
-  player: {
-    level: string;
-    xp: string;
-    attributes: { str: string; agi: string; int: string };
-    unspentPoints: string;
-    currentHp: string;
-    currentMp: string;
-  };
-  position: { floorIndex: number; zoneIndex: number; enemyIndex: number };
-  enemyHp: string;
-  skills: Record<string, SerializedSkillProgress>;
   rng: SerializedRngState;
-  activeRun: SerializedActiveZoneRun;
-  clearedZones: string[];
-  stats: { totalSpiritStonesEarned: string; totalEnemiesDefeated: number; totalPunches: number };
-  legacy?: { ownedGenerators: Record<string, string>; unlockedSkills: string[] };
+  mine: SerializedMineState;
   lastTick: number;
 }
 
@@ -119,61 +93,6 @@ function asString(value: unknown, field: string): string {
   return value;
 }
 
-/**
- * Owned skills as { skillId: SkillProgress }. Tolerant by design: a save without a `skills`
- * field loads as "none allocated"; malformed entries default their fields rather than throwing
- * (dev-only resilience, FR-015). Decimals are parsed from strings; tokens clamp to a non-negative
- * integer.
- */
-function deserializeSkills(raw: unknown): Record<string, SkillProgress> {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
-  const out: Record<string, SkillProgress> = {};
-  for (const [key, value] of Object.entries(raw)) {
-    if (typeof value !== "object" || value === null) continue;
-    const v = value as Record<string, unknown>;
-    const tokens =
-      typeof v.tokens === "number" && Number.isFinite(v.tokens) ? Math.max(0, Math.floor(v.tokens)) : 0;
-    const level = typeof v.level === "string" ? d(v.level) : ZERO;
-    const xp = typeof v.xp === "string" ? d(v.xp) : ZERO;
-    out[key] = { tokens, level, xp };
-  }
-  return out;
-}
-
-function serializeSkills(
-  skills: Record<string, SkillProgress>,
-): Record<string, SerializedSkillProgress> {
-  const out: Record<string, SerializedSkillProgress> = {};
-  for (const [id, p] of Object.entries(skills)) {
-    out[id] = { tokens: p.tokens, level: p.level.toString(), xp: p.xp.toString() };
-  }
-  return out;
-}
-
-function serializeGeneratedEnemy(enemy: GeneratedEnemy): SerializedGeneratedEnemy {
-  return {
-    id: enemy.id,
-    enemyType: enemy.enemyType,
-    name: enemy.name,
-    maxHp: enemy.maxHp.toString(),
-    attack: enemy.attack.toString(),
-    defence: enemy.defence.toString(),
-    xpReward: enemy.xpReward.toString(),
-    stonesReward: enemy.stonesReward.toString(),
-  };
-}
-
-function serializeActiveRun(run: ActiveZoneRun): SerializedActiveZoneRun {
-  return {
-    runId: run.runId,
-    zoneId: run.zoneId,
-    floorIndex: run.floorIndex,
-    zoneIndex: run.zoneIndex,
-    enemyIndex: run.enemyIndex,
-    roster: run.roster.map(serializeGeneratedEnemy),
-  };
-}
-
 function deserializeRng(raw: unknown): RngState {
   const rng = asObject(raw, "rng");
   const counter = asInt(rng.counter, "rng.counter");
@@ -181,130 +100,63 @@ function deserializeRng(raw: unknown): RngState {
   return { seed: asString(rng.seed, "rng.seed"), counter };
 }
 
-function deserializeGeneratedEnemy(raw: unknown, index: number): GeneratedEnemy {
-  const enemy = asObject(raw, `activeRun.roster[${index}]`);
+function deserializeSites(raw: unknown): Record<string, SiteState> {
+  const sites = asObject(raw, "mine.sites");
+  const out: Record<string, SiteState> = {};
+  for (const [id, value] of Object.entries(sites)) {
+    const site = asObject(value, `mine.sites.${id}`);
+    out[id] = { remaining: parseDecimal(site.remaining, `mine.sites.${id}.remaining`) };
+  }
+  return out;
+}
+
+function deserializeInventory(raw: unknown): KeyedYield {
+  const inv = asObject(raw, "mine.inventory");
+  return { ore: parseDecimal(inv.ore, "mine.inventory.ore") };
+}
+
+function deserializeMine(raw: unknown): MineState {
+  const mine = asObject(raw, "mine");
   return {
-    id: asString(enemy.id, `activeRun.roster[${index}].id`),
-    enemyType: asString(enemy.enemyType, `activeRun.roster[${index}].enemyType`),
-    name: asString(enemy.name, `activeRun.roster[${index}].name`),
-    maxHp: parseDecimal(enemy.maxHp, `activeRun.roster[${index}].maxHp`),
-    attack: parseDecimal(enemy.attack, `activeRun.roster[${index}].attack`),
-    defence: parseDecimal(enemy.defence, `activeRun.roster[${index}].defence`),
-    xpReward: parseDecimal(enemy.xpReward, `activeRun.roster[${index}].xpReward`),
-    stonesReward: parseDecimal(enemy.stonesReward, `activeRun.roster[${index}].stonesReward`),
+    activeMineId: asString(mine.activeMineId, "mine.activeMineId"),
+    sites: deserializeSites(mine.sites),
+    equippedPickaxeId: asString(mine.equippedPickaxeId, "mine.equippedPickaxeId"),
+    inventory: deserializeInventory(mine.inventory),
+    credits: parseDecimal(mine.credits, "mine.credits"),
   };
 }
 
-function deserializeActiveRun(raw: unknown): ActiveZoneRun {
-  const run = asObject(raw, "activeRun");
-  const rosterRaw = Array.isArray(run.roster) ? run.roster : [];
+/** MiningState -> SerializedState (Decimal.toString()). */
+export function serialize(state: MiningState): SerializedState {
+  const sites: Record<string, SerializedSiteState> = {};
+  for (const [id, site] of Object.entries(state.mine.sites)) {
+    sites[id] = { remaining: site.remaining.toString() };
+  }
   return {
-    runId: asString(run.runId, "activeRun.runId"),
-    zoneId: asString(run.zoneId, "activeRun.zoneId"),
-    floorIndex: asInt(run.floorIndex, "activeRun.floorIndex"),
-    zoneIndex: asInt(run.zoneIndex, "activeRun.zoneIndex"),
-    enemyIndex: asInt(run.enemyIndex, "activeRun.enemyIndex"),
-    roster: rosterRaw.map(deserializeGeneratedEnemy),
-  };
-}
-
-/** GameState -> SerializedState (Decimal.toString()). */
-export function serialize(state: GameState): SerializedState {
-  const s: SerializedState = {
-    spiritStones: state.spiritStones.toString(),
-    player: {
-      level: state.player.level.toString(),
-      xp: state.player.xp.toString(),
-      attributes: {
-        str: state.player.attributes.str.toString(),
-        agi: state.player.attributes.agi.toString(),
-        int: state.player.attributes.int.toString(),
-      },
-      unspentPoints: state.player.unspentPoints.toString(),
-      currentHp: state.player.currentHp.toString(),
-      currentMp: state.player.currentMp.toString(),
-    },
-    position: { ...state.position },
-    enemyHp: state.enemyHp.toString(),
-    skills: serializeSkills(state.skills),
     rng: { ...state.rng },
-    activeRun: serializeActiveRun(state.activeRun),
-    clearedZones: [...state.clearedZones],
-    stats: {
-      totalSpiritStonesEarned: state.stats.totalSpiritStonesEarned.toString(),
-      totalEnemiesDefeated: state.stats.totalEnemiesDefeated,
-      totalPunches: state.stats.totalPunches,
+    mine: {
+      activeMineId: state.mine.activeMineId,
+      sites,
+      equippedPickaxeId: state.mine.equippedPickaxeId,
+      inventory: { ore: state.mine.inventory.ore.toString() },
+      credits: state.mine.credits.toString(),
     },
     lastTick: state.lastTick,
   };
-  if (state.legacy) {
-    s.legacy = {
-      ownedGenerators: { ...state.legacy.ownedGenerators },
-      unlockedSkills: [...state.legacy.unlockedSkills],
-    };
-  }
-  return s;
 }
 
-/** SerializedState -> GameState (new Decimal(...)). Throws on malformed input. */
-export function deserialize(s: SerializedState): GameState {
-  const player = asObject(s.player, "player");
-  const attrs = asObject(player.attributes, "player.attributes");
-  const position = asObject(s.position, "position");
-  const stats = asObject(s.stats, "stats");
-
-  const clearedZones = Array.isArray(s.clearedZones)
-    ? s.clearedZones.filter((z): z is string => typeof z === "string")
-    : [];
-
-  const state: GameState = {
+/** SerializedState -> MiningState (new Decimal(...)). Throws on malformed input. */
+export function deserialize(s: SerializedState): MiningState {
+  return {
     version: CURRENT_SAVE_VERSION,
-    spiritStones: parseDecimal(s.spiritStones, "spiritStones"),
-    player: {
-      level: parseDecimal(player.level, "player.level"),
-      xp: parseDecimal(player.xp, "player.xp"),
-      attributes: {
-        str: parseDecimal(attrs.str, "player.attributes.str"),
-        agi: parseDecimal(attrs.agi, "player.attributes.agi"),
-        int: parseDecimal(attrs.int, "player.attributes.int"),
-      },
-      unspentPoints: parseDecimal(player.unspentPoints, "player.unspentPoints"),
-      currentHp: parseDecimal(player.currentHp, "player.currentHp"),
-      currentMp: parseDecimal(player.currentMp, "player.currentMp"),
-    },
-    position: {
-      floorIndex: asInt(position.floorIndex, "position.floorIndex"),
-      zoneIndex: asInt(position.zoneIndex, "position.zoneIndex"),
-      enemyIndex: asInt(position.enemyIndex, "position.enemyIndex"),
-    },
-    enemyHp: parseDecimal(s.enemyHp, "enemyHp"),
-    skills: deserializeSkills(s.skills),
     rng: deserializeRng(s.rng),
-    activeRun: deserializeActiveRun(s.activeRun),
-    clearedZones,
-    stats: {
-      totalSpiritStonesEarned: parseDecimal(
-        stats.totalSpiritStonesEarned,
-        "stats.totalSpiritStonesEarned",
-      ),
-      totalEnemiesDefeated: asInt(stats.totalEnemiesDefeated, "stats.totalEnemiesDefeated"),
-      totalPunches: asInt(stats.totalPunches, "stats.totalPunches"),
-    },
+    mine: deserializeMine(s.mine),
     lastTick: asInt(s.lastTick, "lastTick"),
   };
-
-  if (s.legacy && typeof s.legacy === "object") {
-    state.legacy = {
-      ownedGenerators: { ...s.legacy.ownedGenerators },
-      unlockedSkills: Array.isArray(s.legacy.unlockedSkills) ? [...s.legacy.unlockedSkills] : [],
-    };
-  }
-
-  return state;
 }
 
 /** Wrap current state into an envelope ready to persist. */
-export function toEnvelope(state: GameState, nowMs: number): SaveEnvelope {
+export function toEnvelope(state: MiningState, nowMs: number): SaveEnvelope {
   return {
     version: CURRENT_SAVE_VERSION,
     savedAt: nowMs,
@@ -319,9 +171,10 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Minimal structural validation (version-agnostic): an object with a numeric `version`,
- * numeric `savedAt`, and an object `state`. Version-specific shape is enforced later by
- * `migrate` + `deserialize`, so older saves are not rejected here. Never throws.
+ * Minimal structural validation (version-agnostic): an object with a numeric
+ * `version`, numeric `savedAt`, and an object `state`. Version-specific shape
+ * is enforced later by `migrate` + `deserialize`, so older saves are not
+ * rejected here. Never throws.
  */
 export function validateEnvelope(raw: unknown): ValidationResult {
   if (!isObject(raw)) return { ok: false, error: "Envelope is not an object" };
