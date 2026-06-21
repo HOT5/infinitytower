@@ -1,23 +1,31 @@
 /**
- * Save schema v5 + pure (de)serialization (Constitution V). No I/O here.
+ * Save schema v6 + pure (de)serialization (Constitution V). No I/O here.
  * Decimals are persisted as strings so JSON round-trips losslessly.
  *
- * The load pipeline is version-aware: `validateEnvelope` does only minimal
- * structural checks (so a v1–v4 save survives to `migrate`), `migrate`
- * upgrades the raw state to v5 (chain-collapse: any pre-v5 save discards
- * legacy combat fields and re-seeds a fresh mine), and `deserialize`
- * strictly parses the v5 shape — throwing on malformed input, which the
- * caller treats as "start fresh" (never a silent wipe of a *valid* save).
+ * v6 changes (see contracts/save-migration.md §3): `inventory` and
+ * `site.remaining` are now per-channel `Record<oreId, string>` maps; sites
+ * gain a `regenCount: number` field; a new top-level `market` slice holds
+ * per-channel `prices`, `lastTickMs`, and `tickCount`. The channel-key
+ * completeness invariant is asserted on deserialize: every authored
+ * `content.oreTypes[*].id` MUST be a key in `inventory` AND in
+ * `market.prices` (a missing key throws → fresh state via the load
+ * boundary). `site.remaining` is keyed per the node type's `regenMix`
+ * (a subset of authored ore ids), so this stricter check is only on
+ * `inventory` and `market.prices`.
  *
- * v5 shape: `{ rng, mine: { activeMineId, sites, equippedPickaxeId,
- * inventory: { ore }, credits }, lastTick }`. Adding a yield channel in
- * Tier 1 is an additive optional key on `KeyedYield` (Principle XI).
+ * The load pipeline is version-aware: `validateEnvelope` does only minimal
+ * structural checks (so a v1–v5 save survives to `migrate`), `migrate`
+ * upgrades the raw state to v6 (chain-collapses pre-v5 saves to fresh v5
+ * then lifts to v6), and `deserialize` strictly parses the v6 shape —
+ * throwing on malformed input, which the caller treats as "start fresh"
+ * (never a silent wipe of a *valid* save).
  */
 import { Decimal, d } from "../../lib/decimal";
-import type { KeyedYield, MineState, MiningState, RngState, SiteState } from "../model";
+import { miningContent } from "../../content/mining";
+import type { MarketState, MineState, MiningState, RngState, SiteState } from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 5;
+export const CURRENT_SAVE_VERSION = 6;
 
 export interface SerializedRngState {
   seed: string;
@@ -25,25 +33,35 @@ export interface SerializedRngState {
 }
 
 export interface SerializedSiteState {
-  remaining: string;
-}
-
-export interface SerializedKeyedYield {
-  ore: string;
+  /** v6: per-channel remaining (keyed per oreId; Decimal → string). */
+  remaining: Record<string, string>;
+  /** v6: lifetime regen counter; native number. */
+  regenCount: number;
 }
 
 export interface SerializedMineState {
   activeMineId: string;
   sites: Record<string, SerializedSiteState>;
   equippedPickaxeId: string;
-  inventory: SerializedKeyedYield;
+  /** v6: per-channel inventory (keyed per oreId; Decimal → string).
+   *  Every authored `oreType.id` MUST be a key (zero is explicit "0"). */
+  inventory: Record<string, string>;
   credits: string;
 }
 
-/** Decimals serialized as strings; everything JSON-safe (v5). */
+export interface SerializedMarketState {
+  /** v6: per-channel prices (keyed per oreId; Decimal → string). Every
+   *  authored `oreType.id` MUST be a key. */
+  prices: Record<string, string>;
+  lastTickMs: number;
+  tickCount: number;
+}
+
+/** Decimals serialized as strings; everything JSON-safe (v6). */
 export interface SerializedState {
   rng: SerializedRngState;
   mine: SerializedMineState;
+  market: SerializedMarketState;
   lastTick: number;
 }
 
@@ -100,19 +118,49 @@ function deserializeRng(raw: unknown): RngState {
   return { seed: asString(rng.seed, "rng.seed"), counter };
 }
 
+/** Deserialize a per-channel Decimal map; every key in the map is parsed. */
+function deserializeDecimalMap(raw: unknown, field: string): Record<string, Decimal> {
+  const obj = asObject(raw, field);
+  const out: Record<string, Decimal> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    out[key] = parseDecimal(value, `${field}.${key}`);
+  }
+  return out;
+}
+
+/**
+ * Assert every authored `oreType.id` is present in `map`. Used by inventory
+ * + market.prices (the channel-key completeness invariant; see
+ * contracts/save-migration.md §3.1). `site.remaining` is keyed per
+ * `regenMix` only, so it is NOT subject to this check.
+ */
+function assertChannelKeysComplete(map: Record<string, Decimal>, field: string): void {
+  for (const ore of miningContent.oreTypes) {
+    if (!(ore.id in map)) {
+      throw new Error(`Missing oreType "${ore.id}" in ${field}`);
+    }
+  }
+}
+
 function deserializeSites(raw: unknown): Record<string, SiteState> {
   const sites = asObject(raw, "mine.sites");
   const out: Record<string, SiteState> = {};
   for (const [id, value] of Object.entries(sites)) {
     const site = asObject(value, `mine.sites.${id}`);
-    out[id] = { remaining: parseDecimal(site.remaining, `mine.sites.${id}.remaining`) };
+    const remaining = deserializeDecimalMap(site.remaining, `mine.sites.${id}.remaining`);
+    const regenCount = asInt(site.regenCount, `mine.sites.${id}.regenCount`);
+    if (regenCount < 0) {
+      throw new Error(`mine.sites.${id}.regenCount must be non-negative`);
+    }
+    out[id] = { remaining, regenCount };
   }
   return out;
 }
 
-function deserializeInventory(raw: unknown): KeyedYield {
-  const inv = asObject(raw, "mine.inventory");
-  return { ore: parseDecimal(inv.ore, "mine.inventory.ore") };
+function deserializeInventory(raw: unknown): Record<string, Decimal> {
+  const inv = deserializeDecimalMap(raw, "mine.inventory");
+  assertChannelKeysComplete(inv, "mine.inventory");
+  return inv;
 }
 
 function deserializeMine(raw: unknown): MineState {
@@ -126,11 +174,31 @@ function deserializeMine(raw: unknown): MineState {
   };
 }
 
+function deserializeMarket(raw: unknown): MarketState {
+  const market = asObject(raw, "market");
+  const prices = deserializeDecimalMap(market.prices, "market.prices");
+  assertChannelKeysComplete(prices, "market.prices");
+  const lastTickMs = asInt(market.lastTickMs, "market.lastTickMs");
+  const tickCount = asInt(market.tickCount, "market.tickCount");
+  if (tickCount < 0) throw new Error("market.tickCount must be non-negative");
+  return { prices, lastTickMs, tickCount };
+}
+
+/** Serialize a per-channel Decimal map (Decimal → string). */
+function serializeDecimalMap(map: Record<string, Decimal>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(map)) out[key] = value.toString();
+  return out;
+}
+
 /** MiningState -> SerializedState (Decimal.toString()). */
 export function serialize(state: MiningState): SerializedState {
   const sites: Record<string, SerializedSiteState> = {};
   for (const [id, site] of Object.entries(state.mine.sites)) {
-    sites[id] = { remaining: site.remaining.toString() };
+    sites[id] = {
+      remaining: serializeDecimalMap(site.remaining),
+      regenCount: site.regenCount,
+    };
   }
   return {
     rng: { ...state.rng },
@@ -138,8 +206,13 @@ export function serialize(state: MiningState): SerializedState {
       activeMineId: state.mine.activeMineId,
       sites,
       equippedPickaxeId: state.mine.equippedPickaxeId,
-      inventory: { ore: state.mine.inventory.ore.toString() },
+      inventory: serializeDecimalMap(state.mine.inventory),
       credits: state.mine.credits.toString(),
+    },
+    market: {
+      prices: serializeDecimalMap(state.market.prices),
+      lastTickMs: state.market.lastTickMs,
+      tickCount: state.market.tickCount,
     },
     lastTick: state.lastTick,
   };
@@ -151,6 +224,7 @@ export function deserialize(s: SerializedState): MiningState {
     version: CURRENT_SAVE_VERSION,
     rng: deserializeRng(s.rng),
     mine: deserializeMine(s.mine),
+    market: deserializeMarket(s.market),
     lastTick: asInt(s.lastTick, "lastTick"),
   };
 }

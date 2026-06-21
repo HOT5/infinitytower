@@ -4,8 +4,9 @@
  * Built from `(state, content)` at the call boundary — never persisted; only
  * `SiteState.remaining` flows back into save shape. Reused by every stage
  * registered under `actionStages` in `./resolver.ts`. See
- * `specs/012-mining-pivot/contracts/mining-resolver.md` §1–2 +
- * `data-model.md` §3 for the binding shape.
+ * `specs/013-ore-veins-market/contracts/mining-resolver.md` §1–3 +
+ * `data-model.md` §1 for the binding v6 shape (per-channel remaining +
+ * keyed yields).
  */
 import type { KeyedYield, RngState, SiteState } from "../model";
 import type { MiningContent, NodeTypeDef, PickaxeTier } from "../../content/mining";
@@ -16,9 +17,10 @@ import type { MiningContent, NodeTypeDef, PickaxeTier } from "../../content/mini
  * stage signature stays small (`(ctx, content) → ctx`).
  */
 export interface Extractable {
-  /** Mutable per-site state; resolver returns a new copy with `remaining` decremented. */
+  /** Mutable per-site state; resolver returns a new copy with `remaining`
+   *  decremented on the picked channel (v6 — `remaining` is keyed per oreId). */
   site: SiteState;
-  /** Authored node-type metadata. Read-only inside stages. */
+  /** Authored node-type metadata; `ensureRegen` reads `regenMix` from here. */
   nodeType: NodeTypeDef;
   /** Equipped tool tier. Read-only inside stages. */
   pickaxe: PickaxeTier;
@@ -30,7 +32,9 @@ export interface Extractable {
  */
 export interface ExtractionContext {
   extractable: Extractable;
-  /** Yields produced so far this swing; accumulator over the stage list. */
+  /** Yields produced so far this swing; accumulator over the stage list.
+   *  v6: keyed per `OreType.id`; the picked channel of an extract swing
+   *  receives the positive add, all others stay at their initial `d(0)`. */
   yields: KeyedYield;
   /** Current RNG; advanced by any stage that draws randomness. */
   rng: RngState;
@@ -40,6 +44,7 @@ export interface ExtractionContext {
  * A pure stage in the resolver pipeline. New mechanics (refine, hazard,
  * automation) are *additive* — write a new `EffectStage` and append it to
  * `actionStages` in `./resolver.ts`; never edit the resolver itself
- * (Principle XI; contracts/mining-resolver.md §4).
+ * (Principle XI; contracts/mining-resolver.md §4). v6 exercises this seam
+ * with one new stage (`ensureRegen`) prepended to the swing pipeline.
  */
 export type EffectStage = (ctx: ExtractionContext, content: MiningContent) => ExtractionContext;

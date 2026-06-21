@@ -1,44 +1,40 @@
 /**
- * Inventory — ore + credits tally + the SELL ALL button (design-notes.md §4.3).
+ * Inventory — multi-channel inventory rows (design-notes.md §4.2, FR-023).
  *
- * Stateless: store binding lives in `<MineScreen>`. The Sell All subtitle
- * shows a live preview of the credits about to be received (ore × sellPrice)
- * so the player sees the conversion before committing.
+ * One row per authored `OreType` — display name + current balance. The
+ * Sell All button MOVED out of this component into `MarketPanel` (FR-024)
+ * so the player sees the live per-channel price next to the click. This
+ * component is read-only now.
+ *
+ * Stateless: takes the per-channel `inventory` map + the authored
+ * `OreType[]` (iteration order = authored insertion order = render order).
  */
 import { formatInt } from "../../lib/format";
 import type { Decimal } from "../../lib/decimal";
+import type { OreType } from "../../content/mining";
 
 export interface InventoryProps {
-  ore: Decimal;
-  credits: Decimal;
-  sellPrice: Decimal;
-  onSellAll: () => void;
+  /** Per-channel inventory keyed by `OreType.id`. Every authored channel
+   *  has an entry (zero balances explicit as `d(0)` — channel-key
+   *  completeness invariant). */
+  inventory: Record<string, Decimal>;
+  oreTypes: OreType[];
 }
 
-export function Inventory({ ore, credits, sellPrice, onSellAll }: InventoryProps) {
-  const canSell = ore.gt(0);
-  const payout = ore.mul(sellPrice);
+export function Inventory({ inventory, oreTypes }: InventoryProps) {
   return (
     <section className="mine-inventory sketch-card" aria-label="Inventory">
-      <dl className="mine-inventory__tally">
-        <div>
-          <dt>Ore</dt>
-          <dd className="mine-inventory__ore">{formatInt(ore)}</dd>
-        </div>
-        <div>
-          <dt>Credits</dt>
-          <dd className="mine-inventory__credits">{formatInt(credits)}</dd>
-        </div>
+      <h2 className="mine-inventory__title">Inventory</h2>
+      <dl className="inventory-channel-list">
+        {oreTypes.map((ore) => (
+          <div key={ore.id} className="inventory-channel">
+            <dt className="inventory-channel__name">{ore.displayName}</dt>
+            <dd className={`inventory-channel__bal inventory-channel__bal--${ore.id}`}>
+              {formatInt(inventory[ore.id])}
+            </dd>
+          </div>
+        ))}
       </dl>
-      <button
-        type="button"
-        className="mine-inventory__sell sketch-btn"
-        onClick={onSellAll}
-        disabled={!canSell}
-        aria-label="Sell all ore"
-      >
-        {canSell ? `Sell All · +${formatInt(payout)} cr` : "Sell All"}
-      </button>
     </section>
   );
 }

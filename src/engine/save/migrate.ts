@@ -1,56 +1,195 @@
 /**
  * Save migration pipeline (pure, Constitution V).
  *
- * `012-mining-pivot` is a HARD RESET: the v1–v4 combat schemas are not
- * upgradable to v5 (no shared fields beyond `lastTick`, and the legacy
- * content is gone). Every pre-v5 save therefore collapses to a fresh v5
- * starter mine via `discardAndSeed`. Legacy ssp/credits/skill data is
- * intentionally discarded (acknowledged in 012's quickstart Gate 6 — fresh
- * start is the spec-sanctioned outcome).
+ * v6 introduces a **preserving** lift (v5 → v6) — Principle V applies fully.
+ * Pre-v5 saves still chain-collapse to a fresh starter via `discardAndSeed`
+ * (the 012 hard-reset path; legacy combat fields are gone), but the v5 → v6
+ * step preserves rng / credits / equippedPickaxeId / activeMineId / lastTick
+ * verbatim and lifts the single-channel `inventory.ore` + `site.remaining`
+ * into the FIRST authored `oreType.id` slot ("copper" in MVP authored
+ * content). Other channels zero-init; the new `market` slice seeds via one
+ * synthetic tick from `(rng.seed, savedAt)` matching `settleMarket`
+ * byte-for-byte (see contracts/save-migration.md §5–6).
  *
- * The chain-walker loop is preserved so any future v5→v6 step plugs in by
- * adding a single entry to `MIGRATIONS`.
+ * The chain-walker loop is preserved: pre-v5 envelopes walk
+ * `discardAndSeed` (→ v5 shape) then `migrateV5toV6` (→ v6 shape) in two
+ * walker steps; v5 walks one step; v6 walks zero. A future v7 hop adds
+ * one `MIGRATIONS[6]` entry.
  */
 import { miningContent } from "../../content/mining";
+import { createRng, rollDecimal } from "../rng";
 import { createInitialMiningState } from "../state";
 import {
   CURRENT_SAVE_VERSION,
   serialize,
   type RawEnvelope,
   type SaveEnvelope,
+  type SerializedMarketState,
   type SerializedState,
 } from "./schema";
 
 /**
- * Drop the loaded state entirely and re-seed a fresh v5 mine. Used by every
- * pre-v5 migration step. The savedAt anchor is reused for the new state's
- * `lastTick` so offline catch-up (Tier 1+) starts from the original save.
+ * Drop the loaded state entirely and re-seed a fresh v5 starter mine, then
+ * shape it as a raw envelope at v5 so the chain walker can apply
+ * `migrateV5toV6` on the next step. Used by every pre-v5 step.
+ *
+ * The savedAt anchor is reused for the new state's seeding so offline
+ * catch-up (settleMarket on loadGame) starts from the original save.
  */
 function discardAndSeed(env: RawEnvelope): RawEnvelope {
   const fresh = createInitialMiningState(miningContent, env.savedAt);
   return {
-    version: CURRENT_SAVE_VERSION,
+    version: 5,
     savedAt: env.savedAt,
     state: serialize(fresh) as unknown as Record<string, unknown>,
   };
 }
 
-/** Exported for the migration contract — every legacy step is the same collapse. */
+/** Exported for the migration contract — every legacy step collapses to v5. */
 export const migrateV1toV5 = discardAndSeed;
 export const migrateV2toV5 = discardAndSeed;
 export const migrateV3toV5 = discardAndSeed;
 export const migrateV4toV5 = discardAndSeed;
 
 /**
- * Ordered migration steps keyed by the version they upgrade FROM. Every
- * legacy version jumps straight to v5 (chain-collapse); the walker exits on
- * the first step that brings `version` to CURRENT_SAVE_VERSION.
+ * Seed a v6 market slice from the saved RNG seed + savedAt anchor. Produces
+ * the same `MarketState` that `settleMarket` would produce after one
+ * synthetic tick from the (lastTickMs = savedAt, tickCount = 0) anchor
+ * advanced to (nowMs = savedAt + tickIntervalMs).
+ *
+ * The seed string format MUST be identical to `settleMarket`'s — see
+ * contracts/market.md §2.2. Inlining the algorithm here lets the migration
+ * run without depending on engine/state.ts's helpers (the migration may run
+ * before deserialize completes; we can't construct a full live state to
+ * pass to `settleMarket` directly).
+ *
+ * The synthetic tick uses `finalTickCount = 1` (not 0) and `lastTickMs =
+ * savedAt + tickIntervalMs` (not `savedAt`) so the next live load doesn't
+ * fire another tick immediately. See contracts/save-migration.md §6.
+ */
+export function seedMarketAtMigration(
+  rngSeed: string,
+  savedAt: number,
+  content: typeof miningContent,
+): SerializedMarketState {
+  const tickInterval = content.marketTuning.tickIntervalMs;
+  const finalTickCount = 1;
+  const prices: Record<string, string> = {};
+  for (const ore of content.oreTypes) {
+    const seedStr = `${rngSeed}|market|${finalTickCount}|${ore.id}|${content.marketTuning.seedSalt}`;
+    const ephRng = createRng(seedStr);
+    const draw = rollDecimal(ephRng, ore.sellPriceMin, ore.sellPriceMax);
+    prices[ore.id] = draw.value.toString();
+  }
+  return {
+    prices,
+    lastTickMs: savedAt + tickInterval,
+    tickCount: finalTickCount,
+  };
+}
+
+/**
+ * v5 → v6: preserving lift. The single-channel `inventory.ore` + each site's
+ * single Decimal `remaining` map into the FIRST authored `oreType.id` slot;
+ * every other authored channel zero-inits. `regenCount` starts at 0 (the v5
+ * vein has never been re-surveyed). `market` is seeded via the synthetic
+ * tick. All other fields preserved verbatim. See
+ * contracts/save-migration.md §5 (binding algorithm + preservation table).
+ */
+export function migrateV5toV6(env: RawEnvelope): RawEnvelope {
+  if (env.version !== 5) {
+    throw new Error(`migrateV5toV6 called with version ${env.version}`);
+  }
+
+  // FIRST authored oreType id is the lift target ("copper" in MVP).
+  const firstOreId = miningContent.oreTypes[0].id;
+  const otherOreIds = miningContent.oreTypes.slice(1).map((o) => o.id);
+
+  const v5 = env.state as {
+    rng?: { seed?: unknown; counter?: unknown };
+    mine?: {
+      activeMineId?: unknown;
+      sites?: Record<string, { remaining?: unknown }>;
+      equippedPickaxeId?: unknown;
+      inventory?: { ore?: unknown };
+      credits?: unknown;
+    };
+    lastTick?: unknown;
+  };
+
+  // Defensive reads — if any required field is missing, the migration throws
+  // and the load boundary catches it (→ fresh state).
+  const rngSeed = typeof v5.rng?.seed === "string" ? v5.rng.seed : "";
+  const rngCounter = typeof v5.rng?.counter === "number" ? v5.rng.counter : 0;
+  if (rngSeed.length === 0 || rngCounter < 0) {
+    throw new Error("migrateV5toV6: invalid rng state");
+  }
+
+  if (!v5.mine || typeof v5.mine !== "object") {
+    throw new Error("migrateV5toV6: missing mine state");
+  }
+  const v5Mine = v5.mine;
+  const activeMineId = typeof v5Mine.activeMineId === "string" ? v5Mine.activeMineId : "";
+  const equippedPickaxeId =
+    typeof v5Mine.equippedPickaxeId === "string" ? v5Mine.equippedPickaxeId : "";
+  const credits = typeof v5Mine.credits === "string" ? v5Mine.credits : "0";
+  const v5InventoryOre =
+    typeof v5Mine.inventory?.ore === "string" ? v5Mine.inventory.ore : "0";
+
+  // (a) Lift per-site remaining: single Decimal → first-channel slot;
+  //     other channels zero-init; regenCount = 0.
+  const sites: Record<string, { remaining: Record<string, string>; regenCount: number }> = {};
+  const v5Sites = v5Mine.sites ?? {};
+  for (const [id, rawSite] of Object.entries(v5Sites)) {
+    const v5Remaining = typeof rawSite?.remaining === "string" ? rawSite.remaining : "0";
+    const remaining: Record<string, string> = { [firstOreId]: v5Remaining };
+    for (const oreId of otherOreIds) remaining[oreId] = "0";
+    sites[id] = { remaining, regenCount: 0 };
+  }
+
+  // (b) Lift inventory: same first-channel-lift rule.
+  const inventory: Record<string, string> = { [firstOreId]: v5InventoryOre };
+  for (const oreId of otherOreIds) inventory[oreId] = "0";
+
+  // (c) Seed market via synthetic tick (matches settleMarket byte-for-byte).
+  const market = seedMarketAtMigration(rngSeed, env.savedAt, miningContent);
+
+  const lastTick = typeof v5.lastTick === "number" ? v5.lastTick : env.savedAt;
+
+  const v6State: SerializedState = {
+    rng: { seed: rngSeed, counter: rngCounter },
+    mine: {
+      activeMineId,
+      sites,
+      equippedPickaxeId,
+      inventory,
+      credits,
+    },
+    market,
+    lastTick,
+  };
+
+  return {
+    version: 6,
+    savedAt: env.savedAt,
+    state: v6State as unknown as Record<string, unknown>,
+  };
+}
+
+/**
+ * Ordered migration steps keyed by the version they upgrade FROM. Each
+ * step takes the envelope one version forward; the walker exits when
+ * `version === CURRENT_SAVE_VERSION` (= 6 in v6).
+ *
+ * Pre-v5 envelopes walk two steps (discardAndSeed → migrateV5toV6); v5
+ * envelopes walk one step; v6 envelopes walk zero.
  */
 const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
   1: migrateV1toV5,
   2: migrateV2toV5,
   3: migrateV3toV5,
   4: migrateV4toV5,
+  5: migrateV5toV6,
 };
 
 /**

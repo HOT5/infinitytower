@@ -4,22 +4,34 @@
  * never throws to the UI and never overwrites a rejected-but-present save
  * (no silent wipe).
  *
- * v5 has no offline progression to settle (MVP has no idle accumulation —
- * `lastTick` is a forward-compat anchor for Tier 1 automation per research
- * §R8). So `loadGame` is just: read → validate envelope → migrate (chain
- * collapses pre-v5 saves to a fresh starter mine) → deserialize → return.
+ * v6: every load runs ONE `settleMarket(state, content, nowMs)` after
+ * deserialize. This catches up the periodic-market price grid for any wall
+ * time the player was offline (whole tick intervals only — sub-tick remainder
+ * stays banked for the next swing of the market clock; see contracts/market.md
+ * §1). The settle is the ONLY clock-aware step in the load chain — migration +
+ * deserialization stay pure.
+ *
+ * Forward-compat anchor: `lastTick` is preserved for Tier 1 automation per
+ * research §R8 (MVP has no idle ore accumulation).
  */
 import { createInitialMiningState } from "../state";
 import type { MiningState } from "../model";
 import type { MiningContent } from "../../content/mining";
+import { settleMarket } from "../market";
 import { migrate } from "./migrate";
 import { SAVE_KEY, deserialize, toEnvelope, validateEnvelope } from "./schema";
 
 const DEFAULT_AUTOSAVE_MS = 30_000;
 
 /**
- * Read + parse + validate + migrate + deserialize. On ANY failure, returns a
- * fresh initial state and logs a warning — never throws, never writes.
+ * Read + parse + validate + migrate + deserialize + settle. On ANY failure,
+ * returns a fresh initial state and logs a warning — never throws, never
+ * writes.
+ *
+ * The `settleMarket(state, content, nowMs)` call is BINDING (contracts/
+ * market.md §4). Without it, the price grid would stay frozen at the
+ * `lastTickMs` saved before page reload — players would never see a fresh
+ * market tick after a long offline window.
  */
 export function loadGame(content: MiningContent, nowMs: number): MiningState {
   try {
@@ -34,7 +46,10 @@ export function loadGame(content: MiningContent, nowMs: number): MiningState {
     }
 
     const migrated = migrate(validation.value);
-    return deserialize(migrated.state);
+    const state = deserialize(migrated.state);
+    // v6 binding (contracts/market.md §4): catch up the price grid for any
+    // whole tick intervals that elapsed while the tab was closed.
+    return settleMarket(state, content, nowMs);
   } catch (err) {
     console.warn("[save] load failed, starting fresh:", err);
     return createInitialMiningState(content, nowMs);
@@ -101,12 +116,14 @@ export function exportSave(state: MiningState): string {
 /**
  * Decode a base64 save string back into a MiningState (inverse of exportSave).
  * Throws on malformed input so the caller can surface an error to the player.
+ * v6: runs `settleMarket` after deserialize, same as `loadGame`.
  */
-export function importSave(text: string, _content: MiningContent): MiningState {
+export function importSave(text: string, content: MiningContent): MiningState {
   const json = decodeURIComponent(escape(atob(text.trim())));
   const parsed: unknown = JSON.parse(json);
   const validation = validateEnvelope(parsed);
   if (!validation.ok) throw new Error(`Invalid save: ${validation.error}`);
   const migrated = migrate(validation.value);
-  return deserialize(migrated.state);
+  const state = deserialize(migrated.state);
+  return settleMarket(state, content, Date.now());
 }

@@ -1,22 +1,27 @@
 /**
  * Pure mining resolver — Principle XI realised (Constitution v2.0.0).
  *
- * ONE pure `resolve(action, site, content, rng, equippedPickaxeId)` that builds
- * an `ExtractionContext` and folds an ordered list of pure stages over it.
+ * ONE pure `resolve(action, site, content, rng)` that builds an
+ * `ExtractionContext` and folds an ordered list of pure stages over it.
  *
- *   actionStages = { swing: [extract] }   // MVP: ONE stage today
+ *   actionStages = { swing: [extract] }     // US1: still one stage
+ *   actionStages = { swing: [ensureRegen, extract] }  // US2 adds one entry
  *
  * Adding a Tier 1 mechanic (refine, hazard, automation, …) is a new file under
  * `./stages/` + a new entry in `actionStages` — NEVER an edit to this
  * function. A spec that needs a `resolve` edit to land a normal extraction
- * mechanic is a signal the seam is wrong; fix the seam generically rather than
- * special-casing here (contracts/mining-resolver.md §4).
+ * mechanic is a signal the seam is wrong (Principle XI;
+ * contracts/mining-resolver.md §4).
+ *
+ * v6 widens the initial `ctx.yields` to one `ZERO` per authored `OreType.id`
+ * (so the extract stage and tests can rely on every channel being present as
+ * a key). The fold function itself is byte-identical to v5 — this is the
+ * one-line widen the contract calls for.
  *
  * Purity guarantees (binding):
- *  - no `Math.random()`, no `Date.now()` (verified by economy.test grep gate
- *    and by every stage file's lint surface).
- *  - same `(action, site, content, rng, equippedPickaxeId)` → byte-identical
- *    `ResolveResult` on every machine (Constitution IV / SC-003).
+ *  - no `Math.random()`, no `Date.now()` (verified by stage grep gates).
+ *  - same `(action, site, content, rng)` → byte-identical `ResolveResult`
+ *    on every machine (Constitution IV / SC-003 / SC-013).
  *  - `rng.counter` advances by exactly the number of draws the registered
  *    stages performed.
  */
@@ -24,15 +29,14 @@ import { ZERO } from "../../lib/decimal";
 import type { KeyedYield, RngState, SiteState } from "../model";
 import type { MiningContent, NodeTypeDef, PickaxeTier } from "../../content/mining";
 import type { EffectStage, ExtractionContext, Extractable } from "./extractable";
+import { ensureRegen } from "./stages/ensure-regen";
 import { extract } from "./stages/extract";
 
 /**
  * The action the resolver dispatches on. The UI dispatches the bare intent
  * `{ type: "swing" }`; the store reducer enriches it with the equipped
  * pickaxe + the active site's node type id (both looked up from state +
- * content) and passes the enriched `MiningAction` here. This keeps `resolve`'s
- * signature `(action, site, content, rng)` — matching the contract — while the
- * UI stays free of content lookups (Principle II separation).
+ * content) and passes the enriched `MiningAction` here.
  */
 export type MiningAction = {
   kind: "swing";
@@ -41,9 +45,11 @@ export type MiningAction = {
 };
 
 export interface ResolveResult {
-  /** Total yields produced this action (accumulator over the stage list). */
+  /** v6: keyed map over `OreType.id`. The picked channel of an extract
+   *  swing has a positive value; every other channel is `d(0)`. */
   yields: KeyedYield;
-  /** Site state after the action (e.g. `remaining` decremented). */
+  /** Site state after the action (per-channel `remaining` decremented;
+   *  `regenCount` possibly bumped by `ensureRegen` once US2 lands). */
   nextSite: SiteState;
   /** RNG advanced past whatever the action's stages drew. */
   rng: RngState;
@@ -54,7 +60,7 @@ export interface ResolveResult {
  * add stages or action kinds; the fold below never changes (Principle XI).
  */
 const actionStages: Record<MiningAction["kind"], EffectStage[]> = {
-  swing: [extract], // MVP: one stage today
+  swing: [ensureRegen, extract], // US2 prepends ensureRegen — atomic regen+extract.
 };
 
 /** Resolve content references for the equipped pickaxe + the site's node type. */
@@ -82,9 +88,16 @@ export function resolve(
   content: MiningContent,
   rng: RngState,
 ): ResolveResult {
+  // v6: keyed-yield init — one `ZERO` per authored oreType.id. The extract
+  // stage's `yields[picked]` add-on can then assume every channel key is
+  // already present (no `?? ZERO` fallbacks needed downstream).
+  const initialYields: KeyedYield = Object.fromEntries(
+    content.oreTypes.map((o) => [o.id, ZERO]),
+  );
+
   const initialCtx: ExtractionContext = {
     extractable: buildExtractable(site, content, action.siteNodeTypeId, action.equippedPickaxeId),
-    yields: { ore: ZERO },
+    yields: initialYields,
     rng,
   };
 

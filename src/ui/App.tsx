@@ -1,30 +1,35 @@
 /**
- * App shell — slim header (mine name + mini-tally + gear) wrapping the
- * MineScreen. The fixed 1280×720 viewport scaffolding + the SVG roughen
+ * App shell — slim header (mine name + per-channel mini-tally + gear) wrapping
+ * the MineScreen. The fixed 1280×720 viewport scaffolding + the SVG roughen
  * filter are preserved from the kept-verbatim styles.css contract.
  *
+ * Header mini-tally widened in 013 from `{credits} cr · {ore} ore` (2 chips)
+ * to `{credits} cr · {n} cu · {n} tn · {n} fe` (4 chips). Short two-letter
+ * suffix per channel keeps the line glanceable. The `iron-ore → fe` mapping
+ * is hardcoded for MVP — a future spec adding a fourth channel will need a
+ * `shortCode` field on OreType (YAGNI for this spec).
+ *
  * Removed (vs. legacy combat shell):
- *  - NavRail (MVP has one screen; the rail would just decorate)
+ *  - NavRail (MVP has one screen)
  *  - ZoneBanner, SpiritStonesCounter (combat-only HUD)
- *  - `setInterval(tick, 1000)` (research §R8 — MVP has no idle accumulation;
- *    tick action stays for Tier 1 automation but App.tsx doesn't schedule it)
+ *  - `setInterval(tick, 1000)` (research §R8 — MVP has no idle accumulation)
  *
- * Kept (rewired to the new store):
- *  - SettingsMenu reset / export / import — `store.dispatch({type:"reset"})`,
- *    `store.exportSave()`, `store.importSave()` are preserved in the new store
- *
- * SettingsMenu is intentionally NOT extracted into a separate component this
- * pivot — it's a small overlay used in exactly one place (Principle X rung
- * 3: a tiny inline JSX is shorter than a new file). If a future spec adds a
- * second consumer, extract then.
+ * SettingsMenu is intentionally inline (Principle X rung 3 — small overlay
+ * used in exactly one place). Extract when a second consumer appears.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSyncExternalStore } from "react";
+import { Fragment } from "react";
 import { content } from "../content";
 import { formatInt } from "../lib/format";
 import { fitScale } from "../lib/viewport";
 import { store } from "../state/store";
 import { MineScreen } from "./screens/MineScreen";
+
+/** Short 2-letter chip suffix per authored ore id (MVP hardcoded; YAGNI). */
+function oreShortCode(id: string): string {
+  return id === "iron-ore" ? "fe" : id.slice(0, 2);
+}
 
 export function App() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
@@ -34,10 +39,9 @@ export function App() {
   // Start autosave once, on mount.
   useEffect(() => store.start(), []);
 
-  // Fixed 1280×720 stage (feature 008, preserved): fit the stage to the window
-  // before the first paint and on every resize. The CSS variable --stage-scale
-  // is mutated directly — never React state — so live resize never interrupts
-  // gameplay (FR-009 from feature 008).
+  // Fixed 1280×720 stage (feature 008, preserved). The CSS variable
+  // --stage-scale is mutated directly — never React state — so live resize
+  // never interrupts gameplay (FR-009 from feature 008).
   useLayoutEffect(() => {
     const apply = () =>
       document.documentElement.style.setProperty(
@@ -96,10 +100,14 @@ export function App() {
               <span className="mine-tally__credits">
                 {formatInt(state.mine.credits)} cr
               </span>
-              <span className="mine-tally__sep">·</span>
-              <span className="mine-tally__ore">
-                {formatInt(state.mine.inventory.ore)} ore
-              </span>
+              {content.oreTypes.map((ore) => (
+                <Fragment key={ore.id}>
+                  <span className="mine-tally__sep">·</span>
+                  <span className={`mine-tally__ore mine-tally__ore--${ore.id}`}>
+                    {formatInt(state.mine.inventory[ore.id])} {oreShortCode(ore.id)}
+                  </span>
+                </Fragment>
+              ))}
             </span>
             <div className="top-bar__actions">
               <button

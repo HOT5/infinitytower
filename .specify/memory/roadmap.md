@@ -5,7 +5,7 @@
 > end of every feature (it is a Constitution quality gate). New SDD features should
 > read this first to understand the system before writing a spec.
 
-**Last updated**: 2026-06-21 · **Schema/Save version**: 5 (v1–v4 chain-collapse to v5 fresh starter mine) · **Current spec**: `012-mining-pivot` (✅ shipped — MVP Tier 0 mining loop on Constitution v2.0.0)
+**Last updated**: 2026-06-21 · **Schema/Save version**: 6 (v5 lift preserves rng/credits/inventory/site; v1–v4 chain-collapse to v5 fresh, then v5→v6) · **Current spec**: `013-ore-veins-market` (✅ shipped — multi-channel veins + auto-regen + periodic market)
 
 ---
 
@@ -93,13 +93,15 @@ effect handler** — never a resolver rewrite (Principle XI).
 #### Tier 1 — Industrial surface operation
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
-| M-010 | Multiple ore types as keyed yield channels | 🧭 | Additive content; no schema rewrite (Principle XI). |
+| M-010 | Multiple ore types as keyed yield channels | ✅ Implemented | `013-ore-veins-market`. Per-channel `inventory`/`remaining`/`prices` maps keyed by `OreType.id`; resolver fold widens initial `ctx.yields` to one ZERO per channel (zero engine-fold edits — Principle XI seam exercised). |
 | M-011 | Deeper shafts (new node types, richer veins) | 🧭 | Content-only expansion of the starter mine. |
 | M-012 | Smelting / refining recipes | 🧭 | Pure recipe handler; bars > raw ore. |
 | M-013 | Research tree (unlocks tools, recipes, hazards mitigations) | 🧭 | Declarative research nodes; effects fold through the extraction pipeline. |
 | M-014 | Automation: auto-swing, conveyor, mine carts | 🧭 | Idle progress; bounded O(1) offline catch-up (Principle VII). |
 | M-015 | Environmental hazards (cave-ins, gas pockets) | 🧭 | Hazard = modifier stage in the resolver; mitigated by gear/research, **never by fighting**. |
 | M-016 | Stats & graphs panel (ore/min, depletion curves) | 💡 | |
+| M-017 | Vein auto-regeneration on depletion | ✅ Implemented | `013-ore-veins-market`. New `ensureRegen` stage prepended to the swing pipeline draws a fresh per-channel mix from `regenMix` bounds; `regenCount` persisted + UI badge. Atomic regen+extract in one swing. |
+| M-018 | Periodic dynamic market (re-prices per real-time tick) | ✅ Implemented | `013-ore-veins-market`. Pure `settleMarket(state, content, nowMs)` is O(C) in `oreTypes` (reseed trick — O(1) in elapsed ticks); 30-min cadence; rAF countdown in MarketPanel dispatches `settleMarket` on cross-zero. |
 
 #### Tier 2 — Orbital & asteroid mining
 | ID | Feature | Status | Notes |

@@ -1,13 +1,16 @@
 /**
- * Save migration tests — `012-mining-pivot` US3 (T035).
+ * Legacy → current save-version migration tests.
  *
- * Hard reset means every legacy save (v1–v4) loads cleanly into a FRESH v5
- * starter mine. Legacy combat data is intentionally discarded — spec-sanctioned
- * outcome per `specs/012-mining-pivot/quickstart.md` Gate 6 and
+ * Hard reset means every legacy save (v1–v4) loads cleanly into a FRESH
+ * starter mine of the CURRENT save version. Pre-v5 saves chain-collapse
+ * to v5 (legacy combat data discarded) → then preservation-walk v5→v6
+ * adds the new market + per-channel inventory shape on top. Legacy combat
+ * data is intentionally discarded — spec-sanctioned outcome per
+ * `specs/012-mining-pivot/quickstart.md` Gate 6 and
  * `contracts/save-migration.md`. The migration MUST NOT throw on:
  *   - any well-formed pre-v5 envelope (regardless of legacy field shape)
- *   - the chain-collapse path (v1→v5, v2→v5, v3→v5, v4→v5)
- *   - a v5 envelope (idempotent / no-op)
+ *   - the chain-collapse path (v1→…→v6, v2→…→v6, v3→…→v6, v4→…→v6)
+ *   - a v6 envelope (idempotent / no-op)
  *
  * And it MUST throw on:
  *   - an envelope at a version with no registered step (FR-016 / FR-017)
@@ -26,6 +29,8 @@ import {
   serialize,
 } from "../../../src/engine/save/schema";
 import { createInitialMiningState } from "../../../src/engine/state";
+
+const oreIds = miningContent.oreTypes.map((o) => o.id);
 
 /** Fixture: a v1 combat-era envelope. Field shape intentionally NOT v5. */
 function v1Envelope(savedAt: number) {
@@ -92,33 +97,56 @@ describe("migrate (pure, schema layer)", () => {
     ["v2", v2Envelope(SAVED_AT)],
     ["v3", v3Envelope(SAVED_AT)],
     ["v4", v4Envelope(SAVED_AT)],
-  ])("collapses %s → v5 with a fresh starter mine (legacy fields discarded)", (_label, env) => {
-    const migrated = migrate(env);
-    expect(migrated.version).toBe(CURRENT_SAVE_VERSION);
-    expect(migrated.savedAt).toBe(SAVED_AT);
+  ])(
+    "collapses %s → v6 (legacy fields discarded; preservation walk applied on top)",
+    (_label, env) => {
+      const migrated = migrate(env);
+      expect(migrated.version).toBe(CURRENT_SAVE_VERSION);
+      expect(migrated.savedAt).toBe(SAVED_AT);
 
-    // Fresh starter mine: equippedPickaxeId === starter, credits === 0,
-    // inventory.ore === 0, sites filled from content (vein remaining > 0).
-    expect(migrated.state.mine.equippedPickaxeId).toBe(miningContent.tuning.starterPickaxeId);
-    expect(migrated.state.mine.activeMineId).toBe(miningContent.tuning.starterMineId);
-    expect(migrated.state.mine.credits).toBe("0");
-    expect(migrated.state.mine.inventory.ore).toBe("0");
+      // Fresh starter mine: equippedPickaxeId === starter, credits === 0,
+      // EVERY channel's inventory is "0", sites filled from content
+      // (per-channel remaining > 0 on at least one channel).
+      expect(migrated.state.mine.equippedPickaxeId).toBe(miningContent.tuning.starterPickaxeId);
+      expect(migrated.state.mine.activeMineId).toBe(miningContent.tuning.starterMineId);
+      expect(migrated.state.mine.credits).toBe("0");
+      for (const id of oreIds) {
+        expect(migrated.state.mine.inventory[id]).toBe("0");
+      }
 
-    // Sites must match the starter mine's site count + ids.
-    const starterMine = miningContent.mines.find(
-      (m) => m.id === miningContent.tuning.starterMineId,
-    );
-    expect(starterMine).toBeTruthy();
-    expect(Object.keys(migrated.state.mine.sites).sort()).toEqual(
-      starterMine!.sites.map((s) => s.id).sort(),
-    );
+      // Sites must match the starter mine's site count + ids.
+      const starterMine = miningContent.mines.find(
+        (m) => m.id === miningContent.tuning.starterMineId,
+      );
+      expect(starterMine).toBeTruthy();
+      expect(Object.keys(migrated.state.mine.sites).sort()).toEqual(
+        starterMine!.sites.map((s) => s.id).sort(),
+      );
 
-    // RNG must be re-seeded deterministically from savedAt (Constitution IV).
-    expect(migrated.state.rng.seed).toBe(`mine-${SAVED_AT}`);
-    expect(migrated.state.rng.counter).toBe(0);
-  });
+      // RNG must be re-seeded deterministically from savedAt (Constitution IV).
+      // v6: counter is advanced by `createInitialMiningState`'s per-channel
+      // `rollFreshRemaining` draws (one rollDecimal per regenMix channel per
+      // site). For the MVP starter mine (1 site × 3 ore-vein channels): +3.
+      expect(migrated.state.rng.seed).toBe(`mine-${SAVED_AT}`);
+      const expectedDraws = miningContent.mines
+        .find((m) => m.id === miningContent.tuning.starterMineId)!
+        .sites.reduce((total, siteDef) => {
+          const nodeType = miningContent.nodeTypes.find(
+            (n) => n.id === siteDef.nodeTypeId,
+          );
+          return total + Object.keys(nodeType?.regenMix ?? {}).length;
+        }, 0);
+      expect(migrated.state.rng.counter).toBe(expectedDraws);
 
-  it("is idempotent at v5 (no-op pass-through)", () => {
+      // v6: market exists with prices for EVERY authored channel.
+      expect(migrated.state.market).toBeTruthy();
+      for (const id of oreIds) {
+        expect(migrated.state.market.prices[id]).toBeTruthy();
+      }
+    },
+  );
+
+  it("is idempotent at the current version (no-op pass-through)", () => {
     const fresh = createInitialMiningState(miningContent, SAVED_AT);
     const env = {
       version: CURRENT_SAVE_VERSION,
@@ -147,7 +175,9 @@ describe("migrate (pure, schema layer)", () => {
     const migrated = migrate(v3Envelope(SAVED_AT));
     const stateJson = JSON.stringify(migrated.state);
     // None of the legacy combat keys may survive the migration.
-    expect(stateJson).not.toMatch(/\b(hp|attack|defence|skills|spiritStones|tower|zone|floor|dao)\b/);
+    expect(stateJson).not.toMatch(
+      /\b(hp|attack|defence|skills|spiritStones|tower|zone|floor|dao)\b/,
+    );
   });
 });
 
@@ -166,13 +196,15 @@ describe("loadGame end-to-end (localStorage → migrate → deserialize)", () =>
     ["v2", v2Envelope(SAVED_AT)],
     ["v3", v3Envelope(SAVED_AT)],
     ["v4", v4Envelope(SAVED_AT)],
-  ])("loads %s without throwing into a fresh v5 starter mine", (_label, env) => {
+  ])("loads %s without throwing into a fresh v6 starter mine", (_label, env) => {
     localStorage.setItem(SAVE_KEY, JSON.stringify(env));
     const state = loadGame(miningContent, Date.now());
     expect(state.version).toBe(CURRENT_SAVE_VERSION);
     expect(state.mine.equippedPickaxeId).toBe(miningContent.tuning.starterPickaxeId);
     expect(state.mine.credits.eq(0)).toBe(true);
-    expect(state.mine.inventory.ore.eq(0)).toBe(true);
+    for (const id of oreIds) {
+      expect(state.mine.inventory[id].eq(0)).toBe(true);
+    }
     expect(state.rng.seed).toBe(`mine-${SAVED_AT}`);
   });
 
@@ -210,7 +242,7 @@ describe("loadGame end-to-end (localStorage → migrate → deserialize)", () =>
     expect(state.rng.seed).toBe(`mine-${now}`);
   });
 
-  it("round-trips a v5 save losslessly (save → load → identical state)", () => {
+  it("round-trips a v6 save losslessly (save → load → identical state)", () => {
     const fresh = createInitialMiningState(miningContent, SAVED_AT);
     const env = {
       version: CURRENT_SAVE_VERSION,
@@ -218,16 +250,23 @@ describe("loadGame end-to-end (localStorage → migrate → deserialize)", () =>
       state: serialize(fresh),
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(env));
-    const loaded = loadGame(miningContent, Date.now());
+    // Pin nowMs to savedAt so settleMarket is a no-op (preserves the saved prices/tickCount).
+    const loaded = loadGame(miningContent, SAVED_AT);
     expect(loaded.version).toBe(CURRENT_SAVE_VERSION);
     expect(loaded.mine.activeMineId).toBe(fresh.mine.activeMineId);
     expect(loaded.mine.equippedPickaxeId).toBe(fresh.mine.equippedPickaxeId);
-    expect(loaded.mine.inventory.ore.toString()).toBe(fresh.mine.inventory.ore.toString());
+    for (const id of oreIds) {
+      expect(loaded.mine.inventory[id].toString()).toBe(fresh.mine.inventory[id].toString());
+    }
     expect(loaded.mine.credits.toString()).toBe(fresh.mine.credits.toString());
     expect(loaded.rng.seed).toBe(fresh.rng.seed);
     expect(loaded.rng.counter).toBe(fresh.rng.counter);
     for (const [id, site] of Object.entries(fresh.mine.sites)) {
-      expect(loaded.mine.sites[id].remaining.toString()).toBe(site.remaining.toString());
+      for (const channelId of Object.keys(site.remaining)) {
+        expect(loaded.mine.sites[id].remaining[channelId].toString()).toBe(
+          site.remaining[channelId].toString(),
+        );
+      }
     }
   });
 });

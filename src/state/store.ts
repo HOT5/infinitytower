@@ -9,8 +9,9 @@
  *
  * Action union (FR-001/008/009/011/030):
  *   - `swing`        — extract from the active site via the pure resolver
- *   - `sellAll`      — convert all ore to credits at content.tuning.sellPrice
+ *   - `sellAll`      — settle market first, then convert all ore at current prices
  *   - `buyUpgrade`   — spend credits to switch equipped pickaxe one tier up
+ *   - `settleMarket` — UI heartbeat (rAF cross-zero) catches the price grid up
  *   - `tick`         — reserved for Tier 1 automation; currently no-op
  *   - `reset`        — clear save + re-seed a fresh starter mine
  *
@@ -18,11 +19,20 @@
  * it enriches the bare `swing` intent with the equipped-pickaxe id and the
  * active site's node-type id (both looked up from state + content) so the
  * resolver's signature stays `(action, site, content, rng)`.
+ *
+ * Settle-then-sell ordering (BINDING, R8 + contracts/market.md §4):
+ * `sellAll` calls `settleMarket(state, content, Date.now())` FIRST, then
+ * `economy.sellAll(settled, content)`. `economy.sellAll` itself is
+ * clock-free — moving the settle step here keeps the economy reducer
+ * pure (Constitution IV).
  */
 import { content } from "../content";
 import { sellAll, buyUpgrade } from "../engine/economy";
+import { settleMarket } from "../engine/market";
 import { resolve, type MiningAction } from "../engine/mining/resolver";
-import type { KeyedYield, MiningState, SiteState } from "../engine/model";
+import type { MiningState, SiteState } from "../engine/model";
+import type { Decimal } from "../lib/decimal";
+import { ZERO } from "../lib/decimal";
 import { createInitialMiningState } from "../engine/state";
 import {
   exportSave as exportSaveString,
@@ -37,6 +47,7 @@ export type Action =
   | { type: "swing" }
   | { type: "sellAll" }
   | { type: "buyUpgrade" }
+  | { type: "settleMarket"; nowMs: number }
   | { type: "tick" }
   | { type: "reset" };
 
@@ -71,7 +82,12 @@ function siteNodeTypeId(state: MiningState, siteId: string): string {
   return def.nodeTypeId;
 }
 
-/** Pure swing reducer — calls resolver and folds yields into inventory. */
+/**
+ * Pure swing reducer — calls resolver and folds per-channel yields into
+ * inventory. v6: every authored ore channel gets its `result.yields[c]`
+ * added to `state.mine.inventory[c]` (the resolver guarantees every authored
+ * key is present in `yields` via `Object.fromEntries(...oreTypes...)`).
+ */
 function reduceSwing(state: MiningState): MiningState {
   const siteId = activeSiteId(state);
   const site = state.mine.sites[siteId];
@@ -82,9 +98,12 @@ function reduceSwing(state: MiningState): MiningState {
     siteNodeTypeId: siteNodeTypeId(state, siteId),
   };
   const result = resolve(action, site, content, state.rng);
-  const inventory: KeyedYield = {
-    ore: state.mine.inventory.ore.add(result.yields.ore),
-  };
+  const inventory: Record<string, Decimal> = { ...state.mine.inventory };
+  for (const ore of content.oreTypes) {
+    const prev = inventory[ore.id] ?? ZERO;
+    const add = result.yields[ore.id] ?? ZERO;
+    inventory[ore.id] = prev.add(add);
+  }
   const sites: Record<string, SiteState> = {
     ...state.mine.sites,
     [siteId]: result.nextSite,
@@ -97,17 +116,27 @@ function reduceSwing(state: MiningState): MiningState {
 }
 
 /**
- * Dispatch reducer. `sellAll` + `buyUpgrade` are stubbed for US1 — US2 wires
- * them to `engine/economy.ts` (T028/T029). `tick` is a no-op (research §R8).
+ * Dispatch reducer. v6 wires:
+ *   - `sellAll`        → settle first, then economy.sellAll (BINDING ordering)
+ *   - `settleMarket`   → catch up the periodic-market price grid (UI heartbeat)
+ * `tick` remains a no-op (research §R8).
  */
 function reduce(state: MiningState, action: Action): MiningState {
   switch (action.type) {
     case "swing":
       return reduceSwing(state);
-    case "sellAll":
-      return sellAll(state, content);
+    case "sellAll": {
+      // Settle-then-sell: ensures the player always sells at the most-recent
+      // tick's prices, never at the stale ones from the last interaction.
+      const settled = settleMarket(state, content, Date.now());
+      return sellAll(settled, content);
+    }
     case "buyUpgrade":
       return buyUpgrade(state, content);
+    case "settleMarket":
+      // UI rAF heartbeat (MarketPanel) calls this when the countdown crosses
+      // zero. Pure: identical to load-time settle, just at a different clock.
+      return settleMarket(state, content, action.nowMs);
     case "tick":
       // Reserved for Tier 1 automation (research §R8); MVP has nothing to settle.
       return state;

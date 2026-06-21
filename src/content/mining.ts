@@ -1,31 +1,52 @@
 /**
- * Authored mining content (Constitution II + XI).
+ * Authored mining content (Constitution II + XI) — v6.
  *
  * Adding a new pickaxe tier, mine, node type, or yield channel is a data-only
  * edit in this file (or a sibling content file Tier 1+ may introduce). The
- * engine consumes this content via generic handlers; per-tier or per-resource
- * bespoke engine branches are FORBIDDEN.
+ * engine consumes this content via generic handlers keyed by `OreType.id`;
+ * per-channel or per-resource bespoke engine branches are FORBIDDEN.
+ *
+ * v6 changes vs v5: `OreType[]` is the new universe of channels (FR-001);
+ * `NodeTypeDef.regenMix` is per-channel starting/regen bounds (FR-004 / R6);
+ * `MarketTuning` parameterises `settleMarket` (FR-003). The v5
+ * `tuning.sellPrice` field is GONE — replaced by `OreType.sellPriceMin/Max`
+ * driving `state.market.prices` (R4 — same engine data path between P1 and P3).
+ * `SiteDef.startingRemaining` is also gone — first-init draws from the same
+ * `regenMix` bounds the regen does (R6 — single source of truth).
  *
  * Validation runs at module load (`validateMiningContent` below) and enforces
- * the 8 invariants in `contracts/mining-content.md` §6: starter id refs are
- * valid, the pickaxe chain is linear with monotone-increasing costs in the
- * `[2.0, 3.0]` ratio band, yield ranges are well-formed, etc. Dev builds
- * throw; prod logs (matching the former `validateTower` pattern).
+ * the 14 invariants in `contracts/mining-content.md` §8 (8 inherited + 6 new).
+ * Dev builds throw; prod logs (matching the existing pattern).
  */
 import { Decimal, d } from "../lib/decimal";
 
 // ============================================================================
-// Schema (see contracts/mining-content.md §1–5 + data-model.md §2)
+// Schema (see contracts/mining-content.md §1–7 + data-model.md §1–2)
 // ============================================================================
 
-/** Global tuning knobs that span multiple content entries. */
+/** Global tuning knobs that span multiple content entries (v6: `sellPrice` removed). */
 export interface MiningTuning {
-  /** Credits per unit of ore at the sell desk. MVP: 1 (FR-008). */
-  sellPrice: Decimal;
   /** Default starter pickaxe id (must match a `PickaxeTier.id`). */
   starterPickaxeId: string;
   /** Default active mine id (must match a `MineDef.id`). */
   starterMineId: string;
+}
+
+/**
+ * A single ore channel the game knows about (NEW in v6 — the universe of
+ * channels). Used as the key in every per-channel map (`inventory`,
+ * `site.remaining`, `market.prices`, `regenMix`). MVP authors three; adding
+ * a fourth is one entry here + one entry on the relevant `NodeTypeDef.regenMix`.
+ */
+export interface OreType {
+  /** Stable id; lowercase kebab. Matches `/^[a-z][a-z0-9-]*$/`. */
+  id: string;
+  /** Human-readable name for the UI (e.g. "Copper", "Iron Ore"). */
+  displayName: string;
+  /** Inclusive lower bound on per-tick sell price (credits per unit). */
+  sellPriceMin: Decimal;
+  /** Inclusive upper bound on per-tick sell price; must be ≥ `sellPriceMin`. */
+  sellPriceMax: Decimal;
 }
 
 /** A mine = container of one or more sites. MVP authors one. */
@@ -40,21 +61,28 @@ export interface SiteDef {
   id: string;
   /** Must reference a `NodeTypeDef.id`. */
   nodeTypeId: string;
-  /** Starting `remaining` for this site (lifted to Decimal at authoring time). */
-  startingRemaining: Decimal;
+  // v6: `startingRemaining` REMOVED — per-channel starting amounts derive
+  //     from `nodeType.regenMix` (R6 — single source of truth).
 }
 
-/** Declarative template a `SiteDef` instantiates. Tier 1+ adds hazards/curves additively. */
+/** Declarative template a `SiteDef` instantiates. v6: gains `regenMix`. */
 export interface NodeTypeDef {
   id: string;
   displayName: string;
+  /** Per-channel regeneration bounds (NEW in v6). Keys MUST be a subset of
+   *  `content.oreTypes[*].id` (validator 12). On first init AND every regen,
+   *  each channel's starting amount is drawn inclusively in
+   *  `[startMin, startMax]` from the seeded PRNG. The set of keys defines
+   *  what channels this node type *can* yield — a channel absent from
+   *  `regenMix` is absent from this site's `remaining`. */
+  regenMix: Record<string, { startMin: Decimal; startMax: Decimal }>;
 }
 
 /** One rung of the pickaxe upgrade ladder. Chain is by `prereqTierId`. */
 export interface PickaxeTier {
   id: string;
   displayName: string;
-  /** Inclusive yield range per swing (in ore units; both Decimal). */
+  /** Inclusive yield range per swing (in ore units; both `Decimal`). */
   yieldMin: Decimal;
   yieldMax: Decimal;
   /** Cost in credits to buy this tier. Absent for the starter tier. */
@@ -63,41 +91,71 @@ export interface PickaxeTier {
   prereqTierId?: string;
 }
 
-/** The whole authoring surface for Tier 0 mining content. */
+/** Periodic-market tuning knobs (NEW in v6). */
+export interface MarketTuning {
+  /** Real-time interval between price re-rolls, in milliseconds.
+   *  MVP: 1_800_000 (30 min) per FR-003. Authored so a future spec can
+   *  flip the cadence by changing one value. */
+  tickIntervalMs: number;
+  /** Content-authored string mixed into per-channel price-PRNG reseeding
+   *  so the market walk doesn't coincidentally collide with the extraction
+   *  PRNG walk (R3). MUST be a non-empty string. */
+  seedSalt: string;
+}
+
+/** The whole authoring surface for v6 mining content. */
 export interface MiningContent {
   tuning: MiningTuning;
+  oreTypes: OreType[];
   mines: MineDef[];
   nodeTypes: NodeTypeDef[];
   pickaxes: PickaxeTier[];
+  marketTuning: MarketTuning;
 }
 
 // ============================================================================
-// MVP authored content (contracts/mining-content.md §2–5; tuned per spec)
-// Tunes so the rusty pickaxe (1–2 yield) depletes the 150-ore starter vein in
-// ~100 swings (SC-004 band 50–100, satisfied with margin); cost-ratio 30/10 =
-// 3.0 sits at the SC-007 upper bound for the only adjacent pair with costs.
+// v6 MVP authored content (contracts/mining-content.md §3–7)
+//
+// P1 ships collapsed-range prices (sellPriceMin === sellPriceMax) → static
+// per-tick prices. P3 widens the ranges (see T036) to enable dynamic prices.
+// Same engine data path; the flip is content-only (R4).
+//
+// `regenMix` midpoints (60 + 40 + 25 = 125) keep the rusty pickaxe (1–2
+// yield avg 1.5) inside the SC-004 50–100 swing depletion band: 125 / 1.5
+// ≈ 83 swings. (Edges: best-case Σ = 70 → 47 swings; worst Σ = 180 → 120
+// swings — both plausibly out-of-band, so the empirical test fixes a seed
+// rather than asserting a band statistic.)
 // ============================================================================
 
 export const miningContent: MiningContent = {
   tuning: {
-    sellPrice: d(1),
     starterPickaxeId: "rusty",
     starterMineId: "abandoned-mine",
   },
+  oreTypes: [
+    // P3 dynamic ranges per contracts/mining-content.md §3 (T036).
+    { id: "copper", displayName: "Copper", sellPriceMin: d(1), sellPriceMax: d(2) },
+    { id: "tin", displayName: "Tin", sellPriceMin: d(2), sellPriceMax: d(4) },
+    { id: "iron-ore", displayName: "Iron Ore", sellPriceMin: d(4), sellPriceMax: d(9) },
+  ],
   mines: [
     {
       id: "abandoned-mine",
       displayName: "Abandoned Mine",
-      sites: [
-        {
-          id: "depleted-ore-vein",
-          nodeTypeId: "ore-vein",
-          startingRemaining: d(150),
-        },
-      ],
+      sites: [{ id: "depleted-ore-vein", nodeTypeId: "ore-vein" }],
     },
   ],
-  nodeTypes: [{ id: "ore-vein", displayName: "Ore Vein" }],
+  nodeTypes: [
+    {
+      id: "ore-vein",
+      displayName: "Ore Vein",
+      regenMix: {
+        copper: { startMin: d(40), startMax: d(80) },
+        tin: { startMin: d(20), startMax: d(60) },
+        "iron-ore": { startMin: d(10), startMax: d(40) },
+      },
+    },
+  ],
   pickaxes: [
     { id: "rusty", displayName: "Rusty Pickaxe", yieldMin: d(1), yieldMax: d(2) },
     {
@@ -117,10 +175,14 @@ export const miningContent: MiningContent = {
       prereqTierId: "iron",
     },
   ],
+  marketTuning: {
+    tickIntervalMs: 1_800_000, // 30 min, FR-003
+    seedSalt: "v6-market",
+  },
 };
 
 // ============================================================================
-// Validation (contracts/mining-content.md §6 — 8 invariants, dev throws, prod logs)
+// Validation (contracts/mining-content.md §8 — 14 invariants total)
 // ============================================================================
 
 /** Return a list of human-readable invariant violations; empty list = valid. */
@@ -130,6 +192,7 @@ export function validateMiningContent(content: MiningContent): string[] {
   const pickaxeIds = new Set(content.pickaxes.map((p) => p.id));
   const mineIds = new Set(content.mines.map((m) => m.id));
   const nodeTypeIds = new Set(content.nodeTypes.map((n) => n.id));
+  const oreTypeIds = new Set(content.oreTypes.map((o) => o.id));
 
   // (1) starter pickaxe id references a real tier
   if (!pickaxeIds.has(content.tuning.starterPickaxeId)) {
@@ -146,10 +209,6 @@ export function validateMiningContent(content: MiningContent): string[] {
         problems.push(
           `mines[${mine.id}].sites[${site.id}].nodeTypeId "${site.nodeTypeId}" not in nodeTypes`,
         );
-      }
-      // (8) startingRemaining > 0
-      if (site.startingRemaining.lte(0)) {
-        problems.push(`mines[${mine.id}].sites[${site.id}].startingRemaining must be > 0`);
       }
     }
   }
@@ -183,9 +242,7 @@ export function validateMiningContent(content: MiningContent): string[] {
       problems.push(`orphan pickaxe tiers not in chain: ${missing.join(",")}`);
     }
   }
-  // (7) adjacent upgradeCosts monotonic increasing with ratio in [2, 3]
-  //     (SC-007). Only pairs where BOTH tiers have a cost are checked — the
-  //     starter has no cost so the (rusty→iron) jump is exempt.
+  // (7) adjacent upgradeCosts monotonic increasing with ratio in [2, 3] (SC-007).
   for (let i = 1; i < chain.length; i++) {
     const prev = chain[i - 1];
     const curr = chain[i];
@@ -203,14 +260,54 @@ export function validateMiningContent(content: MiningContent): string[] {
       }
     }
   }
+  // (8) [REMOVED in v6 — was: every SiteDef.startingRemaining > 0; subsumed by validator 13.]
+
+  // (9) at least one OreType authored
+  if (content.oreTypes.length < 1) {
+    problems.push(`oreTypes must contain ≥ 1 entry (got 0)`);
+  }
+  // (10) OreType id uniqueness
+  if (oreTypeIds.size !== content.oreTypes.length) {
+    problems.push(`oreTypes contains duplicate ids`);
+  }
+  // (11) OreType price bounds well-formed
+  for (const ore of content.oreTypes) {
+    if (ore.sellPriceMin.lte(0)) {
+      problems.push(`oreTypes[${ore.id}].sellPriceMin must be > 0`);
+    }
+    if (ore.sellPriceMin.gt(ore.sellPriceMax)) {
+      problems.push(`oreTypes[${ore.id}].sellPriceMin > sellPriceMax`);
+    }
+  }
+  // (12) NodeType.regenMix keys reference real ore ids
+  for (const node of content.nodeTypes) {
+    for (const oreId of Object.keys(node.regenMix)) {
+      if (!oreTypeIds.has(oreId)) {
+        problems.push(`nodeTypes[${node.id}].regenMix key "${oreId}" not in oreTypes`);
+      }
+    }
+    // (13) NodeType.regenMix bounds well-formed
+    for (const [oreId, bounds] of Object.entries(node.regenMix)) {
+      if (bounds.startMin.lte(0)) {
+        problems.push(`nodeTypes[${node.id}].regenMix[${oreId}].startMin must be > 0`);
+      }
+      if (bounds.startMin.gt(bounds.startMax)) {
+        problems.push(`nodeTypes[${node.id}].regenMix[${oreId}].startMin > startMax`);
+      }
+    }
+  }
+  // (14) MarketTuning sanity
+  if (!Number.isFinite(content.marketTuning.tickIntervalMs) || content.marketTuning.tickIntervalMs <= 0) {
+    problems.push(`marketTuning.tickIntervalMs must be > 0`);
+  }
+  if (typeof content.marketTuning.seedSalt !== "string" || content.marketTuning.seedSalt.length === 0) {
+    problems.push(`marketTuning.seedSalt must be a non-empty string`);
+  }
 
   return problems;
 }
 
-// Inline validation at module load — surfaces typos before they ship (matches
-// the former `validateTower` pattern). Dev throws so a bad authoring change is
-// blocked immediately; prod logs and continues so a downstream-validation miss
-// degrades to a console error rather than a white screen.
+// Inline validation at module load — surfaces typos before they ship.
 const __problems = validateMiningContent(miningContent);
 if (__problems.length > 0) {
   const message = `Invalid mining content:\n - ${__problems.join("\n - ")}`;

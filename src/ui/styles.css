@@ -1591,3 +1591,152 @@ body {
     filter: none;
   }
 }
+
+/* ============================================================
+   Ore Veins & Market (013-ore-veins-market) — per-channel rows,
+   composition bar, new MarketPanel, regen badge. All tokens
+   reused from spec 002; new selectors namespaced .market-*,
+   .vein-channel-*, .inventory-channel-* per FR-029.
+   ============================================================ */
+
+/* ---------- Mid-row grid (Inventory + Market side-by-side) ---------- */
+.mine-screen {
+  grid-template-rows: auto auto 1fr;  /* extend 012's 2-row to 3-row */
+}
+.mine-screen__mid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+/* ---------- Vein: per-channel composition bar ---------- */
+.vein-channel-bar {
+  display: flex;
+  height: 1.1rem;
+  background: var(--paper-edge);
+  border: var(--sketch-stroke) solid var(--ink);
+  border-radius: var(--sketch-radius);
+  overflow: hidden;
+}
+.vein-channel-bar__seg { transition: flex-grow 200ms ease-out; }
+.vein-channel-bar__seg--copper    { background: var(--accent-amber); }
+.vein-channel-bar__seg--tin       { background: var(--ink-soft); }
+.vein-channel-bar__seg--iron-ore  { background: var(--accent-violet); }
+
+/* ---------- Per-channel list rows (vein / inventory / market) ---------- */
+.vein-channel-list,
+.inventory-channel-list,
+.market-channel-list {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.vein-channel,
+.inventory-channel,
+.market-channel {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.3rem 0.5rem;
+}
+.vein-channel:nth-child(even),
+.inventory-channel:nth-child(even),
+.market-channel:nth-child(even) {
+  background: var(--paper-edge);
+  border-radius: var(--sketch-radius-alt);
+}
+.vein-channel__name,
+.inventory-channel__name,
+.market-channel__name {
+  margin: 0;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+.vein-channel__remaining,
+.inventory-channel__bal,
+.market-channel__price {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  font-variant-numeric: var(--num-features);
+}
+.vein-channel__remaining   { color: var(--accent-green); }
+.inventory-channel__bal    { color: var(--accent-green); }
+.market-channel__price     { color: var(--accent-violet); }
+
+/* ---------- Vein: regen badge ---------- */
+.mine-vein { position: relative; }
+.mine-vein__regen-badge {
+  position: absolute;
+  top: 1rem;
+  right: 1.1rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+
+/* ---------- Inventory (multi-channel; Sell All has moved away) ---------- */
+.mine-inventory {
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  grid-template-columns: none;       /* override 012's 2-column grid */
+  max-width: none;
+}
+.mine-inventory__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+
+/* ---------- Market panel (new) ---------- */
+.mine-market {
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.mine-market__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+.mine-market__countdown {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  font-variant-numeric: var(--num-features);
+}
+.mine-market__countdown-time {
+  font-weight: 700;
+  color: var(--accent-violet);
+}
+.mine-market__sell {
+  padding: 0.7rem 1.1rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--accent-amber);
+  font-variant-numeric: var(--num-features);
+  white-space: nowrap;
+  align-self: stretch;
+}
+
+/* ---------- Top-bar mini-tally per-channel chips ---------- */
+.mine-tally__ore--copper    { color: var(--accent-amber); }
+.mine-tally__ore--tin       { color: var(--ink-soft); }
+.mine-tally__ore--iron-ore  { color: var(--accent-violet); }

@@ -1,53 +1,70 @@
 /**
- * VeinPanel — renders the active site (Tier 0: one vein in "Abandoned Mine").
+ * VeinPanel — multi-channel vein (design-notes.md §4.1, FR-022).
  *
- * Stateless and pure: takes the site, its starting capacity, and the node type
- * via props. The store + content lookups happen in `<MineScreen>` so this
- * component is straightforward to render in isolation under test.
+ * One row per authored `OreType`, each with display name + current remaining.
+ * Above the rows is a composition bar that visually splits the track in
+ * proportion to each channel's remaining (flex-grow does the math; no JS).
  *
- * Visuals follow `specs/012-mining-pivot/design-notes.md` §4.1: a `.sketch-card`
- * holding a `.xp-bar`-themed `<progress>` for the depleting vein + a
- * `{remaining} / {starting} ore left` count. A status row appears when the
- * vein is depleted (FR-015 UX hint — the swing button does the actual gating).
+ * 013 changes vs 012:
+ *  - Renders per-channel rows instead of a single aggregate progress bar.
+ *  - The "Vein depleted" indicator is GONE (FR-022 — US2 auto-regen makes
+ *    sustained-depleted unreachable in normal play).
+ *  - A `resurveyed × N` badge appears only when `regenCount > 0` (US2 — the
+ *    component takes the prop now; until T035 it's permanently 0).
+ *
+ * Stateless: props are the per-channel `remaining` map + the authored
+ * `OreType[]` (iteration order = authored insertion order = render order).
+ * Store binding happens in `<MineScreen>`.
  */
 import { formatInt } from "../../lib/format";
-import type { SiteState } from "../../engine/model";
-import type { NodeTypeDef } from "../../content/mining";
+import type { NodeTypeDef, OreType } from "../../content/mining";
 import type { Decimal } from "../../lib/decimal";
 
 export interface VeinPanelProps {
-  site: SiteState;
-  startingRemaining: Decimal;
+  /** Per-channel remaining, keyed by `OreType.id`. Every authored channel
+   *  has an entry (the resolver/state-init contract guarantees it). */
+  remaining: Record<string, Decimal>;
+  /** Lifetime regen count for this site. Badge shows only when > 0. */
+  regenCount: number;
   nodeType: NodeTypeDef;
+  /** Authored channel list — drives row order + composition-bar segments. */
+  oreTypes: OreType[];
 }
 
-export function VeinPanel({ site, startingRemaining, nodeType }: VeinPanelProps) {
-  // Native <progress> needs JS numbers. Decimal → number is safe here because
-  // MVP veins are O(100); large-magnitude veins (Tier 1+) would need a custom
-  // bar (formatDecimal already handles >1e33 for the label).
-  const max = Number(startingRemaining.toString());
-  const value = Math.max(0, Number(site.remaining.toString()));
-  const depleted = site.remaining.lte(0);
-
+export function VeinPanel({ remaining, regenCount, nodeType, oreTypes }: VeinPanelProps) {
   return (
     <section className="mine-vein sketch-card" aria-label="Vein">
       <h2 className="mine-vein__title">{nodeType.displayName}</h2>
-      <progress
-        className="xp-bar mine-vein__bar"
-        max={max}
-        value={value}
-        aria-label="Ore remaining"
-      />
-      <p className="mine-vein__count">
-        <span className="mine-vein__remaining">{formatInt(site.remaining)}</span>
-        {" / "}
-        {formatInt(startingRemaining)} ore left
-      </p>
-      {depleted && (
-        <p className="mine-vein__depleted" role="status">
-          Vein depleted.
-        </p>
+      {regenCount > 0 && (
+        <span
+          className="mine-vein__regen-badge"
+          aria-label={`Resurveyed ${regenCount} times`}
+        >
+          resurveyed × {regenCount}
+        </span>
       )}
+      <div className="vein-channel-bar" aria-hidden="true">
+        {oreTypes.map((ore) => {
+          // Decimal → number for flex-grow; MVP remainders are O(100). Larger
+          // magnitudes (Tier 1+) would need a log-scale; not this spec.
+          const grow = Math.max(0, Number(remaining[ore.id].toString()));
+          return (
+            <div
+              key={ore.id}
+              className={`vein-channel-bar__seg vein-channel-bar__seg--${ore.id}`}
+              style={{ flexGrow: grow }}
+            />
+          );
+        })}
+      </div>
+      <dl className="vein-channel-list">
+        {oreTypes.map((ore) => (
+          <div key={ore.id} className="vein-channel">
+            <dt className="vein-channel__name">{ore.displayName}</dt>
+            <dd className="vein-channel__remaining">{formatInt(remaining[ore.id])}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }

@@ -1,5 +1,5 @@
 /**
- * Domain model — the typed surface for the v5 mining game.
+ * Domain model — the typed surface for the v6 mining game.
  *
  * This module is data-only (no logic). All gameplay numbers are `Decimal`
  * (Constitution III); the sole `break_infinity.js` importer is
@@ -8,6 +8,13 @@
  * (Constitution IV — pure seeded PRNG threaded through state). Content types
  * live in `src/content/mining.ts`; runtime context types for the resolver
  * pipeline live in `src/engine/mining/extractable.ts`.
+ *
+ * v6: `KeyedYield` widens to a keyed map over `OreType.id` (Principle XI seam
+ * exercised); `SiteState.remaining` becomes the same shape with an additional
+ * `regenCount` counter; new `MarketState` top-level slice tracks periodic
+ * sell prices. Native `number` is permitted ONLY for counters with a
+ * safe-int ceiling (`regenCount`, `tickCount`) and time anchors
+ * (`lastTickMs`, `lastTick`) per research §R9. See data-model.md §1.
  */
 import type { Decimal } from "../lib/decimal";
 
@@ -28,42 +35,67 @@ export interface RngState {
 
 /**
  * Yield-channel map: shared between resolver output and player inventory so a
- * swing's `yields` merges into `inventory` field-by-field. MVP has one channel
- * (`ore`); Tier 1+ resources are additive optional keys (gas?, crystal?, …)
- * (Principle XI).
+ * swing's `yields` merges into `inventory` field-by-field. v6: keyed per
+ * `OreType.id`; every authored channel has an entry (zero is explicit `d(0)`,
+ * never absent — the channel-key completeness invariant; see
+ * contracts/save-migration.md §3.1).
  */
-export interface KeyedYield {
-  ore: Decimal;
+export type KeyedYield = Record<string, Decimal>;
+
+/** Per-site mutable state — per-channel remaining + lifetime regen counter. */
+export interface SiteState {
+  /** Ore left in this vein, KEYED per `OreType.id`. Keys are the subset
+   *  authored in this site's `NodeTypeDef.regenMix`. Clamped ≥ 0 by the
+   *  `extract` stage per channel (FR-007). */
+  remaining: Record<string, Decimal>;
+  /** Lifetime count of regenerations this site has undergone (bumped by
+   *  `ensureRegen`). Starts at 0 on a fresh vein. Native `number` (R9 —
+   *  counter, not a gameplay quantity). */
+  regenCount: number;
 }
 
-/** Per-site mutable state. `remaining` is the only field that changes per swing. */
-export interface SiteState {
-  /** Ore left in this vein. Clamped ≥ 0 by the extract stage (FR-004). */
-  remaining: Decimal;
+/** Top-level periodic-market state (NEW in v6). */
+export interface MarketState {
+  /** Current per-channel sell price, KEYED per `OreType.id`. Re-rolled by
+   *  `settleMarket` on every tick. */
+  prices: Record<string, Decimal>;
+  /** Wall-clock anchor of the LAST settled tick (epoch ms). Bumped by
+   *  exactly `ticks × tickIntervalMs` per `settleMarket` call (NOT to
+   *  `nowMs` — preserves the tick grid; research §R3). Native `number`. */
+  lastTickMs: number;
+  /** Total number of ticks ever settled into this market. Native `number`
+   *  (R9 — counter, ≤ Number.MAX_SAFE_INTEGER for 57+ years at 30-min ticks). */
+  tickCount: number;
 }
 
 /** Player-side mine state — inventory, credits, equipped tool, per-site remaining. */
 export interface MineState {
-  /** Currently-active mine id (matches `MineDef.id`). MVP: "abandoned-mine". */
+  /** Currently-active mine id (matches `MineDef.id`). v6: "abandoned-mine". */
   activeMineId: string;
-  /** Per-site mutable state keyed by `SiteDef.id`. MVP: one entry. */
+  /** Per-site mutable state keyed by `SiteDef.id`. v6: one entry. */
   sites: Record<string, SiteState>;
-  /** Equipped pickaxe tier id (matches `PickaxeTier.id`). MVP starter: "rusty". */
+  /** Equipped pickaxe tier id (matches `PickaxeTier.id`). v6 starter: "rusty". */
   equippedPickaxeId: string;
-  /** Resource inventory; same shape as `KeyedYield` (Principle XI). */
-  inventory: KeyedYield;
-  /** Soft currency. MVP: one channel; Tier 1+ prestige introduces a keyed map. */
+  /** Resource inventory — KEYED per `OreType.id`; every authored channel
+   *  has an entry. v6: { copper, tin, "iron-ore" }. */
+  inventory: Record<string, Decimal>;
+  /** Soft currency. v6: stays a single Decimal (multi-channel currency is
+   *  a Tier 2+ prestige concern; out of scope for this spec). */
   credits: Decimal;
 }
 
-/** The top-level v5 game state (saved verbatim via `src/engine/save/schema.ts`). */
+/** The top-level v6 game state (saved verbatim via `src/engine/save/schema.ts`). */
 export interface MiningState {
-  /** Schema version; always === CURRENT_SAVE_VERSION (= 5) for live state. */
+  /** Schema version; always === CURRENT_SAVE_VERSION (= 6) for live state. */
   version: number;
-  /** Seeded PRNG state — threaded through every randomized engine call. */
+  /** Seeded PRNG state — threaded through every randomized engine call.
+   *  NOT advanced by `settleMarket` (R3 — market PRNG reseeds from a string). */
   rng: RngState;
   /** All mine + player domain state. */
   mine: MineState;
-  /** Last engine-tick anchor; reserved for Tier 1 automation (research §R8). */
+  /** Top-level periodic-market state (NEW in v6). Independent of `mine`
+   *  because Tier 2+ may sell multiple mines into one market. */
+  market: MarketState;
+  /** Last engine-tick anchor; reserved for Tier 1 automation. */
   lastTick: number;
 }
