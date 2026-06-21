@@ -42,7 +42,7 @@ export function SkillsPanel({ state, onAllocate, onRemove }: SkillsPanelProps) {
               <li key={skill.id} className="skills-panel__item skills-panel__item--locked">
                 <span className="skills-panel__name">{skill.name}</span>
                 <span className="skills-panel__locked">
-                  🔒 Reach Lv {unlockLevel} in {prev ? prev.name : "the previous skill"}
+                  Reach Lv {unlockLevel} in {prev ? prev.name : "the previous skill"}
                 </span>
               </li>
             );
@@ -74,6 +74,7 @@ export function SkillsPanel({ state, onAllocate, onRemove }: SkillsPanelProps) {
                   type="button"
                   className="skills-panel__alloc sketch-btn"
                   disabled={!affordable}
+                  aria-label={`Allocate token for ${formatInt(price)} spirit stones`}
                   onClick={() => onAllocate(skill.id)}
                 >
                   + Token · {formatInt(price)}
@@ -82,6 +83,11 @@ export function SkillsPanel({ state, onAllocate, onRemove }: SkillsPanelProps) {
                   type="button"
                   className="skills-panel__remove sketch-btn"
                   disabled={!refundable}
+                  aria-label={
+                    refund !== null
+                      ? `Remove token, refund ${formatInt(refund)} spirit stones`
+                      : "Remove token"
+                  }
                   onClick={() => onRemove(skill.id)}
                 >
                   − Token{refund !== null ? ` · +${formatInt(refund)}` : ""}

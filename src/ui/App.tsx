@@ -22,9 +22,9 @@ export function App() {
   useEffect(() => store.start(), []);
 
   // Fixed 1280×720 stage (feature 008): fit the stage to the window before the
-  // first paint and on every resize. ponytail: only the --stage-scale CSS
-  // variable is mutated — never React/store state — so live resize during a
-  // fight never interrupts gameplay (FR-009).
+  // first paint and on every resize. The CSS variable --stage-scale is mutated
+  // directly — never React/store state — so live resize during a fight never
+  // interrupts gameplay (FR-009).
   useLayoutEffect(() => {
     const apply = () =>
       document.documentElement.style.setProperty(

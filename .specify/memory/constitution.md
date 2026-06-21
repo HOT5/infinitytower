@@ -2,31 +2,30 @@
 
 <!--
   Sync Impact Report (2026-06-20):
-  - Version: 1.4.0 -> 1.5.0 (MINOR: added Principle XI. Composable, Data-Driven
-    Combat; nothing removed or redefined)
-  - Added: XI. Composable, Data-Driven Combat (NON-NEGOTIABLE) — fights resolve through
-    ONE pure resolver composed of ordered pure effect/modifier functions, not a hardcoded
-    hit-then-counter loop; combat mechanics (abilities, status effects, damage types,
-    resistances, crit/variance) are declarative content (II) interpreted by generic
-    handlers; player + enemies share one open "combatant" model whose offensive/defensive
-    channels are keyed (today's attack/defence are the first channels); variance draws from
-    the seeded PRNG (IV); persisted combat state ships migrations (V); the principle mandates
-    the SEAMS, not the mechanics — no speculative pre-building (X)
-  - Updated: Technical Standards — added the Combat architecture standard (one pure
-    resolve(action, combat, content, rng), composed effects, declarative mechanics, shared
-    combatant shape, seeded variance)
-  - Updated: Development Workflow — Constitution Check gate now spans Principles I–XI;
-    "Definition of new content" covers combat mechanics (data + at most one pure effect
-    handler, never a resolver edit)
-  - Updated: Version line -> 1.5.0; Last Amended -> 2026-06-20
-  - Templates: plan/spec/tasks use generic Constitution Check gates ("[Gates determined
-    based on constitution file]") -> no changes required
-    (.specify/templates/plan-template.md, spec-template.md, tasks-template.md) ✅
-  - Runtime docs: README.md constitution version string -> v1.5.0 and principle summary
-    refreshed (10 -> 11: adds composable data-driven combat); roadmap.md gains a combat
-    architecture invariant + Decision Log entry ✅
-  - Engine code unchanged this amendment (governance only): current `resolvePunch` is the
-    minimal first resolver, refactored into the pipeline when a spec adds a mechanic
+  - Version: 1.5.0 -> 1.6.0 (MINOR: two new standing rules — Principle XII
+    Frontend-Design Skill Gate added; Principle X extended with mandatory
+    /ponytail-debt post-implementation cleanup)
+  - Added: XII. Frontend-Design Skill Gate (NON-NEGOTIABLE) — any task touching the
+    visual/interactive surface (layout, color/typography, interaction patterns, visual
+    hierarchy) MUST invoke /frontend-design skill (Anthropics) before implementation;
+    no UI code written before the gate runs
+  - Extended: X. Ponytail — new mandatory rule appended to Rules list: after every
+    implementation run /ponytail-debt, harvest all ponytail: comments in changed code,
+    apply suggested simplifications, delete resolved comments; comments are deferred
+    obligations not permanent annotations; implementation is not "done" while unresolved
+    ponytail: comments remain
+  - Updated: Technical Standards — added frontend design gate note under ui/ layer
+    (Principle XII reference)
+  - Updated: Development Workflow — quality gates now number 1–8; gate 7 adds
+    /ponytail-debt resolution requirement (Principle X); gate 8 adds frontend-design
+    skill gate verification for any UI work (Principle XII); Constitution Check gate
+    updated to reference Principles I–XII and explicitly name both new gates
+  - Templates: plan-template.md uses dynamic "[Gates determined based on constitution
+    file]" — no changes required (.specify/templates/plan-template.md) ✅
+  - Templates: spec-template.md — no changes required
+    (.specify/templates/spec-template.md) ✅
+  - Templates: tasks-template.md — Polish phase updated to include /ponytail-debt
+    resolution task (.specify/templates/tasks-template.md) ✅
   - No principles removed or renamed; no deferred TODOs
   - Vault: kb/click-kb (wired via the obsidian-mind Spec Kit extension)
 -->
@@ -196,6 +195,12 @@ Rules:
   the upgrade path (e.g. `// ponytail: naive O(n²) scan, index it if floor counts grow`).
 - Ship the lazy version and question complex requests in the same response: "Did X; Y
   covers it. Need full X? Say so."
+- After every implementation, **run `/ponytail-debt`** to harvest all `ponytail:`
+  comments in the changed code and apply the suggested simplifications. `ponytail:`
+  comments are deferred work, not permanent documentation — they MUST be resolved and
+  removed once the implementation they annotate is complete. Run the skill, apply the
+  simplifications, delete the resolved comments. An implementation is not "done" while
+  unresolved `ponytail:` comments remain in the code it introduced.
 
 Never lazy about (these are NOT simplified away): input validation at trust boundaries,
 error handling that prevents data loss or save corruption, security, accessibility, the
@@ -253,6 +258,27 @@ hardcoded resolver caps the game at its first design; a composable, data-driven 
 fights deepen forever as content (II), stays pure and unit-testable (IV), and keeps the core
 small (X).
 
+### XII. Frontend-Design Skill Gate (NON-NEGOTIABLE)
+Any change that touches the visual or interactive surface of the game — component layout,
+color and typography choices, interaction patterns, animations, or visual hierarchy — MUST
+invoke the `/frontend-design` skill (Anthropics) **before** any implementation begins. The
+skill output is the binding design decision for that session; code written before the gate
+has run produces unreviewed UI that MUST be reconsidered once the skill is invoked.
+
+**Scope**: the gate applies whenever the outcome of a task changes what the player sees or
+interacts with: React components, CSS, layout, visual state transitions. It does NOT apply
+to changes confined to `engine/`, `content/`, or `state/` with no UI surface change. When
+in doubt, run the skill first.
+
+Running the gate is mandatory, not advisory. If `/frontend-design` has not been invoked for
+the current design decision, implementation MUST NOT start. This keeps design decisions
+coherent and prevents layout/typography drift as the game's UI grows.
+
+Rationale: idle games live on their UI feel — numbers, animations, and layout are how
+players read progress. Uncoordinated UI choices accumulate into an inconsistent experience
+that is harder to fix than to prevent. The skill gate makes design intent explicit and
+recorded before a single line of component code is written.
+
 ## Technical Standards
 
 - **Language/Runtime**: TypeScript (strict mode) on the web; React + Vite.
@@ -265,6 +291,10 @@ small (X).
      No React, no DOM, no `Date.now()` and no `Math.random()` inside pure functions.
   3. `state/` — store + actions/intents (the only mutation surface).
   4. `ui/` — React components; render state, dispatch intents, format numbers.
+- **Frontend design (Principle XII)**: any task changing the visual/interactive surface
+  (component layout, color/typography, interaction patterns, visual hierarchy) MUST be
+  preceded by invoking `/frontend-design` before implementation. No component or CSS
+  change is written before the skill gate runs.
 - **Combat architecture (Principle XI)**: fights resolve through one pure
   `resolve(action, combat, content, rng)` built from ordered pure effect functions in
   `engine/`. Abilities, status effects, damage types, and resistances live as declarative
@@ -302,11 +332,22 @@ small (X).
      ceiling and upgrade path, and each piece of non-trivial logic has its one runnable
      check. Code produced without the ponytail skill active MUST be reverted or
      re-derived under it.
+  7. **`/ponytail-debt` run and resolved** (Principle X): after implementation the
+     `/ponytail-debt` skill was run over all changed code; every `ponytail:` comment
+     introduced was either resolved and removed, or promoted to a tracked TODO if the
+     simplification is genuinely deferred to a future spec.
+  8. **Frontend-design skill gate cleared** (Principle XII): any task touching the
+     visual/interactive surface (React components, CSS, layout, interaction) was
+     preceded by invoking `/frontend-design`; no UI code was written before the gate
+     ran. (Applicable only to changes with a UI surface; data/engine-only changes skip
+     this gate.)
 - **Constitution Check**: every `plan.md` MUST include a "Constitution Check"
-  section asserting compliance with Principles I–XI (or justifying any exception in a
+  section asserting compliance with Principles I–XII (or justifying any exception in a
   Complexity Tracking table). This includes confirming the **ponytail skill is active**
-  for every implementation task; a plan whose implementation would write code without
-  ponytail engaged does not pass the gate.
+  for every implementation task, that `/ponytail-debt` will be run post-implementation
+  (Principle X), and that any UI work was preceded by the `/frontend-design` skill gate
+  (Principle XII). A plan whose implementation would write code without these gates does
+  not pass.
 - **Definition of new content**: adding a generator/upgrade/skill = new data entry
   + tests; if it needs engine changes, that signals the engine isn't generic
   enough — prefer extending the engine generically over special-casing. Apply the
@@ -332,4 +373,4 @@ constitution wins; resolve by amendment, not by exception-in-code.
 - **Compliance review**: every spec/plan must be checkable against these
   principles; reviewers verify the Constitution Check before implementation.
 
-**Version**: 1.5.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2026-06-20
+**Version**: 1.6.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2026-06-20

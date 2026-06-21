@@ -108,7 +108,10 @@ export function isSkillUnlocked(state: GameState, content: GameContent, index: n
  * Bank elapsed passive XP and apply multi-level catch-up for every token-bearing skill, then
  * advance the clock anchor (FR-010/017). Pure and deterministic in `nowMs`. MUST run before any
  * token mutation (rate depends on the pre-change token count) and on load (offline catch-up).
- * ponytail: the anchor only moves forward, so a backwards wall clock can't re-grant XP.
+ * Clock model: client wall clock with a forward-only clamp that prevents XP re-grant on
+ * clock regression. Backwards clock merely pauses accrual (no loss, no duplication), which
+ * is acceptable for a casual idle game. If anti-cheat ever matters, replace `nowMs` with
+ * a server-authoritative timestamp at the call sites.
  */
 export function settleSkills(state: GameState, content: GameContent, nowMs: number): GameState {
   const elapsedMin = Math.max(0, nowMs - state.lastTick) / MS_PER_MIN;
