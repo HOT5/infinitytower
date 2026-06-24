@@ -83,8 +83,9 @@ describe("resolve(swing) — v6 channel-aware", () => {
         const result = resolve(SWING, state.mine.sites[siteId], miningContent, state.rng);
         // Stringify deterministically across channels (iteration order = authored).
         yieldsLine.push(oreIds.map((id) => result.yields[id].toString()).join("|"));
+        const siteOreIds = Object.keys(result.nextSite.remaining);
         remainingLine.push(
-          oreIds.map((id) => result.nextSite.remaining[id].toString()).join("|"),
+          siteOreIds.map((id) => result.nextSite.remaining[id].toString()).join("|"),
         );
         state = {
           ...state,
@@ -121,29 +122,13 @@ describe("resolve(swing) — v6 channel-aware", () => {
     expect(swings).toBeLessThanOrEqual(200); // widen guard for multi-channel RNG variance
   });
 
-  it("regenerates a depleted vein and extracts atomically in one swing (US2.1)", () => {
-    // Pre-condition: a site fully depleted. The pipeline is [ensureRegen, extract],
-    // so a single swing should restock per regenMix AND yield on the new mix
-    // in the same resolver call.
+  it("keeps depleted sites unchanged until explicit refresh", () => {
     const rng = createRng("test-regen-atomic");
     const result = resolve(SWING, depletedSite(), miningContent, rng);
-    // regenCount bumped by exactly 1.
-    expect(result.nextSite.regenCount).toBe(1);
-    // Every regenMix channel restocked within bounds (then minus this swing's yield).
-    const regen = miningContent.nodeTypes.find((n) => n.id === "ore-vein")!.regenMix;
-    let totalRestocked = ZERO;
-    for (const [oreId, bounds] of Object.entries(regen)) {
-      const after = result.nextSite.remaining[oreId];
-      // After-extract remaining ≤ startMax; ≥ 0; sum > 0.
-      expect(after.gte(0)).toBe(true);
-      expect(after.lte(bounds.startMax)).toBe(true);
-      totalRestocked = totalRestocked.add(after);
-    }
-    // At least one channel must have positive yield (extraction ran on the fresh mix).
-    const positive = Object.values(result.yields).filter((y) => y.gt(0));
-    expect(positive.length).toBe(1);
-    // RNG advanced by C + 2 = 3 + 2 = 5 (3 regen draws + channel pick + yield roll).
-    expect(result.rng.counter).toBe(rng.counter + oreIds.length + 2);
+    expect(result.nextSite.regenCount).toBe(0);
+    expect(Object.values(result.nextSite.remaining).every((x) => x.eq(0))).toBe(true);
+    expect(Object.values(result.yields).every((x) => x.eq(0))).toBe(true);
+    expect(result.rng.counter).toBe(rng.counter);
   });
 
   it("advances RNG by exactly +2 on a non-depleted swing (no regen draws)", () => {
@@ -154,7 +139,7 @@ describe("resolve(swing) — v6 channel-aware", () => {
     expect(result.rng.counter).toBe(before + 2);
   });
 
-  it("regen swing replay is byte-identical across two seeded runs (US2.2)", () => {
+  it("depleted swing replay is byte-identical across two seeded runs", () => {
     const run = (): string => {
       const rng = createRng("test-regen-determinism");
       const r1 = resolve(SWING, depletedSite(), miningContent, rng);
@@ -165,7 +150,9 @@ describe("resolve(swing) — v6 channel-aware", () => {
             r.rng.counter,
             r.nextSite.regenCount,
             oreIds.map((id) => r.yields[id].toString()).join(","),
-            oreIds.map((id) => r.nextSite.remaining[id].toString()).join(","),
+            Object.keys(r.nextSite.remaining)
+              .map((id) => r.nextSite.remaining[id].toString())
+              .join(","),
           ].join("|"),
         )
         .join("//");

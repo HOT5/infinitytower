@@ -159,7 +159,8 @@ describe("buyUpgrade", () => {
 
   it("returns state unchanged at top tier with no next (FR-013)", () => {
     const base = createInitialMiningState(miningContent, 1700000000000);
-    const state = withCredits(withEquipped(base, "steel"), d(10000));
+    const topTier = miningContent.pickaxes[miningContent.pickaxes.length - 1].id;
+    const state = withCredits(withEquipped(base, topTier), d(10000));
     const next = buyUpgrade(state, miningContent);
     expect(next).toBe(state);
   });

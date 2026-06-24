@@ -15,6 +15,7 @@ import type { SiteState } from "../../../src/engine/model";
 const nodeType = miningContent.nodeTypes.find((n) => n.id === "ore-vein")!;
 const pickaxe = miningContent.pickaxes.find((p) => p.id === "rusty")!;
 const oreIds = miningContent.oreTypes.map((o) => o.id);
+const nodeOreIds = Object.keys(nodeType.regenMix);
 
 function depleted(): SiteState {
   const r: Record<string, Decimal> = {};
@@ -32,7 +33,7 @@ function withRemaining(oreId: string, amount: Decimal): SiteState {
 function ctx(site: SiteState, seed: string): ExtractionContext {
   const yields: Record<string, Decimal> = {};
   for (const id of oreIds) yields[id] = ZERO;
-  return { extractable: { site, nodeType, pickaxe }, yields, rng: createRng(seed) };
+  return { extractable: { site, nodeType, pickaxe, eligibleOreIds: oreIds }, yields, rng: createRng(seed) };
 }
 
 describe("ensureRegen — US2", () => {
@@ -69,7 +70,7 @@ describe("ensureRegen — US2", () => {
 
   it("is deterministic from the same seed (replay byte-identical)", () => {
     const run = () =>
-      oreIds
+      nodeOreIds
         .map((id) => ensureRegen(ctx(depleted(), "test-regen-replay"), miningContent).extractable.site.remaining[id].toString())
         .join("|");
     expect(run()).toBe(run());
@@ -108,7 +109,7 @@ describe("ensureRegen — US2", () => {
     const mixes: string[] = [];
     for (let i = 0; i < 5; i++) {
       c = ensureRegen(c, miningContent);
-      const snap = oreIds.map((id) => c.extractable.site.remaining[id].toString()).join("|");
+      const snap = nodeOreIds.map((id) => c.extractable.site.remaining[id].toString()).join("|");
       mixes.push(snap);
       // Validate bounds.
       for (const [oreId, bounds] of Object.entries(nodeType.regenMix)) {

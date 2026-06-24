@@ -1787,6 +1787,40 @@ body {
   align-self: stretch;
 }
 
+.mine-refresh {
+  padding: 0.6rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: var(--num-features);
+}
+
+.mine-refresh--insufficient-funds {
+  color: var(--accent-danger);
+  border-color: var(--accent-danger);
+}
+
+.mine-refresh--ready {
+  color: var(--accent-green);
+  border-color: var(--accent-green);
+}
+
+.vein-channel--blocked {
+  opacity: 0.55;
+}
+
+.vein-channel__req {
+  margin-left: 0.35rem;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+
+.mine-tools__summary,
+.mine-tools__thresholds,
+.equipment-screen__mine-band {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
 /* ---------- Top-bar mini-tally per-channel chips ---------- */
 .mine-tally__ore--copper    { color: var(--accent-amber); }
 .mine-tally__ore--tin       { color: var(--ink-soft); }

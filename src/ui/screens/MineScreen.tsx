@@ -2,9 +2,10 @@ import { useRef } from "react";
 import { useSyncExternalStore } from "react";
 import { content } from "../../content";
 import { Decimal, ZERO } from "../../lib/decimal";
-import { selectShaftSelectorItems, store } from "../../state/store";
+import { selectActiveMineOreRows, selectRefreshQuote, selectShaftSelectorItems, store } from "../../state/store";
 import { SwingButton } from "../components/SwingButton";
 import { VeinPanel } from "../components/VeinPanel";
+import { formatInt } from "../../lib/format";
 
 function firstSite(activeShaftId: string) {
   const shaft = content.mines.find((m) => m.id === activeShaftId);
@@ -33,6 +34,8 @@ export function MineScreen() {
   if (!nodeType || !shaftDef) throw new Error("missing shaft content");
 
   const remainingTotal = sumDecimalMap(site.remaining);
+  const oreRows = selectActiveMineOreRows(state);
+  const refreshQuote = selectRefreshQuote(state);
   const prevInvRef = useRef<Record<string, Decimal>>(state.mine.inventory);
   const floatRef = useRef<YieldFloat>({ value: null, channelName: null, key: 0 });
   let pickedOre: { id: string; displayName: string } | null = null;
@@ -81,6 +84,7 @@ export function MineScreen() {
           oreTypes={content.oreTypes}
           shaftName={shaftDef.displayName}
           richnessTier={shaftDef.summary.richnessTier}
+          oreRows={oreRows}
         />
       </div>
       <div className="mine-screen__bottom">
@@ -91,8 +95,18 @@ export function MineScreen() {
           floatKey={floatRef.current.key}
           onSwing={() => store.dispatch({ type: "swing" })}
         />
+        <button
+          type="button"
+          className={`mine-refresh sketch-btn mine-refresh--${refreshQuote.reason}`}
+          onClick={() => store.dispatch({ type: "refreshMine" })}
+          disabled={!refreshQuote.canRefresh}
+          aria-label="Refresh mine"
+        >
+          {refreshQuote.cost.eq(0)
+            ? "Refresh mine · Free"
+            : `Refresh mine · ${formatInt(refreshQuote.cost)} cr`}
+        </button>
       </div>
     </div>
   );
 }
-

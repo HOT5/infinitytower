@@ -13,7 +13,15 @@ import type { OreType } from "../../../src/content/mining";
 import type { MarketState } from "../../../src/engine/model";
 
 const oreTypes: OreType[] = [
-  { id: "copper", displayName: "Copper", sellPriceMin: d(1), sellPriceMax: d(2) },
+  {
+    id: "copper",
+    displayName: "Copper",
+    sellPriceMin: d(1),
+    sellPriceMax: d(2),
+    hardnessTier: 1,
+    densityTier: 1,
+    earliestPickaxeTier: 1,
+  },
 ];
 
 const TICK = 1000; // 1s tick for fast tests

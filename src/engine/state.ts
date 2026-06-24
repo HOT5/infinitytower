@@ -23,7 +23,7 @@ import type { MarketState, MineState, MiningState, RngState, SiteState } from ".
 import type { MiningContent, NodeTypeDef } from "../content/mining";
 
 /** save schema marker; kept in sync with `save/schema.ts::CURRENT_SAVE_VERSION`. */
-const VERSION = 7;
+const VERSION = 8;
 
 /**
  * Draw a fresh per-channel `remaining` map for the given node type, using the
@@ -76,8 +76,10 @@ export function createInitialMiningState(content: MiningContent, nowMs: number):
     unlockedShaftIds: [starterMineId],
     sites,
     equippedPickaxeId: content.tuning.starterPickaxeId,
+    ownedPickaxeIds: [content.tuning.starterPickaxeId],
     inventory,
     credits: ZERO,
+    lastRefreshCostByMine: Object.fromEntries(content.mines.map((m) => [m.id, ZERO])),
   };
 
   // Initial empty market state: lastTickMs = nowMs, tickCount = 0, prices
@@ -100,4 +102,34 @@ export function createInitialMiningState(content: MiningContent, nowMs: number):
   };
 
   return settleMarket(stateBeforeSeed, content, nowMs + content.marketTuning.tickIntervalMs);
+}
+
+export function refreshMineRuntimeState(
+  state: MiningState,
+  content: MiningContent,
+  mineId: string,
+): MiningState {
+  const mine = content.mines.find((m) => m.id === mineId);
+  if (!mine) return state;
+  let rng = state.rng;
+  const sites = { ...state.mine.sites };
+  for (const siteDef of mine.sites) {
+    const nodeType = content.nodeTypes.find((n) => n.id === siteDef.nodeTypeId);
+    if (!nodeType) continue;
+    const rolled = rollFreshRemaining(nodeType, rng);
+    const prev = state.mine.sites[siteDef.id];
+    sites[siteDef.id] = {
+      remaining: rolled.remaining,
+      regenCount: (prev?.regenCount ?? 0) + 1,
+    };
+    rng = rolled.rng;
+  }
+  return {
+    ...state,
+    rng,
+    mine: {
+      ...state.mine,
+      sites,
+    },
+  };
 }

@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Deeper Shafts Expansion
+# Specification Quality Checklist: Deeper Shafts, Ore Gating & Restock Economy
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-06-24
@@ -31,7 +31,7 @@
 
 ## Notes
 
-- Spec maps directly to roadmap M-011 ("Deeper shafts: new node types, richer veins") and keeps scope bounded to content progression.
-- Richer-output intent is made testable through SC-002 with deterministic multi-seed comparison.
-- No unresolved clarification markers remain; default assumptions cover threshold tuning and manual shaft switching.
-- Revalidated on branch `015-deeper-shafts` to keep spec artifacts current for roadmap feature M-011.
+- Updated spec now normalizes "unlock" wording and defines a full ore/pickaxe progression contract with explicit density gating.
+- 15 real raw ores, 5 pickaxe tiers, mine tier constraints, and economy/restock policies are all defined as testable requirements.
+- Mine 1 free unlimited refresh and Mine 2+ 25-30% refresh pricing are captured in both requirements and measurable success criteria.
+- No unresolved clarification markers remain; scope is ready for `/speckit.plan`.

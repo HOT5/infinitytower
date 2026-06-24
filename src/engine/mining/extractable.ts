@@ -24,6 +24,8 @@ export interface Extractable {
   nodeType: NodeTypeDef;
   /** Equipped tool tier. Read-only inside stages. */
   pickaxe: PickaxeTier;
+  /** Ore ids mineable by the equipped pickaxe thresholds. */
+  eligibleOreIds: string[];
 }
 
 /**

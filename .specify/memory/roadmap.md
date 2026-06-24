@@ -94,7 +94,7 @@ effect handler** — never a resolver rewrite (Principle XI).
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
 | M-010 | Multiple ore types as keyed yield channels | ✅ Implemented | `013-ore-veins-market`. Per-channel `inventory`/`remaining`/`prices` maps keyed by `OreType.id`; resolver fold widens initial `ctx.yields` to one ZERO per channel (zero engine-fold edits — Principle XI seam exercised). |
-| M-011 | Deeper shafts (new node types, richer veins) | 🧭 | Content-only expansion of the starter mine. |
+| M-011 | Deeper shafts (new node types, richer veins) | ✅ Implemented | `015-deeper-shafts`. Starter + 2 deeper shafts with authored richer vein profiles; unlock rules keyed to progression milestones; `unlockedShaftIds`/`activeShaftId` persisted in save v7 (v6→v7 migration); per-shaft site depletion/regen isolation; shaft selector UI with richness tier and dominant-channel summaries. |
 | M-012 | Smelting / refining recipes | 🧭 | Pure recipe handler; bars > raw ore. |
 | M-013 | Research tree (unlocks tools, recipes, hazards mitigations) | 🧭 | Declarative research nodes; effects fold through the extraction pipeline. |
 | M-014 | Automation: auto-swing, conveyor, mine carts | 🧭 | Idle progress; bounded O(1) offline catch-up (Principle VII). |

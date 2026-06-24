@@ -29,7 +29,6 @@ import { ZERO } from "../../lib/decimal";
 import type { KeyedYield, RngState, SiteState } from "../model";
 import type { MiningContent, NodeTypeDef, PickaxeTier } from "../../content/mining";
 import type { EffectStage, ExtractionContext, Extractable } from "./extractable";
-import { ensureRegen } from "./stages/ensure-regen";
 import { extract } from "./stages/extract";
 
 /**
@@ -53,6 +52,7 @@ export interface ResolveResult {
   nextSite: SiteState;
   /** RNG advanced past whatever the action's stages drew. */
   rng: RngState;
+  missingThresholds: Record<string, { hardness: number; density: number }>;
 }
 
 /**
@@ -60,7 +60,7 @@ export interface ResolveResult {
  * add stages or action kinds; the fold below never changes (Principle XI).
  */
 const actionStages: Record<MiningAction["kind"], EffectStage[]> = {
-  swing: [ensureRegen, extract], // US2 prepends ensureRegen — atomic regen+extract.
+  swing: [extract],
 };
 
 /** Resolve content references for the equipped pickaxe + the site's node type. */
@@ -74,7 +74,16 @@ function buildExtractable(
   if (!nodeType) throw new Error(`Unknown nodeTypeId "${siteNodeTypeId}"`);
   const pickaxe = content.pickaxes.find((p: PickaxeTier) => p.id === equippedPickaxeId);
   if (!pickaxe) throw new Error(`Unknown equippedPickaxeId "${equippedPickaxeId}"`);
-  return { site, nodeType, pickaxe };
+  const allowedInMine = new Set(Object.keys(nodeType.regenMix));
+  const eligibleOreIds = content.oreTypes
+    .filter(
+      (ore) =>
+        allowedInMine.has(ore.id) &&
+        pickaxe.maxHardnessTier >= ore.hardnessTier &&
+        pickaxe.maxDensityTier >= ore.densityTier,
+    )
+    .map((ore) => ore.id);
+  return { site, nodeType, pickaxe, eligibleOreIds };
 }
 
 /**
@@ -106,9 +115,27 @@ export function resolve(
     ctx = stage(ctx, content);
   }
 
+  const missingThresholds = Object.fromEntries(
+    content.oreTypes
+      .filter((ore) => ctx.extractable.nodeType.regenMix[ore.id])
+      .filter(
+        (ore) =>
+          ctx.extractable.pickaxe.maxHardnessTier < ore.hardnessTier ||
+          ctx.extractable.pickaxe.maxDensityTier < ore.densityTier,
+      )
+      .map((ore) => [
+        ore.id,
+        {
+          hardness: Math.max(0, ore.hardnessTier - ctx.extractable.pickaxe.maxHardnessTier),
+          density: Math.max(0, ore.densityTier - ctx.extractable.pickaxe.maxDensityTier),
+        },
+      ]),
+  );
+
   return {
     yields: ctx.yields,
     nextSite: ctx.extractable.site,
     rng: ctx.rng,
+    missingThresholds,
   };
 }

@@ -47,6 +47,12 @@ export interface OreType {
   sellPriceMin: Decimal;
   /** Inclusive upper bound on per-tick sell price; must be ≥ `sellPriceMin`. */
   sellPriceMax: Decimal;
+  /** Minimum pickaxe hardness capacity required to mine this ore. */
+  hardnessTier: number;
+  /** Minimum pickaxe density capacity required to mine this ore. */
+  densityTier: number;
+  /** Balance hint for mine band + unlock messaging. */
+  earliestPickaxeTier: number;
 }
 
 export type UnlockRule =
@@ -66,6 +72,9 @@ export interface MineDef {
   sites: SiteDef[];
   unlockRule?: UnlockRule;
   summary: ShaftSummary;
+  tierBand: { minPickaxeTier: number; maxPickaxeTier: number };
+  refreshPolicy: "free-unlimited" | "percent-of-value";
+  refreshPercent?: Decimal;
 }
 
 /** A site = a specific extractable instance in a mine, referencing a node type. */
@@ -94,6 +103,9 @@ export interface NodeTypeDef {
 export interface PickaxeTier {
   id: string;
   displayName: string;
+  tier: number;
+  maxHardnessTier: number;
+  maxDensityTier: number;
   /** Inclusive yield range per swing (in ore units; both `Decimal`). */
   yieldMin: Decimal;
   yieldMax: Decimal;
@@ -145,10 +157,21 @@ export const miningContent: MiningContent = {
     starterMineId: "abandoned-mine",
   },
   oreTypes: [
-    // P3 dynamic ranges per contracts/mining-content.md §3 (T036).
-    { id: "copper", displayName: "Copper", sellPriceMin: d(1), sellPriceMax: d(2) },
-    { id: "tin", displayName: "Tin", sellPriceMin: d(2), sellPriceMax: d(4) },
-    { id: "iron-ore", displayName: "Iron Ore", sellPriceMin: d(4), sellPriceMax: d(9) },
+    { id: "copper", displayName: "Copper", sellPriceMin: d(1), sellPriceMax: d(2), hardnessTier: 1, densityTier: 1, earliestPickaxeTier: 1 },
+    { id: "tin", displayName: "Tin", sellPriceMin: d(2), sellPriceMax: d(4), hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
+    { id: "iron-ore", displayName: "Iron Ore", sellPriceMin: d(4), sellPriceMax: d(8), hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "silver", displayName: "Silver", sellPriceMin: d(7), sellPriceMax: d(12), hardnessTier: 4, densityTier: 3, earliestPickaxeTier: 3 },
+    { id: "gold", displayName: "Gold", sellPriceMin: d(10), sellPriceMax: d(16), hardnessTier: 4, densityTier: 4, earliestPickaxeTier: 3 },
+    { id: "platinum", displayName: "Platinum", sellPriceMin: d(15), sellPriceMax: d(24), hardnessTier: 5, densityTier: 5, earliestPickaxeTier: 4 },
+    { id: "titanium", displayName: "Titanium", sellPriceMin: d(20), sellPriceMax: d(30), hardnessTier: 5, densityTier: 4, earliestPickaxeTier: 4 },
+    { id: "obsidian", displayName: "Obsidian", sellPriceMin: d(25), sellPriceMax: d(38), hardnessTier: 6, densityTier: 5, earliestPickaxeTier: 5 },
+    { id: "uranium", displayName: "Uranium", sellPriceMin: d(30), sellPriceMax: d(45), hardnessTier: 6, densityTier: 6, earliestPickaxeTier: 5 },
+    { id: "palladium", displayName: "Palladium", sellPriceMin: d(36), sellPriceMax: d(54), hardnessTier: 7, densityTier: 6, earliestPickaxeTier: 6 },
+    { id: "iridium", displayName: "Iridium", sellPriceMin: d(42), sellPriceMax: d(62), hardnessTier: 7, densityTier: 7, earliestPickaxeTier: 6 },
+    { id: "osmium", displayName: "Osmium", sellPriceMin: d(48), sellPriceMax: d(72), hardnessTier: 8, densityTier: 7, earliestPickaxeTier: 7 },
+    { id: "mythril", displayName: "Mythril", sellPriceMin: d(56), sellPriceMax: d(82), hardnessTier: 8, densityTier: 8, earliestPickaxeTier: 7 },
+    { id: "adamantite", displayName: "Adamantite", sellPriceMin: d(64), sellPriceMax: d(94), hardnessTier: 8, densityTier: 8, earliestPickaxeTier: 7 },
+    { id: "voidstone", displayName: "Voidstone", sellPriceMin: d(75), sellPriceMax: d(110), hardnessTier: 8, densityTier: 8, earliestPickaxeTier: 7 },
   ],
   mines: [
     {
@@ -156,20 +179,38 @@ export const miningContent: MiningContent = {
       displayName: "Abandoned Mine",
       sites: [{ id: "depleted-ore-vein", nodeTypeId: "ore-vein" }],
       summary: { richnessTier: "Basic", dominantOreIds: ["copper", "tin"] },
+      tierBand: { minPickaxeTier: 1, maxPickaxeTier: 2 },
+      refreshPolicy: "free-unlimited",
     },
     {
       id: "fractured-depths",
       displayName: "Fractured Depths",
       sites: [{ id: "fractured-vein", nodeTypeId: "deep-ore-vein" }],
       unlockRule: { kind: "credits-earned", threshold: d(50) },
-      summary: { richnessTier: "Rich", dominantOreIds: ["tin", "iron-ore"] },
+      summary: { richnessTier: "Rich", dominantOreIds: ["iron-ore", "silver", "gold"] },
+      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 4 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.25),
     },
     {
       id: "molten-chasm",
       displayName: "Molten Chasm",
       sites: [{ id: "molten-vein", nodeTypeId: "abyssal-ore-vein" }],
       unlockRule: { kind: "pickaxe-tier", threshold: "steel" },
-      summary: { richnessTier: "Deep Rich", dominantOreIds: ["iron-ore"] },
+      summary: { richnessTier: "Deep Rich", dominantOreIds: ["platinum", "obsidian", "uranium"] },
+      tierBand: { minPickaxeTier: 3, maxPickaxeTier: 6 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.28),
+    },
+    {
+      id: "astral-rift",
+      displayName: "Astral Rift",
+      sites: [{ id: "astral-vein", nodeTypeId: "astral-ore-vein" }],
+      unlockRule: { kind: "pickaxe-tier", threshold: "diamond" },
+      summary: { richnessTier: "Mythic", dominantOreIds: ["iridium", "mythril", "voidstone"] },
+      tierBand: { minPickaxeTier: 5, maxPickaxeTier: 7 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.3),
     },
   ],
   nodeTypes: [
@@ -177,35 +218,55 @@ export const miningContent: MiningContent = {
       id: "ore-vein",
       displayName: "Ore Vein",
       regenMix: {
-        copper: { startMin: d(40), startMax: d(80) },
-        tin: { startMin: d(20), startMax: d(60) },
-        "iron-ore": { startMin: d(10), startMax: d(40) },
+        copper: { startMin: d(55), startMax: d(90) },
+        tin: { startMin: d(35), startMax: d(70) },
       },
     },
     {
       id: "deep-ore-vein",
       displayName: "Deep Ore Vein",
       regenMix: {
-        copper: { startMin: d(20), startMax: d(40) },
-        tin: { startMin: d(50), startMax: d(90) },
-        "iron-ore": { startMin: d(35), startMax: d(75) },
+        tin: { startMin: d(20), startMax: d(40) },
+        "iron-ore": { startMin: d(40), startMax: d(65) },
+        silver: { startMin: d(24), startMax: d(48) },
+        gold: { startMin: d(18), startMax: d(36) },
+        titanium: { startMin: d(12), startMax: d(28) },
       },
     },
     {
       id: "abyssal-ore-vein",
       displayName: "Abyssal Vein",
       regenMix: {
-        copper: { startMin: d(8), startMax: d(25) },
-        tin: { startMin: d(40), startMax: d(80) },
-        "iron-ore": { startMin: d(60), startMax: d(120) },
+        "iron-ore": { startMin: d(22), startMax: d(40) },
+        gold: { startMin: d(18), startMax: d(32) },
+        platinum: { startMin: d(20), startMax: d(38) },
+        obsidian: { startMin: d(14), startMax: d(28) },
+        uranium: { startMin: d(12), startMax: d(24) },
+        palladium: { startMin: d(8), startMax: d(18) },
+      },
+    },
+    {
+      id: "astral-ore-vein",
+      displayName: "Astral Ore Vein",
+      regenMix: {
+        uranium: { startMin: d(12), startMax: d(20) },
+        palladium: { startMin: d(12), startMax: d(20) },
+        iridium: { startMin: d(12), startMax: d(22) },
+        osmium: { startMin: d(10), startMax: d(20) },
+        mythril: { startMin: d(10), startMax: d(18) },
+        adamantite: { startMin: d(8), startMax: d(16) },
+        voidstone: { startMin: d(6), startMax: d(14) },
       },
     },
   ],
   pickaxes: [
-    { id: "rusty", displayName: "Rusty Pickaxe", yieldMin: d(1), yieldMax: d(2) },
+    { id: "rusty", displayName: "Rusty Pickaxe", tier: 1, maxHardnessTier: 2, maxDensityTier: 2, yieldMin: d(1), yieldMax: d(2) },
     {
       id: "iron",
       displayName: "Iron Pickaxe",
+      tier: 2,
+      maxHardnessTier: 3,
+      maxDensityTier: 3,
       yieldMin: d(3),
       yieldMax: d(5),
       upgradeCost: d(10),
@@ -214,10 +275,57 @@ export const miningContent: MiningContent = {
     {
       id: "steel",
       displayName: "Steel Pickaxe",
+      tier: 3,
+      maxHardnessTier: 4,
+      maxDensityTier: 4,
       yieldMin: d(8),
       yieldMax: d(12),
       upgradeCost: d(30),
       prereqTierId: "iron",
+    },
+    {
+      id: "tungsten",
+      displayName: "Tungsten Pickaxe",
+      tier: 4,
+      maxHardnessTier: 5,
+      maxDensityTier: 5,
+      yieldMin: d(14),
+      yieldMax: d(20),
+      upgradeCost: d(75),
+      prereqTierId: "steel",
+    },
+    {
+      id: "diamond",
+      displayName: "Diamond Pickaxe",
+      tier: 5,
+      maxHardnessTier: 6,
+      maxDensityTier: 6,
+      yieldMin: d(24),
+      yieldMax: d(32),
+      upgradeCost: d(180),
+      prereqTierId: "tungsten",
+    },
+    {
+      id: "plasma",
+      displayName: "Plasma Pickaxe",
+      tier: 6,
+      maxHardnessTier: 7,
+      maxDensityTier: 7,
+      yieldMin: d(40),
+      yieldMax: d(52),
+      upgradeCost: d(450),
+      prereqTierId: "diamond",
+    },
+    {
+      id: "quantum",
+      displayName: "Quantum Pickaxe",
+      tier: 7,
+      maxHardnessTier: 8,
+      maxDensityTier: 8,
+      yieldMin: d(64),
+      yieldMax: d(80),
+      upgradeCost: d(1100),
+      prereqTierId: "plasma",
     },
   ],
   marketTuning: {
@@ -275,6 +383,19 @@ export function validateMiningContent(content: MiningContent): string[] {
         problems.push(`mines[${mine.id}].unlockRule.threshold must be > 0`);
       }
     }
+    if (
+      mine.tierBand.minPickaxeTier < 1 ||
+      mine.tierBand.maxPickaxeTier < mine.tierBand.minPickaxeTier
+    ) {
+      problems.push(`mines[${mine.id}].tierBand is invalid`);
+    }
+    if (mine.refreshPolicy === "percent-of-value") {
+      if (!mine.refreshPercent) {
+        problems.push(`mines[${mine.id}] percent-of-value policy requires refreshPercent`);
+      } else if (mine.refreshPercent.lt(0.25) || mine.refreshPercent.gt(0.3)) {
+        problems.push(`mines[${mine.id}].refreshPercent must be within [0.25, 0.30]`);
+      }
+    }
     for (const site of mine.sites) {
       if (!nodeTypeIds.has(site.nodeTypeId)) {
         problems.push(
@@ -290,6 +411,9 @@ export function validateMiningContent(content: MiningContent): string[] {
     }
     if (tier.upgradeCost && tier.upgradeCost.lte(0)) {
       problems.push(`pickaxes[${tier.id}].upgradeCost must be > 0 when present`);
+    }
+    if (tier.tier < 1 || tier.maxHardnessTier < 1 || tier.maxDensityTier < 1) {
+      problems.push(`pickaxes[${tier.id}] tier thresholds must be >= 1`);
     }
   }
   // (6) tier chain is linear: exactly one starter (prereq undefined), the rest
@@ -349,6 +473,12 @@ export function validateMiningContent(content: MiningContent): string[] {
     if (ore.sellPriceMin.gt(ore.sellPriceMax)) {
       problems.push(`oreTypes[${ore.id}].sellPriceMin > sellPriceMax`);
     }
+    if (ore.hardnessTier < 1 || ore.densityTier < 1 || ore.earliestPickaxeTier < 1) {
+      problems.push(`oreTypes[${ore.id}] threshold tiers must be >= 1`);
+    }
+  }
+  if (content.oreTypes.length !== 15) {
+    problems.push(`oreTypes must contain exactly 15 entries (got ${content.oreTypes.length})`);
   }
   // (12) NodeType.regenMix keys reference real ore ids
   for (const node of content.nodeTypes) {

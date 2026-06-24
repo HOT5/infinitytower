@@ -1,4 +1,4 @@
-# Feature Specification: Deeper Shafts Expansion
+# Feature Specification: Deeper Shafts, Ore Gating & Restock Economy
 
 **Feature Branch**: `015-deeper-shafts`
 
@@ -6,102 +6,150 @@
 
 **Status**: Draft
 
-**Input**: User description: "Run speckit.specify for roadmap feature m11 (deeper shafts) now that the feature branch is created. Ensure spec artifacts are current and aligned to this feature."
+**Input**: User description: "Add more ore types and unlock requirements for them (for example rusty pickaxe can mine only softer ores like coal/tin). Add up to 15 real raw ores, pickaxes with required density limits, mine tier resource constraints, and refine economy/restock rules."
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Progress into deeper shafts (Priority: P1)
+### User Story 1 - Unlock stronger pickaxes to mine harder ores (Priority: P1)
 
-As a player, I can unlock and enter deeper shafts after reaching clear progression milestones, so I can continue advancing instead of repeating only the starter shaft.
+As a player, I want ore access to be gated by pickaxe capability, so progression feels earned and I cannot skip directly to high-value resources.
 
-**Why this priority**: This is the core value of M-011. Without access to deeper shafts, there is no new progression content.
+**Why this priority**: Tool-gated ore access is the core progression constraint for this feature.
 
-**Independent Test**: From a fresh save, reach the first unlock condition, enter a deeper shaft, and verify the active mining location changes from the starter shaft to the newly unlocked shaft.
+**Independent Test**: On a fresh save, attempt to mine each density band with Rusty, then upgrade step-by-step and verify newly eligible ore types become mineable only at the required tier.
 
 **Acceptance Scenarios**:
 
-1. **Given** I am in the starter shaft and have not met unlock conditions, **When** I view shaft options, **Then** deeper shafts are visible as locked.
-2. **Given** I meet the unlock condition for a deeper shaft, **When** I open shaft options, **Then** that shaft is shown as unlocked and selectable.
-3. **Given** a deeper shaft is unlocked, **When** I select it, **Then** mining actions apply to that shaft's nodes and progress state.
+1. **Given** I have Rusty Pickaxe, **When** I attempt to mine a density-3 ore, **Then** extraction is blocked and I receive a clear requirement message.
+2. **Given** I unlock Pickaxe Tier 2, **When** I mine in Mine 1, **Then** all Mine 1 ore types become mineable.
+3. **Given** I unlock a higher-tier pickaxe, **When** I revisit earlier mines, **Then** previously mineable ores remain mineable.
 
 ---
 
-### User Story 2 - Mine richer veins with new node types (Priority: P1)
+### User Story 2 - Progress through mine tiers with constrained resource pools (Priority: P1)
 
-As a player, I can mine deeper-shaft nodes that have richer vein profiles than the starter shaft, so each successful unlock feels materially better and worth pursuing.
+As a player, I want each mine to expose only the ore and pickaxe bands intended for that depth, so mine progression is structured and readable.
 
-**Why this priority**: New node types and richer veins are the actual gameplay payload of M-011, not just navigation between areas.
+**Why this priority**: Mine tier boundaries define scope, pacing, and where each resource enters the economy.
 
-**Independent Test**: Mine in the starter shaft and in an unlocked deeper shaft under the same equipped tool tier; verify deeper-shaft veins consistently produce higher-value ore output across repeated sessions.
+**Independent Test**: Compare Mine 1, Mine 2, and Mine 3 inventories and confirm Mine 1 only contains ores for pickaxe tiers 1-2, while deeper mines progressively add higher-density ores.
 
 **Acceptance Scenarios**:
 
-1. **Given** I mine a node in a deeper shaft, **When** extraction resolves, **Then** yields come from that node's richer vein profile.
-2. **Given** multiple node types exist in deeper shafts, **When** I move between nodes, **Then** each node uses its own declared vein composition and depletion state.
-3. **Given** a deeper-shaft vein is depleted, **When** I continue play, **Then** depletion/regen behavior remains consistent with existing vein rules.
+1. **Given** I open Mine 1 details, **When** I inspect available resources, **Then** only density bands mineable by pickaxe tiers 1-2 are listed.
+2. **Given** I enter Mine 2, **When** I inspect resources, **Then** it includes at least one ore requiring pickaxe tier 3 or higher.
+3. **Given** I have an underpowered pickaxe in a deeper mine, **When** I attempt unavailable ores, **Then** only eligible ores can be extracted.
 
 ---
 
-### User Story 3 - Compare shaft value and choose strategy (Priority: P2)
+### User Story 3 - Use restock rules to manage mining economy (Priority: P2)
 
-As a player, I can see enough shaft-level information to choose where to mine, so decisions feel intentional rather than random guessing.
+As a player, I want restocking to have predictable costs that scale with mine value, so I must budget and spend time upgrading before accessing stronger mines repeatedly.
 
-**Why this priority**: Strategic choice improves engagement, but mining progression still works without advanced optimization tooling.
+**Why this priority**: Restock pricing is the economy lever that enforces pacing between pickaxe upgrades.
 
-**Independent Test**: Unlock at least two shafts, review their displayed summary information, and choose one based on expected value; confirm the selected shaft reflects the expected ore mix and returns.
+**Independent Test**: Deplete Mine 1 and Mine 2, then restock both; verify Mine 1 is always free and infinite, while Mine 2+ requires 25-30% of the mine's resource value and fails when funds are insufficient.
 
 **Acceptance Scenarios**:
 
-1. **Given** more than one shaft is unlocked, **When** I view shaft options, **Then** each option includes a concise value-oriented summary (for example richness tier and dominant ore channels).
-2. **Given** I switch from one shaft to another, **When** I begin mining, **Then** the visible node/vein context updates immediately to the selected shaft.
+1. **Given** Mine 1 is depleted, **When** I refresh it, **Then** refresh succeeds at zero cost with no usage limit.
+2. **Given** Mine 2 is depleted and I have enough credits, **When** I refresh it, **Then** I pay 25-30% of its resource value and receive the same mine content reset.
+3. **Given** Mine 2+ is depleted and I lack credits, **When** I try to refresh, **Then** refresh is denied and the mine remains depleted.
 
 ---
 
 ### Edge Cases
 
-- What happens if a player unlocks a deeper shaft while currently mining another shaft? The unlock appears immediately, but active mining location does not switch automatically.
-- What happens if a player enters a shaft where all currently visible veins are depleted? The player can still act; existing depletion/regen rules handle recovery without deadlock.
-- What happens if multiple unlock conditions are satisfied at once? All qualifying shafts unlock in that session, preserving deterministic ordering in the unlock list.
-- What happens when a player loads an older compatible save after M-011 ships? Any previously unlocked shafts remain unlocked; players who do not meet deeper criteria stay in starter content until they do.
+- Player has enough credits for a pickaxe upgrade but not enough for deeper mine restock: both actions remain independently gated by their own costs.
+- Player switches to a lower-tier pickaxe after unlocking higher tiers: higher-density ores become unavailable until a qualifying pickaxe is equipped again.
+- A mine contains mixed ore bands and only some are currently mineable with equipped pickaxe: mineable ores proceed; blocked ores remain visible with requirements.
+- Restock is requested on a non-depleted mine: the action is rejected to prevent accidental duplicate purchase behavior.
+- Multiple mine refresh attempts are made quickly: only one successful refresh transaction applies per depleted state.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-- **FR-001**: The system MUST define at least two new deeper shafts beyond the starter shaft.
-- **FR-002**: Each deeper shaft MUST include one or more node types with explicit vein profiles.
-- **FR-003**: Each deeper shaft MUST have an explicit unlock condition based on in-game progression milestones.
-- **FR-004**: Players MUST be able to view locked vs unlocked shaft states.
-- **FR-005**: Players MUST be able to switch active mining location among unlocked shafts at any time outside blocked states.
-- **FR-006**: Mining in a selected shaft MUST operate on that shaft's nodes and depletion state only.
-- **FR-007**: Deeper-shaft vein profiles MUST be richer than starter-shaft baseline in expected value.
-- **FR-008**: Richness differences MUST come from authored content values, not hidden random multipliers.
-- **FR-009**: Existing extraction determinism and seeded replay behavior MUST remain intact.
-- **FR-010**: Existing depletion and regeneration mechanics MUST apply consistently across all new shaft/node content.
-- **FR-011**: The player-facing interface MUST provide enough shaft summary information to support informed shaft selection.
-- **FR-012**: Save compatibility MUST preserve unlocked-shaft progression across load/save cycles.
+- **FR-001**: The system MUST define 15 real-world raw ore types for mining progression.
+- **FR-002**: Each ore type MUST include a required density tier used for pickaxe eligibility checks.
+- **FR-003**: The system MUST define at least 5 pickaxe tiers with explicit maximum mineable density.
+- **FR-004**: Rusty Pickaxe MUST be limited to density tiers 1-2 only.
+- **FR-005**: Players MUST only extract ores whose required density tier is less than or equal to their equipped pickaxe limit.
+- **FR-006**: Blocked extraction attempts MUST provide a clear in-game reason naming required pickaxe tier or density.
+- **FR-007**: Mine 1 MUST contain only ores eligible for pickaxe tiers 1-2.
+- **FR-008**: Mine 1 refresh MUST be free and unlimited.
+- **FR-009**: Starting from Mine 2, refresh cost MUST be between 25% and 30% of that mine's full resource value.
+- **FR-010**: Refreshing a mine MUST reset that same mine's resource state (equivalent to purchasing the same mine again), not replace it with a different mine.
+- **FR-011**: If the player lacks credits for Mine 2+ refresh cost, refresh MUST fail without partial refresh.
+- **FR-012**: Pickaxe upgrade prices and resource yields MUST be tuned so players require meaningful playtime to unlock the next pickaxe tier.
+- **FR-013**: Mine progression MUST introduce higher-density ore tiers in deeper mines while preserving access to earlier ores.
+- **FR-014**: Mine and pickaxe unlock requirements MUST be visible before purchase/unlock decisions.
+- **FR-015**: Resource and tool progression outcomes MUST remain deterministic under identical state and seed inputs.
+- **FR-016**: Save/load cycles MUST preserve unlocked pickaxes, unlocked mines, active mine, and current depletion state.
+
+### Progression Catalog (Normative)
+
+#### Ore Density Tiers (15 Real Raw Ores)
+
+| Ore Type | Density Tier |
+|----------|--------------|
+| Coal | 1 |
+| Tin | 2 |
+| Copper | 2 |
+| Iron | 3 |
+| Zinc | 3 |
+| Nickel | 3 |
+| Lead | 4 |
+| Silver | 4 |
+| Gold | 4 |
+| Cobalt | 5 |
+| Platinum | 5 |
+| Tungsten | 6 |
+| Titanium | 6 |
+| Uranium | 6 |
+| Osmium | 7 |
+
+#### Pickaxe Density Gating
+
+| Pickaxe Tier | Pickaxe Name | Max Mineable Density Tier |
+|--------------|--------------|----------------------------|
+| 1 | Rusty Pickaxe | 2 |
+| 2 | Iron Pickaxe | 3 |
+| 3 | Steel Pickaxe | 4 |
+| 4 | Titanium Pickaxe | 5 |
+| 5 | Tungsten Pickaxe | 7 |
+
+#### Mine Resource Tier Constraints
+
+| Mine Tier | Allowed Ore Density Tiers | Progression Intent | Refresh Rule |
+|-----------|---------------------------|--------------------|--------------|
+| Mine 1 | 1-3 | Supports pickaxe tiers 1-2 only | Free, unlimited |
+| Mine 2 | 2-5 | Bridge into mid-tier pickaxes | 25-30% of mine value |
+| Mine 3+ | 3-7 | High-tier progression and endgame ore access | 25-30% of mine value |
 
 ### Key Entities *(include if feature involves data)*
 
-- **Shaft**: A mining location tier with unlock criteria, node catalog, and comparative richness level.
-- **Shaft Unlock State**: Player progression record indicating which shafts are locked or unlocked.
-- **Node Type**: A mineable target within a shaft, with its own vein composition and depletion lifecycle.
-- **Vein Profile**: Authored per-node ore-channel composition and richness bounds that determine expected extraction value.
+- **Ore Type**: A real-world raw resource with a density tier, value profile, and mine availability.
+- **Pickaxe Tier**: A progression tool with unlock requirement, purchase cost, and max mineable density.
+- **Mine Tier**: A mining location with a constrained ore pool, depletion state, and refresh pricing policy.
+- **Refresh Transaction**: An economy action that repurchases the same mine's full resource state under defined cost rules.
+- **Progression State**: Player-owned unlocks (pickaxes and mines), equipped pickaxe, credits, and mine depletion progress.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: 100% of new players can unlock the first deeper shaft within normal early progression (no manual intervention) during playtesting.
-- **SC-002**: In 20-seed validation runs with equivalent tool tier, the first deeper shaft delivers at least 25% higher average ore sale value per 50 swings than the starter shaft.
-- **SC-003**: In usability playtests, at least 90% of participants correctly identify which unlocked shaft is richer before mining, using only in-game shaft summaries.
-- **SC-004**: 100% of tested save/load cycles preserve unlocked-shaft status and active shaft validity without data loss.
-- **SC-005**: No regression is observed in deterministic replay checks for extraction outcomes across identical seeds and actions.
+- **SC-001**: In playtests, at least 90% of new players unlock Pickaxe Tier 2 within 10 minutes and Pickaxe Tier 3 within 30 minutes of active play.
+- **SC-002**: 100% of sampled extraction attempts enforce density gating correctly (allowed ores succeed, disallowed ores fail with requirement feedback).
+- **SC-003**: Mine 1 refresh succeeds at zero cost in 100% of test attempts, including repeated consecutive refreshes.
+- **SC-004**: Mine 2+ refresh charges a value within the 25-30% band in 100% of tested scenarios and never succeeds when credits are insufficient.
+- **SC-005**: In usability checks, at least 90% of players can correctly identify which mine and pickaxe they need for a target ore before taking action.
+- **SC-006**: In deterministic replay tests, repeated runs from identical save state and seed produce identical extraction, unlock, and refresh outcomes.
 
 ## Assumptions
 
-- Deeper shafts are introduced as a content expansion within the existing mining loop, not as a new game mode.
-- Unlock milestones are based on existing progression signals (credits earned, upgrades owned, and/or extraction milestones), with exact thresholds tuned during planning.
-- Shaft switching is intentionally manual; auto-routing to a newly unlocked shaft is out of scope for this feature.
-- Existing ore channels remain valid; richer veins are achieved through revised composition and value weighting, not by requiring brand-new core mechanics.
-- Analytics/telemetry beyond current local testing is out of scope for this feature.
+- Density tiers are a gameplay balance abstraction inspired by real-world material hardness/density, not a strict scientific simulation.
+- Existing ore economy values remain the base for calculating mine resource value and refresh percentage costs.
+- "Meaningful playtime" for the next pickaxe means upgrades are not instantly affordable from a single short mining cycle.
+- Mine 1 functions as the safety net for stalled players, so unlimited free restock is intentional and non-exploitable within planned progression.
+- This feature extends current mining progression content and does not introduce new game modes or non-mining mechanics.

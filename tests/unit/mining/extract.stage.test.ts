@@ -54,7 +54,7 @@ function freshYields(): Record<string, Decimal> {
 
 function ctxWith(site: SiteState, seed = "stage-test"): ExtractionContext {
   return {
-    extractable: { site, nodeType, pickaxe: rusty },
+    extractable: { site, nodeType, pickaxe: rusty, eligibleOreIds: oreIds },
     yields: freshYields(),
     rng: createRng(seed),
   };

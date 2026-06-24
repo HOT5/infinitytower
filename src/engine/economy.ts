@@ -21,7 +21,7 @@
  * No `Math.random()`, no `Date.now()`, no I/O. Same `(state, content)` →
  * identical output, every time (verified by economy.test.ts grep gate).
  */
-import { ZERO } from "../lib/decimal";
+import { ZERO, d } from "../lib/decimal";
 import type { Decimal } from "../lib/decimal";
 import type { MiningState } from "./model";
 import type { MiningContent, PickaxeTier } from "../content/mining";
@@ -79,12 +79,43 @@ export function buyUpgrade(state: MiningState, content: MiningContent): MiningSt
   );
   if (!nextTier || !nextTier.upgradeCost) return state;
   if (state.mine.credits.lt(nextTier.upgradeCost)) return state;
+  const ownedPickaxeIds = state.mine.ownedPickaxeIds ?? [state.mine.equippedPickaxeId];
+  const owned = ownedPickaxeIds.includes(nextTier.id)
+    ? ownedPickaxeIds
+    : [...ownedPickaxeIds, nextTier.id];
   return {
     ...state,
     mine: {
       ...state.mine,
       credits: state.mine.credits.sub(nextTier.upgradeCost),
       equippedPickaxeId: nextTier.id,
+      ownedPickaxeIds: owned,
     },
   };
+}
+
+export function computeMineStockValue(content: MiningContent, mineId: string): Decimal {
+  const mine = content.mines.find((m) => m.id === mineId);
+  if (!mine) return ZERO;
+  let total = ZERO;
+  for (const site of mine.sites) {
+    const nodeType = content.nodeTypes.find((n) => n.id === site.nodeTypeId);
+    if (!nodeType) continue;
+    for (const [oreId, bounds] of Object.entries(nodeType.regenMix)) {
+      const ore = content.oreTypes.find((o) => o.id === oreId);
+      if (!ore) continue;
+      const qty = bounds.startMin.add(bounds.startMax).div(2);
+      const price = ore.sellPriceMin.add(ore.sellPriceMax).div(2);
+      total = total.add(qty.mul(price));
+    }
+  }
+  return total;
+}
+
+export function computeRefreshCost(content: MiningContent, mineId: string): Decimal {
+  const mine = content.mines.find((m) => m.id === mineId);
+  if (!mine) return ZERO;
+  if (mine.refreshPolicy === "free-unlimited") return ZERO;
+  const percent = mine.refreshPercent ?? d(0.25);
+  return computeMineStockValue(content, mineId).mul(percent);
 }

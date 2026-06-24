@@ -80,12 +80,16 @@ export interface MineState {
   sites: Record<string, SiteState>;
   /** Equipped pickaxe tier id (matches `PickaxeTier.id`). v6 starter: "rusty". */
   equippedPickaxeId: string;
+  /** Purchased pickaxes (starter always included). */
+  ownedPickaxeIds?: string[];
   /** Resource inventory — KEYED per `OreType.id`; every authored channel
    *  has an entry. v6: { copper, tin, "iron-ore" }. */
   inventory: Record<string, Decimal>;
   /** Soft currency. v6: stays a single Decimal (multi-channel currency is
    *  a Tier 2+ prestige concern; out of scope for this spec). */
   credits: Decimal;
+  /** Last computed refresh cost per mine id for UI transparency. */
+  lastRefreshCostByMine?: Record<string, Decimal>;
 }
 
 /** The top-level v6 game state (saved verbatim via `src/engine/save/schema.ts`). */

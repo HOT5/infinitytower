@@ -24,6 +24,8 @@ export interface ToolPanelProps {
 }
 
 export function ToolPanel({ pickaxes, equippedPickaxeId, credits, onBuy }: ToolPanelProps) {
+  const equipped = pickaxes.find((t) => t.id === equippedPickaxeId);
+  const nextTier = pickaxes.find((t) => t.prereqTierId === equippedPickaxeId);
   const isBuyable = (tier: PickaxeTier): boolean => {
     if (!tier.upgradeCost) return false; // starter has no cost; never "buyable"
     if (tier.prereqTierId !== equippedPickaxeId) return false; // chain must be next-up
@@ -33,13 +35,19 @@ export function ToolPanel({ pickaxes, equippedPickaxeId, credits, onBuy }: ToolP
   return (
     <section className="mine-tools sketch-card" aria-label="Equipment">
       <h2 className="mine-tools__title">Equipment</h2>
+      {equipped && (
+        <p className="mine-tools__summary">
+          Equipped cap: H{equipped.maxHardnessTier}/D{equipped.maxDensityTier}
+          {nextTier ? ` · Next: ${nextTier.displayName}` : " · Max tier"}
+        </p>
+      )}
       <ul className="mine-tools__list">
         {pickaxes.map((tier) => {
-          const equipped = tier.id === equippedPickaxeId;
+          const tierEquipped = tier.id === equippedPickaxeId;
           const buyable = isBuyable(tier);
           const itemClass =
             "mine-tools__item" +
-            (equipped
+            (tierEquipped
               ? " mine-tools__item--equipped"
               : buyable
                 ? ""
@@ -51,8 +59,11 @@ export function ToolPanel({ pickaxes, equippedPickaxeId, credits, onBuy }: ToolP
                 <span className="mine-tools__yield">
                   {formatInt(tier.yieldMin)}–{formatInt(tier.yieldMax)}/swing
                 </span>
+                <span className="mine-tools__thresholds">
+                  H{tier.maxHardnessTier}/D{tier.maxDensityTier}
+                </span>
               </div>
-              {equipped ? (
+              {tierEquipped ? (
                 <span className="mine-tools__equipped-tag">Equipped</span>
               ) : tier.upgradeCost ? (
                 <button

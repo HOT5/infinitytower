@@ -165,8 +165,12 @@ export function migrateV5toV6(env: RawEnvelope): RawEnvelope {
       unlockedShaftIds: [miningContent.tuning.starterMineId],
       sites,
       equippedPickaxeId,
+      ownedPickaxeIds: [miningContent.tuning.starterPickaxeId, equippedPickaxeId].filter(
+        (value, index, self) => value.length > 0 && self.indexOf(value) === index,
+      ),
       inventory,
       credits,
+      lastRefreshCostByMine: Object.fromEntries(miningContent.mines.map((m) => [m.id, "0"])),
     },
     market,
     lastTick,
@@ -183,6 +187,7 @@ export function migrateV6toV7(env: RawEnvelope): RawEnvelope {
   if (env.version !== 6) {
     throw new Error(`migrateV6toV7 called with version ${env.version}`);
   }
+
   const v6 = env.state as {
     mine?: { activeMineId?: unknown; equippedPickaxeId?: unknown; credits?: unknown };
   };
@@ -224,6 +229,39 @@ export function migrateV6toV7(env: RawEnvelope): RawEnvelope {
   };
 }
 
+export function migrateV7toV8(env: RawEnvelope): RawEnvelope {
+  if (env.version !== 7) {
+    throw new Error(`migrateV7toV8 called with version ${env.version}`);
+  }
+  const mine = ((env.state as { mine?: Record<string, unknown> }).mine ?? {}) as Record<string, unknown>;
+  const equipped =
+    typeof mine.equippedPickaxeId === "string"
+      ? mine.equippedPickaxeId
+      : miningContent.tuning.starterPickaxeId;
+  const rawOwned = Array.isArray(mine.ownedPickaxeIds)
+    ? (mine.ownedPickaxeIds as unknown[]).filter((x): x is string => typeof x === "string")
+    : [];
+  const ownedSet = new Set<string>([miningContent.tuning.starterPickaxeId, equipped, ...rawOwned]);
+  const rawRefresh = (mine.lastRefreshCostByMine ?? {}) as Record<string, unknown>;
+  const lastRefreshCostByMine: Record<string, string> = {};
+  for (const authoredMine of miningContent.mines) {
+    const raw = rawRefresh[authoredMine.id];
+    lastRefreshCostByMine[authoredMine.id] = typeof raw === "string" ? raw : "0";
+  }
+  return {
+    version: 8,
+    savedAt: env.savedAt,
+    state: {
+      ...(env.state as Record<string, unknown>),
+      mine: {
+        ...mine,
+        ownedPickaxeIds: miningContent.pickaxes.map((p) => p.id).filter((id) => ownedSet.has(id)),
+        lastRefreshCostByMine,
+      },
+    },
+  };
+}
+
 /**
  * Ordered migration steps keyed by the version they upgrade FROM. Each
  * step takes the envelope one version forward; the walker exits when
@@ -239,6 +277,7 @@ const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
   4: migrateV4toV5,
   5: migrateV5toV6,
   6: migrateV6toV7,
+  7: migrateV7toV8,
 };
 
 /**

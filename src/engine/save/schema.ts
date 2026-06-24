@@ -25,7 +25,7 @@ import { miningContent } from "../../content/mining";
 import type { MarketState, MineState, MiningState, RngState, SiteState } from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 7;
+export const CURRENT_SAVE_VERSION = 8;
 
 export interface SerializedRngState {
   seed: string;
@@ -45,10 +45,12 @@ export interface SerializedMineState {
   unlockedShaftIds: string[];
   sites: Record<string, SerializedSiteState>;
   equippedPickaxeId: string;
+  ownedPickaxeIds?: string[];
   /** v6: per-channel inventory (keyed per oreId; Decimal → string).
    *  Every authored `oreType.id` MUST be a key (zero is explicit "0"). */
   inventory: Record<string, string>;
   credits: string;
+  lastRefreshCostByMine?: Record<string, string>;
 }
 
 export interface SerializedMarketState {
@@ -177,8 +179,15 @@ function deserializeMine(raw: unknown): MineState {
         })(),
     sites: deserializeSites(mine.sites),
     equippedPickaxeId: asString(mine.equippedPickaxeId, "mine.equippedPickaxeId"),
+    ownedPickaxeIds: Array.isArray(mine.ownedPickaxeIds)
+      ? mine.ownedPickaxeIds.map((x, i) => asString(x, `mine.ownedPickaxeIds[${i}]`))
+      : [asString(mine.equippedPickaxeId, "mine.equippedPickaxeId")],
     inventory: deserializeInventory(mine.inventory),
     credits: parseDecimal(mine.credits, "mine.credits"),
+    lastRefreshCostByMine: deserializeDecimalMap(
+      mine.lastRefreshCostByMine ?? {},
+      "mine.lastRefreshCostByMine",
+    ),
   };
 }
 
@@ -216,8 +225,10 @@ export function serialize(state: MiningState): SerializedState {
       unlockedShaftIds: state.mine.unlockedShaftIds,
       sites,
       equippedPickaxeId: state.mine.equippedPickaxeId,
+      ownedPickaxeIds: state.mine.ownedPickaxeIds,
       inventory: serializeDecimalMap(state.mine.inventory),
       credits: state.mine.credits.toString(),
+      lastRefreshCostByMine: serializeDecimalMap(state.mine.lastRefreshCostByMine ?? {}),
     },
     market: {
       prices: serializeDecimalMap(state.market.prices),

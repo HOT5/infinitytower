@@ -31,6 +31,14 @@ export interface VeinPanelProps {
   richnessTier: string;
   /** Authored channel list — drives row order + composition-bar segments. */
   oreTypes: OreType[];
+  oreRows?: Array<{
+    id: string;
+    displayName: string;
+    hardnessTier: number;
+    densityTier: number;
+    remaining: Decimal;
+    eligible: boolean;
+  }>;
 }
 
 export function VeinPanel({
@@ -40,7 +48,18 @@ export function VeinPanel({
   oreTypes,
   shaftName,
   richnessTier,
+  oreRows,
 }: VeinPanelProps) {
+  const rows =
+    oreRows ??
+    oreTypes.map((ore) => ({
+      id: ore.id,
+      displayName: ore.displayName,
+      hardnessTier: 1,
+      densityTier: 1,
+      remaining: remaining[ore.id],
+      eligible: true,
+    }));
   return (
     <section className="mine-vein sketch-card" aria-label="Vein">
       <h2 className="mine-vein__title">{nodeType.displayName}</h2>
@@ -54,10 +73,10 @@ export function VeinPanel({
         </span>
       )}
       <div className="vein-channel-bar" aria-hidden="true">
-        {oreTypes.map((ore) => {
+        {rows.map((ore) => {
           // Decimal → number for flex-grow; MVP remainders are O(100). Larger
           // magnitudes (Tier 1+) would need a log-scale; not this spec.
-          const grow = Math.max(0, Number(remaining[ore.id].toString()));
+          const grow = Math.max(0, Number(ore.remaining.toString()));
           return (
             <div
               key={ore.id}
@@ -68,10 +87,15 @@ export function VeinPanel({
         })}
       </div>
       <dl className="vein-channel-list">
-        {oreTypes.map((ore) => (
-          <div key={ore.id} className="vein-channel">
-            <dt className="vein-channel__name">{ore.displayName}</dt>
-            <dd className="vein-channel__remaining">{formatInt(remaining[ore.id])}</dd>
+        {rows.map((ore) => (
+          <div key={ore.id} className={`vein-channel${ore.eligible ? "" : " vein-channel--blocked"}`}>
+            <dt className="vein-channel__name">
+              {ore.displayName}
+              <span className="vein-channel__req">
+                H{ore.hardnessTier}/D{ore.densityTier}
+              </span>
+            </dt>
+            <dd className="vein-channel__remaining">{formatInt(ore.remaining)}</dd>
           </div>
         ))}
       </dl>

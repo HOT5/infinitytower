@@ -27,13 +27,13 @@
  * pure (Constitution IV).
  */
 import { content } from "../content";
-import { sellAll, buyUpgrade } from "../engine/economy";
+import { buyUpgrade, computeRefreshCost, sellAll } from "../engine/economy";
 import { settleMarket } from "../engine/market";
 import { resolve, type MiningAction } from "../engine/mining/resolver";
 import type { MiningState, SiteState } from "../engine/model";
 import type { Decimal } from "../lib/decimal";
 import { ZERO } from "../lib/decimal";
-import { createInitialMiningState } from "../engine/state";
+import { createInitialMiningState, refreshMineRuntimeState } from "../engine/state";
 import {
   exportSave as exportSaveString,
   importSave as importSaveString,
@@ -47,6 +47,7 @@ export type Action =
   | { type: "swing" }
   | { type: "sellAll" }
   | { type: "buyUpgrade" }
+  | { type: "refreshMine" }
   | { type: "setActiveShaft"; shaftId: string }
   | { type: "settleMarket"; nowMs: number }
   | { type: "tick" }
@@ -130,6 +131,58 @@ export interface ShaftSelectorItem {
   dominantOreIds: string[];
 }
 
+export interface MineOreRow {
+  id: string;
+  displayName: string;
+  hardnessTier: number;
+  densityTier: number;
+  remaining: Decimal;
+  eligible: boolean;
+}
+
+export function selectActiveMineOreRows(state: MiningState): MineOreRow[] {
+  const mine = content.mines.find((m) => m.id === state.mine.activeMineId);
+  const site = mine ? state.mine.sites[mine.sites[0].id] : undefined;
+  const nodeType = mine ? content.nodeTypes.find((n) => n.id === mine.sites[0].nodeTypeId) : undefined;
+  const pickaxe = content.pickaxes.find((p) => p.id === state.mine.equippedPickaxeId);
+  if (!mine || !site || !nodeType || !pickaxe) return [];
+  return content.oreTypes
+    .filter((ore) => nodeType.regenMix[ore.id])
+    .map((ore) => ({
+      id: ore.id,
+      displayName: ore.displayName,
+      hardnessTier: ore.hardnessTier,
+      densityTier: ore.densityTier,
+      remaining: site.remaining[ore.id] ?? ZERO,
+      eligible:
+        pickaxe.maxHardnessTier >= ore.hardnessTier &&
+        pickaxe.maxDensityTier >= ore.densityTier,
+    }));
+}
+
+export function isMineDepleted(state: MiningState, mineId: string): boolean {
+  const mine = content.mines.find((m) => m.id === mineId);
+  if (!mine) return false;
+  let total = ZERO;
+  for (const site of mine.sites) {
+    const runtime = state.mine.sites[site.id];
+    if (!runtime) continue;
+    total = total.add(Object.values(runtime.remaining).reduce((a, x) => a.add(x), ZERO));
+  }
+  return total.lte(0);
+}
+
+export function selectRefreshQuote(state: MiningState, mineId = state.mine.activeMineId) {
+  const mine = content.mines.find((m) => m.id === mineId);
+  if (!mine) return { canRefresh: false, affordable: false, cost: ZERO, reason: "unknown-mine" as const };
+  const depleted = isMineDepleted(state, mineId);
+  const cost = computeRefreshCost(content, mineId);
+  const affordable = state.mine.credits.gte(cost);
+  if (!depleted) return { canRefresh: false, affordable, cost, reason: "not-depleted" as const };
+  if (!affordable) return { canRefresh: false, affordable: false, cost, reason: "insufficient-funds" as const };
+  return { canRefresh: true, affordable: true, cost, reason: "ready" as const };
+}
+
 export function selectShaftSelectorItems(state: MiningState): ShaftSelectorItem[] {
   const unlocked = new Set(state.mine.unlockedShaftIds);
   return content.mines.map((shaft) => ({
@@ -192,6 +245,23 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
     }
     case "buyUpgrade":
       return evaluateShaftUnlocks(buyUpgrade(state, content));
+    case "refreshMine": {
+      const mineId = state.mine.activeMineId;
+      const quote = selectRefreshQuote(state, mineId);
+      if (!quote.canRefresh) return state;
+      const refreshed = refreshMineRuntimeState(state, content, mineId);
+      return {
+        ...refreshed,
+        mine: {
+          ...refreshed.mine,
+          credits: refreshed.mine.credits.sub(quote.cost),
+          lastRefreshCostByMine: {
+            ...(refreshed.mine.lastRefreshCostByMine ?? {}),
+            [mineId]: quote.cost,
+          },
+        },
+      };
+    }
     case "setActiveShaft": {
       if (!(state.mine.unlockedShaftIds ?? []).includes(action.shaftId)) return state;
       if (state.mine.activeShaftId === action.shaftId) return state;
