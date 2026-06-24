@@ -5,7 +5,7 @@
 > end of every feature (it is a Constitution quality gate). New SDD features should
 > read this first to understand the system before writing a spec.
 
-**Last updated**: 2026-06-21 · **Schema/Save version**: 6 (v5 lift preserves rng/credits/inventory/site; v1–v4 chain-collapse to v5 fresh, then v5→v6) · **Current spec**: `013-ore-veins-market` (✅ shipped — multi-channel veins + auto-regen + periodic market)
+**Last updated**: 2026-06-24 · **Schema/Save version**: 6 (v5 lift preserves rng/credits/inventory/site; v1–v4 chain-collapse to v5 fresh, then v5→v6) · **Current spec**: `018-individual-resource-sell` (✅ shipped — per-ore sell buttons)
 
 ---
 
@@ -102,6 +102,7 @@ effect handler** — never a resolver rewrite (Principle XI).
 | M-016 | Stats & graphs panel (ore/min, depletion curves) | 💡 | |
 | M-017 | Vein auto-regeneration on depletion | ✅ Implemented | `013-ore-veins-market`. New `ensureRegen` stage prepended to the swing pipeline draws a fresh per-channel mix from `regenMix` bounds; `regenCount` persisted + UI badge. Atomic regen+extract in one swing. |
 | M-018 | Periodic dynamic market (re-prices per real-time tick) | ✅ Implemented | `013-ore-veins-market`. Pure `settleMarket(state, content, nowMs)` is O(C) in `oreTypes` (reseed trick — O(1) in elapsed ticks); 30-min cadence; rAF countdown in MarketPanel dispatches `settleMarket` on cross-zero. |
+| M-019 | Per-ore sell button (individual resource selling) | ✅ Implemented | `018-individual-resource-sell`. New pure `sellOre(state, content, oreId)` in `economy.ts` (mirrors `sellAll` scoped to one channel); `{ type: "sellOre"; oreId }` action with settle-then-sell ordering in store. Each `mkt-card` with stock renders a `Sell · +{gain} cr` button; disabled when stock is 0. No save migration (read/writes existing `inventory`/`credits` fields only). |
 
 #### Tier 2 — Orbital & asteroid mining
 | ID | Feature | Status | Notes |

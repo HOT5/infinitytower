@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { formatInt } from "../../lib/format";
+import { ZERO as ZERO_DECIMAL } from "../../lib/decimal";
 import type { Decimal } from "../../lib/decimal";
 import type { OreType } from "../../content/mining";
 import type { MarketState } from "../../engine/model";
@@ -21,6 +22,7 @@ export interface MarketPanelProps {
   payoutTotal: Decimal;
   canSell: boolean;
   onSellAll: () => void;
+  onSellOre: (oreId: string) => void;
   onSettle: (nowMs: number) => void;
 }
 
@@ -32,6 +34,7 @@ export function MarketPanel({
   payoutTotal,
   canSell,
   onSellAll,
+  onSellOre,
   onSettle,
 }: MarketPanelProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -77,6 +80,7 @@ export function MarketPanel({
         {oreTypes.map((ore) => {
           const bal = inventory[ore.id];
           const hasStock = bal?.gt(0) ?? false;
+          const gain = hasStock ? bal.mul(market.prices[ore.id] ?? ZERO_DECIMAL) : ZERO_DECIMAL;
           return (
             <div key={ore.id} className={`mkt-card${hasStock ? " mkt-card--has-stock" : ""}`}>
               <span className="mkt-card__name">
@@ -89,6 +93,15 @@ export function MarketPanel({
               {hasStock && (
                 <span className="mkt-card__stock">{formatInt(bal)} in stash</span>
               )}
+              <button
+                type="button"
+                className={`mkt-card__sell sketch-btn${hasStock ? " sketch-btn--primary" : ""}`}
+                onClick={() => onSellOre(ore.id)}
+                disabled={!hasStock}
+                aria-label={`Sell all ${ore.displayName}`}
+              >
+                {hasStock ? `Sell · +${formatInt(gain)} cr` : "Sell"}
+              </button>
             </div>
           );
         })}

@@ -73,6 +73,39 @@ export function sellAll(state: MiningState, content: MiningContent): MiningState
  *
  * v6: UNCHANGED from v5.
  */
+/**
+ * sellOre: convert ONE authored ore channel into credits at the CURRENT
+ * `state.market.prices[oreId]`. Mirrors `sellAll` scoped to a single ore id.
+ *
+ * Reject paths (return state unchanged, SAME REFERENCE):
+ *  - `oreId` not in `content.oreTypes` → no-op
+ *  - inventory balance for that ore is zero → no-op
+ *  - price is zero → no-op (unreachable under valid content; defense-in-depth)
+ *
+ * Settle-then-sell ordering (R8 / contracts/sell-ore.md §Ordering): the store
+ * dispatches `settleMarket` BEFORE calling this reducer. `sellOre` itself is
+ * clock-free.
+ */
+export function sellOre(
+  state: MiningState,
+  content: MiningContent,
+  oreId: string,
+): MiningState {
+  if (!content.oreTypes.some((o) => o.id === oreId)) return state;
+  const balance = state.mine.inventory[oreId] ?? ZERO;
+  const price = state.market.prices[oreId] ?? ZERO;
+  const gain = balance.mul(price);
+  if (gain.lte(0)) return state;
+  return {
+    ...state,
+    mine: {
+      ...state.mine,
+      inventory: { ...state.mine.inventory, [oreId]: ZERO },
+      credits: state.mine.credits.add(gain),
+    },
+  };
+}
+
 export function buyUpgrade(state: MiningState, content: MiningContent): MiningState {
   const nextTier: PickaxeTier | undefined = content.pickaxes.find(
     (t) => t.prereqTierId === state.mine.equippedPickaxeId,

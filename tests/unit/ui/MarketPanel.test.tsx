@@ -66,6 +66,7 @@ describe("MarketPanel rAF cross-zero", () => {
         payoutTotal={ZERO}
         canSell={false}
         onSellAll={() => {}}
+        onSellOre={() => {}}
         onSettle={onSettle}
       />,
     );
@@ -98,6 +99,7 @@ describe("MarketPanel rAF cross-zero", () => {
         payoutTotal={ZERO}
         canSell={false}
         onSellAll={() => {}}
+        onSellOre={() => {}}
         onSettle={() => {}}
       />,
     );
