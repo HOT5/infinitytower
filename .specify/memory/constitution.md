@@ -2,41 +2,23 @@
 
 <!--
   Sync Impact Report (2026-06-21):
-  - Version: 1.6.0 -> 2.0.0 (MAJOR: theme pivot — combat is removed as the
-    game's foundation and replaced with mining/extraction. Principle XI is
-    redefined from "Composable, Data-Driven Combat" to "Composable,
-    Data-Driven Extraction (Mining)"; Purpose & Vision rewritten around a
-    miner progression: rusty pickaxe in a depleted mine → interstellar
-    asteroid/galactic miner via research and upgrades.)
-  - Redefined: XI. Composable, Data-Driven Combat -> XI. Composable,
-    Data-Driven Extraction (Mining) — one pure `resolve(action, site,
-    content, rng) → outcome` over ordered pure stages; nodes/tools/yields
-    are declarative content; one shared keyed `Extractable` model so new
-    resource channels (ore types, gases, exotic matter) are additive keys.
-    No fighting mechanics anywhere.
-  - Rewritten: Purpose & Vision — clicker about ascending a tower replaced
-    with a mining progression from broke miner to interstellar/galactic
-    asteroid miner; Essence/combat language removed.
-  - Updated: Technical Standards "Combat architecture (Principle XI)" line
-    becomes "Extraction architecture (Principle XI)".
-  - Updated: Development Workflow "Definition of new content" — adding a
-    combat mechanic becomes adding an extraction mechanic (node type, tool
-    effect, resource channel, hazard).
-  - Unchanged in spirit: Principles I–X and XII (SDD, data-driven, Decimal,
-    determinism + seeded RNG, save migrations, slices, player-respect,
-    Obsidian, tiered agents, ponytail, frontend-design gate). They are
-    domain-agnostic and carry over verbatim with mining-flavored examples
-    where helpful.
-  - Templates: plan-template.md uses dynamic "[Gates determined based on
-    constitution file]" — no changes required ✅
-  - Templates: spec-template.md — no changes required ✅
-  - Templates: tasks-template.md — no changes required ✅
-  - Roadmap: `.specify/memory/roadmap.md` updated in the same change — old
-    combat/tower features parked under "Legacy (pre-pivot)"; new Mining
-    backlog (rusty pickaxe → interstellar) added; ADR entry logged.
-  - Follow-up TODOs: a future spec will define the v4→v5 save migration
-    that parks combat state and seeds the starter mine; not authored here.
-  - Vault: kb/click-kb (wired via the obsidian-mind Spec Kit extension)
+  - Version: 1.6.0 -> 2.0.0 (MAJOR: theme pivot — combat removed; mining/extraction)
+  - Vault: kb/click-kb (wired via the obsidian-mind Spec Kit extension) [REMOVED]
+
+  Sync Impact Report (2026-06-24):
+  - Version: 2.0.0 -> 2.1.0 (MINOR: Principle VIII redefined from Obsidian vault to
+    claude-mem as the project KB; Obsidian has been removed from the project)
+  - Redefined: VIII. Project Knowledge Lives in Obsidian ->
+    VIII. Project Knowledge Lives in claude-mem — durable decisions, patterns,
+    and gotchas are stored via the claude-mem MCP memory tool, replacing the
+    Obsidian vault at kb/click-kb and the obsidian-mind Spec Kit extension.
+  - Updated: Development Workflow gate #5 — vault reference replaced with
+    claude-mem memory update requirement.
+  - Updated: Principle X — "vault capture (VIII)" reference updated to
+    "claude-mem capture (VIII)".
+  - Templates: plan-template.md — no Obsidian refs, no changes required ✅
+  - Templates: spec-template.md — no Obsidian refs, no changes required ✅
+  - Templates: tasks-template.md — no Obsidian refs, no changes required ✅
 -->
 
 <!--
@@ -137,24 +119,24 @@ required. The MVP is single-player and offline-capable; no account, no network, 
 tracking is required to play. Monetization (if ever added) requires its own spec
 and an amendment review against this principle.
 
-### VIII. Project Knowledge Lives in Obsidian (NON-NEGOTIABLE)
+### VIII. Project Knowledge Lives in claude-mem (NON-NEGOTIABLE)
 All durable project knowledge — decisions and their rationale, recurring patterns,
 gotchas, and the running status of every feature and user story — MUST be captured
-in the project's Obsidian vault at `kb/click-kb`. The vault is the single source of
+in **claude-mem** via the `memory_add` MCP tool. claude-mem is the single source of
 truth for "what was decided and why" and "what actually shipped." Specs, plans, and
 tasks continue to live in `specs/`, but their outcomes and learnings MUST be
-reflected in the vault.
+reflected as claude-mem memories.
 
 Capture cadence:
-- After **each completed user story**, the vault MUST be updated: the feature's
-  work note (`work/active/<feature>.md`) records the story's completion, and any
-  decisions/patterns/gotchas discovered are written to the relevant `brain/` note
-  (`Key Decisions.md`, `Patterns.md`, `Gotchas.md`, `Memories.md`).
-- The **obsidian-mind Spec Kit extension** automates capture at the `plan` and
-  `implement` lifecycle hooks. Per-user-story updates use
-  `/speckit.obsidian-mind.log-implement` (or a direct vault edit) and are
-  REQUIRED, not optional.
-- A feature is not "done" until its vault notes reflect reality.
+- After **each completed user story**, claude-mem MUST be updated: add memories for
+  story completion, and any decisions/patterns/gotchas discovered during the work.
+  Tag memories with relevant categories (`decision`, `pattern`, `gotcha`) so they
+  surface in future searches.
+- At the `plan` lifecycle stage, add a memory recording the feature's architectural
+  decisions and key design choices before implementation begins.
+- At the `implement` lifecycle stage, add a memory recording what shipped, any
+  surprises, and lessons learned.
+- A feature is not "done" until its learnings are in claude-mem.
 
 ### IX. Model-Tiered Agent Delegation
 Agentic development work MUST be routed to the **cheapest model capable of doing it
@@ -224,7 +206,7 @@ Never lazy about (these are NOT simplified away): input validation at trust boun
 error handling that prevents data loss or save corruption, security, accessibility, the
 calibration real hardware/clocks/sensors need, and **anything this constitution already
 mandates** — Decimal precision (III), determinism & seeded RNG (IV), bounded random
-rewards (IV), save migrations (V), and vault capture (VIII). Lazy code without its check
+rewards (IV), save migrations (V), and claude-mem capture (VIII). Lazy code without its check
 is unfinished: non-trivial logic (a branch, loop, parser, or money/security/economy path)
 leaves behind the smallest runnable check that fails if the logic breaks, consistent with
 the engine's unit-test mandate (IV). Trivial one-liners need no test — YAGNI applies to
@@ -360,8 +342,8 @@ recorded before a single line of component code is written.
   3. Economy/migration logic has tests; save load/upgrade verified.
   4. The Feature Ledger (`.specify/memory/roadmap.md`) is updated to reflect new
      current state.
-  5. The Obsidian vault (`kb/click-kb`) is updated — the feature work note and any
-     new decisions/patterns/gotchas reflect the current state (see Principle VIII).
+  5. claude-mem is updated — memories for decisions, patterns, and gotchas discovered
+     during this feature have been added via `memory_add` (see Principle VIII).
   6. Implementation was done with the **ponytail skill engaged** (Principle X): the
      ladder was applied, deliberate shortcuts carry `ponytail:` comments naming their
      ceiling and upgrade path, and each piece of non-trivial logic has its one runnable
@@ -408,4 +390,4 @@ constitution wins; resolve by amendment, not by exception-in-code.
 - **Compliance review**: every spec/plan must be checkable against these
   principles; reviewers verify the Constitution Check before implementation.
 
-**Version**: 2.0.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2026-06-21
+**Version**: 2.1.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2026-06-24
