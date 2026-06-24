@@ -25,7 +25,7 @@ import { miningContent } from "../../content/mining";
 import type { MarketState, MineState, MiningState, RngState, SiteState } from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 6;
+export const CURRENT_SAVE_VERSION = 7;
 
 export interface SerializedRngState {
   seed: string;
@@ -41,6 +41,8 @@ export interface SerializedSiteState {
 
 export interface SerializedMineState {
   activeMineId: string;
+  activeShaftId: string;
+  unlockedShaftIds: string[];
   sites: Record<string, SerializedSiteState>;
   equippedPickaxeId: string;
   /** v6: per-channel inventory (keyed per oreId; Decimal → string).
@@ -167,6 +169,12 @@ function deserializeMine(raw: unknown): MineState {
   const mine = asObject(raw, "mine");
   return {
     activeMineId: asString(mine.activeMineId, "mine.activeMineId"),
+    activeShaftId: asString(mine.activeShaftId, "mine.activeShaftId"),
+    unlockedShaftIds: Array.isArray(mine.unlockedShaftIds)
+      ? mine.unlockedShaftIds.map((x, i) => asString(x, `mine.unlockedShaftIds[${i}]`))
+      : (() => {
+          throw new Error("Expected array for mine.unlockedShaftIds");
+        })(),
     sites: deserializeSites(mine.sites),
     equippedPickaxeId: asString(mine.equippedPickaxeId, "mine.equippedPickaxeId"),
     inventory: deserializeInventory(mine.inventory),
@@ -204,6 +212,8 @@ export function serialize(state: MiningState): SerializedState {
     rng: { ...state.rng },
     mine: {
       activeMineId: state.mine.activeMineId,
+      activeShaftId: state.mine.activeShaftId,
+      unlockedShaftIds: state.mine.unlockedShaftIds,
       sites,
       equippedPickaxeId: state.mine.equippedPickaxeId,
       inventory: serializeDecimalMap(state.mine.inventory),

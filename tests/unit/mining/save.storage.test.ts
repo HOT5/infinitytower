@@ -27,6 +27,8 @@ function buildSavedV6(savedAt: number): MiningState {
     rng: createRng("storage-test"),
     mine: {
       activeMineId: "abandoned-mine",
+      activeShaftId: "abandoned-mine",
+      unlockedShaftIds: ["abandoned-mine"],
       sites: { "depleted-ore-vein": { remaining, regenCount: 0 } },
       equippedPickaxeId: "rusty",
       inventory,

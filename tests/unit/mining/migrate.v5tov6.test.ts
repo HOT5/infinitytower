@@ -170,6 +170,8 @@ describe("seedMarketAtMigration — byte-identical to settleMarket (§6)", () =>
       rng: { seed, counter: 0 },
       mine: {
         activeMineId: "abandoned-mine",
+        activeShaftId: "abandoned-mine",
+        unlockedShaftIds: ["abandoned-mine"],
         sites: {},
         equippedPickaxeId: "rusty",
         inventory: Object.fromEntries(oreIds.map((id) => [id, d(0)])),
@@ -195,8 +197,8 @@ describe("seedMarketAtMigration — byte-identical to settleMarket (§6)", () =>
   });
 });
 
-describe("migrate — chain + idempotency for v5 / v6", () => {
-  it("v5 envelope walks exactly one step to v6 (idempotent)", () => {
+describe("migrate — chain + idempotency for v5 / v6 / v7", () => {
+  it("v5 envelope walks to current version preserving v5 fields", () => {
     const env = v5Envelope(SAVED_AT);
     const out = migrate(env);
     expect(out.version).toBe(CURRENT_SAVE_VERSION);
@@ -205,10 +207,14 @@ describe("migrate — chain + idempotency for v5 / v6", () => {
     expect(out.state.mine.credits).toBe("1234");
   });
 
-  it("v6 envelope is idempotent (chain walker exits on entry)", () => {
+  it("v6 envelope migrates once, then is idempotent at current version", () => {
     const env = v5Envelope(SAVED_AT);
     const once = migrate(env);
-    const twice = migrate({ version: 6, savedAt: SAVED_AT, state: once.state as unknown as Record<string, unknown> });
+    const twice = migrate({
+      version: CURRENT_SAVE_VERSION,
+      savedAt: SAVED_AT,
+      state: once.state as unknown as Record<string, unknown>,
+    });
     expect(JSON.stringify(once)).toBe(JSON.stringify(twice));
   });
 });
@@ -255,7 +261,7 @@ describe("v6 round-trip — byte-identical (§8)", () => {
       },
     };
     const env2: RawEnvelope = {
-      version: 6,
+      version: CURRENT_SAVE_VERSION,
       savedAt: SAVED_AT,
       state: serialize(mid) as unknown as Record<string, unknown>,
     };
@@ -288,6 +294,8 @@ describe("malformed-channel deserialize → throws (caller treats as 'start fres
       rng: { seed: "x", counter: 0 },
       mine: {
         activeMineId: "abandoned-mine",
+        activeShaftId: "abandoned-mine",
+        unlockedShaftIds: ["abandoned-mine"],
         sites: {
           "depleted-ore-vein": {
             remaining: Object.fromEntries(oreIds.map((id) => [id, "0"])),
@@ -313,6 +321,8 @@ describe("malformed-channel deserialize → throws (caller treats as 'start fres
       rng: { seed: "x", counter: 0 },
       mine: {
         activeMineId: "abandoned-mine",
+        activeShaftId: "abandoned-mine",
+        unlockedShaftIds: ["abandoned-mine"],
         sites: {
           "depleted-ore-vein": {
             remaining: Object.fromEntries(oreIds.map((id) => [id, "0"])),

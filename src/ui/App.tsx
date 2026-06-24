@@ -97,7 +97,7 @@ export function App() {
     }
   };
 
-  const mine = content.mines.find((m) => m.id === state.mine.activeMineId);
+  const mine = content.mines.find((m) => m.id === state.mine.activeShaftId);
   const mineName = mine?.displayName ?? "Mine";
 
   return (

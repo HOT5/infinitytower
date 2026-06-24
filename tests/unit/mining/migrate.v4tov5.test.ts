@@ -114,13 +114,10 @@ describe("migrate (pure, schema layer)", () => {
         expect(migrated.state.mine.inventory[id]).toBe("0");
       }
 
-      // Sites must match the starter mine's site count + ids.
-      const starterMine = miningContent.mines.find(
-        (m) => m.id === miningContent.tuning.starterMineId,
-      );
-      expect(starterMine).toBeTruthy();
+      // Sites must match all authored shaft-site ids.
+      const allSiteIds = miningContent.mines.flatMap((m) => m.sites.map((s) => s.id));
       expect(Object.keys(migrated.state.mine.sites).sort()).toEqual(
-        starterMine!.sites.map((s) => s.id).sort(),
+        allSiteIds.sort(),
       );
 
       // RNG must be re-seeded deterministically from savedAt (Constitution IV).
@@ -129,8 +126,8 @@ describe("migrate (pure, schema layer)", () => {
       // site). For the MVP starter mine (1 site × 3 ore-vein channels): +3.
       expect(migrated.state.rng.seed).toBe(`mine-${SAVED_AT}`);
       const expectedDraws = miningContent.mines
-        .find((m) => m.id === miningContent.tuning.starterMineId)!
-        .sites.reduce((total, siteDef) => {
+        .flatMap((m) => m.sites)
+        .reduce((total, siteDef) => {
           const nodeType = miningContent.nodeTypes.find(
             (n) => n.id === siteDef.nodeTypeId,
           );

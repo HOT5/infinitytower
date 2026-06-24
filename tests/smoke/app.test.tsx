@@ -106,8 +106,30 @@ describe("App smoke — mining shell", () => {
   });
 
   it("shows the active mine's displayName as the header title", () => {
+    const { container } = render(<App />);
+    expect(container.querySelector(".top-bar__title")?.textContent).toBe("Abandoned Mine");
+  });
+
+  it("shows deeper shafts as locked in selector on fresh save", () => {
     render(<App />);
-    expect(screen.getByText("Abandoned Mine")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Fractured Depths/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Molten Chasm/i })).toBeDisabled();
+  });
+
+  it("allows manual switching when a shaft is unlocked", () => {
+    const raw = decodeURIComponent(escape(atob(store.exportSave())));
+    const env = JSON.parse(raw) as {
+      version: number;
+      savedAt: number;
+      state: { mine: { unlockedShaftIds: string[]; activeShaftId: string; activeMineId: string } };
+    };
+    env.state.mine.unlockedShaftIds = ["abandoned-mine", "fractured-depths"];
+    env.state.mine.activeShaftId = "abandoned-mine";
+    env.state.mine.activeMineId = "abandoned-mine";
+    store.importSave(btoa(unescape(encodeURIComponent(JSON.stringify(env)))));
+    const { container } = render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Fractured Depths/i }));
+    expect(container.querySelector(".top-bar__title")?.textContent).toBe("Fractured Depths");
   });
 });
 

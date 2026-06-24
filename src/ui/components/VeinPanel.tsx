@@ -27,14 +27,24 @@ export interface VeinPanelProps {
   /** Lifetime regen count for this site. Badge shows only when > 0. */
   regenCount: number;
   nodeType: NodeTypeDef;
+  shaftName: string;
+  richnessTier: string;
   /** Authored channel list — drives row order + composition-bar segments. */
   oreTypes: OreType[];
 }
 
-export function VeinPanel({ remaining, regenCount, nodeType, oreTypes }: VeinPanelProps) {
+export function VeinPanel({
+  remaining,
+  regenCount,
+  nodeType,
+  oreTypes,
+  shaftName,
+  richnessTier,
+}: VeinPanelProps) {
   return (
     <section className="mine-vein sketch-card" aria-label="Vein">
       <h2 className="mine-vein__title">{nodeType.displayName}</h2>
+      <p className="mine-vein__shaft">{shaftName} · {richnessTier}</p>
       {regenCount > 0 && (
         <span
           className="mine-vein__regen-badge"

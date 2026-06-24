@@ -22,8 +22,8 @@ import { settleMarket } from "./market";
 import type { MarketState, MineState, MiningState, RngState, SiteState } from "./model";
 import type { MiningContent, NodeTypeDef } from "../content/mining";
 
-/** v6 schema marker; kept in sync with `save/schema.ts::CURRENT_SAVE_VERSION`. */
-const VERSION = 6;
+/** save schema marker; kept in sync with `save/schema.ts::CURRENT_SAVE_VERSION`. */
+const VERSION = 7;
 
 /**
  * Draw a fresh per-channel `remaining` map for the given node type, using the
@@ -50,23 +50,19 @@ export function rollFreshRemaining(
 
 export function createInitialMiningState(content: MiningContent, nowMs: number): MiningState {
   const starterMineId = content.tuning.starterMineId;
-  const starterMine = content.mines.find((m) => m.id === starterMineId);
-  if (!starterMine) {
-    // validateMiningContent guarantees this, but typing forces a guard.
-    throw new Error(`starter mine "${starterMineId}" missing from content.mines`);
-  }
 
   let rng = createRng(`mine-${nowMs}`);
 
-  // Seed every site's per-channel remaining from its node type's regenMix.
-  // Same authored bounds drive both initial seed AND every regen (R6).
+  // Seed every shaft site so switching shafts preserves independent depletion state.
   const sites: Record<string, SiteState> = {};
-  for (const site of starterMine.sites) {
-    const nodeType = content.nodeTypes.find((n) => n.id === site.nodeTypeId);
-    if (!nodeType) throw new Error(`nodeType "${site.nodeTypeId}" missing from content.nodeTypes`);
-    const rolled = rollFreshRemaining(nodeType, rng);
-    sites[site.id] = { remaining: rolled.remaining, regenCount: 0 };
-    rng = rolled.rng;
+  for (const mine of content.mines) {
+    for (const site of mine.sites) {
+      const nodeType = content.nodeTypes.find((n) => n.id === site.nodeTypeId);
+      if (!nodeType) throw new Error(`nodeType "${site.nodeTypeId}" missing from content.nodeTypes`);
+      const rolled = rollFreshRemaining(nodeType, rng);
+      sites[site.id] = { remaining: rolled.remaining, regenCount: 0 };
+      rng = rolled.rng;
+    }
   }
 
   // Per-channel inventory; zero balances are EXPLICIT d(0) (channel-key
@@ -76,6 +72,8 @@ export function createInitialMiningState(content: MiningContent, nowMs: number):
 
   const mine: MineState = {
     activeMineId: starterMineId,
+    activeShaftId: starterMineId,
+    unlockedShaftIds: [starterMineId],
     sites,
     equippedPickaxeId: content.tuning.starterPickaxeId,
     inventory,

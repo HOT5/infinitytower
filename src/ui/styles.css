@@ -1364,15 +1364,13 @@ body {
 
 .mine-screen {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   gap: 1rem;
   height: 100%;
   min-height: 0;
 }
 
-.mine-screen__top {
-  /* ponytail: single-column — VeinPanel is the only child (014, R-003); 2-col template removed */
-}
+.mine-screen__top {}
 
 .mine-screen__bottom {
   display: grid;
@@ -1410,6 +1408,13 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--ink);
+}
+.mine-vein__shaft {
+  margin: -0.2rem 0 0.2rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
 }
 .mine-vein__bar { height: 1.1rem; }
 .mine-vein__count {
@@ -1675,6 +1680,57 @@ body {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+
+.shaft-selector {
+  padding: 0.8rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.shaft-selector__title {
+  margin: 0;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.shaft-selector__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+.shaft-selector__item {
+  width: 100%;
+  text-align: left;
+  border: var(--sketch-stroke) solid var(--ink);
+  border-radius: var(--sketch-radius-alt);
+  background: var(--paper-edge);
+  color: var(--ink);
+  padding: 0.55rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.shaft-selector__item:disabled {
+  opacity: 0.55;
+  border-style: dashed;
+}
+.shaft-selector__item--active {
+  border-color: var(--accent-violet);
+  box-shadow: 2px 2px 0 0 var(--accent-violet);
+}
+.shaft-selector__name {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.shaft-selector__meta {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   color: var(--ink-soft);
 }
 

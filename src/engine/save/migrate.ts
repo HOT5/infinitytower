@@ -17,6 +17,7 @@
  * one `MIGRATIONS[6]` entry.
  */
 import { miningContent } from "../../content/mining";
+import { d } from "../../lib/decimal";
 import { createRng, rollDecimal } from "../rng";
 import { createInitialMiningState } from "../state";
 import {
@@ -160,6 +161,8 @@ export function migrateV5toV6(env: RawEnvelope): RawEnvelope {
     rng: { seed: rngSeed, counter: rngCounter },
     mine: {
       activeMineId,
+      activeShaftId: activeMineId || miningContent.tuning.starterMineId,
+      unlockedShaftIds: [miningContent.tuning.starterMineId],
       sites,
       equippedPickaxeId,
       inventory,
@@ -173,6 +176,51 @@ export function migrateV5toV6(env: RawEnvelope): RawEnvelope {
     version: 6,
     savedAt: env.savedAt,
     state: v6State as unknown as Record<string, unknown>,
+  };
+}
+
+export function migrateV6toV7(env: RawEnvelope): RawEnvelope {
+  if (env.version !== 6) {
+    throw new Error(`migrateV6toV7 called with version ${env.version}`);
+  }
+  const v6 = env.state as {
+    mine?: { activeMineId?: unknown; equippedPickaxeId?: unknown; credits?: unknown };
+  };
+  const starter = miningContent.tuning.starterMineId;
+  const authored = new Set(miningContent.mines.map((m) => m.id));
+  const activeMineId = typeof v6.mine?.activeMineId === "string" ? v6.mine.activeMineId : starter;
+  const equippedPickaxeId =
+    typeof v6.mine?.equippedPickaxeId === "string" ? v6.mine.equippedPickaxeId : "";
+  const credits = typeof v6.mine?.credits === "string" ? d(v6.mine.credits) : d(0);
+  const unlocked = new Set<string>([starter]);
+  for (const shaft of miningContent.mines) {
+    if (!shaft.unlockRule) {
+      unlocked.add(shaft.id);
+      continue;
+    }
+    if (shaft.unlockRule.kind === "credits-earned" && credits.gte(shaft.unlockRule.threshold)) {
+      unlocked.add(shaft.id);
+    }
+    if (shaft.unlockRule.kind === "pickaxe-tier" && equippedPickaxeId === shaft.unlockRule.threshold) {
+      unlocked.add(shaft.id);
+    }
+  }
+  if (authored.has(activeMineId)) unlocked.add(activeMineId);
+  const activeShaftId = unlocked.has(activeMineId) ? activeMineId : starter;
+  const unlockedShaftIds = miningContent.mines.map((m) => m.id).filter((id) => unlocked.has(id));
+  const nextState = {
+    ...(env.state as Record<string, unknown>),
+    mine: {
+      ...((env.state as { mine?: Record<string, unknown> }).mine ?? {}),
+      activeMineId: activeShaftId,
+      activeShaftId,
+      unlockedShaftIds,
+    },
+  };
+  return {
+    version: 7,
+    savedAt: env.savedAt,
+    state: nextState,
   };
 }
 
@@ -190,6 +238,7 @@ const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
   3: migrateV3toV5,
   4: migrateV4toV5,
   5: migrateV5toV6,
+  6: migrateV6toV7,
 };
 
 /**

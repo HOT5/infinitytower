@@ -29,6 +29,8 @@ function freshState(nowMs: number): MiningState {
     rng: createRng("market-test"),
     mine: {
       activeMineId: "abandoned-mine",
+      activeShaftId: "abandoned-mine",
+      unlockedShaftIds: ["abandoned-mine"],
       sites: { "depleted-ore-vein": { remaining, regenCount: 0 } },
       equippedPickaxeId: "rusty",
       inventory,

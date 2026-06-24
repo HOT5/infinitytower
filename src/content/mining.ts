@@ -49,11 +49,23 @@ export interface OreType {
   sellPriceMax: Decimal;
 }
 
+export type UnlockRule =
+  | { kind: "credits-earned"; threshold: Decimal }
+  | { kind: "pickaxe-tier"; threshold: string }
+  | { kind: "lifetime-extracted"; threshold: Decimal };
+
+export interface ShaftSummary {
+  richnessTier: string;
+  dominantOreIds: string[];
+}
+
 /** A mine = container of one or more sites. MVP authors one. */
 export interface MineDef {
   id: string;
   displayName: string;
   sites: SiteDef[];
+  unlockRule?: UnlockRule;
+  summary: ShaftSummary;
 }
 
 /** A site = a specific extractable instance in a mine, referencing a node type. */
@@ -143,6 +155,21 @@ export const miningContent: MiningContent = {
       id: "abandoned-mine",
       displayName: "Abandoned Mine",
       sites: [{ id: "depleted-ore-vein", nodeTypeId: "ore-vein" }],
+      summary: { richnessTier: "Basic", dominantOreIds: ["copper", "tin"] },
+    },
+    {
+      id: "fractured-depths",
+      displayName: "Fractured Depths",
+      sites: [{ id: "fractured-vein", nodeTypeId: "deep-ore-vein" }],
+      unlockRule: { kind: "credits-earned", threshold: d(50) },
+      summary: { richnessTier: "Rich", dominantOreIds: ["tin", "iron-ore"] },
+    },
+    {
+      id: "molten-chasm",
+      displayName: "Molten Chasm",
+      sites: [{ id: "molten-vein", nodeTypeId: "abyssal-ore-vein" }],
+      unlockRule: { kind: "pickaxe-tier", threshold: "steel" },
+      summary: { richnessTier: "Deep Rich", dominantOreIds: ["iron-ore"] },
     },
   ],
   nodeTypes: [
@@ -153,6 +180,24 @@ export const miningContent: MiningContent = {
         copper: { startMin: d(40), startMax: d(80) },
         tin: { startMin: d(20), startMax: d(60) },
         "iron-ore": { startMin: d(10), startMax: d(40) },
+      },
+    },
+    {
+      id: "deep-ore-vein",
+      displayName: "Deep Ore Vein",
+      regenMix: {
+        copper: { startMin: d(20), startMax: d(40) },
+        tin: { startMin: d(50), startMax: d(90) },
+        "iron-ore": { startMin: d(35), startMax: d(75) },
+      },
+    },
+    {
+      id: "abyssal-ore-vein",
+      displayName: "Abyssal Vein",
+      regenMix: {
+        copper: { startMin: d(8), startMax: d(25) },
+        tin: { startMin: d(40), startMax: d(80) },
+        "iron-ore": { startMin: d(60), startMax: d(120) },
       },
     },
   ],
@@ -204,6 +249,32 @@ export function validateMiningContent(content: MiningContent): string[] {
   }
   // (3) every SiteDef.nodeTypeId references a real node type
   for (const mine of content.mines) {
+    if (!mine.summary?.richnessTier) {
+      problems.push(`mines[${mine.id}].summary.richnessTier is required`);
+    }
+    if (!Array.isArray(mine.summary?.dominantOreIds) || mine.summary.dominantOreIds.length < 1) {
+      problems.push(`mines[${mine.id}].summary.dominantOreIds must contain ≥ 1 ore id`);
+    } else {
+      for (const oreId of mine.summary.dominantOreIds) {
+        if (!oreTypeIds.has(oreId)) {
+          problems.push(`mines[${mine.id}].summary.dominantOreIds contains unknown ore "${oreId}"`);
+        }
+      }
+    }
+    if (mine.id !== content.tuning.starterMineId && !mine.unlockRule) {
+      problems.push(`mines[${mine.id}] must declare an unlockRule`);
+    }
+    if (mine.unlockRule) {
+      if (mine.unlockRule.kind === "pickaxe-tier" && !pickaxeIds.has(mine.unlockRule.threshold)) {
+        problems.push(`mines[${mine.id}].unlockRule.threshold "${mine.unlockRule.threshold}" not in pickaxes`);
+      }
+      if (
+        (mine.unlockRule.kind === "credits-earned" || mine.unlockRule.kind === "lifetime-extracted") &&
+        mine.unlockRule.threshold.lte(0)
+      ) {
+        problems.push(`mines[${mine.id}].unlockRule.threshold must be > 0`);
+      }
+    }
     for (const site of mine.sites) {
       if (!nodeTypeIds.has(site.nodeTypeId)) {
         problems.push(

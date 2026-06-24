@@ -72,6 +72,10 @@ export interface MarketState {
 export interface MineState {
   /** Currently-active mine id (matches `MineDef.id`). v6: "abandoned-mine". */
   activeMineId: string;
+  /** Player-selected shaft id (same id space as mines). */
+  activeShaftId: string;
+  /** Unlocked shaft ids in authored order; starter always included. */
+  unlockedShaftIds: string[];
   /** Per-site mutable state keyed by `SiteDef.id`. v6: one entry. */
   sites: Record<string, SiteState>;
   /** Equipped pickaxe tier id (matches `PickaxeTier.id`). v6 starter: "rusty". */
@@ -86,7 +90,7 @@ export interface MineState {
 
 /** The top-level v6 game state (saved verbatim via `src/engine/save/schema.ts`). */
 export interface MiningState {
-  /** Schema version; always === CURRENT_SAVE_VERSION (= 6) for live state. */
+  /** Schema version; always === CURRENT_SAVE_VERSION for live state. */
   version: number;
   /** Seeded PRNG state — threaded through every randomized engine call.
    *  NOT advanced by `settleMarket` (R3 — market PRNG reseeds from a string). */

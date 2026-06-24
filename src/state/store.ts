@@ -47,6 +47,7 @@ export type Action =
   | { type: "swing" }
   | { type: "sellAll" }
   | { type: "buyUpgrade" }
+  | { type: "setActiveShaft"; shaftId: string }
   | { type: "settleMarket"; nowMs: number }
   | { type: "tick" }
   | { type: "reset" };
@@ -67,19 +68,77 @@ export interface Store {
 
 /** Pick the first (MVP: only) site of the active mine in deterministic order. */
 function activeSiteId(state: MiningState): string {
-  const mine = content.mines.find((m) => m.id === state.mine.activeMineId);
+  const activeShaftId = state.mine.activeShaftId ?? state.mine.activeMineId;
+  const mine = content.mines.find((m) => m.id === activeShaftId);
   if (!mine || mine.sites.length === 0) {
-    throw new Error(`active mine "${state.mine.activeMineId}" has no sites`);
+    throw new Error(`active shaft "${activeShaftId}" has no sites`);
   }
   return mine.sites[0].id;
 }
 
 /** Look up the SiteDef (for nodeTypeId) for a given site id under the active mine. */
 function siteNodeTypeId(state: MiningState, siteId: string): string {
-  const mine = content.mines.find((m) => m.id === state.mine.activeMineId);
+  const activeShaftId = state.mine.activeShaftId ?? state.mine.activeMineId;
+  const mine = content.mines.find((m) => m.id === activeShaftId);
   const def = mine?.sites.find((s) => s.id === siteId);
   if (!def) throw new Error(`site "${siteId}" missing from active mine`);
   return def.nodeTypeId;
+}
+
+function isUnlockSatisfied(state: MiningState, shaftId: string): boolean {
+  const shaft = content.mines.find((m) => m.id === shaftId);
+  const rule = shaft?.unlockRule;
+  if (!rule) return true;
+  if (rule.kind === "credits-earned") return state.mine.credits.gte(rule.threshold);
+  if (rule.kind === "pickaxe-tier") return state.mine.equippedPickaxeId === rule.threshold;
+  const extracted = Object.values(state.mine.inventory).reduce((a, x) => a.add(x), ZERO);
+  return extracted.gte(rule.threshold);
+}
+
+export function evaluateShaftUnlocks(state: MiningState): MiningState {
+  const unlocked = new Set(state.mine.unlockedShaftIds ?? [content.tuning.starterMineId]);
+  unlocked.add(content.tuning.starterMineId);
+  for (const shaft of content.mines) {
+    if (isUnlockSatisfied(state, shaft.id)) unlocked.add(shaft.id);
+  }
+  const unlockedShaftIds = content.mines.map((m) => m.id).filter((id) => unlocked.has(id));
+  const activeShaftId = unlocked.has(state.mine.activeShaftId)
+    ? state.mine.activeShaftId
+    : content.tuning.starterMineId;
+  if (
+    activeShaftId === state.mine.activeShaftId &&
+    unlockedShaftIds.join("|") === (state.mine.unlockedShaftIds ?? []).join("|")
+  ) {
+    return state;
+  }
+  return {
+    ...state,
+    mine: {
+      ...state.mine,
+      activeShaftId,
+      activeMineId: activeShaftId,
+      unlockedShaftIds,
+    },
+  };
+}
+
+export interface ShaftSelectorItem {
+  id: string;
+  displayName: string;
+  locked: boolean;
+  richnessTier: string;
+  dominantOreIds: string[];
+}
+
+export function selectShaftSelectorItems(state: MiningState): ShaftSelectorItem[] {
+  const unlocked = new Set(state.mine.unlockedShaftIds);
+  return content.mines.map((shaft) => ({
+    id: shaft.id,
+    displayName: shaft.displayName,
+    locked: !unlocked.has(shaft.id),
+    richnessTier: shaft.summary.richnessTier,
+    dominantOreIds: shaft.summary.dominantOreIds,
+  }));
 }
 
 /**
@@ -108,11 +167,11 @@ function reduceSwing(state: MiningState): MiningState {
     ...state.mine.sites,
     [siteId]: result.nextSite,
   };
-  return {
+  return evaluateShaftUnlocks({
     ...state,
     rng: result.rng,
     mine: { ...state.mine, inventory, sites },
-  };
+  });
 }
 
 /**
@@ -121,7 +180,7 @@ function reduceSwing(state: MiningState): MiningState {
  *   - `settleMarket`   → catch up the periodic-market price grid (UI heartbeat)
  * `tick` remains a no-op (research §R8).
  */
-function reduce(state: MiningState, action: Action): MiningState {
+export function reduceAction(state: MiningState, action: Action): MiningState {
   switch (action.type) {
     case "swing":
       return reduceSwing(state);
@@ -129,10 +188,22 @@ function reduce(state: MiningState, action: Action): MiningState {
       // Settle-then-sell: ensures the player always sells at the most-recent
       // tick's prices, never at the stale ones from the last interaction.
       const settled = settleMarket(state, content, Date.now());
-      return sellAll(settled, content);
+      return evaluateShaftUnlocks(sellAll(settled, content));
     }
     case "buyUpgrade":
-      return buyUpgrade(state, content);
+      return evaluateShaftUnlocks(buyUpgrade(state, content));
+    case "setActiveShaft": {
+      if (!(state.mine.unlockedShaftIds ?? []).includes(action.shaftId)) return state;
+      if (state.mine.activeShaftId === action.shaftId) return state;
+      return {
+        ...state,
+        mine: {
+          ...state.mine,
+          activeShaftId: action.shaftId,
+          activeMineId: action.shaftId,
+        },
+      };
+    }
     case "settleMarket":
       // UI rAF heartbeat (MarketPanel) calls this when the countdown crosses
       // zero. Pure: identical to load-time settle, just at a different clock.
@@ -160,7 +231,7 @@ export function createStore(): Store {
       emit();
       return;
     }
-    const next = reduce(state, action);
+    const next = reduceAction(state, action);
     if (next !== state) {
       state = next;
       emit();

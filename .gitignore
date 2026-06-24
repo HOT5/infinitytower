@@ -3,6 +3,7 @@ node_modules/
 
 # Build output
 dist/
+build/
 dist-ssr/
 *.local
 
@@ -23,6 +24,8 @@ pnpm-debug.log*
 Thumbs.db
 *.swp
 *.tmp
+.vscode/
+.idea/
 
 # Coverage
 coverage/
