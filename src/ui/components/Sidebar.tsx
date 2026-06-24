@@ -72,22 +72,22 @@ function navIcon(screen: NavScreen): ReactElement {
 
 export function Sidebar({ activeScreen, onNavigate }: SidebarProps) {
   return (
-    <nav className="nav-sidebar">
-      <ul className="nav-rail__list">
+    <nav className="tab-nav" aria-label="Main navigation">
+      <ul className="tab-nav__list">
         {ENTRIES.map(({ screen, label }) => {
           const active = screen === activeScreen;
           return (
             <li key={screen}>
               <button
                 type="button"
-                className={`nav-rail__item sketch-btn${active ? " nav-rail__item--active" : ""}`}
+                className={`tab-nav__item${active ? " tab-nav__item--active" : ""}`}
                 onClick={() => onNavigate(screen)}
                 aria-current={active ? "page" : undefined}
               >
-                <span className="nav-rail__icon" aria-hidden="true">
+                <span className="tab-nav__icon" aria-hidden="true">
                   {navIcon(screen)}
                 </span>
-                <span className="nav-rail__label">{label}</span>
+                <span>{label}</span>
               </button>
             </li>
           );

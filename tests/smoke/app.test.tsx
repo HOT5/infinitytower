@@ -46,10 +46,10 @@ beforeEach(() => {
 describe("App smoke — mining shell", () => {
   it("mounts sidebar with four entries; each screen shows its ARIA-labelled surface", () => {
     const { container } = render(<App />);
-    const nav = container.querySelector(".nav-sidebar")!;
+    const nav = container.querySelector(".tab-nav")!;
     const navEl = nav as HTMLElement;
 
-    // Sidebar nav entries
+    // Tab nav entries
     expect(within(navEl).getByRole("button", { name: "Mine" })).toBeInTheDocument();
     expect(within(navEl).getByRole("button", { name: "Inventory" })).toBeInTheDocument();
     expect(within(navEl).getByRole("button", { name: "Equipment" })).toBeInTheDocument();
@@ -85,13 +85,13 @@ describe("App smoke — mining shell", () => {
     expect(container.querySelectorAll(".vein-channel").length).toBeGreaterThanOrEqual(2);
 
     fireEvent.click(screen.getByRole("button", { name: "Inventory" }));
-    expect(container.querySelectorAll(".inventory-channel").length).toBeGreaterThanOrEqual(2);
+    expect(container.querySelectorAll(".inv-undiscovered__row").length).toBeGreaterThanOrEqual(2);
   });
 
   it("Market screen shows current per-channel prices + a 'Next update in MM:SS' line", () => {
     const { container } = render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Market" }));
-    expect(container.querySelectorAll(".market-channel").length).toBeGreaterThanOrEqual(2);
+    expect(container.querySelectorAll(".mkt-card").length).toBeGreaterThanOrEqual(2);
     const countdownText = container.querySelector(".mine-market__countdown")?.textContent ?? "";
     expect(countdownText).toMatch(/Next update in\s+\d{2}:\d{2}/);
   });
@@ -105,9 +105,9 @@ describe("App smoke — mining shell", () => {
     expect(remaining).toBeLessThanOrEqual(180);
   });
 
-  it("shows the active mine's displayName as the header title", () => {
+  it("shows the game title in the header", () => {
     const { container } = render(<App />);
-    expect(container.querySelector(".top-bar__title")?.textContent).toBe("Abandoned Mine");
+    expect(container.querySelector(".top-bar__title")?.textContent).toBe("∞ Infinity Miner");
   });
 
   it("shows deeper shafts as locked in selector on fresh save", () => {
@@ -129,7 +129,8 @@ describe("App smoke — mining shell", () => {
     store.importSave(btoa(unescape(encodeURIComponent(JSON.stringify(env)))));
     const { container } = render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /Fractured Depths/i }));
-    expect(container.querySelector(".top-bar__title")?.textContent).toBe("Fractured Depths");
+    // Active shaft gets the --active modifier class
+    expect(container.querySelector(".shaft-selector__item--active")?.textContent).toMatch(/Fractured Depths/i);
   });
 });
 

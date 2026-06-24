@@ -90,6 +90,7 @@ export function VeinPanel({
         {rows.map((ore) => (
           <div key={ore.id} className={`vein-channel${ore.eligible ? "" : " vein-channel--blocked"}`}>
             <dt className="vein-channel__name">
+              <span className={`vein-channel__dot vein-channel__dot--${ore.id}`} aria-hidden="true" />
               {ore.displayName}
             </dt>
             <dd className="vein-channel__remaining">{formatInt(ore.remaining)}</dd>

@@ -19,7 +19,6 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSyncExternalStore } from "react";
-import { Fragment } from "react";
 import { content } from "../content";
 import { ZERO } from "../lib/decimal";
 import { formatInt } from "../lib/format";
@@ -104,9 +103,6 @@ export function App() {
     }
   };
 
-  const mine = content.mines.find((m) => m.id === state.mine.activeShaftId);
-  const mineName = mine?.displayName ?? "Mine";
-
   return (
     <div className="viewport-backdrop">
       <div className="stage">
@@ -125,18 +121,15 @@ export function App() {
           </div>
 
           <header className="top-bar">
-            <h1 className="top-bar__title">{mineName}</h1>
+            <h1 className="top-bar__title">∞ Infinity Miner</h1>
             <span className="mine-tally" aria-label="Totals">
-              <span className="mine-tally__credits">
+              <span className="mine-tally__chip mine-tally__chip--credits">
                 {formatInt(state.mine.credits)} cr
               </span>
               {content.oreTypes.filter((ore) => (state.mine.inventory[ore.id] ?? ZERO).gt(0)).map((ore) => (
-                <Fragment key={ore.id}>
-                  <span className="mine-tally__sep">·</span>
-                  <span className={`mine-tally__ore mine-tally__ore--${ore.id}`}>
-                    {formatInt(state.mine.inventory[ore.id])} {ore.displayName.toLowerCase()}
-                  </span>
-                </Fragment>
+                <span key={ore.id} className="mine-tally__chip mine-tally__chip--ore">
+                  {formatInt(state.mine.inventory[ore.id])} {ore.displayName.toLowerCase()}
+                </span>
               ))}
             </span>
             <div className="top-bar__actions">
@@ -163,14 +156,13 @@ export function App() {
             </div>
           </header>
 
-          <div className="shell-body">
-            <Sidebar activeScreen={activeScreen} onNavigate={setActiveScreen} />
-            <div className="screen-area">
-              {activeScreen === "mine" && <MineScreen />}
-              {activeScreen === "inventory" && <InventoryScreen />}
-              {activeScreen === "equipment" && <EquipmentScreen />}
-              {activeScreen === "market" && <MarketScreen />}
-            </div>
+          <Sidebar activeScreen={activeScreen} onNavigate={setActiveScreen} />
+
+          <div className="screen-area">
+            {activeScreen === "mine" && <MineScreen />}
+            {activeScreen === "inventory" && <InventoryScreen />}
+            {activeScreen === "equipment" && <EquipmentScreen />}
+            {activeScreen === "market" && <MarketScreen />}
           </div>
 
           {settingsOpen && (

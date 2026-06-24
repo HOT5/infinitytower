@@ -22,6 +22,7 @@ export function MarketScreen() {
       oreTypes={content.oreTypes}
       market={state.market}
       tickIntervalMs={content.marketTuning.tickIntervalMs}
+      inventory={state.mine.inventory}
       payoutTotal={payoutTotal}
       canSell={payoutTotal.gt(0)}
       onSellAll={() => store.dispatch({ type: "sellAll" })}

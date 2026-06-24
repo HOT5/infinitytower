@@ -56,58 +56,62 @@ export function MineScreen() {
 
   return (
     <div className="mine-screen">
-      <section className="shaft-selector sketch-card" aria-label="Shaft selector">
-        <h2 className="shaft-selector__title">Shafts</h2>
-        <ul className="shaft-selector__list">
-          {shaftItems.map((shaft) => (
-            <li key={shaft.id}>
-              <button
-                type="button"
-                className={`shaft-selector__item${activeShaftId === shaft.id ? " shaft-selector__item--active" : ""}`}
-                disabled={shaft.locked}
-                onClick={() => store.dispatch({ type: "setActiveShaft", shaftId: shaft.id })}
-              >
-                <span className="shaft-selector__name">{shaft.displayName}</span>
-                <span className="shaft-selector__meta">
-                  {shaft.locked
-                    ? shaft.unlockHint ?? "Locked"
-                    : `${shaft.richnessTier} · ${shaft.dominantOreIds.join(", ")}`}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <div className="mine-screen__top">
-        <VeinPanel
-          remaining={site.remaining}
-          regenCount={site.regenCount}
-          nodeType={nodeType}
-          oreTypes={content.oreTypes}
-          shaftName={shaftDef.displayName}
-          richnessTier={shaftDef.summary.richnessTier}
-          oreRows={oreRows}
-        />
+      <div className="mine-screen__shaft-col">
+        <section className="shaft-selector sketch-card" aria-label="Shaft selector">
+          <h2 className="shaft-selector__title">Shafts</h2>
+          <ul className="shaft-selector__list">
+            {shaftItems.map((shaft) => (
+              <li key={shaft.id}>
+                <button
+                  type="button"
+                  className={`shaft-selector__item${activeShaftId === shaft.id ? " shaft-selector__item--active" : ""}`}
+                  disabled={shaft.locked}
+                  onClick={() => store.dispatch({ type: "setActiveShaft", shaftId: shaft.id })}
+                >
+                  <span className="shaft-selector__name">{shaft.displayName}</span>
+                  <span className="shaft-selector__meta">
+                    {shaft.locked
+                      ? shaft.unlockHint ?? "Locked"
+                      : `${shaft.richnessTier} · ${shaft.dominantOreIds.join(", ")}`}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
-      <div className="mine-screen__bottom">
-        <SwingButton
-          depleted={remainingTotal.lte(0)}
-          lastYield={floatRef.current.value}
-          lastChannelName={floatRef.current.channelName}
-          floatKey={floatRef.current.key}
-          onSwing={() => store.dispatch({ type: "swing" })}
-        />
-        <button
-          type="button"
-          className={`mine-refresh sketch-btn mine-refresh--${refreshQuote.reason}`}
-          onClick={() => store.dispatch({ type: "refreshMine" })}
-          disabled={!refreshQuote.canRefresh}
-          aria-label="Refresh mine"
-        >
-          {refreshQuote.cost.eq(0)
-            ? "Resurvey · Free"
-            : `Resurvey · ${formatInt(refreshQuote.cost)} cr`}
-        </button>
+      <div className="mine-screen__right">
+        <div className="mine-screen__top">
+          <VeinPanel
+            remaining={site.remaining}
+            regenCount={site.regenCount}
+            nodeType={nodeType}
+            oreTypes={content.oreTypes}
+            shaftName={shaftDef.displayName}
+            richnessTier={shaftDef.summary.richnessTier}
+            oreRows={oreRows}
+          />
+        </div>
+        <div className="mine-screen__bottom">
+          <SwingButton
+            depleted={remainingTotal.lte(0)}
+            lastYield={floatRef.current.value}
+            lastChannelName={floatRef.current.channelName}
+            floatKey={floatRef.current.key}
+            onSwing={() => store.dispatch({ type: "swing" })}
+          />
+          <button
+            type="button"
+            className={`mine-refresh sketch-btn mine-refresh--${refreshQuote.reason}`}
+            onClick={() => store.dispatch({ type: "refreshMine" })}
+            disabled={!refreshQuote.canRefresh}
+            aria-label="Resurvey mine"
+          >
+            {refreshQuote.cost.eq(0)
+              ? "Resurvey · Free"
+              : `Resurvey · ${formatInt(refreshQuote.cost)} cr`}
+          </button>
+        </div>
       </div>
     </div>
   );
