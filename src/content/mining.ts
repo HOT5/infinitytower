@@ -336,6 +336,35 @@ export const miningContent: MiningContent = {
 };
 
 // ============================================================================
+// Human-readable threshold labels (019 — Equipment UI Polish, FR-006/FR-007).
+// Single authoring point; ToolPanel reads these to display words in place of
+// `H1/D1` codes. ponytail: 8 slots covers shipped tier max 7 + 1 headroom;
+// add tier 9 here when the chain extends.
+// ============================================================================
+
+export const HARDNESS_LABELS: Record<number, string> = {
+  1: "Soft",
+  2: "Firm",
+  3: "Hard",
+  4: "Stony",
+  5: "Rocky",
+  6: "Dense",
+  7: "Compact",
+  8: "Adamant",
+};
+
+export const DENSITY_LABELS: Record<number, string> = {
+  1: "Loose",
+  2: "Packed",
+  3: "Heavy",
+  4: "Solid",
+  5: "Cored",
+  6: "Massive",
+  7: "Leaden",
+  8: "Plumb",
+};
+
+// ============================================================================
 // Validation (contracts/mining-content.md §8 — 14 invariants total)
 // ============================================================================
 
