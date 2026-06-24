@@ -56,11 +56,13 @@ export function ToolPanel({ pickaxes, equippedPickaxeId, credits, onBuy }: ToolP
             <li key={tier.id} className={itemClass}>
               <div className="mine-tools__info">
                 <span className="mine-tools__name">{tier.displayName}</span>
-                <span className="mine-tools__yield">
-                  {formatInt(tier.yieldMin)}–{formatInt(tier.yieldMax)}/swing
-                </span>
-                <span className="mine-tools__thresholds">
-                  H{tier.maxHardnessTier}/D{tier.maxDensityTier}
+                <span className="mine-tools__meta">
+                  <span className="mine-tools__yield">
+                    {formatInt(tier.yieldMin)}–{formatInt(tier.yieldMax)}/swing
+                  </span>
+                  <span className="mine-tools__thresholds">
+                    H{tier.maxHardnessTier}/D{tier.maxDensityTier}
+                  </span>
                 </span>
               </div>
               {tierEquipped ? (
@@ -68,11 +70,16 @@ export function ToolPanel({ pickaxes, equippedPickaxeId, credits, onBuy }: ToolP
               ) : tier.upgradeCost ? (
                 <button
                   type="button"
-                  className="mine-tools__buy sketch-btn"
+                  className={`mine-tools__buy sketch-btn${buyable ? " sketch-btn--primary" : ""}`}
                   onClick={onBuy}
                   disabled={!buyable}
                   aria-label={`Buy ${tier.displayName}`}
                 >
+                  <span className="sketch-btn__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M6 14 L12 8 L18 14" />
+                    </svg>
+                  </span>
                   Buy · {formatInt(tier.upgradeCost)} cr
                 </button>
               ) : null}

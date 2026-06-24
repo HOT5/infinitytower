@@ -53,7 +53,7 @@ export function SwingButton({
       )}
       <button
         type="button"
-        className="mine-swing sketch-btn"
+        className="mine-swing sketch-btn sketch-btn--primary"
         onClick={onSwing}
         aria-label={depleted ? "Depleted" : "Mine"}
       >

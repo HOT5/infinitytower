@@ -106,11 +106,18 @@ export function MarketPanel({
       </p>
       <button
         type="button"
-        className="mine-market__sell sketch-btn"
+        className={`mine-market__sell sketch-btn${canSell ? " sketch-btn--primary" : ""}`}
         onClick={onSellAll}
         disabled={!canSell}
         aria-label="Sell all ore"
       >
+        <span className="sketch-btn__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="M12 7 V17" />
+            <path d="M14.2 9.4 a2.6 2.2 0 0 0 -2.6 -1.1 c-2.2 0 -2.6 2.3 -0.4 2.8 c2.2 0.5 2.6 2.8 0.4 3.2 a2.6 2.2 0 0 1 -2.6 -1.1" />
+          </svg>
+        </span>
         {canSell ? `Sell All · +${formatInt(payoutTotal)} cr` : "Sell All"}
       </button>
     </section>

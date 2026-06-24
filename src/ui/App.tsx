@@ -22,7 +22,8 @@ import { useSyncExternalStore } from "react";
 import { Fragment } from "react";
 import { content } from "../content";
 import { formatInt } from "../lib/format";
-import { fitScale } from "../lib/viewport";
+import { fitScale, loadUISize, resolveUISizePreset, saveUISize, UI_SIZE_PRESETS } from "../lib/viewport";
+import type { UISizePresetId } from "../lib/viewport";
 import { store } from "../state/store";
 import { Sidebar } from "./components/Sidebar";
 import { EquipmentScreen } from "./screens/EquipmentScreen";
@@ -41,6 +42,7 @@ export function App() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [activeScreen, setActiveScreen] = useState<NavScreen>("mine");
+  const [uiSize, setUiSize] = useState<UISizePresetId>(loadUISize);
   const gearRef = useRef<HTMLButtonElement>(null);
 
   // Start autosave once, on mount.
@@ -62,19 +64,27 @@ export function App() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // Fixed 1280×720 stage (feature 008, preserved). The CSS variable
-  // --stage-scale is mutated directly — never React state — so live resize
-  // never interrupts gameplay (FR-009 from feature 008).
+  // Fixed 1280×720 stage (feature 008) scaled by the chosen UI size factor
+  // (feature 017). The CSS variable --stage-scale is mutated directly — never
+  // React state — so live resize never interrupts gameplay (FR-009 from 008).
+  // Re-runs when uiSize changes so the new factor applies immediately, and on
+  // first paint so a persisted non-default size is active with no flash (FR-008).
   useLayoutEffect(() => {
+    const factor = resolveUISizePreset(uiSize).factor;
     const apply = () =>
       document.documentElement.style.setProperty(
         "--stage-scale",
-        String(fitScale(window.innerWidth, window.innerHeight)),
+        String(fitScale(window.innerWidth, window.innerHeight, factor)),
       );
     apply();
     window.addEventListener("resize", apply);
     return () => window.removeEventListener("resize", apply);
-  }, []);
+  }, [uiSize]);
+
+  const handleUiSizeChange = (id: UISizePresetId) => {
+    setUiSize(id);
+    saveUISize(id);
+  };
 
   const handleReset = () => {
     if (window.confirm("Reset all progress? This cannot be undone.")) {
@@ -181,6 +191,36 @@ export function App() {
             >
               <div className="settings-menu sketch-card">
                 <h2 className="settings-menu__title">Settings</h2>
+                {/* UI-size control (feature 017, US1). Presentation-only: a
+                    native radiogroup that drives the --stage-scale factor via
+                    React state — it dispatches no gameplay Action and never
+                    touches the store or the market countdown (FR-002/006). */}
+                <fieldset className="ui-size-control">
+                  <legend className="ui-size-control__legend">UI size</legend>
+                  <div className="ui-size-control__options">
+                    {UI_SIZE_PRESETS.map((preset) => {
+                      const checked = preset.id === uiSize;
+                      return (
+                        <label
+                          key={preset.id}
+                          className={`ui-size-option${checked ? " ui-size-option--active" : ""}`}
+                        >
+                          <input
+                            type="radio"
+                            name="ui-size"
+                            className="ui-size-option__input"
+                            value={preset.id}
+                            checked={checked}
+                            onChange={() => handleUiSizeChange(preset.id)}
+                          />
+                          <span className="ui-size-option__label">
+                            {preset.label} ({preset.width}×{preset.height})
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
                 <button
                   type="button"
                   className="settings-menu__item sketch-btn"

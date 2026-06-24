@@ -109,6 +109,30 @@ body {
   box-shadow: none;
 }
 
+/* Primary-action emphasis (feature 017, design-notes.md §3) — heavier ink via
+   the "go" green border + a deeper offset shadow + bold, NOT a new text hue.
+   Mirrors the violet active-nav affordance; applied to the swing and to an
+   enabled Buy / Sell All. Disabled buttons never carry this modifier and fall
+   through to the higher-specificity .sketch-btn:disabled rule above. */
+.sketch-btn--primary {
+  border-color: var(--accent-green);
+  box-shadow: 3px 3px 0 0 var(--accent-green);
+  font-weight: 700;
+}
+
+/* Inline glyph inside a sketch button (feature 017) — 18px, never shrinks,
+   sits 0.4rem from the label via the button's own flex gap (design §2/§3). */
+.sketch-btn__icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.sketch-btn__icon svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
 /* Ghost (outline-only) button */
 .sketch-ghost {
   font-family: var(--ink-font);
@@ -551,8 +575,8 @@ body {
 
 .nav-rail__icon svg {
   display: block;
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
 }
 
 .nav-rail__label {
@@ -888,6 +912,75 @@ body {
   padding: 0.4rem 0.8rem;
   font-size: 0.85rem;
   text-align: center;
+}
+
+/* ---------- UI-size control (feature 017, US1 — Settings overlay) ----------
+   Native radiogroup styled with the existing sketch tokens. The active option
+   is shown by structure (the checked radio) + weight (bold label) + the violet
+   offset-shadow affordance that mirrors the active nav item — never color
+   alone (design-notes.md §5/§6). All options carry a transparent border of the
+   same width so selecting one never shifts the layout. */
+.ui-size-control {
+  margin: 0;
+  padding: 0.55rem 0.7rem 0.7rem;
+  border: var(--sketch-stroke) solid var(--ink);
+  border-radius: var(--sketch-radius-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.ui-size-control__legend {
+  padding: 0 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.ui-size-control__options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.ui-size-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.45rem;
+  border: var(--sketch-stroke) solid transparent;
+  border-radius: var(--sketch-radius-alt);
+  cursor: pointer;
+  font-size: 0.9rem;
+  color: var(--ink);
+  transition: transform var(--motion-wobble);
+}
+
+.ui-size-option:hover {
+  transform: rotate(-0.4deg);
+}
+
+.ui-size-option__input {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--accent-violet);
+  cursor: pointer;
+}
+
+.ui-size-option__label {
+  font-variant-numeric: var(--num-features);
+}
+
+.ui-size-option--active {
+  border-color: var(--accent-violet);
+  box-shadow: 2px 2px 0 0 var(--accent-violet);
+}
+
+.ui-size-option--active .ui-size-option__label {
+  font-weight: 700;
 }
 
 /* ---------- Landscape-only: portrait rotate hint (FR-025) ---------- */
@@ -1439,7 +1532,7 @@ body {
   padding: 1rem 1.1rem;
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
+  gap: 0.5rem;
 }
 .mine-tools__title {
   margin: 0;
@@ -1454,14 +1547,14 @@ body {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.4rem;
 }
 .mine-tools__item {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.8rem;
-  padding: 0.7rem 0.85rem;
+  padding: 0.5rem 0.85rem;
   background: var(--paper-edge);
   border: var(--sketch-stroke) solid var(--ink);
   border-radius: var(--sketch-radius-alt);
@@ -1475,6 +1568,7 @@ body {
   opacity: 0.7;
 }
 .mine-tools__info { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.mine-tools__meta { display: flex; align-items: baseline; gap: 0.55rem; flex-wrap: wrap; }
 .mine-tools__name { font-weight: 700; font-size: 0.95rem; color: var(--ink); }
 .mine-tools__yield {
   font-size: 0.8rem;
@@ -1489,6 +1583,10 @@ body {
   color: var(--accent-green);
 }
 .mine-tools__buy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
   padding: 0.45rem 0.85rem;
   font-size: 0.85rem;
   font-weight: 700;
@@ -1632,7 +1730,7 @@ body {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.25rem;
 }
 .vein-channel,
 .inventory-channel,
@@ -1641,7 +1739,7 @@ body {
   grid-template-columns: 1fr auto;
   align-items: baseline;
   gap: 1rem;
-  padding: 0.3rem 0.5rem;
+  padding: 0.2rem 0.5rem;
 }
 .vein-channel:nth-child(even),
 .inventory-channel:nth-child(even),
@@ -1662,7 +1760,7 @@ body {
 .inventory-channel__bal,
 .market-channel__price {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1rem;
   font-weight: 700;
   font-variant-numeric: var(--num-features);
 }
@@ -1757,7 +1855,7 @@ body {
   padding: 1rem 1.1rem;
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.45rem;
 }
 .mine-market__title {
   margin: 0;
@@ -1778,7 +1876,11 @@ body {
   color: var(--accent-violet);
 }
 .mine-market__sell {
-  padding: 0.7rem 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1.1rem;
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--accent-amber);
@@ -1820,6 +1922,8 @@ body {
   font-size: 0.82rem;
   color: var(--ink-soft);
 }
+.mine-tools__summary { margin: 0; }
+.equipment-screen__mine-band { margin: 0.35rem 0 0; }
 
 /* ---------- Top-bar mini-tally per-channel chips ---------- */
 .mine-tally__ore--copper    { color: var(--accent-amber); }
