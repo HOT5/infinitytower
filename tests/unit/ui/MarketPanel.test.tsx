@@ -62,6 +62,7 @@ describe("MarketPanel rAF cross-zero", () => {
         oreTypes={oreTypes}
         market={market}
         tickIntervalMs={TICK}
+        inventory={{}}
         payoutTotal={ZERO}
         canSell={false}
         onSellAll={() => {}}
@@ -93,6 +94,7 @@ describe("MarketPanel rAF cross-zero", () => {
         oreTypes={oreTypes}
         market={market}
         tickIntervalMs={10_000}
+        inventory={{}}
         payoutTotal={ZERO}
         canSell={false}
         onSellAll={() => {}}
