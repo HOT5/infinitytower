@@ -91,9 +91,6 @@ export function VeinPanel({
           <div key={ore.id} className={`vein-channel${ore.eligible ? "" : " vein-channel--blocked"}`}>
             <dt className="vein-channel__name">
               {ore.displayName}
-              <span className="vein-channel__req">
-                H{ore.hardnessTier}/D{ore.densityTier}
-              </span>
             </dt>
             <dd className="vein-channel__remaining">{formatInt(ore.remaining)}</dd>
           </div>

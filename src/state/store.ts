@@ -129,6 +129,7 @@ export interface ShaftSelectorItem {
   locked: boolean;
   richnessTier: string;
   dominantOreIds: string[];
+  unlockHint?: string;
 }
 
 export interface MineOreRow {
@@ -191,6 +192,7 @@ export function selectShaftSelectorItems(state: MiningState): ShaftSelectorItem[
     locked: !unlocked.has(shaft.id),
     richnessTier: shaft.summary.richnessTier,
     dominantOreIds: shaft.summary.dominantOreIds,
+    unlockHint: shaft.summary.unlockHint,
   }));
 }
 

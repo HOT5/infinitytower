@@ -21,6 +21,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSyncExternalStore } from "react";
 import { Fragment } from "react";
 import { content } from "../content";
+import { ZERO } from "../lib/decimal";
 import { formatInt } from "../lib/format";
 import { fitScale, loadUISize, resolveUISizePreset, saveUISize, UI_SIZE_PRESETS } from "../lib/viewport";
 import type { UISizePresetId } from "../lib/viewport";
@@ -33,10 +34,6 @@ import { MineScreen } from "./screens/MineScreen";
 
 export type NavScreen = "mine" | "inventory" | "equipment" | "market";
 
-/** Short 2-letter chip suffix per authored ore id (MVP hardcoded; YAGNI). */
-function oreShortCode(id: string): string {
-  return id === "iron-ore" ? "fe" : id.slice(0, 2);
-}
 
 export function App() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
@@ -87,7 +84,7 @@ export function App() {
   };
 
   const handleReset = () => {
-    if (window.confirm("Reset all progress? This cannot be undone.")) {
+    if (window.confirm("Abandon the mine?\n\nYou'll lose all ore, credits, and upgrades. There's no going back.")) {
       store.dispatch({ type: "reset" });
       setSettingsOpen(false);
     }
@@ -133,11 +130,11 @@ export function App() {
               <span className="mine-tally__credits">
                 {formatInt(state.mine.credits)} cr
               </span>
-              {content.oreTypes.map((ore) => (
+              {content.oreTypes.filter((ore) => (state.mine.inventory[ore.id] ?? ZERO).gt(0)).map((ore) => (
                 <Fragment key={ore.id}>
                   <span className="mine-tally__sep">·</span>
                   <span className={`mine-tally__ore mine-tally__ore--${ore.id}`}>
-                    {formatInt(state.mine.inventory[ore.id])} {oreShortCode(ore.id)}
+                    {formatInt(state.mine.inventory[ore.id])} {ore.displayName.toLowerCase()}
                   </span>
                 </Fragment>
               ))}

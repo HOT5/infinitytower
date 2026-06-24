@@ -63,6 +63,7 @@ export type UnlockRule =
 export interface ShaftSummary {
   richnessTier: string;
   dominantOreIds: string[];
+  unlockHint?: string;
 }
 
 /** A mine = container of one or more sites. MVP authors one. */
@@ -178,7 +179,7 @@ export const miningContent: MiningContent = {
       id: "abandoned-mine",
       displayName: "Abandoned Mine",
       sites: [{ id: "depleted-ore-vein", nodeTypeId: "ore-vein" }],
-      summary: { richnessTier: "Basic", dominantOreIds: ["copper", "tin"] },
+      summary: { richnessTier: "Surface", dominantOreIds: ["copper", "tin"] },
       tierBand: { minPickaxeTier: 1, maxPickaxeTier: 2 },
       refreshPolicy: "free-unlimited",
     },
@@ -187,7 +188,7 @@ export const miningContent: MiningContent = {
       displayName: "Fractured Depths",
       sites: [{ id: "fractured-vein", nodeTypeId: "deep-ore-vein" }],
       unlockRule: { kind: "credits-earned", threshold: d(50) },
-      summary: { richnessTier: "Rich", dominantOreIds: ["iron-ore", "silver", "gold"] },
+      summary: { richnessTier: "Rich", dominantOreIds: ["iron-ore", "silver", "gold"], unlockHint: "Earn 50 cr to unlock" },
       tierBand: { minPickaxeTier: 2, maxPickaxeTier: 4 },
       refreshPolicy: "percent-of-value",
       refreshPercent: d(0.25),
@@ -197,7 +198,7 @@ export const miningContent: MiningContent = {
       displayName: "Molten Chasm",
       sites: [{ id: "molten-vein", nodeTypeId: "abyssal-ore-vein" }],
       unlockRule: { kind: "pickaxe-tier", threshold: "steel" },
-      summary: { richnessTier: "Deep Rich", dominantOreIds: ["platinum", "obsidian", "uranium"] },
+      summary: { richnessTier: "Deep Rich", dominantOreIds: ["platinum", "obsidian", "uranium"], unlockHint: "Equip a steel pickaxe to unlock" },
       tierBand: { minPickaxeTier: 3, maxPickaxeTier: 6 },
       refreshPolicy: "percent-of-value",
       refreshPercent: d(0.28),
@@ -207,7 +208,7 @@ export const miningContent: MiningContent = {
       displayName: "Astral Rift",
       sites: [{ id: "astral-vein", nodeTypeId: "astral-ore-vein" }],
       unlockRule: { kind: "pickaxe-tier", threshold: "diamond" },
-      summary: { richnessTier: "Mythic", dominantOreIds: ["iridium", "mythril", "voidstone"] },
+      summary: { richnessTier: "Mythic", dominantOreIds: ["iridium", "mythril", "voidstone"], unlockHint: "Equip a diamond pickaxe to unlock" },
       tierBand: { minPickaxeTier: 5, maxPickaxeTier: 7 },
       refreshPolicy: "percent-of-value",
       refreshPercent: d(0.3),

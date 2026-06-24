@@ -69,7 +69,9 @@ export function MineScreen() {
               >
                 <span className="shaft-selector__name">{shaft.displayName}</span>
                 <span className="shaft-selector__meta">
-                  {shaft.locked ? "Locked" : shaft.richnessTier} · {shaft.dominantOreIds.join(", ")}
+                  {shaft.locked
+                    ? shaft.unlockHint ?? "Locked"
+                    : `${shaft.richnessTier} · ${shaft.dominantOreIds.join(", ")}`}
                 </span>
               </button>
             </li>
@@ -103,8 +105,8 @@ export function MineScreen() {
           aria-label="Refresh mine"
         >
           {refreshQuote.cost.eq(0)
-            ? "Refresh mine · Free"
-            : `Refresh mine · ${formatInt(refreshQuote.cost)} cr`}
+            ? "Resurvey · Free"
+            : `Resurvey · ${formatInt(refreshQuote.cost)} cr`}
         </button>
       </div>
     </div>
