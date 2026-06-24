@@ -109,6 +109,30 @@ body {
   box-shadow: none;
 }
 
+/* Primary-action emphasis (feature 017, design-notes.md §3) — heavier ink via
+   the "go" green border + a deeper offset shadow + bold, NOT a new text hue.
+   Mirrors the violet active-nav affordance; applied to the swing and to an
+   enabled Buy / Sell All. Disabled buttons never carry this modifier and fall
+   through to the higher-specificity .sketch-btn:disabled rule above. */
+.sketch-btn--primary {
+  border-color: var(--accent-green);
+  box-shadow: 3px 3px 0 0 var(--accent-green);
+  font-weight: 700;
+}
+
+/* Inline glyph inside a sketch button (feature 017) — 18px, never shrinks,
+   sits 0.4rem from the label via the button's own flex gap (design §2/§3). */
+.sketch-btn__icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.sketch-btn__icon svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
 /* Ghost (outline-only) button */
 .sketch-ghost {
   font-family: var(--ink-font);
@@ -443,9 +467,10 @@ body {
   /* Center the box on the viewport, then scale around that center so the scaled
      stage stays centred and fully visible even when 1280×720 is larger than the
      window (grid/flex centring of an oversized box clips under transform).
-     ponytail: scale is computed in JS (--stage-scale) because CSS calc() cannot
-     divide a <length> by a <length> to yield the unitless fit factor. The
-     fallback of 1 keeps US1 pixel-exact before the resize effect first runs. */
+     Scale is applied via the JS-computed --stage-scale CSS variable because
+     CSS calc() cannot divide <length> by <length> to yield the unitless factor
+     that transform:scale() requires; the fallback of 1 keeps the stage
+     pixel-exact before the first resize fires. */
   transform: translate(-50%, -50%) scale(var(--stage-scale, 1));
   transform-origin: center;
 }
@@ -489,9 +514,8 @@ body {
   gap: 0.75rem;
 }
 
-/* Current-zone banner (feature 007, US3).
-   ponytail: absolute-centered over the top bar; switch to a 3-column top-bar grid if it ever
-   collides with the title on narrow widths. */
+/* Current-zone banner (feature 007, US3). Absolute-centred over the top bar via
+   translateX(-50%); the fixed 1280 px stage prevents title collision. */
 .zone-banner {
   position: absolute;
   left: 50%;
@@ -521,7 +545,9 @@ body {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 1rem;
-  align-items: start;
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
 }
 
 .nav-rail__list {
@@ -549,8 +575,8 @@ body {
 
 .nav-rail__icon svg {
   display: block;
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
 }
 
 .nav-rail__label {
@@ -561,8 +587,15 @@ body {
   color: var(--ink);
 }
 
+.nav-sidebar {
+  border-right: var(--sketch-stroke) solid var(--ink);
+  padding: 0.5rem 0.25rem 0.5rem 0;
+}
+
 .screen-area {
   min-width: 0;
+  height: 100%;
+  min-height: 0;
 }
 
 .screen-placeholder {
@@ -598,17 +631,6 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-}
-
-/* Total attack (base + combat skills) in the player panel (feature 007, US4). */
-.compact-status__total-atk {
-  margin: 0;
-  font-size: 0.95rem;
-  font-variant-numeric: var(--num-features);
-}
-
-.compact-status__total-atk strong {
-  color: var(--accent-amber);
 }
 
 /* XP progress meter (feature 007, US5): native <progress>, themed to the whiteboard look. */
@@ -665,7 +687,7 @@ body {
   background: var(--accent-green);
 }
 
-/* ---------- Combat skills panel (feature 006) ---------- */
+/* ---------- Skill token market (feature 010) ---------- */
 .skills-panel {
   grid-column: 1 / -1;
   padding: 0.9rem 1rem;
@@ -689,14 +711,32 @@ body {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.5rem;
 }
 
+/* Unlocked skill: vertical card inside the outer panel. */
 .skills-panel__item {
   display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.65rem 0.75rem;
+  background: var(--paper-edge);
+  border-radius: var(--sketch-radius-alt);
+}
+
+/* Locked skill: flat row, dashed outline, dimmed. */
+.skills-panel__item--locked {
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  background: transparent;
+  border: var(--sketch-stroke) dashed var(--ink);
+  opacity: 0.65;
+}
+
+.skills-panel__locked {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
 }
 
 .skills-panel__name {
@@ -704,16 +744,53 @@ body {
   color: var(--ink);
 }
 
-.skills-panel__owned {
+/* Head row: name (left) + level·bonus (right). */
+.skills-panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* Level + bonus in amber: the payoff line that draws the eye at a glance. */
+.skills-panel__level {
   font-size: 0.85rem;
   font-weight: 700;
   font-variant-numeric: var(--num-features);
-  color: var(--ink-soft);
+  color: var(--accent-amber);
+  white-space: nowrap;
 }
 
-.skills-panel__buy {
-  padding: 0.3rem 0.7rem;
-  font-size: 0.85rem;
+/* Meta row: token count (left) + XP progress (right). */
+.skills-panel__meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  font-variant-numeric: var(--num-features);
+}
+
+.skills-panel__tokens {
+  font-weight: 700;
+}
+
+.skills-panel__xp {
+  text-align: right;
+}
+
+/* Action row: two equal-width buttons side by side. */
+.skills-panel__actions {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.skills-panel__alloc,
+.skills-panel__remove {
+  flex: 1;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.82rem;
   font-weight: 700;
 }
 
@@ -837,6 +914,75 @@ body {
   text-align: center;
 }
 
+/* ---------- UI-size control (feature 017, US1 — Settings overlay) ----------
+   Native radiogroup styled with the existing sketch tokens. The active option
+   is shown by structure (the checked radio) + weight (bold label) + the violet
+   offset-shadow affordance that mirrors the active nav item — never color
+   alone (design-notes.md §5/§6). All options carry a transparent border of the
+   same width so selecting one never shifts the layout. */
+.ui-size-control {
+  margin: 0;
+  padding: 0.55rem 0.7rem 0.7rem;
+  border: var(--sketch-stroke) solid var(--ink);
+  border-radius: var(--sketch-radius-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.ui-size-control__legend {
+  padding: 0 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.ui-size-control__options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.ui-size-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.45rem;
+  border: var(--sketch-stroke) solid transparent;
+  border-radius: var(--sketch-radius-alt);
+  cursor: pointer;
+  font-size: 0.9rem;
+  color: var(--ink);
+  transition: transform var(--motion-wobble);
+}
+
+.ui-size-option:hover {
+  transform: rotate(-0.4deg);
+}
+
+.ui-size-option__input {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--accent-violet);
+  cursor: pointer;
+}
+
+.ui-size-option__label {
+  font-variant-numeric: var(--num-features);
+}
+
+.ui-size-option--active {
+  border-color: var(--accent-violet);
+  box-shadow: 2px 2px 0 0 var(--accent-violet);
+}
+
+.ui-size-option--active .ui-size-option__label {
+  font-weight: 700;
+}
+
 /* ---------- Landscape-only: portrait rotate hint (FR-025) ---------- */
 .rotate-hint {
   display: none;
@@ -948,8 +1094,7 @@ body {
   color: var(--ink-soft);
 }
 
-/* ponytail: min-width sized to the compact (suffixed) format reserves space so HP/MP
-   digit-count changes never reflow the panel; widen only if longer values show. */
+/* Fixed width prevents HP/MP digit-count changes from reflowing the panel. */
 .stat-bar__value {
   min-width: 7rem;
   text-align: right;
@@ -1054,7 +1199,7 @@ body {
   font-weight: 700;
   font-variant-numeric: var(--num-features);
   color: var(--accent-danger);
-  /* ponytail: reserve space so the counting-down enemy HP doesn't reflow the header. */
+  /* Fixed width prevents the counting-down enemy HP from reflowing the combat header. */
   min-width: 7rem;
   text-align: right;
 }
@@ -1302,3 +1447,485 @@ body {
     transform: none;
   }
 }
+
+/* ============================================================
+   Mining (012-mining-pivot) — MineScreen layout + four panels.
+   Tokens reused verbatim from above; selectors namespaced under
+   .mine-* so legacy selectors stay orphaned without collision.
+   Designed in specs/012-mining-pivot/design-notes.md (T021 gate).
+   ============================================================ */
+
+.mine-screen {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 1rem;
+  height: 100%;
+  min-height: 0;
+}
+
+.mine-screen__top {}
+
+.mine-screen__bottom {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+  justify-items: center;
+}
+
+/* ---------- Top-bar mini-tally (mirrors Inventory totals) ---------- */
+.mine-tally {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: var(--num-features);
+}
+.mine-tally__credits { color: var(--accent-violet); }
+.mine-tally__ore { color: var(--accent-green); }
+.mine-tally__sep { color: var(--ink-soft); }
+
+/* ---------- Vein panel ---------- */
+.mine-vein {
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.mine-vein__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+.mine-vein__shaft {
+  margin: -0.2rem 0 0.2rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+.mine-vein__bar { height: 1.1rem; }
+.mine-vein__count {
+  margin: 0;
+  font-size: 0.95rem;
+  font-variant-numeric: var(--num-features);
+  color: var(--ink-soft);
+}
+.mine-vein__remaining {
+  font-weight: 700;
+  color: var(--accent-green);
+}
+.mine-vein__depleted {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--accent-amber);
+}
+
+/* ---------- Tool panel ---------- */
+.mine-tools {
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.mine-tools__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.mine-tools__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.mine-tools__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.5rem 0.85rem;
+  background: var(--paper-edge);
+  border: var(--sketch-stroke) solid var(--ink);
+  border-radius: var(--sketch-radius-alt);
+}
+.mine-tools__item--equipped {
+  border-color: var(--accent-green);
+  box-shadow: 2px 2px 0 0 var(--accent-green);
+}
+.mine-tools__item--locked {
+  border-style: dashed;
+  opacity: 0.7;
+}
+.mine-tools__info { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.mine-tools__meta { display: flex; align-items: baseline; gap: 0.55rem; flex-wrap: wrap; }
+.mine-tools__name { font-weight: 700; font-size: 0.95rem; color: var(--ink); }
+.mine-tools__yield {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  font-variant-numeric: var(--num-features);
+}
+.mine-tools__equipped-tag {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent-green);
+}
+.mine-tools__buy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--accent-amber);
+  font-variant-numeric: var(--num-features);
+  white-space: nowrap;
+}
+
+/* ---------- Swing button (the hero) ---------- */
+.mine-swing-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 2rem;
+}
+.mine-swing {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  min-width: 20rem;
+  min-height: 8.75rem;
+  padding: 1.25rem 2rem;
+  font-size: 3.5rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+.mine-swing__icon {
+  display: inline-flex;
+  width: 56px;
+  height: 56px;
+  color: var(--ink);
+  filter: var(--sketch-filter);
+}
+.mine-swing__icon svg { width: 100%; height: 100%; }
+.mine-swing:hover:not(:disabled) { transform: rotate(-1.2deg); }
+.mine-swing:active:not(:disabled) {
+  transform: translate(1px, 1px) rotate(-3deg);
+  box-shadow: 1px 1px 0 0 var(--ink);
+  filter: var(--sketch-filter);
+}
+
+/* ---------- Inventory (under the hero, left+right tally) ---------- */
+.mine-inventory {
+  padding: 0.9rem 1.1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem 1.5rem;
+  align-items: center;
+  width: 100%;
+  max-width: 38rem;
+}
+.mine-inventory__tally {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem 1.25rem;
+}
+.mine-inventory__tally > div { display: flex; flex-direction: column; gap: 0.05rem; }
+.mine-inventory__tally dt {
+  margin: 0;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+.mine-inventory__tally dd {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: var(--num-features);
+  line-height: 1.05;
+}
+.mine-inventory__ore { color: var(--accent-green); }
+.mine-inventory__credits { color: var(--accent-violet); }
+.mine-inventory__sell {
+  padding: 0.7rem 1.1rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--accent-amber);
+  font-variant-numeric: var(--num-features);
+  white-space: nowrap;
+}
+
+/* ---------- Float pop (clone of essence-float, neutral name) ---------- */
+@keyframes float-pop {
+  from { opacity: 1; transform: translate(-50%, 0) rotate(-3deg); }
+  to   { opacity: 0; transform: translate(-50%, -56px) rotate(4deg); }
+}
+.float-pop {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  font-family: var(--ink-font);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--accent-green);
+  font-variant-numeric: var(--num-features);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: float-pop var(--motion-float) ease-out forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .float-pop { display: none; }
+  .mine-swing:hover:not(:disabled),
+  .mine-swing:active:not(:disabled) {
+    transform: none;
+    filter: none;
+  }
+}
+
+/* ============================================================
+   Ore Veins & Market (013-ore-veins-market) — per-channel rows,
+   composition bar, new MarketPanel, regen badge. All tokens
+   reused from spec 002; new selectors namespaced .market-*,
+   .vein-channel-*, .inventory-channel-* per FR-029.
+   ============================================================ */
+
+/* ---------- Per-channel composition bar (Vein + Inventory) ---------- */
+.vein-channel-bar {
+  display: flex;
+  height: 1.1rem;
+  background: var(--paper-edge);
+  border: var(--sketch-stroke) solid var(--ink);
+  border-radius: var(--sketch-radius);
+  overflow: hidden;
+}
+.vein-channel-bar__seg { transition: flex-grow 200ms ease-out; }
+.vein-channel-bar__seg--copper    { background: var(--accent-amber); }
+.vein-channel-bar__seg--tin       { background: var(--ink-soft); }
+.vein-channel-bar__seg--iron-ore  { background: var(--accent-violet); }
+
+/* ---------- Per-channel list rows (vein / inventory / market) ---------- */
+.vein-channel-list,
+.inventory-channel-list,
+.market-channel-list {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.vein-channel,
+.inventory-channel,
+.market-channel {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.2rem 0.5rem;
+}
+.vein-channel:nth-child(even),
+.inventory-channel:nth-child(even),
+.market-channel:nth-child(even) {
+  background: var(--paper-edge);
+  border-radius: var(--sketch-radius-alt);
+}
+.vein-channel__name,
+.inventory-channel__name,
+.market-channel__name {
+  margin: 0;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+.vein-channel__remaining,
+.inventory-channel__bal,
+.market-channel__price {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: var(--num-features);
+}
+.vein-channel__remaining   { color: var(--accent-green); }
+.inventory-channel__bal    { color: var(--accent-green); }
+.market-channel__price     { color: var(--accent-violet); }
+
+/* ---------- Vein: regen badge ---------- */
+.mine-vein { position: relative; }
+.mine-vein__regen-badge {
+  position: absolute;
+  top: 1rem;
+  right: 1.1rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+
+.shaft-selector {
+  padding: 0.8rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.shaft-selector__title {
+  margin: 0;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.shaft-selector__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+.shaft-selector__item {
+  width: 100%;
+  text-align: left;
+  border: var(--sketch-stroke) solid var(--ink);
+  border-radius: var(--sketch-radius-alt);
+  background: var(--paper-edge);
+  color: var(--ink);
+  padding: 0.55rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.shaft-selector__item:disabled {
+  opacity: 0.55;
+  border-style: dashed;
+}
+.shaft-selector__item--active {
+  border-color: var(--accent-violet);
+  box-shadow: 2px 2px 0 0 var(--accent-violet);
+}
+.shaft-selector__name {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.shaft-selector__meta {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+
+/* ---------- Inventory (multi-channel; Sell All has moved away) ---------- */
+.mine-inventory {
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  grid-template-columns: none;       /* override 012's 2-column grid */
+  max-width: none;
+}
+.mine-inventory__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+
+/* ---------- Market panel (new) ---------- */
+.mine-market {
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.mine-market__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+.mine-market__countdown {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  font-variant-numeric: var(--num-features);
+}
+.mine-market__countdown-time {
+  font-weight: 700;
+  color: var(--accent-violet);
+}
+.mine-market__sell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1.1rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--accent-amber);
+  font-variant-numeric: var(--num-features);
+  white-space: nowrap;
+  align-self: stretch;
+}
+
+.mine-refresh {
+  padding: 0.6rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: var(--num-features);
+}
+
+.mine-refresh--insufficient-funds {
+  color: var(--accent-danger);
+  border-color: var(--accent-danger);
+}
+
+.mine-refresh--ready {
+  color: var(--accent-green);
+  border-color: var(--accent-green);
+}
+
+.vein-channel--blocked {
+  opacity: 0.55;
+}
+
+.vein-channel__req {
+  margin-left: 0.35rem;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+
+.mine-tools__summary,
+.mine-tools__thresholds,
+.equipment-screen__mine-band {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+.mine-tools__summary { margin: 0; }
+.equipment-screen__mine-band { margin: 0.35rem 0 0; }
+
+/* ---------- Top-bar mini-tally per-channel chips ---------- */
+.mine-tally__ore--copper    { color: var(--accent-amber); }
+.mine-tally__ore--tin       { color: var(--ink-soft); }
+.mine-tally__ore--iron-ore  { color: var(--accent-violet); }

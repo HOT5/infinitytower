@@ -1,33 +1,41 @@
-# Infinity Tower Constitution
+# Infinity Miner Constitution
 
 <!--
-  Sync Impact Report (2026-06-20):
-  - Version: 1.4.0 -> 1.5.0 (MINOR: added Principle XI. Composable, Data-Driven
-    Combat; nothing removed or redefined)
-  - Added: XI. Composable, Data-Driven Combat (NON-NEGOTIABLE) — fights resolve through
-    ONE pure resolver composed of ordered pure effect/modifier functions, not a hardcoded
-    hit-then-counter loop; combat mechanics (abilities, status effects, damage types,
-    resistances, crit/variance) are declarative content (II) interpreted by generic
-    handlers; player + enemies share one open "combatant" model whose offensive/defensive
-    channels are keyed (today's attack/defence are the first channels); variance draws from
-    the seeded PRNG (IV); persisted combat state ships migrations (V); the principle mandates
-    the SEAMS, not the mechanics — no speculative pre-building (X)
-  - Updated: Technical Standards — added the Combat architecture standard (one pure
-    resolve(action, combat, content, rng), composed effects, declarative mechanics, shared
-    combatant shape, seeded variance)
-  - Updated: Development Workflow — Constitution Check gate now spans Principles I–XI;
-    "Definition of new content" covers combat mechanics (data + at most one pure effect
-    handler, never a resolver edit)
-  - Updated: Version line -> 1.5.0; Last Amended -> 2026-06-20
-  - Templates: plan/spec/tasks use generic Constitution Check gates ("[Gates determined
-    based on constitution file]") -> no changes required
-    (.specify/templates/plan-template.md, spec-template.md, tasks-template.md) ✅
-  - Runtime docs: README.md constitution version string -> v1.5.0 and principle summary
-    refreshed (10 -> 11: adds composable data-driven combat); roadmap.md gains a combat
-    architecture invariant + Decision Log entry ✅
-  - Engine code unchanged this amendment (governance only): current `resolvePunch` is the
-    minimal first resolver, refactored into the pipeline when a spec adds a mechanic
-  - No principles removed or renamed; no deferred TODOs
+  Sync Impact Report (2026-06-21):
+  - Version: 1.6.0 -> 2.0.0 (MAJOR: theme pivot — combat is removed as the
+    game's foundation and replaced with mining/extraction. Principle XI is
+    redefined from "Composable, Data-Driven Combat" to "Composable,
+    Data-Driven Extraction (Mining)"; Purpose & Vision rewritten around a
+    miner progression: rusty pickaxe in a depleted mine → interstellar
+    asteroid/galactic miner via research and upgrades.)
+  - Redefined: XI. Composable, Data-Driven Combat -> XI. Composable,
+    Data-Driven Extraction (Mining) — one pure `resolve(action, site,
+    content, rng) → outcome` over ordered pure stages; nodes/tools/yields
+    are declarative content; one shared keyed `Extractable` model so new
+    resource channels (ore types, gases, exotic matter) are additive keys.
+    No fighting mechanics anywhere.
+  - Rewritten: Purpose & Vision — clicker about ascending a tower replaced
+    with a mining progression from broke miner to interstellar/galactic
+    asteroid miner; Essence/combat language removed.
+  - Updated: Technical Standards "Combat architecture (Principle XI)" line
+    becomes "Extraction architecture (Principle XI)".
+  - Updated: Development Workflow "Definition of new content" — adding a
+    combat mechanic becomes adding an extraction mechanic (node type, tool
+    effect, resource channel, hazard).
+  - Unchanged in spirit: Principles I–X and XII (SDD, data-driven, Decimal,
+    determinism + seeded RNG, save migrations, slices, player-respect,
+    Obsidian, tiered agents, ponytail, frontend-design gate). They are
+    domain-agnostic and carry over verbatim with mining-flavored examples
+    where helpful.
+  - Templates: plan-template.md uses dynamic "[Gates determined based on
+    constitution file]" — no changes required ✅
+  - Templates: spec-template.md — no changes required ✅
+  - Templates: tasks-template.md — no changes required ✅
+  - Roadmap: `.specify/memory/roadmap.md` updated in the same change — old
+    combat/tower features parked under "Legacy (pre-pivot)"; new Mining
+    backlog (rusty pickaxe → interstellar) added; ADR entry logged.
+  - Follow-up TODOs: a future spec will define the v4→v5 save migration
+    that parks combat state and seeds the starter mine; not authored here.
   - Vault: kb/click-kb (wired via the obsidian-mind Spec Kit extension)
 -->
 
@@ -39,17 +47,26 @@
 
 ## Purpose & Vision
 
-Infinity Tower is an idle/incremental ("clicker") game about ascending an endless
-tower. Players click to earn **Essence**, invest it into passive **Tower Floors**
-that generate Essence automatically, unlock **Skills** for permanent multipliers,
-and — over time — reset progress through layered **Prestige** mechanics to scale
-numbers toward (practical) infinity.
+Infinity Miner is an idle/incremental game about **mining, not fighting**. The
+player starts broke: one rusty pickaxe, an abandoned mine with nearly depleted
+veins. Every swing earns ore. Ore funds upgrades. Upgrades fund **research**.
+Research opens deeper shafts, better tools, automation, refineries, surface
+quarries, drill rigs, orbital lifts, asteroid claims, and eventually
+**interstellar and inter-galactic mining expeditions**.
 
-The game is built to **grow forever**: new content (generators, upgrades, skills,
-prestige layers) must be addable as *data and small modules* without rewriting the
-core engine. This constitution exists to keep that growth safe, consistent, and
-fast. Growth is achieved by writing *less*, not more: new content arrives as data and
-small modules added under the ponytail discipline (Principle X), never as a core rewrite.
+The progression arc is fixed and one-directional:
+**broke surface miner → industrial operation → orbital/asteroid miner →
+interstellar prospector → galactic mining empire**. There is **no combat
+anywhere in the game** — no enemies, no HP, no attack/defence, no fighting
+mechanic. Conflict, where it appears at all, is environmental (cave-ins,
+vacuum, radiation, depleting veins, gravitational hazards) and is resolved by
+**engineering** (gear, shielding, automation, research), never by a fight.
+
+The game is built to **grow forever**: new content — node types, tools,
+resources, refining recipes, research nodes, biomes, planets, star systems,
+galaxies — must be addable as *data and small modules* without rewriting the
+core engine. Growth is achieved by writing *less*, not more: new content
+arrives under the ponytail discipline (Principle X), never as a core rewrite.
 
 ## Core Principles
 
@@ -196,6 +213,12 @@ Rules:
   the upgrade path (e.g. `// ponytail: naive O(n²) scan, index it if floor counts grow`).
 - Ship the lazy version and question complex requests in the same response: "Did X; Y
   covers it. Need full X? Say so."
+- After every implementation, **run `/ponytail-debt`** to harvest all `ponytail:`
+  comments in the changed code and apply the suggested simplifications. `ponytail:`
+  comments are deferred work, not permanent documentation — they MUST be resolved and
+  removed once the implementation they annotate is complete. Run the skill, apply the
+  simplifications, delete the resolved comments. An implementation is not "done" while
+  unresolved `ponytail:` comments remain in the code it introduced.
 
 Never lazy about (these are NOT simplified away): input validation at trust boundaries,
 error handling that prevents data loss or save corruption, security, accessibility, the
@@ -212,46 +235,82 @@ Vision; data over code, II). Minimalism keeps the engine generic, the diff revie
 content additive instead of a rewrite. The ponytail gate makes that discipline mechanical:
 if the skill isn't on, the code doesn't get written.
 
-### XI. Composable, Data-Driven Combat (NON-NEGOTIABLE)
-Combat is the foundation this game grows on, so it MUST be built to *absorb* new mechanics
-as data and small pure functions — never as a rewrite of the fight loop. This principle
-applies Principles II (data), III (Decimal), and IV (determinism) specifically to fighting
-and fixes the extension seams.
+### XI. Composable, Data-Driven Extraction (Mining) (NON-NEGOTIABLE)
+Mining is the foundation this game grows on, so it MUST be built to *absorb* new
+extraction mechanics as data and small pure functions — never as a rewrite of
+the mining loop. This principle applies Principles II (data), III (Decimal), and
+IV (determinism) specifically to extraction and fixes the extension seams.
 
-**One resolver, composable stages.** A single pure function resolves a combat action —
-`resolve(action, combat, content, rng) → outcome` — by running an **ordered list of pure
-effect/modifier functions** over an immutable combat context, not a hardcoded
-hit-then-counter sequence. New behavior is added as an effect in the pipeline; the resolver
-is never forked per mechanic. Every stage is pure and deterministic (IV): any variance
-(crit, hit/miss, damage spread) comes only from the **seeded PRNG threaded through state**,
-never `Math.random()` or a clock.
+**No combat — ever.** The engine MUST NOT contain fight loops, HP/damage
+exchanges, attack/defence stats, or enemy AI. Hazards (cave-ins, gas pockets,
+vacuum decompression, radiation, gravitational stress, depleting veins) are
+**environmental modifiers** authored as content and resolved by the same
+extraction pipeline as any other modifier — they are mitigated by tools,
+shielding, research, and automation, not by attacking anything.
 
-**Mechanics are declarative content (II).** Abilities, status effects (buffs/debuffs/DoTs),
-damage types, resistances, and crit rules are **authored data** interpreted by generic
-handlers. Adding one is a content entry plus, at most, one small pure handler for a
-genuinely new *kind* of effect — with **zero changes to the resolver or fight loop**.
-Per-ability and per-enemy bespoke resolver branches are FORBIDDEN; an ability is a
-description the engine runs, not code.
+**One resolver, composable stages.** A single pure function resolves an
+extraction action — `resolve(action, site, content, rng) → outcome` — by
+running an **ordered list of pure effect/modifier functions** over an immutable
+extraction context (tool, node, hazards, modifiers, RNG), not a hardcoded
+swing-then-yield sequence. New behavior (a new tool type, a refining step, a
+hazard, an automation rule, a depletion model) is added as a stage in the
+pipeline; the resolver is never forked per mechanic. Every stage is pure and
+deterministic (IV): any variance (yield spread, rare-find rolls, hazard
+triggers) comes only from the **seeded PRNG threaded through state**, never
+`Math.random()` or a clock.
 
-**Combatants share one open model.** The player, enemies, and any future fighters (allies,
-summons, bosses) are all **combatants** resolved by the same pipeline. Offensive and
-defensive stats are a **keyed, extensible structure**, so a new damage channel (e.g. a fire
-attack and its resist) is an additive key, not a schema rewrite; today's single
-`attack`/`defence` pair is just the first channel. Combat state that persists across
-exchanges (active statuses, cooldowns, resources) is part of the serializable state and
-ships a migration when it grows (V).
+**Mechanics are declarative content (II).** Tools, nodes, resources, recipes,
+research effects, hazards, and biome/planet/system modifiers are **authored
+data** interpreted by generic handlers. Adding one is a content entry plus, at
+most, one small pure handler for a genuinely new *kind* of effect — with **zero
+changes to the resolver or mining loop**. Per-resource or per-tool bespoke
+resolver branches are FORBIDDEN; an extraction effect is a description the
+engine runs, not code.
 
-**Seams, not speculation (X).** This principle mandates the *seams*, not the mechanics. Do
-**not** pre-build elements, statuses, crit, or turn order before a spec needs them (YAGNI):
-write the smallest resolver that works today, but write it as a composable pipeline so the
-next mechanic is a data entry, not a rewrite. If adding a *normal* combat mechanic forces
-editing the core resolver, the seam is missing — fix the seam generically rather than
-special-casing.
+**Extractables share one open model.** Surface deposits, deep-shaft veins,
+asteroids, gas clouds, exotic-matter sites, and any future node type are all
+**extractables** resolved by the same pipeline. Yield channels (ore, gas,
+crystals, isotopes, exotic matter, data fragments…) are a **keyed, extensible
+structure**, so a new resource is an additive key, not a schema rewrite. The
+starter mine's plain "ore" is just the first channel. Persistent extraction
+state (vein remaining, depletion curves, active hazards, automation status,
+cooldowns) is part of the serializable state and ships a migration when it
+grows (V).
 
-Rationale: an idle/RPG climb lives or dies by how much combat content it can stack. A
-hardcoded resolver caps the game at its first design; a composable, data-driven one lets
-fights deepen forever as content (II), stays pure and unit-testable (IV), and keeps the core
-small (X).
+**Seams, not speculation (X).** This principle mandates the *seams*, not the
+mechanics. Do **not** pre-build asteroids, refineries, FTL travel, or galactic
+maps before a spec needs them (YAGNI): write the smallest resolver that works
+today (one tool, one node, one resource), but write it as a composable pipeline
+so the next mechanic is a data entry, not a rewrite. If adding a *normal*
+extraction mechanic forces editing the core resolver, the seam is missing — fix
+the seam generically rather than special-casing.
+
+Rationale: an idle mining game lives or dies by how much extraction content it
+can stack. A hardcoded resolver caps the game at the rusty-pickaxe stage; a
+composable, data-driven one lets the player credibly progress from a depleted
+backyard mine to galactic operations as **content**, stays pure and
+unit-testable (IV), and keeps the core small (X).
+
+### XII. Frontend-Design Skill Gate (NON-NEGOTIABLE)
+Any change that touches the visual or interactive surface of the game — component layout,
+color and typography choices, interaction patterns, animations, or visual hierarchy — MUST
+invoke the `/frontend-design` skill (Anthropics) **before** any implementation begins. The
+skill output is the binding design decision for that session; code written before the gate
+has run produces unreviewed UI that MUST be reconsidered once the skill is invoked.
+
+**Scope**: the gate applies whenever the outcome of a task changes what the player sees or
+interacts with: React components, CSS, layout, visual state transitions. It does NOT apply
+to changes confined to `engine/`, `content/`, or `state/` with no UI surface change. When
+in doubt, run the skill first.
+
+Running the gate is mandatory, not advisory. If `/frontend-design` has not been invoked for
+the current design decision, implementation MUST NOT start. This keeps design decisions
+coherent and prevents layout/typography drift as the game's UI grows.
+
+Rationale: idle games live on their UI feel — numbers, animations, and layout are how
+players read progress. Uncoordinated UI choices accumulate into an inconsistent experience
+that is harder to fix than to prevent. The skill gate makes design intent explicit and
+recorded before a single line of component code is written.
 
 ## Technical Standards
 
@@ -265,13 +324,19 @@ small (X).
      No React, no DOM, no `Date.now()` and no `Math.random()` inside pure functions.
   3. `state/` — store + actions/intents (the only mutation surface).
   4. `ui/` — React components; render state, dispatch intents, format numbers.
-- **Combat architecture (Principle XI)**: fights resolve through one pure
-  `resolve(action, combat, content, rng)` built from ordered pure effect functions in
-  `engine/`. Abilities, status effects, damage types, and resistances live as declarative
-  data in `content/`; generic handlers interpret them — no per-ability or per-enemy resolver
-  branches. Player and enemies are the same `combatant` shape whose offensive/defensive
-  channels are keyed (the current `attack`/`defence` are the first two). Any variance (crit,
-  spread) draws from the seeded PRNG threaded through state.
+- **Frontend design (Principle XII)**: any task changing the visual/interactive surface
+  (component layout, color/typography, interaction patterns, visual hierarchy) MUST be
+  preceded by invoking `/frontend-design` before implementation. No component or CSS
+  change is written before the skill gate runs.
+- **Extraction architecture (Principle XI)**: mining resolves through one pure
+  `resolve(action, site, content, rng)` built from ordered pure effect functions in
+  `engine/`. Tools, nodes, resources, recipes, research effects, and hazards live as
+  declarative data in `content/`; generic handlers interpret them — no per-tool or
+  per-node resolver branches. All extractables (surface deposits, deep veins, asteroids,
+  gas clouds, exotic-matter sites) share one `extractable` shape whose yield channels are
+  keyed (the starter mine's plain `ore` is the first channel). Any variance (yield spread,
+  rare-find rolls, hazard triggers) draws from the seeded PRNG threaded through state.
+  **No combat code — no fights, HP, attack/defence, or enemy AI anywhere in the engine.**
 - **Persistence**: local-first (localStorage) with versioned, migratable JSON
   saves; autosave on an interval and on visibility change.
 - **Testing**: Vitest. Economy and migration functions require unit tests. Stochastic
@@ -302,19 +367,30 @@ small (X).
      ceiling and upgrade path, and each piece of non-trivial logic has its one runnable
      check. Code produced without the ponytail skill active MUST be reverted or
      re-derived under it.
+  7. **`/ponytail-debt` run and resolved** (Principle X): after implementation the
+     `/ponytail-debt` skill was run over all changed code; every `ponytail:` comment
+     introduced was either resolved and removed, or promoted to a tracked TODO if the
+     simplification is genuinely deferred to a future spec.
+  8. **Frontend-design skill gate cleared** (Principle XII): any task touching the
+     visual/interactive surface (React components, CSS, layout, interaction) was
+     preceded by invoking `/frontend-design`; no UI code was written before the gate
+     ran. (Applicable only to changes with a UI surface; data/engine-only changes skip
+     this gate.)
 - **Constitution Check**: every `plan.md` MUST include a "Constitution Check"
-  section asserting compliance with Principles I–XI (or justifying any exception in a
+  section asserting compliance with Principles I–XII (or justifying any exception in a
   Complexity Tracking table). This includes confirming the **ponytail skill is active**
-  for every implementation task; a plan whose implementation would write code without
-  ponytail engaged does not pass the gate.
-- **Definition of new content**: adding a generator/upgrade/skill = new data entry
-  + tests; if it needs engine changes, that signals the engine isn't generic
-  enough — prefer extending the engine generically over special-casing. Apply the
-  ponytail ladder (Principle X): reuse the existing content schema and pure helpers
-  before writing new code or adding a dependency. Adding a combat mechanic (ability,
-  status effect, damage type, resistance) is the same (Principle XI): a content entry plus
-  at most one small pure effect handler, never a resolver edit — needing one means the
-  combat seam isn't generic enough.
+  for every implementation task, that `/ponytail-debt` will be run post-implementation
+  (Principle X), and that any UI work was preceded by the `/frontend-design` skill gate
+  (Principle XII). A plan whose implementation would write code without these gates does
+  not pass.
+- **Definition of new content**: adding a node/tool/resource/recipe/research =
+  new data entry + tests; if it needs engine changes, that signals the engine isn't
+  generic enough — prefer extending the engine generically over special-casing. Apply
+  the ponytail ladder (Principle X): reuse the existing content schema and pure helpers
+  before writing new code or adding a dependency. Adding an extraction mechanic (new
+  yield channel, hazard, automation rule, refining step, depletion curve) is the same
+  (Principle XI): a content entry plus at most one small pure effect handler, never a
+  resolver edit — needing one means the extraction seam isn't generic enough.
 
 ## Governance
 
@@ -332,4 +408,4 @@ constitution wins; resolve by amendment, not by exception-in-code.
 - **Compliance review**: every spec/plan must be checkable against these
   principles; reviewers verify the Constitution Check before implementation.
 
-**Version**: 1.5.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2026-06-20
+**Version**: 2.0.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2026-06-21

@@ -1,11 +1,31 @@
-# Infinity Tower — Feature Ledger & Roadmap
+# Infinity Miner — Feature Ledger & Roadmap
 
 > **This is the living "current state" document.** It is the single source of truth
 > for *what exists*, *what is being built*, and *what is planned*. Update it at the
 > end of every feature (it is a Constitution quality gate). New SDD features should
 > read this first to understand the system before writing a spec.
 
-**Last updated**: 2026-06-20 · **Schema/Save version**: 3 · **Current spec**: `009-composable-combat-resolver` (✅ implemented)
+**Last updated**: 2026-06-21 · **Schema/Save version**: 6 (v5 lift preserves rng/credits/inventory/site; v1–v4 chain-collapse to v5 fresh, then v5→v6) · **Current spec**: `013-ore-veins-market` (✅ shipped — multi-channel veins + auto-regen + periodic market)
+
+---
+
+## 0. ⛏️ Concept Pivot (2026-06-21)
+
+The game has pivoted from a **tower-climbing combat RPG** to a **mining
+progression** game. **There is no combat anymore — no enemies, no HP, no
+attack/defence, no fights.** All conflict is environmental (cave-ins, vacuum,
+radiation, depleting veins) and resolved by **engineering** (tools, shielding,
+research, automation).
+
+**Arc**: broke surface miner with a rusty pickaxe in a nearly-depleted
+abandoned mine → industrial mining operation → orbital lift + asteroid claims
+→ interstellar prospector → galactic mining empire.
+
+**Status of pre-pivot work**: combat/tower/RPG features (F-001…F-042) are
+**parked as legacy** — code is not deleted yet, but it is no longer part of
+the active design. A `v4 → v5` save migration will park combat state and seed
+the starter mine; that migration is owned by the upcoming `012-mining-pivot`
+spec, not by this roadmap edit.
 
 ---
 
@@ -23,88 +43,174 @@
 
 ## 2. Current State Snapshot
 
-> Edit these as the project evolves. The Core Clicker MVP (spec 001) is implemented;
-> the whiteboard UI theme (spec 002) reskins the surface presentation-only; the RPG Tower
-> Progression rework (spec 003) replaces the passive Essence loop with a character-driven
-> combat climb; the dynamic enemy system (spec 005) replaces fixed zone lists with bounded,
-> generated active runs.
+> The pivot has landed. `012-mining-pivot` shipped the Tier 0 mining MVP and
+> physically removed every combat module from disk (Phase 2 hard reset). The
+> game is now exclusively a mining loop. Saves at versions 1–4 (pre-pivot)
+> load gracefully into a fresh v5 starter mine; v5 is the only forward
+> schema.
 
-- **Playable loop**: ✅ punch generated zone enemies → earn bounded XP + Spirit Stones → level up → allocate STR/AGI/INT → climb Floors → Zones → dynamic active runs
-- **Save version**: 3 (v1→v2 migration: `essence`→`spiritStones`, fresh dao seeded, legacy generators/skills parked; v2→v3 adds seeded RNG + persisted active run)
-- **Content counts**: Archetypes: 3 · Enemy Types: 16 · Floors: 3 · Zones: 10 · Encounter Rules: 27 exact-range seed rules · (legacy generators/skills parked, not in active play)
-- **Player model**: ✅ STR/AGI/INT → HP/MP/Attack/Defence (linear coefficients); Level via `XPreq(L)=round(100×L^1.5)`; +5 allocatable points/level
-- **Combat**: ✅ active click-to-Punch with per-exchange counterattack, now resolved through **one composable pipeline** (`resolve(action, combat, content, rng)` folding ordered pure stages `[strike, counter]` over an immutable context — Constitution XI); generated enemy stats/rewards are persisted in `activeRun`; deterministic damage `max(1, round(atk×100/(100+def)))`; idle auto-attack deferred (purchasable, gated on out-of-scope spend system)
-- **Engine**: ✅ pure deterministic math split into `stats`/`combat`/`resolver`/`leveling`/`progression`/`validate`; seeded RNG in `rng`/`encounters` (threaded through combat, undrawn today); `combat.resolvePunch` is a thin adapter onto the resolver; `tick` retained as an inert seam for future auto-attack
-- **Presentation**: ✅ character panel + combat view + tower map, themed with the whiteboard tokens (spec 002)
-- **Test coverage**: 155 tests (stats, combat, composable resolver + extensibility seams, leveling, progression, dynamic encounters, RNG, content/validation, save/migrate, preview, format, UI smoke) — all green
+**Active design (shipped — `012-mining-pivot`, Constitution v2.0.0)**:
+- Core loop: click pickaxe → swing on a vein → extract ore (bounded yield via
+  seeded RNG) → vein depletes → sell ore for credits → upgrade tool.
+- Starter content: 3 pickaxe tiers (Rusty / Iron / Steel), 1 mine
+  (Abandoned Mine), 1 site, 1 node type (Ore Vein), 1 resource channel
+  (`ore`). Authored entirely in `src/content/mining.ts`; engine is generic.
+- Pure engine: one `resolve(action, site, content, rng)` over an ordered
+  stage list (MVP has the single `extract` stage). Future stages (hazards,
+  modifiers, refining) plug in additively per Constitution XI.
+- No combat: no HP, no attack/defence, no enemies, no skills, no tower.
+
+**Legacy state**: removed. The combat engine, content (zones / enemies /
+skills / dao), screens (CharacterScreen, CombatScreen, TowerScreen,
+SkillsScreen), and tests (~28 files) were physically deleted by Phase 2 of
+`012-mining-pivot`. The kept-verbatim surface — `Decimal`, seeded RNG, save
+envelope + autosave, viewport scaffolding, whiteboard CSS theme — survives
+unchanged.
+
+**Test surface**: 75 tests green across 8 files (extract stage / resolver /
+economy / migration / RNG / format / viewport / smoke).
 
 ---
 
 ## 3. Feature Ledger
 
-### Core systems
-| ID | Feature | Status | Spec | Notes |
-|----|---------|--------|------|-------|
-| F-001 | Click-to-earn Essence (active currency) | ✅ | 001 | MVP core loop |
-| F-002 | Passive Tower Floors (generators / CPS) | ✅ | 001 | data-driven generators |
-| F-003 | Skill tree (passive multipliers) | ✅ | 001 | unlock with Essence |
-| F-004 | Number formatting + Decimal wrapper | ✅ | 001 | break_infinity.js |
-| F-005 | Local-first save/load + autosave | ✅ | 001 | versioned JSON |
-| F-006 | Deterministic tick engine | ✅ | 001 | `tick(state, dt, content)` |
+### ⛏️ Mining (post-pivot — active design, Constitution v2.0.0)
 
-### UI / presentation
-| ID | Feature | Status | Spec | Notes |
-|----|---------|--------|------|-------|
-| F-007 | Whiteboard UI theme (Excalidraw-style) | ✅ | 002 | presentation-only reskin; CSS tokens + SVG `#roughen` filter + self-hosted hand-drawn font; reduced-motion aware; save `version` unchanged |
-| F-008 | RPG character UI (panel/combat/tower map) | ✅ | 003 | character sheet, combat view + Punch, tower map with lock/cleared states; whiteboard-themed |
+The roadmap mirrors the in-game progression arc. Each tier ships as a small
+vertical slice (Principle VI) and adds **content + at most one new pure
+effect handler** — never a resolver rewrite (Principle XI).
 
-### RPG progression (spec 003 rework)
-| ID | Feature | Status | Spec | Notes |
-|----|---------|--------|------|-------|
-| F-030 | Player attributes → derived stats | ✅ | 003 | STR/AGI/INT → HP/MP/Attack/Defence (linear, data-tuned) |
-| F-031 | Leveling + attribute allocation | ✅ | 003 | `XPreq(L)=round(100×L^1.5)`; +5 points/level; manual + auto/even-split |
-| F-032 | Active combat (Punch + counterattack) | ✅ | 003 | deterministic damage w/ diminishing-returns mitigation; defeat → heal + zone respawn |
-| F-033 | Floors → Zones → Enemies (data-driven) | ✅ | 003 | arbitrary cardinality; effective stats/rewards derived from floor/zone/level |
-| F-034 | Sequential unlock + navigation | ✅ | 003 | clear→unlock next; player-confirmed Ascend; free re-select of unlocked zones |
-| F-035 | Spirit Stones (renamed Essence loot) | ✅ | 003 | dropped by enemies, tracked/saved; **spending out of scope** (future spec) |
-| F-036 | Save v1→v2 migration | ✅ | 003 | `essence`→`spiritStones`, fresh dao seeded, legacy economy parked |
-| F-037 | Idle auto-attack | 🧭 | — | reserved purchasable upgrade; engine seam (`tick`) ready; needs spend system |
-| F-038 | Dynamic enemy system | ✅ | 005 | reusable enemy types + per-zone min/max quantity/stat/reward ranges; generated active runs persisted in save v3 |
-| F-039 | Seeded deterministic RNG | ✅ | 005 | explicit serializable RNG state; no `Math.random()` in engine; bounded rolls tested |
-| F-040 | Save v2→v3 migration | ✅ | 005 | adds RNG + activeRun, preserves progress, repairs stale/missing runs via content reconciliation |
-| F-041 | Composable combat resolver | ✅ | 009 | one pure `resolve(action, combat, content, rng)` folding ordered pure stages over an immutable context; shared keyed `Combatant` (additive damage channels); mechanics = declarative data + one handler via a generic registry; `resolvePunch` re-expressed as a thin adapter — byte-identical parity (existing tests unedited), no new save fields (Constitution XI) |
-
-### Growth backlog (the "near-infinite scaling" layers)
+#### Tier 0 — Broke miner (MVP)
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
-| F-010 | Click & generator **upgrades** | 🧭 | multiply click power / floor output |
-| F-011 | **Offline progress** (idle catch-up) | 🧭 | bounded O(1) catch-up on load |
-| F-012 | **Prestige Layer 1 — Tower Ascension** | 🧭 | reset floors → *Ascension Shards* → global mult |
-| F-013 | **Automation** (auto-clicker, auto-buyers) | 💡 | unlocked via skills/prestige |
-| F-014 | **Prestige Layer 2 — Dimensional Collapse** | 💡 | reset ascensions → higher-order currency |
-| F-015 | Achievements / milestones (floor-based) | 💡 | passive multipliers for milestones |
-| F-016 | Challenges (modified-rule runs) | 💡 | reward permanent bonuses |
-| F-017 | Soft/hard caps & growth re-curving | 💡 | keep numbers meaningful at scale |
-| F-018 | Cloud save / export-import string | 💡 | optional; respects Principle VII |
-| F-019 | Statistics & graphs panel | 💡 | EPS history, fastest ascension |
-| F-020 | Settings (notation: scientific/standard/etc.) | 💡 | player-respecting |
+| M-001 | Rusty pickaxe + click-to-swing | ✅ Implemented | `012-mining-pivot`. Click = one extraction action through `resolve(action, site, content, rng)`. Rusty yields 1–2 ore/swing via seeded RNG. |
+| M-002 | Abandoned mine: 1 depleted ore vein | ✅ Implemented | `012-mining-pivot`. One mine, one site, one node type (`ore-vein`), one resource channel (`ore`). Vein starts at 150 and depletes monotonically; depleted vein produces 0 yields (FR-015 no-op). |
+| M-003 | Ore inventory + sell-for-credits | ✅ Implemented | `012-mining-pivot`. `sellAll(state, content)` converts ore → credits at `tuning.sellPrice` (MVP: 1:1). |
+| M-004 | Tool upgrades (pickaxe tiers) | ✅ Implemented | `012-mining-pivot`. Linear chain Rusty → Iron (10 cr, 3–5/swing) → Steel (30 cr, 8–12/swing). `buyUpgrade(state, content)` derives the next tier from the equipped one; geometric cost-ratio invariant in [2, 3] enforced at content load. |
+| M-005 | Save v4 → v5 migration (park combat, seed mine) | ✅ Implemented | `012-mining-pivot`. Chain-collapse: v1/v2/v3/v4 all collapse to one `discardAndSeed` step (legacy combat fields intentionally discarded — spec-sanctioned per quickstart Gate 6); `migrate()` walker preserved for the future v5→v6 step. |
+| M-006 | Seeded extraction RNG (yield spread) | ✅ Implemented | `012-mining-pivot`. Existing `src/engine/rng.ts` mulberry32 PRNG threaded through `MiningState.rng`; each swing draws exactly one int in `[yieldMin, yieldMax]` then clamps to the vein remainder. Byte-identical replay confirmed. Rare-finds slot deferred to Tier 1 as additive `KeyedYield` channels. |
 
-> **How layers achieve scale:** each prestige layer resets a lower layer for a
-> higher-order currency that grants permanent multipliers. Layers compound, so
-> numbers grow exponentially across runs. The data-driven engine (Constitution
-> Principle II) lets new layers be added as content + a small prestige formula,
-> not an engine rewrite.
+#### Tier 1 — Industrial surface operation
+| ID | Feature | Status | Notes |
+|----|---------|--------|-------|
+| M-010 | Multiple ore types as keyed yield channels | ✅ Implemented | `013-ore-veins-market`. Per-channel `inventory`/`remaining`/`prices` maps keyed by `OreType.id`; resolver fold widens initial `ctx.yields` to one ZERO per channel (zero engine-fold edits — Principle XI seam exercised). |
+| M-011 | Deeper shafts (new node types, richer veins) | ✅ Implemented | `015-deeper-shafts`. Starter + 2 deeper shafts with authored richer vein profiles; unlock rules keyed to progression milestones; `unlockedShaftIds`/`activeShaftId` persisted in save v7 (v6→v7 migration); per-shaft site depletion/regen isolation; shaft selector UI with richness tier and dominant-channel summaries. |
+| M-012 | Smelting / refining recipes | 🧭 | Pure recipe handler; bars > raw ore. |
+| M-013 | Research tree (unlocks tools, recipes, hazards mitigations) | 🧭 | Declarative research nodes; effects fold through the extraction pipeline. |
+| M-014 | Automation: auto-swing, conveyor, mine carts | 🧭 | Idle progress; bounded O(1) offline catch-up (Principle VII). |
+| M-015 | Environmental hazards (cave-ins, gas pockets) | 🧭 | Hazard = modifier stage in the resolver; mitigated by gear/research, **never by fighting**. |
+| M-016 | Stats & graphs panel (ore/min, depletion curves) | 💡 | |
+| M-017 | Vein auto-regeneration on depletion | ✅ Implemented | `013-ore-veins-market`. New `ensureRegen` stage prepended to the swing pipeline draws a fresh per-channel mix from `regenMix` bounds; `regenCount` persisted + UI badge. Atomic regen+extract in one swing. |
+| M-018 | Periodic dynamic market (re-prices per real-time tick) | ✅ Implemented | `013-ore-veins-market`. Pure `settleMarket(state, content, nowMs)` is O(C) in `oreTypes` (reseed trick — O(1) in elapsed ticks); 30-min cadence; rAF countdown in MarketPanel dispatches `settleMarket` on cross-zero. |
+
+#### Tier 2 — Orbital & asteroid mining
+| ID | Feature | Status | Notes |
+|----|---------|--------|-------|
+| M-020 | Surface-to-orbit lift (unlocks the sky map) | 🧭 | Gate to the next biome of nodes. |
+| M-021 | Asteroid claims (new extractable type) | 🧭 | Same `extractable` shape, new keyed channels (rare metals, ice). |
+| M-022 | Drones & remote drilling rigs | 🧭 | Automation tier 2; offline-inclusive. |
+| M-023 | Vacuum / radiation hazards + shielding research | 🧭 | Hazard content + shielding research; same pipeline. |
+| M-024 | Refinery upgrades, gas extraction | 🧭 | New channels (H₃, He-3, exotic isotopes) via additive keys. |
+
+#### Tier 3 — Interstellar prospector
+| ID | Feature | Status | Notes |
+|----|---------|--------|-------|
+| M-030 | FTL drive research → star system map | 🧭 | New biome scope; system = container of nodes. |
+| M-031 | Prospecting (seeded star/planet generation) | 🧭 | Bounded ranges per system class; seeded RNG (Constitution IV). |
+| M-032 | Exotic-matter & crystal channels | 🧭 | Pure additive keys; recipe handlers reused. |
+| M-033 | Fleet management (multiple rigs across systems) | 💡 | Idle scheduling; deterministic settlement. |
+| M-034 | Prestige Layer 1 — Sell the operation, restart with permanent multipliers | 💡 | First reset layer; data-driven currency. |
+
+#### Tier 4 — Galactic mining empire
+| ID | Feature | Status | Notes |
+|----|---------|--------|-------|
+| M-040 | Inter-galactic travel research | 💡 | New container scope: galaxy. |
+| M-041 | Galaxy generation + map | 💡 | Seeded, bounded, prestige-aware. |
+| M-042 | Mega-engineering nodes (Dyson chunks, neutron crust) | 💡 | Top-end yield channels; long depletion curves. |
+| M-043 | Prestige Layer 2 — Galactic Collapse | 💡 | Higher-order currency on top of M-034. |
+| M-044 | Soft/hard caps & growth re-curving | 💡 | Keep numbers meaningful at galactic scale. |
+
+#### Cross-cutting
+| ID | Feature | Status | Notes |
+|----|---------|--------|-------|
+| M-050 | Achievements / milestones (depth, total ore, systems claimed) | 💡 | Passive multipliers. |
+| M-051 | Settings (notation, reduced motion) | 💡 | Carry over from legacy. |
+| M-052 | Export/import save string | 💡 | Optional; Principle VII. |
+
+> **How the arc scales without engine rewrites:** every tier is *more
+> extractables* (Principle XI's keyed channels), *more content data* (Principle
+> II), and at most one new pure stage in the resolver. Numbers grow through
+> Decimal (III). Prestige layers reset lower tiers for a higher-order currency
+> that grants permanent multipliers, compounding across runs.
+
+---
+
+### 🗄️ Legacy (pre-pivot, removed) — combat/tower RPG
+
+These features built the pre-2026-06-21 game. They were **removed from the
+codebase** by Phase 2 of `012-mining-pivot` (physical deletion, not parking).
+The kept-verbatim engine plumbing (`Decimal`, seeded RNG, save envelope +
+autosave, viewport scaffolding, whiteboard CSS theme) is reused by the
+mining pipeline; the resolver *shape* (one pure resolve over ordered stages)
+is the template for `src/engine/mining/resolver.ts`.
+
+#### Core systems
+| ID | Feature | Status | Spec | Notes |
+|----|---------|--------|------|-------|
+| F-001 | Click-to-earn Essence (active currency) | 🗄️ Frozen + 🗑️ Deleted | 001 | Replaced by ore extraction. Source removed in 012 Phase 2. |
+| F-002 | Passive Tower Floors (generators / CPS) | 🗄️ Frozen + 🗑️ Deleted | 001 | Replaced by automation tier (M-014). Source removed in 012 Phase 2. |
+| F-003 | Skill tree (passive multipliers) | 🗄️ Frozen + 🗑️ Deleted | 001 | Replaced by research tree (M-013). Source removed in 012 Phase 2. |
+| F-004 | Number formatting + Decimal wrapper | ✅ Reused | 001 | `src/lib/{decimal,format}.ts` unchanged (Constitution III). |
+| F-005 | Local-first save/load + autosave | ✅ Reused | 001 | `src/engine/save/{schema,storage,migrate}.ts` survived; rewritten for v5 shape but envelope + chain-walker + autosave cadence preserved. |
+| F-006 | Deterministic tick engine | ✅ Reused (pattern) | 001 | The pure-pipeline pattern is reused by `resolve(action, site, content, rng)`; the original `tick(state, dt, content)` module is gone — MVP has no idle accumulation (a `tick` action stub holds the seam open for Tier 1 automation per research §R8). |
+| F-007 | Whiteboard UI theme (Excalidraw-style) | ✅ Reused | 002 | `src/ui/styles.css` kept verbatim; mining selectors appended in a clearly-labeled `/* ===== Mining (012) ===== */` block at the end (extend, never delete). |
+
+#### UI / presentation
+| ID | Feature | Status | Spec | Notes |
+|----|---------|--------|------|-------|
+| F-008 | RPG character UI (panel/combat/tower map) | 🗄️ Frozen + 🗑️ Deleted | 003 | Replaced by `MineScreen` + `VeinPanel` / `SwingButton` / `Inventory` / `ToolPanel`. Source removed in 012 Phase 2. |
+
+#### RPG progression (frozen)
+| ID | Feature | Status | Spec | Notes |
+|----|---------|--------|------|-------|
+| F-030 | Player attributes → derived stats | 🗄️ Frozen + 🗑️ Deleted | 003 | No combat → no combat stats. Source removed in 012 Phase 2. |
+| F-031 | Leveling + attribute allocation | 🗄️ Frozen + 🗑️ Deleted | 003 | Replaced by tool tiers (M-004) + research (M-013). Source removed in 012 Phase 2. |
+| F-032 | Active combat (Punch + counterattack) | 🗄️ Frozen + 🗑️ Deleted | 003 | **Removed by pivot — no combat.** Source removed in 012 Phase 2. |
+| F-033 | Floors → Zones → Enemies (data-driven) | 🗄️ Frozen + 🗑️ Deleted | 003 | Replaced by Mines → Sites → Nodes. Source removed in 012 Phase 2. |
+| F-034 | Sequential unlock + navigation | 🗄️ Frozen + 🗑️ Deleted | 003 | Conceptually returns as research-gated nodes in M-013. Source removed in 012 Phase 2. |
+| F-035 | Spirit Stones (renamed Essence loot) | 🗄️ Frozen + 🗑️ Deleted | 003 | Replaced by ore/credits. Source removed in 012 Phase 2. |
+| F-036 | Save v1→v2 migration | ✅ Reused | 003 | Migration walker pattern preserved; the v1→v2 step itself collapsed into the shared `discardAndSeed` chain-collapse step that brings every legacy save to v5 (M-005). |
+| F-037 | Idle auto-attack | 🗄️ Frozen + 🗑️ Deleted | — | Cancelled by the pivot (no combat). Tick seam in `src/state/store.ts` repurposed for Tier 1 automation (M-014). |
+| F-038 | Dynamic enemy system | 🗄️ Frozen + 🗑️ Deleted | 005 | Pattern (seeded-RNG content generation) carries forward to Tier 3 prospecting (M-031). Source removed in 012 Phase 2. |
+| F-039 | Seeded deterministic RNG | ✅ Reused | 005 | `src/engine/rng.ts` unchanged; threaded through every `MiningState` and every `resolve` call (Constitution IV). |
+| F-040 | Save v2→v3 migration | ✅ Reused | 005 | Migration walker pattern preserved; the v2→v3 step itself collapsed into `discardAndSeed` (M-005). |
+| F-041 | Composable combat resolver | 🗄️ Frozen + 🗑️ Deleted | 009 | Resolver *shape* (ordered pure stages over immutable context) is the template for `src/engine/mining/resolver.ts`; the combat-specific implementation is gone. Source removed in 012 Phase 2. |
+| F-042 | Skill token allocation & stat mastery | 🗄️ Frozen + 🗑️ Deleted | 010 | Token-curve math pattern reusable for research/upgrade pricing (M-004 already adopts a geometric ladder); the combat-specific implementation is gone. Source removed in 012 Phase 2. |
 
 ---
 
 ## 4. Architecture Invariants (do not break when adding features)
 
-1. Content is data; the engine is generic (Constitution II).
-2. All gameplay numbers are `Decimal` (Constitution III).
-3. `tick(state, dt, content)` is pure and deterministic; stochastic engine behavior uses explicit seeded RNG state (Constitution IV).
+1. Content is data; the engine is generic (Constitution II). All mining
+   content lives in `src/content/mining.ts` and is load-time validated.
+2. All gameplay numbers are `Decimal` (Constitution III). Ore, credits,
+   yields, costs, and vein remainders — never native `number`.
+3. `resolve(action, site, content, rng)` is pure and deterministic;
+   stochastic engine behavior uses the explicit seeded RNG state threaded
+   through `MiningState.rng` (Constitution IV). No `Math.random()`, no
+   `Date.now()` anywhere under `src/engine/`.
 4. Saves are versioned + migratable; never lose progress (Constitution V).
+   v5 is the current schema; v1–v4 collapse to a fresh v5 starter mine.
 5. UI never computes economy; it renders state + dispatches intents.
-6. Combat is one composable resolver: new fight mechanics (abilities, status effects, damage types, resistances) are data + small pure effects, never a special-cased core exchange (Constitution XI).
+6. Extraction is one composable resolver: new mining mechanics (tools, nodes,
+   resources, recipes, hazards, automation) are data + small pure effect
+   stages, never a special-cased core swing (Constitution XI). MVP has one
+   stage (`extract`); future stages plug in via the `actionStages` registry.
+7. **No combat code anywhere in the engine** — no HP, no attack/defence, no
+   enemy AI. Hazards are environmental modifiers resolved by the same
+   extraction pipeline (Constitution XI). The smoke test's combat-regex gate
+   (`/HP|attack|defen[cs]e|enemy|enemies|skill|dao|spirit\s*stones?|tower|floor|zone/i`)
+   fails the build if any of those words leak back into the rendered UI.
 
 ---
 
@@ -139,3 +245,7 @@
 | 2026-06-15 | Save bumped v2→v3 (005) | Persisted `rng` and `activeRun` so generated enemies and pending rewards survive reload/import; reconciliation repairs stale runs without losing level, XP, Spirit Stones, floor/zone, cleared zones, or lifetime counters |
 | 2026-06-20 | Constitution v1.4.0→v1.5.0: added Principle XI (Composable, Data-Driven Combat) | Make combat the game's extensible foundation: one pure `resolve(action, combat, content, rng)` built from ordered pure effects, with abilities/status/damage-types/resistances as declarative content — fights deepen as data, not engine rewrites. Governance only; `resolvePunch` stays the minimal first resolver, refactored to the pipeline when a spec adds a mechanic |
 | 2026-06-20 | Composable combat resolver shipped (009) | Re-expressed the hardcoded punch-then-counter exchange as one pure `resolve` folding ordered pure stages `[strike, counter]` over an immutable `CombatContext`; both fighters share a keyed `Combatant` (additive `physical` channel today); mechanics compose as data + one handler via a generic registry; seeded `rng` threaded but undrawn (byte-identical parity). `resolvePunch` became a thin adapter so `applyPunch`/`store` and all existing combat/action tests stayed **unedited**; +12 seam/parity tests (155 green); no new save fields (still v3). Realizes Constitution XI |
+| 2026-06-21 | Skill token market shipped (010) | Replaced one-time time-based skill unlocks with an active token-allocation stat market: `tokenPrice = round(basePrice×priceGrowth^allocated)`, `skillStatBonus = statAmount×(g^L−1)/(g−1)` (0 at L0, so a skill-free dao is byte-identical — SC-001), passive XP `rate = xpPerTokenPerMin×tokens` levels via `settleSkills(state, content, nowMs)` (deterministic, monotonic anchor, offline-inclusive on load). Skills fold through `effectiveAttributes → deriveStats` so the single Home Attack reflects them (Constitution XI — no separate attack term); chain unlock at prev level 5; LIFO refund keeps level. Save bumped v3→v4 (owned ids carried at zero progress). 174 tests green |
+| 2026-06-21 | Constitution v1.6.0 compliance for 010 (011) | Retroactive gate run after constitution bumped 1.5.0→1.6.0. Gate 7 (`/ponytail-debt`): one in-scope `ponytail:` comment found at `src/engine/skills.ts:111` (settleSkills clock clamp), triaged NO-OP per research §R3 — promoted to plain `//` comment preserving the ceiling+upgrade rationale; SC-001 satisfied (zero `ponytail:` in 010's 17-file diff; the 3 remaining matches are feature-009 debt, owned by that ledger row). Gate 8 (`/frontend-design`): single skill invocation over `SkillsPanel.tsx` + `CompactPlayerStatus.tsx` + `CharacterPanel.tsx`, captured verbatim in `specs/011-constitution-v16-gates/design-notes.md`, 32-item checklist run as hard gate before any UI edits, decisions tagged applied/no-change/deferred. 178 tests green, no save/version change |
+| 2026-06-21 | ⛏️ Concept pivot: combat RPG → mining progression (Constitution v2.0.0) | The game is no longer a tower-climbing combat RPG. New concept: start as a broke miner with a rusty pickaxe in a nearly-depleted abandoned mine; progress via research and upgrades through industrial mining → orbital/asteroid mining → interstellar prospecting → galactic mining empire. **No combat anywhere** — hazards are environmental and resolved by engineering (gear, shielding, research, automation), never by fighting. Constitution bumped 1.6.0 → 2.0.0 (MAJOR): Principle XI redefined from "Composable, Data-Driven Combat" to "Composable, Data-Driven Extraction (Mining)" with the same seam discipline (one pure `resolve(action, site, content, rng)` over ordered pure stages; tools/nodes/resources/hazards as content; one shared keyed `extractable` model with additive yield channels); Purpose & Vision rewritten; Technical Standards + new-content workflow updated; quality gates and meta-principles (I–X, XII) unchanged. Pre-pivot features (F-001…F-042) marked **🗄️ Frozen** (combat) or **✅ Reused** (Decimal wrapper, save/migrate, seeded RNG, pure tick, whiteboard theme, resolver pattern). Save v4→v5 migration owned by upcoming spec `012-mining-pivot` (parks combat state, seeds starter mine). 178 legacy tests remain green; no code shipped in this pivot edit — constitution + roadmap only. |
+| 2026-06-21 | Mining Pivot MVP shipped (`012-mining-pivot`) | Tier 0 mining loop shipped end-to-end on Constitution v2.0.0. **Hard reset (Phase 2 boundary)**: physically deleted ~49 combat files (engine, content, screens, tests) — no parking, no "just-in-case" preservation. Boundary cleanly bisected by the smoke test's combat-regex gate which fails the build if any legacy combat word (`HP|attack|defen[cs]e|enemy|enemies|skill|dao|spirit\s*stones?|tower|floor|zone`) leaks back into the rendered UI. **What shipped**: one mine (Abandoned Mine), one site, one node type (ore-vein, 150 starting remaining), one resource channel (`ore`), three pickaxe tiers (Rusty 1–2, Iron 3–5 @ 10cr, Steel 8–12 @ 30cr — geometric cost ratio invariant in [2,3] enforced at content load), sell-for-credits at 1:1, click-to-swing UI with hand-drawn pickaxe glyph + float-pop `+N ORE` receipt, settings overlay with reset/export/import preserved. **Engine shape**: one pure `resolve(action, site, content, rng)` over `actionStages.swing = [extract]` — the single MVP stage handles roll → clamp → decrement → emit. New stages (hazards, modifiers, refining) plug in additively without resolver edits. **Save migration**: v1/v2/v3/v4 all chain-collapse to a single `discardAndSeed` step producing a fresh v5 starter mine seeded from `savedAt` (legacy combat fields intentionally discarded — spec-sanctioned per quickstart Gate 6); the walker pattern is preserved for the future v5→v6 step. `loadGame` never throws to the UI: malformed/unknown saves start fresh with a console warning. **Test count**: 75 tests green across 8 files (resolver 7 / extract stage 7 / economy 17 / migration 17 / RNG 4 / format 9 / viewport 6 / smoke 8 incl. sell+buy round-trip + combat-regex gate). **Both hard gates cleared**: T021 `/frontend-design` produced `specs/012-mining-pivot/design-notes.md` (binding contract for all five UI panels — captured verbatim before any UI code landed); T041 `/ponytail-debt` swept every changed/added file → `0 markers, 0 with no trigger` (no shortcuts deferred silently). Manual playtest validated end-to-end in a real browser via Playwright (swing 200× → vein depletes at 150 ore → sell → 150 cr → buy iron @ 10 cr → next swing yields in `[3,5]` → page reload restores state byte-for-byte). Kept-verbatim surface (`Decimal`, RNG, save envelope, autosave, viewport, whiteboard CSS theme) survived unmodified — extend, never delete. **Schema: v4 → v5.** |

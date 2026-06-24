@@ -1,52 +1,95 @@
+/**
+ * App shell — slim header (mine name + per-channel mini-tally + gear) wrapping
+ * the MineScreen. The fixed 1280×720 viewport scaffolding + the SVG roughen
+ * filter are preserved from the kept-verbatim styles.css contract.
+ *
+ * Header mini-tally widened in 013 from `{credits} cr · {ore} ore` (2 chips)
+ * to `{credits} cr · {n} cu · {n} tn · {n} fe` (4 chips). Short two-letter
+ * suffix per channel keeps the line glanceable. The `iron-ore → fe` mapping
+ * is hardcoded for MVP — a future spec adding a fourth channel will need a
+ * `shortCode` field on OreType (YAGNI for this spec).
+ *
+ * Removed (vs. legacy combat shell):
+ *  - NavRail (MVP has one screen)
+ *  - ZoneBanner, SpiritStonesCounter (combat-only HUD)
+ *  - `setInterval(tick, 1000)` (research §R8 — MVP has no idle accumulation)
+ *
+ * SettingsMenu is intentionally inline (Principle X rung 3 — small overlay
+ * used in exactly one place). Extract when a second consumer appears.
+ */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSyncExternalStore } from "react";
+import { Fragment } from "react";
+import { content } from "../content";
+import { formatInt } from "../lib/format";
+import { fitScale, loadUISize, resolveUISizePreset, saveUISize, UI_SIZE_PRESETS } from "../lib/viewport";
+import type { UISizePresetId } from "../lib/viewport";
 import { store } from "../state/store";
-import { fitScale } from "../lib/viewport";
-import { NavRail } from "./components/NavRail";
-import { SettingsMenu } from "./components/SettingsMenu";
-import { SpiritStonesCounter } from "./components/SpiritStonesCounter";
-import { ZoneBanner } from "./components/ZoneBanner";
-import { HomeScreen } from "./screens/HomeScreen";
-import { TowerScreen } from "./screens/TowerScreen";
-import { StatsScreen } from "./screens/StatsScreen";
-import { SkillsScreen } from "./screens/SkillsScreen";
-import type { Screen } from "./screens/types";
+import { Sidebar } from "./components/Sidebar";
+import { EquipmentScreen } from "./screens/EquipmentScreen";
+import { InventoryScreen } from "./screens/InventoryScreen";
+import { MarketScreen } from "./screens/MarketScreen";
+import { MineScreen } from "./screens/MineScreen";
+
+export type NavScreen = "mine" | "inventory" | "equipment" | "market";
+
+/** Short 2-letter chip suffix per authored ore id (MVP hardcoded; YAGNI). */
+function oreShortCode(id: string): string {
+  return id === "iron-ore" ? "fe" : id.slice(0, 2);
+}
 
 export function App() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
-  const [screen, setScreen] = useState<Screen>("home");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [activeScreen, setActiveScreen] = useState<NavScreen>("mine");
+  const [uiSize, setUiSize] = useState<UISizePresetId>(loadUISize);
   const gearRef = useRef<HTMLButtonElement>(null);
 
   // Start autosave once, on mount.
   useEffect(() => store.start(), []);
 
-  // Fixed 1280×720 stage (feature 008): fit the stage to the window before the
-  // first paint and on every resize. ponytail: only the --stage-scale CSS
-  // variable is mutated — never React/store state — so live resize during a
-  // fight never interrupts gameplay (FR-009).
+  // Background market tick — keeps market ticking regardless of active screen (FR-016).
+  // ponytail: rAF loop in App rather than lifting to store; remove if store grows a scheduler.
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      const s = store.getState();
+      const now = Date.now();
+      if (s.market.lastTickMs + content.marketTuning.tickIntervalMs <= now) {
+        store.dispatch({ type: "settleMarket", nowMs: now });
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  // Fixed 1280×720 stage (feature 008) scaled by the chosen UI size factor
+  // (feature 017). The CSS variable --stage-scale is mutated directly — never
+  // React state — so live resize never interrupts gameplay (FR-009 from 008).
+  // Re-runs when uiSize changes so the new factor applies immediately, and on
+  // first paint so a persisted non-default size is active with no flash (FR-008).
   useLayoutEffect(() => {
+    const factor = resolveUISizePreset(uiSize).factor;
     const apply = () =>
       document.documentElement.style.setProperty(
         "--stage-scale",
-        String(fitScale(window.innerWidth, window.innerHeight)),
+        String(fitScale(window.innerWidth, window.innerHeight, factor)),
       );
     apply();
     window.addEventListener("resize", apply);
     return () => window.removeEventListener("resize", apply);
-  }, []);
+  }, [uiSize]);
 
-  // Combat skills refine off the wall clock; re-render once a second so the live attack
-  // total and skill levels tick up without needing a user action.
-  const [, setClock] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setClock((c) => c + 1), 1000);
-    return () => clearInterval(id);
-  }, []);
+  const handleUiSizeChange = (id: UISizePresetId) => {
+    setUiSize(id);
+    saveUISize(id);
+  };
 
   const handleReset = () => {
     if (window.confirm("Reset all progress? This cannot be undone.")) {
       store.dispatch({ type: "reset" });
+      setSettingsOpen(false);
     }
   };
 
@@ -64,107 +107,154 @@ export function App() {
     }
   };
 
+  const mine = content.mines.find((m) => m.id === state.mine.activeShaftId);
+  const mineName = mine?.displayName ?? "Mine";
+
   return (
     <div className="viewport-backdrop">
       <div className="stage">
         <main className="app-shell sketch-frame">
-      {/* Hand-drawn "roughen" filter (referenced by --sketch-filter). Progressive
-          enhancement: if unsupported, surfaces fall back to the CSS blob border. */}
-      <svg
-        className="sketch-defs"
-        width="0"
-        height="0"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <filter id="roughen">
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.012"
-            numOctaves="2"
-            result="noise"
-          />
-          <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" />
-        </filter>
-      </svg>
+          {/* Hand-drawn "roughen" filter referenced by --sketch-filter. */}
+          <svg className="sketch-defs" width="0" height="0" aria-hidden="true" focusable="false">
+            <filter id="roughen">
+              <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="2" result="noise" />
+              <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" />
+            </filter>
+          </svg>
 
-      {/* Landscape-only: a non-blocking hint in portrait (FR-025). */}
-      <div className="rotate-hint" role="note">
-        ↺ Rotate your device to landscape for the best view.
-      </div>
+          {/* Landscape-only: non-blocking hint in portrait (feature 008 FR-025). */}
+          <div className="rotate-hint" role="note">
+            ↺ Rotate your device to landscape for the best view.
+          </div>
 
-      <header className="top-bar">
-        <h1 className="top-bar__title">Infinity Tower</h1>
-        <ZoneBanner state={state} />
-        <div className="top-bar__actions">
-          <SpiritStonesCounter stones={state.spiritStones} />
-          <button
-            ref={gearRef}
-            type="button"
-            className="gear-btn sketch-btn"
-            aria-haspopup="dialog"
-            aria-expanded={settingsOpen}
-            aria-label="Settings"
-            onClick={() => setSettingsOpen(true)}
-          >
-            <span className="gear-btn__icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                <circle cx="12" cy="12" r="3" />
-                <path
-                  d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+          <header className="top-bar">
+            <h1 className="top-bar__title">{mineName}</h1>
+            <span className="mine-tally" aria-label="Totals">
+              <span className="mine-tally__credits">
+                {formatInt(state.mine.credits)} cr
+              </span>
+              {content.oreTypes.map((ore) => (
+                <Fragment key={ore.id}>
+                  <span className="mine-tally__sep">·</span>
+                  <span className={`mine-tally__ore mine-tally__ore--${ore.id}`}>
+                    {formatInt(state.mine.inventory[ore.id])} {oreShortCode(ore.id)}
+                  </span>
+                </Fragment>
+              ))}
             </span>
-          </button>
-        </div>
-      </header>
+            <div className="top-bar__actions">
+              <button
+                ref={gearRef}
+                type="button"
+                className="gear-btn sketch-btn"
+                aria-haspopup="dialog"
+                aria-expanded={settingsOpen}
+                aria-label="Settings"
+                onClick={() => setSettingsOpen(true)}
+              >
+                <span className="gear-btn__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                    <circle cx="12" cy="12" r="3" />
+                    <path
+                      d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </span>
+              </button>
+            </div>
+          </header>
 
-      <div className="shell-body">
-        <NavRail active={screen} onNavigate={setScreen} />
+          <div className="shell-body">
+            <Sidebar activeScreen={activeScreen} onNavigate={setActiveScreen} />
+            <div className="screen-area">
+              {activeScreen === "mine" && <MineScreen />}
+              {activeScreen === "inventory" && <InventoryScreen />}
+              {activeScreen === "equipment" && <EquipmentScreen />}
+              {activeScreen === "market" && <MarketScreen />}
+            </div>
+          </div>
 
-        <section className="screen-area">
-          {screen === "home" && (
-            <HomeScreen
-              state={state}
-              onPunch={() => store.dispatch({ type: "punch" })}
-            />
+          {settingsOpen && (
+            <div
+              className="settings-overlay"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Settings"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) {
+                  setSettingsOpen(false);
+                  gearRef.current?.focus();
+                }
+              }}
+            >
+              <div className="settings-menu sketch-card">
+                <h2 className="settings-menu__title">Settings</h2>
+                {/* UI-size control (feature 017, US1). Presentation-only: a
+                    native radiogroup that drives the --stage-scale factor via
+                    React state — it dispatches no gameplay Action and never
+                    touches the store or the market countdown (FR-002/006). */}
+                <fieldset className="ui-size-control">
+                  <legend className="ui-size-control__legend">UI size</legend>
+                  <div className="ui-size-control__options">
+                    {UI_SIZE_PRESETS.map((preset) => {
+                      const checked = preset.id === uiSize;
+                      return (
+                        <label
+                          key={preset.id}
+                          className={`ui-size-option${checked ? " ui-size-option--active" : ""}`}
+                        >
+                          <input
+                            type="radio"
+                            name="ui-size"
+                            className="ui-size-option__input"
+                            value={preset.id}
+                            checked={checked}
+                            onChange={() => handleUiSizeChange(preset.id)}
+                          />
+                          <span className="ui-size-option__label">
+                            {preset.label} ({preset.width}×{preset.height})
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+                <button
+                  type="button"
+                  className="settings-menu__item sketch-btn"
+                  onClick={handleExport}
+                >
+                  Export save
+                </button>
+                <button
+                  type="button"
+                  className="settings-menu__item sketch-btn"
+                  onClick={handleImport}
+                >
+                  Import save
+                </button>
+                <button
+                  type="button"
+                  className="settings-menu__item settings-menu__item--danger sketch-btn"
+                  onClick={handleReset}
+                >
+                  Reset progress
+                </button>
+                <button
+                  type="button"
+                  className="settings-menu__close sketch-ghost"
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    gearRef.current?.focus();
+                  }}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           )}
-          {screen === "tower" && (
-            <TowerScreen
-              state={state}
-              onSelectZone={(floorIndex, zoneIndex) =>
-                store.dispatch({ type: "selectZone", floorIndex, zoneIndex })
-              }
-              onAscend={() => store.dispatch({ type: "ascend" })}
-            />
-          )}
-          {screen === "skills" && (
-            <SkillsScreen
-              state={state}
-              onBuySkill={(skillId) => store.dispatch({ type: "buySkill", skillId })}
-            />
-          )}
-          {screen === "stats" && (
-            <StatsScreen
-              state={state}
-              onAllocate={(attr) => store.dispatch({ type: "allocate", attr })}
-              onAutoAllocate={() => store.dispatch({ type: "autoAllocate" })}
-            />
-          )}
-        </section>
-      </div>
-
-      {settingsOpen && (
-        <SettingsMenu
-          returnFocusRef={gearRef}
-          onClose={() => setSettingsOpen(false)}
-          onExport={handleExport}
-          onImport={handleImport}
-          onReset={handleReset}
-        />
-      )}
         </main>
       </div>
     </div>

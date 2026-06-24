@@ -3,6 +3,7 @@ node_modules/
 
 # Build output
 dist/
+build/
 dist-ssr/
 *.local
 
@@ -23,9 +24,14 @@ pnpm-debug.log*
 Thumbs.db
 *.swp
 *.tmp
+.vscode/
+.idea/
 
 # Coverage
 coverage/
 
 # Vite cache
 .vite/
+
+# Playwright MCP browser session artifacts (manual playtest console/page dumps)
+.playwright-mcp/

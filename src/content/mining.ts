@@ -1,0 +1,518 @@
+/**
+ * Authored mining content (Constitution II + XI) — v6.
+ *
+ * Adding a new pickaxe tier, mine, node type, or yield channel is a data-only
+ * edit in this file (or a sibling content file Tier 1+ may introduce). The
+ * engine consumes this content via generic handlers keyed by `OreType.id`;
+ * per-channel or per-resource bespoke engine branches are FORBIDDEN.
+ *
+ * v6 changes vs v5: `OreType[]` is the new universe of channels (FR-001);
+ * `NodeTypeDef.regenMix` is per-channel starting/regen bounds (FR-004 / R6);
+ * `MarketTuning` parameterises `settleMarket` (FR-003). The v5
+ * `tuning.sellPrice` field is GONE — replaced by `OreType.sellPriceMin/Max`
+ * driving `state.market.prices` (R4 — same engine data path between P1 and P3).
+ * `SiteDef.startingRemaining` is also gone — first-init draws from the same
+ * `regenMix` bounds the regen does (R6 — single source of truth).
+ *
+ * Validation runs at module load (`validateMiningContent` below) and enforces
+ * the 14 invariants in `contracts/mining-content.md` §8 (8 inherited + 6 new).
+ * Dev builds throw; prod logs (matching the existing pattern).
+ */
+import { Decimal, d } from "../lib/decimal";
+
+// ============================================================================
+// Schema (see contracts/mining-content.md §1–7 + data-model.md §1–2)
+// ============================================================================
+
+/** Global tuning knobs that span multiple content entries (v6: `sellPrice` removed). */
+export interface MiningTuning {
+  /** Default starter pickaxe id (must match a `PickaxeTier.id`). */
+  starterPickaxeId: string;
+  /** Default active mine id (must match a `MineDef.id`). */
+  starterMineId: string;
+}
+
+/**
+ * A single ore channel the game knows about (NEW in v6 — the universe of
+ * channels). Used as the key in every per-channel map (`inventory`,
+ * `site.remaining`, `market.prices`, `regenMix`). MVP authors three; adding
+ * a fourth is one entry here + one entry on the relevant `NodeTypeDef.regenMix`.
+ */
+export interface OreType {
+  /** Stable id; lowercase kebab. Matches `/^[a-z][a-z0-9-]*$/`. */
+  id: string;
+  /** Human-readable name for the UI (e.g. "Copper", "Iron Ore"). */
+  displayName: string;
+  /** Inclusive lower bound on per-tick sell price (credits per unit). */
+  sellPriceMin: Decimal;
+  /** Inclusive upper bound on per-tick sell price; must be ≥ `sellPriceMin`. */
+  sellPriceMax: Decimal;
+  /** Minimum pickaxe hardness capacity required to mine this ore. */
+  hardnessTier: number;
+  /** Minimum pickaxe density capacity required to mine this ore. */
+  densityTier: number;
+  /** Balance hint for mine band + unlock messaging. */
+  earliestPickaxeTier: number;
+}
+
+export type UnlockRule =
+  | { kind: "credits-earned"; threshold: Decimal }
+  | { kind: "pickaxe-tier"; threshold: string }
+  | { kind: "lifetime-extracted"; threshold: Decimal };
+
+export interface ShaftSummary {
+  richnessTier: string;
+  dominantOreIds: string[];
+}
+
+/** A mine = container of one or more sites. MVP authors one. */
+export interface MineDef {
+  id: string;
+  displayName: string;
+  sites: SiteDef[];
+  unlockRule?: UnlockRule;
+  summary: ShaftSummary;
+  tierBand: { minPickaxeTier: number; maxPickaxeTier: number };
+  refreshPolicy: "free-unlimited" | "percent-of-value";
+  refreshPercent?: Decimal;
+}
+
+/** A site = a specific extractable instance in a mine, referencing a node type. */
+export interface SiteDef {
+  id: string;
+  /** Must reference a `NodeTypeDef.id`. */
+  nodeTypeId: string;
+  // v6: `startingRemaining` REMOVED — per-channel starting amounts derive
+  //     from `nodeType.regenMix` (R6 — single source of truth).
+}
+
+/** Declarative template a `SiteDef` instantiates. v6: gains `regenMix`. */
+export interface NodeTypeDef {
+  id: string;
+  displayName: string;
+  /** Per-channel regeneration bounds (NEW in v6). Keys MUST be a subset of
+   *  `content.oreTypes[*].id` (validator 12). On first init AND every regen,
+   *  each channel's starting amount is drawn inclusively in
+   *  `[startMin, startMax]` from the seeded PRNG. The set of keys defines
+   *  what channels this node type *can* yield — a channel absent from
+   *  `regenMix` is absent from this site's `remaining`. */
+  regenMix: Record<string, { startMin: Decimal; startMax: Decimal }>;
+}
+
+/** One rung of the pickaxe upgrade ladder. Chain is by `prereqTierId`. */
+export interface PickaxeTier {
+  id: string;
+  displayName: string;
+  tier: number;
+  maxHardnessTier: number;
+  maxDensityTier: number;
+  /** Inclusive yield range per swing (in ore units; both `Decimal`). */
+  yieldMin: Decimal;
+  yieldMax: Decimal;
+  /** Cost in credits to buy this tier. Absent for the starter tier. */
+  upgradeCost?: Decimal;
+  /** Tier whose ownership unlocks this one. Absent for the starter tier. */
+  prereqTierId?: string;
+}
+
+/** Periodic-market tuning knobs (NEW in v6). */
+export interface MarketTuning {
+  /** Real-time interval between price re-rolls, in milliseconds.
+   *  MVP: 1_800_000 (30 min) per FR-003. Authored so a future spec can
+   *  flip the cadence by changing one value. */
+  tickIntervalMs: number;
+  /** Content-authored string mixed into per-channel price-PRNG reseeding
+   *  so the market walk doesn't coincidentally collide with the extraction
+   *  PRNG walk (R3). MUST be a non-empty string. */
+  seedSalt: string;
+}
+
+/** The whole authoring surface for v6 mining content. */
+export interface MiningContent {
+  tuning: MiningTuning;
+  oreTypes: OreType[];
+  mines: MineDef[];
+  nodeTypes: NodeTypeDef[];
+  pickaxes: PickaxeTier[];
+  marketTuning: MarketTuning;
+}
+
+// ============================================================================
+// v6 MVP authored content (contracts/mining-content.md §3–7)
+//
+// P1 ships collapsed-range prices (sellPriceMin === sellPriceMax) → static
+// per-tick prices. P3 widens the ranges (see T036) to enable dynamic prices.
+// Same engine data path; the flip is content-only (R4).
+//
+// `regenMix` midpoints (60 + 40 + 25 = 125) keep the rusty pickaxe (1–2
+// yield avg 1.5) inside the SC-004 50–100 swing depletion band: 125 / 1.5
+// ≈ 83 swings. (Edges: best-case Σ = 70 → 47 swings; worst Σ = 180 → 120
+// swings — both plausibly out-of-band, so the empirical test fixes a seed
+// rather than asserting a band statistic.)
+// ============================================================================
+
+export const miningContent: MiningContent = {
+  tuning: {
+    starterPickaxeId: "rusty",
+    starterMineId: "abandoned-mine",
+  },
+  oreTypes: [
+    { id: "copper", displayName: "Copper", sellPriceMin: d(1), sellPriceMax: d(2), hardnessTier: 1, densityTier: 1, earliestPickaxeTier: 1 },
+    { id: "tin", displayName: "Tin", sellPriceMin: d(2), sellPriceMax: d(4), hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
+    { id: "iron-ore", displayName: "Iron Ore", sellPriceMin: d(4), sellPriceMax: d(8), hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "silver", displayName: "Silver", sellPriceMin: d(7), sellPriceMax: d(12), hardnessTier: 4, densityTier: 3, earliestPickaxeTier: 3 },
+    { id: "gold", displayName: "Gold", sellPriceMin: d(10), sellPriceMax: d(16), hardnessTier: 4, densityTier: 4, earliestPickaxeTier: 3 },
+    { id: "platinum", displayName: "Platinum", sellPriceMin: d(15), sellPriceMax: d(24), hardnessTier: 5, densityTier: 5, earliestPickaxeTier: 4 },
+    { id: "titanium", displayName: "Titanium", sellPriceMin: d(20), sellPriceMax: d(30), hardnessTier: 5, densityTier: 4, earliestPickaxeTier: 4 },
+    { id: "obsidian", displayName: "Obsidian", sellPriceMin: d(25), sellPriceMax: d(38), hardnessTier: 6, densityTier: 5, earliestPickaxeTier: 5 },
+    { id: "uranium", displayName: "Uranium", sellPriceMin: d(30), sellPriceMax: d(45), hardnessTier: 6, densityTier: 6, earliestPickaxeTier: 5 },
+    { id: "palladium", displayName: "Palladium", sellPriceMin: d(36), sellPriceMax: d(54), hardnessTier: 7, densityTier: 6, earliestPickaxeTier: 6 },
+    { id: "iridium", displayName: "Iridium", sellPriceMin: d(42), sellPriceMax: d(62), hardnessTier: 7, densityTier: 7, earliestPickaxeTier: 6 },
+    { id: "osmium", displayName: "Osmium", sellPriceMin: d(48), sellPriceMax: d(72), hardnessTier: 8, densityTier: 7, earliestPickaxeTier: 7 },
+    { id: "mythril", displayName: "Mythril", sellPriceMin: d(56), sellPriceMax: d(82), hardnessTier: 8, densityTier: 8, earliestPickaxeTier: 7 },
+    { id: "adamantite", displayName: "Adamantite", sellPriceMin: d(64), sellPriceMax: d(94), hardnessTier: 8, densityTier: 8, earliestPickaxeTier: 7 },
+    { id: "voidstone", displayName: "Voidstone", sellPriceMin: d(75), sellPriceMax: d(110), hardnessTier: 8, densityTier: 8, earliestPickaxeTier: 7 },
+  ],
+  mines: [
+    {
+      id: "abandoned-mine",
+      displayName: "Abandoned Mine",
+      sites: [{ id: "depleted-ore-vein", nodeTypeId: "ore-vein" }],
+      summary: { richnessTier: "Basic", dominantOreIds: ["copper", "tin"] },
+      tierBand: { minPickaxeTier: 1, maxPickaxeTier: 2 },
+      refreshPolicy: "free-unlimited",
+    },
+    {
+      id: "fractured-depths",
+      displayName: "Fractured Depths",
+      sites: [{ id: "fractured-vein", nodeTypeId: "deep-ore-vein" }],
+      unlockRule: { kind: "credits-earned", threshold: d(50) },
+      summary: { richnessTier: "Rich", dominantOreIds: ["iron-ore", "silver", "gold"] },
+      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 4 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.25),
+    },
+    {
+      id: "molten-chasm",
+      displayName: "Molten Chasm",
+      sites: [{ id: "molten-vein", nodeTypeId: "abyssal-ore-vein" }],
+      unlockRule: { kind: "pickaxe-tier", threshold: "steel" },
+      summary: { richnessTier: "Deep Rich", dominantOreIds: ["platinum", "obsidian", "uranium"] },
+      tierBand: { minPickaxeTier: 3, maxPickaxeTier: 6 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.28),
+    },
+    {
+      id: "astral-rift",
+      displayName: "Astral Rift",
+      sites: [{ id: "astral-vein", nodeTypeId: "astral-ore-vein" }],
+      unlockRule: { kind: "pickaxe-tier", threshold: "diamond" },
+      summary: { richnessTier: "Mythic", dominantOreIds: ["iridium", "mythril", "voidstone"] },
+      tierBand: { minPickaxeTier: 5, maxPickaxeTier: 7 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.3),
+    },
+  ],
+  nodeTypes: [
+    {
+      id: "ore-vein",
+      displayName: "Ore Vein",
+      regenMix: {
+        copper: { startMin: d(55), startMax: d(90) },
+        tin: { startMin: d(35), startMax: d(70) },
+      },
+    },
+    {
+      id: "deep-ore-vein",
+      displayName: "Deep Ore Vein",
+      regenMix: {
+        tin: { startMin: d(20), startMax: d(40) },
+        "iron-ore": { startMin: d(40), startMax: d(65) },
+        silver: { startMin: d(24), startMax: d(48) },
+        gold: { startMin: d(18), startMax: d(36) },
+        titanium: { startMin: d(12), startMax: d(28) },
+      },
+    },
+    {
+      id: "abyssal-ore-vein",
+      displayName: "Abyssal Vein",
+      regenMix: {
+        "iron-ore": { startMin: d(22), startMax: d(40) },
+        gold: { startMin: d(18), startMax: d(32) },
+        platinum: { startMin: d(20), startMax: d(38) },
+        obsidian: { startMin: d(14), startMax: d(28) },
+        uranium: { startMin: d(12), startMax: d(24) },
+        palladium: { startMin: d(8), startMax: d(18) },
+      },
+    },
+    {
+      id: "astral-ore-vein",
+      displayName: "Astral Ore Vein",
+      regenMix: {
+        uranium: { startMin: d(12), startMax: d(20) },
+        palladium: { startMin: d(12), startMax: d(20) },
+        iridium: { startMin: d(12), startMax: d(22) },
+        osmium: { startMin: d(10), startMax: d(20) },
+        mythril: { startMin: d(10), startMax: d(18) },
+        adamantite: { startMin: d(8), startMax: d(16) },
+        voidstone: { startMin: d(6), startMax: d(14) },
+      },
+    },
+  ],
+  pickaxes: [
+    { id: "rusty", displayName: "Rusty Pickaxe", tier: 1, maxHardnessTier: 2, maxDensityTier: 2, yieldMin: d(1), yieldMax: d(2) },
+    {
+      id: "iron",
+      displayName: "Iron Pickaxe",
+      tier: 2,
+      maxHardnessTier: 3,
+      maxDensityTier: 3,
+      yieldMin: d(3),
+      yieldMax: d(5),
+      upgradeCost: d(10),
+      prereqTierId: "rusty",
+    },
+    {
+      id: "steel",
+      displayName: "Steel Pickaxe",
+      tier: 3,
+      maxHardnessTier: 4,
+      maxDensityTier: 4,
+      yieldMin: d(8),
+      yieldMax: d(12),
+      upgradeCost: d(30),
+      prereqTierId: "iron",
+    },
+    {
+      id: "tungsten",
+      displayName: "Tungsten Pickaxe",
+      tier: 4,
+      maxHardnessTier: 5,
+      maxDensityTier: 5,
+      yieldMin: d(14),
+      yieldMax: d(20),
+      upgradeCost: d(75),
+      prereqTierId: "steel",
+    },
+    {
+      id: "diamond",
+      displayName: "Diamond Pickaxe",
+      tier: 5,
+      maxHardnessTier: 6,
+      maxDensityTier: 6,
+      yieldMin: d(24),
+      yieldMax: d(32),
+      upgradeCost: d(180),
+      prereqTierId: "tungsten",
+    },
+    {
+      id: "plasma",
+      displayName: "Plasma Pickaxe",
+      tier: 6,
+      maxHardnessTier: 7,
+      maxDensityTier: 7,
+      yieldMin: d(40),
+      yieldMax: d(52),
+      upgradeCost: d(450),
+      prereqTierId: "diamond",
+    },
+    {
+      id: "quantum",
+      displayName: "Quantum Pickaxe",
+      tier: 7,
+      maxHardnessTier: 8,
+      maxDensityTier: 8,
+      yieldMin: d(64),
+      yieldMax: d(80),
+      upgradeCost: d(1100),
+      prereqTierId: "plasma",
+    },
+  ],
+  marketTuning: {
+    tickIntervalMs: 1_800_000, // 30 min, FR-003
+    seedSalt: "v6-market",
+  },
+};
+
+// ============================================================================
+// Validation (contracts/mining-content.md §8 — 14 invariants total)
+// ============================================================================
+
+/** Return a list of human-readable invariant violations; empty list = valid. */
+export function validateMiningContent(content: MiningContent): string[] {
+  const problems: string[] = [];
+
+  const pickaxeIds = new Set(content.pickaxes.map((p) => p.id));
+  const mineIds = new Set(content.mines.map((m) => m.id));
+  const nodeTypeIds = new Set(content.nodeTypes.map((n) => n.id));
+  const oreTypeIds = new Set(content.oreTypes.map((o) => o.id));
+
+  // (1) starter pickaxe id references a real tier
+  if (!pickaxeIds.has(content.tuning.starterPickaxeId)) {
+    problems.push(`tuning.starterPickaxeId "${content.tuning.starterPickaxeId}" not in pickaxes`);
+  }
+  // (2) starter mine id references a real mine
+  if (!mineIds.has(content.tuning.starterMineId)) {
+    problems.push(`tuning.starterMineId "${content.tuning.starterMineId}" not in mines`);
+  }
+  // (3) every SiteDef.nodeTypeId references a real node type
+  for (const mine of content.mines) {
+    if (!mine.summary?.richnessTier) {
+      problems.push(`mines[${mine.id}].summary.richnessTier is required`);
+    }
+    if (!Array.isArray(mine.summary?.dominantOreIds) || mine.summary.dominantOreIds.length < 1) {
+      problems.push(`mines[${mine.id}].summary.dominantOreIds must contain ≥ 1 ore id`);
+    } else {
+      for (const oreId of mine.summary.dominantOreIds) {
+        if (!oreTypeIds.has(oreId)) {
+          problems.push(`mines[${mine.id}].summary.dominantOreIds contains unknown ore "${oreId}"`);
+        }
+      }
+    }
+    if (mine.id !== content.tuning.starterMineId && !mine.unlockRule) {
+      problems.push(`mines[${mine.id}] must declare an unlockRule`);
+    }
+    if (mine.unlockRule) {
+      if (mine.unlockRule.kind === "pickaxe-tier" && !pickaxeIds.has(mine.unlockRule.threshold)) {
+        problems.push(`mines[${mine.id}].unlockRule.threshold "${mine.unlockRule.threshold}" not in pickaxes`);
+      }
+      if (
+        (mine.unlockRule.kind === "credits-earned" || mine.unlockRule.kind === "lifetime-extracted") &&
+        mine.unlockRule.threshold.lte(0)
+      ) {
+        problems.push(`mines[${mine.id}].unlockRule.threshold must be > 0`);
+      }
+    }
+    if (
+      mine.tierBand.minPickaxeTier < 1 ||
+      mine.tierBand.maxPickaxeTier < mine.tierBand.minPickaxeTier
+    ) {
+      problems.push(`mines[${mine.id}].tierBand is invalid`);
+    }
+    if (mine.refreshPolicy === "percent-of-value") {
+      if (!mine.refreshPercent) {
+        problems.push(`mines[${mine.id}] percent-of-value policy requires refreshPercent`);
+      } else if (mine.refreshPercent.lt(0.25) || mine.refreshPercent.gt(0.3)) {
+        problems.push(`mines[${mine.id}].refreshPercent must be within [0.25, 0.30]`);
+      }
+    }
+    for (const site of mine.sites) {
+      if (!nodeTypeIds.has(site.nodeTypeId)) {
+        problems.push(
+          `mines[${mine.id}].sites[${site.id}].nodeTypeId "${site.nodeTypeId}" not in nodeTypes`,
+        );
+      }
+    }
+  }
+  // (4) yieldMin ≤ yieldMax per tier; (5) upgradeCost > 0 when present
+  for (const tier of content.pickaxes) {
+    if (tier.yieldMin.gt(tier.yieldMax)) {
+      problems.push(`pickaxes[${tier.id}] yieldMin > yieldMax`);
+    }
+    if (tier.upgradeCost && tier.upgradeCost.lte(0)) {
+      problems.push(`pickaxes[${tier.id}].upgradeCost must be > 0 when present`);
+    }
+    if (tier.tier < 1 || tier.maxHardnessTier < 1 || tier.maxDensityTier < 1) {
+      problems.push(`pickaxes[${tier.id}] tier thresholds must be >= 1`);
+    }
+  }
+  // (6) tier chain is linear: exactly one starter (prereq undefined), the rest
+  //     form a single chain via prereqTierId, no cycles, no orphans.
+  const starters = content.pickaxes.filter((t) => t.prereqTierId === undefined);
+  if (starters.length !== 1) {
+    problems.push(`exactly one starter tier required (got ${starters.length})`);
+  }
+  const chain: PickaxeTier[] = [];
+  if (starters.length === 1) {
+    const seen = new Set<string>();
+    let cur: PickaxeTier | undefined = starters[0];
+    while (cur && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      chain.push(cur);
+      cur = content.pickaxes.find((t) => t.prereqTierId === cur!.id);
+    }
+    if (cur) problems.push(`cycle detected in pickaxe chain at "${cur.id}"`);
+    if (chain.length !== content.pickaxes.length) {
+      const missing = content.pickaxes.filter((t) => !seen.has(t.id)).map((t) => t.id);
+      problems.push(`orphan pickaxe tiers not in chain: ${missing.join(",")}`);
+    }
+  }
+  // (7) adjacent upgradeCosts monotonic increasing with ratio in [2, 3] (SC-007).
+  for (let i = 1; i < chain.length; i++) {
+    const prev = chain[i - 1];
+    const curr = chain[i];
+    if (prev.upgradeCost && curr.upgradeCost) {
+      if (curr.upgradeCost.lte(prev.upgradeCost)) {
+        problems.push(
+          `pickaxes[${curr.id}].upgradeCost must exceed pickaxes[${prev.id}].upgradeCost (monotone)`,
+        );
+      }
+      const ratio = curr.upgradeCost.div(prev.upgradeCost).toNumber();
+      if (ratio < 2 || ratio > 3) {
+        problems.push(
+          `cost ratio ${prev.id}→${curr.id} = ${ratio} is outside [2.0, 3.0] (SC-007)`,
+        );
+      }
+    }
+  }
+  // (8) [REMOVED in v6 — was: every SiteDef.startingRemaining > 0; subsumed by validator 13.]
+
+  // (9) at least one OreType authored
+  if (content.oreTypes.length < 1) {
+    problems.push(`oreTypes must contain ≥ 1 entry (got 0)`);
+  }
+  // (10) OreType id uniqueness
+  if (oreTypeIds.size !== content.oreTypes.length) {
+    problems.push(`oreTypes contains duplicate ids`);
+  }
+  // (11) OreType price bounds well-formed
+  for (const ore of content.oreTypes) {
+    if (ore.sellPriceMin.lte(0)) {
+      problems.push(`oreTypes[${ore.id}].sellPriceMin must be > 0`);
+    }
+    if (ore.sellPriceMin.gt(ore.sellPriceMax)) {
+      problems.push(`oreTypes[${ore.id}].sellPriceMin > sellPriceMax`);
+    }
+    if (ore.hardnessTier < 1 || ore.densityTier < 1 || ore.earliestPickaxeTier < 1) {
+      problems.push(`oreTypes[${ore.id}] threshold tiers must be >= 1`);
+    }
+  }
+  if (content.oreTypes.length !== 15) {
+    problems.push(`oreTypes must contain exactly 15 entries (got ${content.oreTypes.length})`);
+  }
+  // (12) NodeType.regenMix keys reference real ore ids
+  for (const node of content.nodeTypes) {
+    for (const oreId of Object.keys(node.regenMix)) {
+      if (!oreTypeIds.has(oreId)) {
+        problems.push(`nodeTypes[${node.id}].regenMix key "${oreId}" not in oreTypes`);
+      }
+    }
+    // (13) NodeType.regenMix bounds well-formed
+    for (const [oreId, bounds] of Object.entries(node.regenMix)) {
+      if (bounds.startMin.lte(0)) {
+        problems.push(`nodeTypes[${node.id}].regenMix[${oreId}].startMin must be > 0`);
+      }
+      if (bounds.startMin.gt(bounds.startMax)) {
+        problems.push(`nodeTypes[${node.id}].regenMix[${oreId}].startMin > startMax`);
+      }
+    }
+  }
+  // (14) MarketTuning sanity
+  if (!Number.isFinite(content.marketTuning.tickIntervalMs) || content.marketTuning.tickIntervalMs <= 0) {
+    problems.push(`marketTuning.tickIntervalMs must be > 0`);
+  }
+  if (typeof content.marketTuning.seedSalt !== "string" || content.marketTuning.seedSalt.length === 0) {
+    problems.push(`marketTuning.seedSalt must be a non-empty string`);
+  }
+
+  return problems;
+}
+
+// Inline validation at module load — surfaces typos before they ship.
+const __problems = validateMiningContent(miningContent);
+if (__problems.length > 0) {
+  const message = `Invalid mining content:\n - ${__problems.join("\n - ")}`;
+  const isDev = (import.meta as { env?: { DEV?: boolean } }).env?.DEV ?? false;
+  if (isDev) throw new Error(message);
+  else console.error(`[content] ${message}`);
+}

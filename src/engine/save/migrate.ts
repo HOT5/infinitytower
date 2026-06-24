@@ -1,139 +1,289 @@
 /**
- * Save migration pipeline + content reconciliation (pure, Constitution V).
+ * Save migration pipeline (pure, Constitution V).
  *
- * `migrate` applies ordered steps v(n) -> v(n+1) until version === CURRENT, producing a
- * current `SaveEnvelope`. The v1 -> v2 step renames Essence -> Spirit Stones, seeds a fresh
- * level-1 dao (v1 had no character), and parks the legacy economy data (FR-026/028).
- * The v2 -> v3 step adds deterministic RNG + active-run placeholders; content reconciliation
- * then generates a valid active run for the loaded position.
- * `reconcileWithContent` then makes any loaded state safe against content changes: it
- * clamps the position, drops unknown cleared-zone ids, restores the current enemy's HP,
- * and clamps the player's HP/MP pools.
+ * v6 introduces a **preserving** lift (v5 → v6) — Principle V applies fully.
+ * Pre-v5 saves still chain-collapse to a fresh starter via `discardAndSeed`
+ * (the 012 hard-reset path; legacy combat fields are gone), but the v5 → v6
+ * step preserves rng / credits / equippedPickaxeId / activeMineId / lastTick
+ * verbatim and lifts the single-channel `inventory.ore` + `site.remaining`
+ * into the FIRST authored `oreType.id` slot ("copper" in MVP authored
+ * content). Other channels zero-init; the new `market` slice seeds via one
+ * synthetic tick from `(rng.seed, savedAt)` matching `settleMarket`
+ * byte-for-byte (see contracts/save-migration.md §5–6).
+ *
+ * The chain-walker loop is preserved: pre-v5 envelopes walk
+ * `discardAndSeed` (→ v5 shape) then `migrateV5toV6` (→ v6 shape) in two
+ * walker steps; v5 walks one step; v6 walks zero. A future v7 hop adds
+ * one `MIGRATIONS[6]` entry.
  */
+import { miningContent } from "../../content/mining";
 import { d } from "../../lib/decimal";
-import { activeEnemy } from "../combat";
-import { generateZoneRun } from "../encounters";
-import { createRng } from "../rng";
-import { deriveStats } from "../stats";
-import type { ActiveZoneRun, GameContent, GameState, Position, RngState } from "../model";
+import { createRng, rollDecimal } from "../rng";
+import { createInitialMiningState } from "../state";
 import {
   CURRENT_SAVE_VERSION,
+  serialize,
   type RawEnvelope,
   type SaveEnvelope,
+  type SerializedMarketState,
   type SerializedState,
 } from "./schema";
 
-/** Ordered migration steps keyed by the version they upgrade FROM. */
-const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
-  1: migrateV1toV2,
-  2: migrateV2toV3,
-};
-
-/** The v1 serialized state shape (pre-rework). */
-interface SerializedStateV1 {
-  essence?: unknown;
-  ownedGenerators?: unknown;
-  unlockedSkills?: unknown;
-  lastTick?: unknown;
-  stats?: { totalEssenceEarned?: unknown; totalClicks?: unknown };
+/**
+ * Drop the loaded state entirely and re-seed a fresh v5 starter mine, then
+ * shape it as a raw envelope at v5 so the chain walker can apply
+ * `migrateV5toV6` on the next step. Used by every pre-v5 step.
+ *
+ * The savedAt anchor is reused for the new state's seeding so offline
+ * catch-up (settleMarket on loadGame) starts from the original save.
+ */
+function discardAndSeed(env: RawEnvelope): RawEnvelope {
+  const fresh = createInitialMiningState(miningContent, env.savedAt);
+  return {
+    version: 5,
+    savedAt: env.savedAt,
+    state: serialize(fresh) as unknown as Record<string, unknown>,
+  };
 }
 
-function asStringRecord(value: unknown): Record<string, string> {
-  if (typeof value !== "object" || value === null) return {};
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(value)) {
-    if (typeof v === "string") out[k] = v;
+/** Exported for the migration contract — every legacy step collapses to v5. */
+export const migrateV1toV5 = discardAndSeed;
+export const migrateV2toV5 = discardAndSeed;
+export const migrateV3toV5 = discardAndSeed;
+export const migrateV4toV5 = discardAndSeed;
+
+/**
+ * Seed a v6 market slice from the saved RNG seed + savedAt anchor. Produces
+ * the same `MarketState` that `settleMarket` would produce after one
+ * synthetic tick from the (lastTickMs = savedAt, tickCount = 0) anchor
+ * advanced to (nowMs = savedAt + tickIntervalMs).
+ *
+ * The seed string format MUST be identical to `settleMarket`'s — see
+ * contracts/market.md §2.2. Inlining the algorithm here lets the migration
+ * run without depending on engine/state.ts's helpers (the migration may run
+ * before deserialize completes; we can't construct a full live state to
+ * pass to `settleMarket` directly).
+ *
+ * The synthetic tick uses `finalTickCount = 1` (not 0) and `lastTickMs =
+ * savedAt + tickIntervalMs` (not `savedAt`) so the next live load doesn't
+ * fire another tick immediately. See contracts/save-migration.md §6.
+ */
+export function seedMarketAtMigration(
+  rngSeed: string,
+  savedAt: number,
+  content: typeof miningContent,
+): SerializedMarketState {
+  const tickInterval = content.marketTuning.tickIntervalMs;
+  const finalTickCount = 1;
+  const prices: Record<string, string> = {};
+  for (const ore of content.oreTypes) {
+    const seedStr = `${rngSeed}|market|${finalTickCount}|${ore.id}|${content.marketTuning.seedSalt}`;
+    const ephRng = createRng(seedStr);
+    const draw = rollDecimal(ephRng, ore.sellPriceMin, ore.sellPriceMax);
+    prices[ore.id] = draw.value.toString();
   }
-  return out;
-}
-
-function asStringArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
-}
-
-function asNumber(value: unknown, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
-}
-
-function asDecimalString(value: unknown, fallback: string): string {
-  return typeof value === "string" ? value : fallback;
+  return {
+    prices,
+    lastTickMs: savedAt + tickInterval,
+    tickCount: finalTickCount,
+  };
 }
 
 /**
- * v1 -> v2: rename `essence` -> `spiritStones` (value preserved), seed a fresh level-1
- * dao (attributes 10/10/10, full baseline HP/MP), reset position/clearedZones, and park
- * the legacy generator/skill data. `enemyHp` is left as "0" — `reconcileWithContent`
- * finalizes it from current content.
+ * v5 → v6: preserving lift. The single-channel `inventory.ore` + each site's
+ * single Decimal `remaining` map into the FIRST authored `oreType.id` slot;
+ * every other authored channel zero-inits. `regenCount` starts at 0 (the v5
+ * vein has never been re-surveyed). `market` is seeded via the synthetic
+ * tick. All other fields preserved verbatim. See
+ * contracts/save-migration.md §5 (binding algorithm + preservation table).
  */
-function migrateV1toV2(env: RawEnvelope): RawEnvelope {
-  const v1 = env.state as SerializedStateV1;
-  const essence = asDecimalString(v1.essence, "0");
-  const totalEarned = asDecimalString(v1.stats?.totalEssenceEarned, essence);
+export function migrateV5toV6(env: RawEnvelope): RawEnvelope {
+  if (env.version !== 5) {
+    throw new Error(`migrateV5toV6 called with version ${env.version}`);
+  }
 
-  const v2 = {
-    spiritStones: essence,
-    player: {
-      level: "1",
-      xp: "0",
-      attributes: { str: "10", agi: "10", int: "10" },
-      unspentPoints: "0",
-      currentHp: "100", // baseline Max HP (10 STR × 10); reconcile clamps to current max
-      currentMp: "10", // baseline Max MP (10 INT × 1)
-    },
-    position: { floorIndex: 0, zoneIndex: 0, enemyIndex: 0 },
-    enemyHp: "0", // sentinel -> reconcileWithContent sets to the current enemy's max
-    clearedZones: [],
-    stats: {
-      totalSpiritStonesEarned: totalEarned,
-      totalEnemiesDefeated: 0,
-      totalPunches: 0,
-    },
-    legacy: {
-      ownedGenerators: asStringRecord(v1.ownedGenerators),
-      unlockedSkills: asStringArray(v1.unlockedSkills),
-    },
-    lastTick: asNumber(v1.lastTick, 0),
+  // FIRST authored oreType id is the lift target ("copper" in MVP).
+  const firstOreId = miningContent.oreTypes[0].id;
+  const otherOreIds = miningContent.oreTypes.slice(1).map((o) => o.id);
+
+  const v5 = env.state as {
+    rng?: { seed?: unknown; counter?: unknown };
+    mine?: {
+      activeMineId?: unknown;
+      sites?: Record<string, { remaining?: unknown }>;
+      equippedPickaxeId?: unknown;
+      inventory?: { ore?: unknown };
+      credits?: unknown;
+    };
+    lastTick?: unknown;
   };
 
-  return { version: 2, savedAt: env.savedAt, state: v2 as Record<string, unknown> };
-}
+  // Defensive reads — if any required field is missing, the migration throws
+  // and the load boundary catches it (→ fresh state).
+  const rngSeed = typeof v5.rng?.seed === "string" ? v5.rng.seed : "";
+  const rngCounter = typeof v5.rng?.counter === "number" ? v5.rng.counter : 0;
+  if (rngSeed.length === 0 || rngCounter < 0) {
+    throw new Error("migrateV5toV6: invalid rng state");
+  }
 
-function migrateV2toV3(env: RawEnvelope): RawEnvelope {
-  const position =
-    typeof env.state.position === "object" && env.state.position !== null
-      ? (env.state.position as Record<string, unknown>)
-      : {};
-  const floorIndex = asNumber(position.floorIndex, 0);
-  const zoneIndex = asNumber(position.zoneIndex, 0);
-  const enemyIndex = asNumber(position.enemyIndex, 0);
-  const rng: RngState = createRng(`migration-${env.savedAt}`);
-  const activeRun: ActiveZoneRun = {
-    runId: "migration-pending-run",
-    zoneId: "migration-pending-zone",
-    floorIndex,
-    zoneIndex,
-    enemyIndex,
-    roster: [],
+  if (!v5.mine || typeof v5.mine !== "object") {
+    throw new Error("migrateV5toV6: missing mine state");
+  }
+  const v5Mine = v5.mine;
+  const activeMineId = typeof v5Mine.activeMineId === "string" ? v5Mine.activeMineId : "";
+  const equippedPickaxeId =
+    typeof v5Mine.equippedPickaxeId === "string" ? v5Mine.equippedPickaxeId : "";
+  const credits = typeof v5Mine.credits === "string" ? v5Mine.credits : "0";
+  const v5InventoryOre =
+    typeof v5Mine.inventory?.ore === "string" ? v5Mine.inventory.ore : "0";
+
+  // (a) Lift per-site remaining: single Decimal → first-channel slot;
+  //     other channels zero-init; regenCount = 0.
+  const sites: Record<string, { remaining: Record<string, string>; regenCount: number }> = {};
+  const v5Sites = v5Mine.sites ?? {};
+  for (const [id, rawSite] of Object.entries(v5Sites)) {
+    const v5Remaining = typeof rawSite?.remaining === "string" ? rawSite.remaining : "0";
+    const remaining: Record<string, string> = { [firstOreId]: v5Remaining };
+    for (const oreId of otherOreIds) remaining[oreId] = "0";
+    sites[id] = { remaining, regenCount: 0 };
+  }
+
+  // (b) Lift inventory: same first-channel-lift rule.
+  const inventory: Record<string, string> = { [firstOreId]: v5InventoryOre };
+  for (const oreId of otherOreIds) inventory[oreId] = "0";
+
+  // (c) Seed market via synthetic tick (matches settleMarket byte-for-byte).
+  const market = seedMarketAtMigration(rngSeed, env.savedAt, miningContent);
+
+  const lastTick = typeof v5.lastTick === "number" ? v5.lastTick : env.savedAt;
+
+  const v6State: SerializedState = {
+    rng: { seed: rngSeed, counter: rngCounter },
+    mine: {
+      activeMineId,
+      activeShaftId: activeMineId || miningContent.tuning.starterMineId,
+      unlockedShaftIds: [miningContent.tuning.starterMineId],
+      sites,
+      equippedPickaxeId,
+      ownedPickaxeIds: [miningContent.tuning.starterPickaxeId, equippedPickaxeId].filter(
+        (value, index, self) => value.length > 0 && self.indexOf(value) === index,
+      ),
+      inventory,
+      credits,
+      lastRefreshCostByMine: Object.fromEntries(miningContent.mines.map((m) => [m.id, "0"])),
+    },
+    market,
+    lastTick,
   };
 
   return {
-    version: 3,
+    version: 6,
+    savedAt: env.savedAt,
+    state: v6State as unknown as Record<string, unknown>,
+  };
+}
+
+export function migrateV6toV7(env: RawEnvelope): RawEnvelope {
+  if (env.version !== 6) {
+    throw new Error(`migrateV6toV7 called with version ${env.version}`);
+  }
+
+  const v6 = env.state as {
+    mine?: { activeMineId?: unknown; equippedPickaxeId?: unknown; credits?: unknown };
+  };
+  const starter = miningContent.tuning.starterMineId;
+  const authored = new Set(miningContent.mines.map((m) => m.id));
+  const activeMineId = typeof v6.mine?.activeMineId === "string" ? v6.mine.activeMineId : starter;
+  const equippedPickaxeId =
+    typeof v6.mine?.equippedPickaxeId === "string" ? v6.mine.equippedPickaxeId : "";
+  const credits = typeof v6.mine?.credits === "string" ? d(v6.mine.credits) : d(0);
+  const unlocked = new Set<string>([starter]);
+  for (const shaft of miningContent.mines) {
+    if (!shaft.unlockRule) {
+      unlocked.add(shaft.id);
+      continue;
+    }
+    if (shaft.unlockRule.kind === "credits-earned" && credits.gte(shaft.unlockRule.threshold)) {
+      unlocked.add(shaft.id);
+    }
+    if (shaft.unlockRule.kind === "pickaxe-tier" && equippedPickaxeId === shaft.unlockRule.threshold) {
+      unlocked.add(shaft.id);
+    }
+  }
+  if (authored.has(activeMineId)) unlocked.add(activeMineId);
+  const activeShaftId = unlocked.has(activeMineId) ? activeMineId : starter;
+  const unlockedShaftIds = miningContent.mines.map((m) => m.id).filter((id) => unlocked.has(id));
+  const nextState = {
+    ...(env.state as Record<string, unknown>),
+    mine: {
+      ...((env.state as { mine?: Record<string, unknown> }).mine ?? {}),
+      activeMineId: activeShaftId,
+      activeShaftId,
+      unlockedShaftIds,
+    },
+  };
+  return {
+    version: 7,
+    savedAt: env.savedAt,
+    state: nextState,
+  };
+}
+
+export function migrateV7toV8(env: RawEnvelope): RawEnvelope {
+  if (env.version !== 7) {
+    throw new Error(`migrateV7toV8 called with version ${env.version}`);
+  }
+  const mine = ((env.state as { mine?: Record<string, unknown> }).mine ?? {}) as Record<string, unknown>;
+  const equipped =
+    typeof mine.equippedPickaxeId === "string"
+      ? mine.equippedPickaxeId
+      : miningContent.tuning.starterPickaxeId;
+  const rawOwned = Array.isArray(mine.ownedPickaxeIds)
+    ? (mine.ownedPickaxeIds as unknown[]).filter((x): x is string => typeof x === "string")
+    : [];
+  const ownedSet = new Set<string>([miningContent.tuning.starterPickaxeId, equipped, ...rawOwned]);
+  const rawRefresh = (mine.lastRefreshCostByMine ?? {}) as Record<string, unknown>;
+  const lastRefreshCostByMine: Record<string, string> = {};
+  for (const authoredMine of miningContent.mines) {
+    const raw = rawRefresh[authoredMine.id];
+    lastRefreshCostByMine[authoredMine.id] = typeof raw === "string" ? raw : "0";
+  }
+  return {
+    version: 8,
     savedAt: env.savedAt,
     state: {
-      ...env.state,
-      rng,
-      activeRun: {
-        ...activeRun,
-        roster: [],
+      ...(env.state as Record<string, unknown>),
+      mine: {
+        ...mine,
+        ownedPickaxeIds: miningContent.pickaxes.map((p) => p.id).filter((id) => ownedSet.has(id)),
+        lastRefreshCostByMine,
       },
     },
   };
 }
 
 /**
- * Apply ordered migration steps until version === CURRENT_SAVE_VERSION. Idempotent at the
- * current version. Throws if no step exists for an older version (caller treats a throw
- * as "start fresh").
+ * Ordered migration steps keyed by the version they upgrade FROM. Each
+ * step takes the envelope one version forward; the walker exits when
+ * `version === CURRENT_SAVE_VERSION` (= 6 in v6).
+ *
+ * Pre-v5 envelopes walk two steps (discardAndSeed → migrateV5toV6); v5
+ * envelopes walk one step; v6 envelopes walk zero.
+ */
+const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
+  1: migrateV1toV5,
+  2: migrateV2toV5,
+  3: migrateV3toV5,
+  4: migrateV4toV5,
+  5: migrateV5toV6,
+  6: migrateV6toV7,
+  7: migrateV7toV8,
+};
+
+/**
+ * Apply ordered migration steps until version === CURRENT_SAVE_VERSION.
+ * Idempotent at the current version. Throws if no step exists for an older
+ * version (caller treats a throw as "start fresh").
  */
 export function migrate(env: RawEnvelope): SaveEnvelope {
   let current = env;
@@ -152,120 +302,4 @@ export function migrate(env: RawEnvelope): SaveEnvelope {
     savedAt: current.savedAt,
     state: current.state as unknown as SerializedState,
   };
-}
-
-function clampIndex(value: number, max: number): number {
-  if (!Number.isInteger(value) || value < 0) return 0;
-  return value > max ? max : value;
-}
-
-/** Clamp a position to addressable bounds for the current content. */
-function clampPosition(position: Position, content: GameContent): Position {
-  const floors = content.tower.floors;
-  if (floors.length === 0) return { floorIndex: 0, zoneIndex: 0, enemyIndex: 0 };
-  const floorIndex = clampIndex(position.floorIndex, floors.length - 1);
-  const zones = floors[floorIndex].zones;
-  const zoneIndex = clampIndex(position.zoneIndex, Math.max(0, zones.length - 1));
-  const enemyIndex = Math.max(0, position.enemyIndex);
-  return { floorIndex, zoneIndex, enemyIndex };
-}
-
-function validRng(rng: RngState): RngState {
-  if (!rng.seed || !Number.isInteger(rng.counter) || rng.counter < 0) return createRng("repair");
-  return rng;
-}
-
-function runMatchesPosition(run: ActiveZoneRun, position: Position, content: GameContent): boolean {
-  const zone = content.tower.floors[position.floorIndex]?.zones[position.zoneIndex];
-  return Boolean(
-    zone &&
-      run.zoneId === zone.id &&
-      run.floorIndex === position.floorIndex &&
-      run.zoneIndex === position.zoneIndex &&
-      run.roster.length > 0,
-  );
-}
-
-function withValidRun(state: GameState, content: GameContent): GameState {
-  const rng = validRng(state.rng);
-  const position = state.position;
-
-  if (runMatchesPosition(state.activeRun, position, content)) {
-    const maxIndex = state.activeRun.roster.length - 1;
-    const enemyIndex = clampIndex(state.activeRun.enemyIndex, maxIndex);
-    return {
-      ...state,
-      rng,
-      position: { ...position, enemyIndex },
-      activeRun: { ...state.activeRun, enemyIndex },
-    };
-  }
-
-  const generated = generateZoneRun(content, position.floorIndex, position.zoneIndex, rng);
-  return {
-    ...state,
-    rng: generated.rng,
-    activeRun: generated.run,
-    position: { ...position, enemyIndex: 0 },
-  };
-}
-
-/**
- * Make a loaded state safe against content changes (pure): clamp position, drop unknown
- * cleared-zone ids, clamp HP/MP pools to the attribute-derived maxima, and restore the
- * current enemy's remaining HP when missing/out of range. `legacy` is left untouched.
- */
-export function reconcileWithContent(state: GameState, content: GameContent): GameState {
-  const position = clampPosition(state.position, content);
-
-  const knownZoneIds = new Set<string>();
-  for (const floor of content.tower.floors) {
-    for (const zone of floor.zones) knownZoneIds.add(zone.id);
-  }
-  const seen = new Set<string>();
-  const clearedZones: string[] = [];
-  for (const id of state.clearedZones) {
-    if (knownZoneIds.has(id) && !seen.has(id)) {
-      seen.add(id);
-      clearedZones.push(id);
-    }
-  }
-
-  const knownSkillIds = new Set((content.skills ?? []).map((s) => s.id));
-  const skills: Record<string, number> = {};
-  for (const [id, unlockedAt] of Object.entries(state.skills ?? {})) {
-    if (knownSkillIds.has(id)) skills[id] = unlockedAt;
-  }
-
-  const derived = deriveStats(state.player.attributes, content);
-  const currentHp = state.player.currentHp.lte(0)
-    ? derived.maxHp
-    : state.player.currentHp.gt(derived.maxHp)
-      ? derived.maxHp
-      : state.player.currentHp;
-  const currentMp = state.player.currentMp.lt(0)
-    ? d(0)
-    : state.player.currentMp.gt(derived.maxMp)
-      ? derived.maxMp
-      : state.player.currentMp;
-
-  const reconciled: GameState = {
-    ...state,
-    rng: validRng(state.rng),
-    position,
-    clearedZones,
-    skills,
-    player: { ...state.player, currentHp, currentMp },
-  };
-
-  const withRun = withValidRun(reconciled, content);
-
-  const enemy = activeEnemy(withRun, content);
-  const maxEnemyHp = enemy ? enemy.maxHp : d(0);
-  const enemyHp =
-    withRun.enemyHp.lte(0) || withRun.enemyHp.gt(maxEnemyHp)
-      ? maxEnemyHp
-      : withRun.enemyHp;
-
-  return { ...withRun, enemyHp };
 }

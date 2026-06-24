@@ -1,39 +1,62 @@
 /**
- * Store wiring (state layer): holds the single GameState, dispatches pure action reducers,
- * and notifies subscribers. Framework-agnostic — the UI binds via subscribe/getState
- * (e.g. React useSyncExternalStore). Combat is event-driven (each `punch` is an intent),
- * so there is no passive income loop; the store only runs autosave.
+ * Store wiring (state layer): holds the single MiningState, dispatches pure
+ * action reducers, and notifies subscribers. Framework-agnostic — the UI
+ * binds via `subscribe` / `getState` (React `useSyncExternalStore`).
+ *
+ * MVP has no idle accumulation (`tick` is a no-op; research §R8 — the seam
+ * is kept for Tier 1 automation but App.tsx does not schedule it today).
+ * Every state change comes from a player action.
+ *
+ * Action union (FR-001/008/009/011/030):
+ *   - `swing`        — extract from the active site via the pure resolver
+ *   - `sellAll`      — settle market first, then convert all ore at current prices
+ *   - `buyUpgrade`   — spend credits to switch equipped pickaxe one tier up
+ *   - `settleMarket` — UI heartbeat (rAF cross-zero) catches the price grid up
+ *   - `tick`         — reserved for Tier 1 automation; currently no-op
+ *   - `reset`        — clear save + re-seed a fresh starter mine
+ *
+ * The store reducer is the seam where UI intents meet pure engine functions:
+ * it enriches the bare `swing` intent with the equipped-pickaxe id and the
+ * active site's node-type id (both looked up from state + content) so the
+ * resolver's signature stays `(action, site, content, rng)`.
+ *
+ * Settle-then-sell ordering (BINDING, R8 + contracts/market.md §4):
+ * `sellAll` calls `settleMarket(state, content, Date.now())` FIRST, then
+ * `economy.sellAll(settled, content)`. `economy.sellAll` itself is
+ * clock-free — moving the settle step here keeps the economy reducer
+ * pure (Constitution IV).
  */
 import { content } from "../content";
-import {
-  applyAllocate,
-  applyAscend,
-  applyAutoAllocate,
-  applyBuySkill,
-  applyPunch,
-  applySelectZone,
-} from "../engine/actions";
-import type { AttributeKey, GameState } from "../engine/model";
-import { createInitialState } from "../engine/state";
-import { loadGame, resetGame, saveGame, startAutosave } from "../engine/save/storage";
+import { buyUpgrade, computeRefreshCost, sellAll } from "../engine/economy";
+import { settleMarket } from "../engine/market";
+import { resolve, type MiningAction } from "../engine/mining/resolver";
+import type { MiningState, SiteState } from "../engine/model";
+import type { Decimal } from "../lib/decimal";
+import { ZERO } from "../lib/decimal";
+import { createInitialMiningState, refreshMineRuntimeState } from "../engine/state";
 import {
   exportSave as exportSaveString,
   importSave as importSaveString,
+  loadGame,
+  resetGame,
+  saveGame,
+  startAutosave,
 } from "../engine/save/storage";
 
 export type Action =
-  | { type: "punch" }
-  | { type: "allocate"; attr: AttributeKey }
-  | { type: "autoAllocate" }
-  | { type: "selectZone"; floorIndex: number; zoneIndex: number }
-  | { type: "ascend" }
-  | { type: "buySkill"; skillId: string }
+  | { type: "swing" }
+  | { type: "sellAll" }
+  | { type: "buyUpgrade" }
+  | { type: "refreshMine" }
+  | { type: "setActiveShaft"; shaftId: string }
+  | { type: "settleMarket"; nowMs: number }
+  | { type: "tick" }
   | { type: "reset" };
 
 type Listener = () => void;
 
 export interface Store {
-  getState(): GameState;
+  getState(): MiningState;
   subscribe(listener: Listener): () => void;
   dispatch(action: Action): void;
   /** Encode the current save as a portable string. */
@@ -44,27 +67,227 @@ export interface Store {
   start(): () => void;
 }
 
-function reduce(state: GameState, action: Action): GameState {
+/** Pick the first (MVP: only) site of the active mine in deterministic order. */
+function activeSiteId(state: MiningState): string {
+  const activeShaftId = state.mine.activeShaftId ?? state.mine.activeMineId;
+  const mine = content.mines.find((m) => m.id === activeShaftId);
+  if (!mine || mine.sites.length === 0) {
+    throw new Error(`active shaft "${activeShaftId}" has no sites`);
+  }
+  return mine.sites[0].id;
+}
+
+/** Look up the SiteDef (for nodeTypeId) for a given site id under the active mine. */
+function siteNodeTypeId(state: MiningState, siteId: string): string {
+  const activeShaftId = state.mine.activeShaftId ?? state.mine.activeMineId;
+  const mine = content.mines.find((m) => m.id === activeShaftId);
+  const def = mine?.sites.find((s) => s.id === siteId);
+  if (!def) throw new Error(`site "${siteId}" missing from active mine`);
+  return def.nodeTypeId;
+}
+
+function isUnlockSatisfied(state: MiningState, shaftId: string): boolean {
+  const shaft = content.mines.find((m) => m.id === shaftId);
+  const rule = shaft?.unlockRule;
+  if (!rule) return true;
+  if (rule.kind === "credits-earned") return state.mine.credits.gte(rule.threshold);
+  if (rule.kind === "pickaxe-tier") return state.mine.equippedPickaxeId === rule.threshold;
+  const extracted = Object.values(state.mine.inventory).reduce((a, x) => a.add(x), ZERO);
+  return extracted.gte(rule.threshold);
+}
+
+export function evaluateShaftUnlocks(state: MiningState): MiningState {
+  const unlocked = new Set(state.mine.unlockedShaftIds ?? [content.tuning.starterMineId]);
+  unlocked.add(content.tuning.starterMineId);
+  for (const shaft of content.mines) {
+    if (isUnlockSatisfied(state, shaft.id)) unlocked.add(shaft.id);
+  }
+  const unlockedShaftIds = content.mines.map((m) => m.id).filter((id) => unlocked.has(id));
+  const activeShaftId = unlocked.has(state.mine.activeShaftId)
+    ? state.mine.activeShaftId
+    : content.tuning.starterMineId;
+  if (
+    activeShaftId === state.mine.activeShaftId &&
+    unlockedShaftIds.join("|") === (state.mine.unlockedShaftIds ?? []).join("|")
+  ) {
+    return state;
+  }
+  return {
+    ...state,
+    mine: {
+      ...state.mine,
+      activeShaftId,
+      activeMineId: activeShaftId,
+      unlockedShaftIds,
+    },
+  };
+}
+
+export interface ShaftSelectorItem {
+  id: string;
+  displayName: string;
+  locked: boolean;
+  richnessTier: string;
+  dominantOreIds: string[];
+}
+
+export interface MineOreRow {
+  id: string;
+  displayName: string;
+  hardnessTier: number;
+  densityTier: number;
+  remaining: Decimal;
+  eligible: boolean;
+}
+
+export function selectActiveMineOreRows(state: MiningState): MineOreRow[] {
+  const mine = content.mines.find((m) => m.id === state.mine.activeMineId);
+  const site = mine ? state.mine.sites[mine.sites[0].id] : undefined;
+  const nodeType = mine ? content.nodeTypes.find((n) => n.id === mine.sites[0].nodeTypeId) : undefined;
+  const pickaxe = content.pickaxes.find((p) => p.id === state.mine.equippedPickaxeId);
+  if (!mine || !site || !nodeType || !pickaxe) return [];
+  return content.oreTypes
+    .filter((ore) => nodeType.regenMix[ore.id])
+    .map((ore) => ({
+      id: ore.id,
+      displayName: ore.displayName,
+      hardnessTier: ore.hardnessTier,
+      densityTier: ore.densityTier,
+      remaining: site.remaining[ore.id] ?? ZERO,
+      eligible:
+        pickaxe.maxHardnessTier >= ore.hardnessTier &&
+        pickaxe.maxDensityTier >= ore.densityTier,
+    }));
+}
+
+export function isMineDepleted(state: MiningState, mineId: string): boolean {
+  const mine = content.mines.find((m) => m.id === mineId);
+  if (!mine) return false;
+  let total = ZERO;
+  for (const site of mine.sites) {
+    const runtime = state.mine.sites[site.id];
+    if (!runtime) continue;
+    total = total.add(Object.values(runtime.remaining).reduce((a, x) => a.add(x), ZERO));
+  }
+  return total.lte(0);
+}
+
+export function selectRefreshQuote(state: MiningState, mineId = state.mine.activeMineId) {
+  const mine = content.mines.find((m) => m.id === mineId);
+  if (!mine) return { canRefresh: false, affordable: false, cost: ZERO, reason: "unknown-mine" as const };
+  const depleted = isMineDepleted(state, mineId);
+  const cost = computeRefreshCost(content, mineId);
+  const affordable = state.mine.credits.gte(cost);
+  if (!depleted) return { canRefresh: false, affordable, cost, reason: "not-depleted" as const };
+  if (!affordable) return { canRefresh: false, affordable: false, cost, reason: "insufficient-funds" as const };
+  return { canRefresh: true, affordable: true, cost, reason: "ready" as const };
+}
+
+export function selectShaftSelectorItems(state: MiningState): ShaftSelectorItem[] {
+  const unlocked = new Set(state.mine.unlockedShaftIds);
+  return content.mines.map((shaft) => ({
+    id: shaft.id,
+    displayName: shaft.displayName,
+    locked: !unlocked.has(shaft.id),
+    richnessTier: shaft.summary.richnessTier,
+    dominantOreIds: shaft.summary.dominantOreIds,
+  }));
+}
+
+/**
+ * Pure swing reducer — calls resolver and folds per-channel yields into
+ * inventory. v6: every authored ore channel gets its `result.yields[c]`
+ * added to `state.mine.inventory[c]` (the resolver guarantees every authored
+ * key is present in `yields` via `Object.fromEntries(...oreTypes...)`).
+ */
+function reduceSwing(state: MiningState): MiningState {
+  const siteId = activeSiteId(state);
+  const site = state.mine.sites[siteId];
+  if (!site) throw new Error(`site "${siteId}" missing from state.mine.sites`);
+  const action: MiningAction = {
+    kind: "swing",
+    equippedPickaxeId: state.mine.equippedPickaxeId,
+    siteNodeTypeId: siteNodeTypeId(state, siteId),
+  };
+  const result = resolve(action, site, content, state.rng);
+  const inventory: Record<string, Decimal> = { ...state.mine.inventory };
+  for (const ore of content.oreTypes) {
+    const prev = inventory[ore.id] ?? ZERO;
+    const add = result.yields[ore.id] ?? ZERO;
+    inventory[ore.id] = prev.add(add);
+  }
+  const sites: Record<string, SiteState> = {
+    ...state.mine.sites,
+    [siteId]: result.nextSite,
+  };
+  return evaluateShaftUnlocks({
+    ...state,
+    rng: result.rng,
+    mine: { ...state.mine, inventory, sites },
+  });
+}
+
+/**
+ * Dispatch reducer. v6 wires:
+ *   - `sellAll`        → settle first, then economy.sellAll (BINDING ordering)
+ *   - `settleMarket`   → catch up the periodic-market price grid (UI heartbeat)
+ * `tick` remains a no-op (research §R8).
+ */
+export function reduceAction(state: MiningState, action: Action): MiningState {
   switch (action.type) {
-    case "punch":
-      return applyPunch(state, content, Date.now());
-    case "allocate":
-      return applyAllocate(state, content, action.attr);
-    case "autoAllocate":
-      return applyAutoAllocate(state, content);
-    case "selectZone":
-      return applySelectZone(state, content, action.floorIndex, action.zoneIndex);
-    case "ascend":
-      return applyAscend(state, content);
-    case "buySkill":
-      return applyBuySkill(state, content, action.skillId, Date.now());
+    case "swing":
+      return reduceSwing(state);
+    case "sellAll": {
+      // Settle-then-sell: ensures the player always sells at the most-recent
+      // tick's prices, never at the stale ones from the last interaction.
+      const settled = settleMarket(state, content, Date.now());
+      return evaluateShaftUnlocks(sellAll(settled, content));
+    }
+    case "buyUpgrade":
+      return evaluateShaftUnlocks(buyUpgrade(state, content));
+    case "refreshMine": {
+      const mineId = state.mine.activeMineId;
+      const quote = selectRefreshQuote(state, mineId);
+      if (!quote.canRefresh) return state;
+      const refreshed = refreshMineRuntimeState(state, content, mineId);
+      return {
+        ...refreshed,
+        mine: {
+          ...refreshed.mine,
+          credits: refreshed.mine.credits.sub(quote.cost),
+          lastRefreshCostByMine: {
+            ...(refreshed.mine.lastRefreshCostByMine ?? {}),
+            [mineId]: quote.cost,
+          },
+        },
+      };
+    }
+    case "setActiveShaft": {
+      if (!(state.mine.unlockedShaftIds ?? []).includes(action.shaftId)) return state;
+      if (state.mine.activeShaftId === action.shaftId) return state;
+      return {
+        ...state,
+        mine: {
+          ...state.mine,
+          activeShaftId: action.shaftId,
+          activeMineId: action.shaftId,
+        },
+      };
+    }
+    case "settleMarket":
+      // UI rAF heartbeat (MarketPanel) calls this when the countdown crosses
+      // zero. Pure: identical to load-time settle, just at a different clock.
+      return settleMarket(state, content, action.nowMs);
+    case "tick":
+      // Reserved for Tier 1 automation (research §R8); MVP has nothing to settle.
+      return state;
     default:
       return state;
   }
 }
 
 export function createStore(): Store {
-  let state: GameState = loadGame(content, Date.now());
+  let state: MiningState = loadGame(content, Date.now());
   const listeners = new Set<Listener>();
 
   const emit = () => {
@@ -74,11 +297,11 @@ export function createStore(): Store {
   const dispatch = (action: Action): void => {
     if (action.type === "reset") {
       resetGame();
-      state = createInitialState(content, Date.now());
+      state = createInitialMiningState(content, Date.now());
       emit();
       return;
     }
-    const next = reduce(state, action);
+    const next = reduceAction(state, action);
     if (next !== state) {
       state = next;
       emit();

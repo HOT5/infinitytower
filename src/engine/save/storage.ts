@@ -1,50 +1,63 @@
 /**
  * Persistence I/O (Constitution V). This is the ONLY module that touches
- * localStorage, the wall clock, and DOM lifecycle events. The load pipeline never
- * throws to the UI and never overwrites a rejected-but-present save (no silent wipe).
+ * localStorage, the wall clock, and DOM lifecycle events. The load pipeline
+ * never throws to the UI and never overwrites a rejected-but-present save
+ * (no silent wipe).
+ *
+ * v6: every load runs ONE `settleMarket(state, content, nowMs)` after
+ * deserialize. This catches up the periodic-market price grid for any wall
+ * time the player was offline (whole tick intervals only — sub-tick remainder
+ * stays banked for the next swing of the market clock; see contracts/market.md
+ * §1). The settle is the ONLY clock-aware step in the load chain — migration +
+ * deserialization stay pure.
+ *
+ * Forward-compat anchor: `lastTick` is preserved for Tier 1 automation per
+ * research §R8 (MVP has no idle ore accumulation).
  */
-import type { GameContent, GameState } from "../model";
-import { createInitialState } from "../state";
-import { migrate, reconcileWithContent } from "./migrate";
-import {
-  SAVE_KEY,
-  deserialize,
-  toEnvelope,
-  validateEnvelope,
-} from "./schema";
+import { createInitialMiningState } from "../state";
+import type { MiningState } from "../model";
+import type { MiningContent } from "../../content/mining";
+import { settleMarket } from "../market";
+import { migrate } from "./migrate";
+import { SAVE_KEY, deserialize, toEnvelope, validateEnvelope } from "./schema";
 
 const DEFAULT_AUTOSAVE_MS = 30_000;
 
 /**
- * Read + parse + validate + migrate + deserialize + reconcile. On ANY failure,
- * returns a fresh initial state and logs a warning — never throws, never writes.
- * `lastTick` is reset to `nowMs` so the MVP does not award offline time (FR edge case).
+ * Read + parse + validate + migrate + deserialize + settle. On ANY failure,
+ * returns a fresh initial state and logs a warning — never throws, never
+ * writes.
+ *
+ * The `settleMarket(state, content, nowMs)` call is BINDING (contracts/
+ * market.md §4). Without it, the price grid would stay frozen at the
+ * `lastTickMs` saved before page reload — players would never see a fresh
+ * market tick after a long offline window.
  */
-export function loadGame(content: GameContent, nowMs: number): GameState {
+export function loadGame(content: MiningContent, nowMs: number): MiningState {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw === null) return createInitialState(content, nowMs);
+    if (raw === null) return createInitialMiningState(content, nowMs);
 
     const parsed: unknown = JSON.parse(raw);
     const validation = validateEnvelope(parsed);
     if (!validation.ok) {
       console.warn(`[save] invalid save, starting fresh: ${validation.error}`);
-      return createInitialState(content, nowMs);
+      return createInitialMiningState(content, nowMs);
     }
 
     const migrated = migrate(validation.value);
     const state = deserialize(migrated.state);
-    const reconciled = reconcileWithContent(state, content);
-    // MVP: no offline progress — anchor the clock to now to avoid a huge first dt.
-    return { ...reconciled, lastTick: nowMs };
+    // v6 binding (contracts/market.md §4): catch up the price grid for any
+    // whole tick intervals that elapsed while the tab was closed.
+    return settleMarket(state, content, nowMs);
   } catch (err) {
     console.warn("[save] load failed, starting fresh:", err);
-    return createInitialState(content, nowMs);
+    return createInitialMiningState(content, nowMs);
   }
 }
 
 /** Serialize + write to localStorage under SAVE_KEY. Returns success boolean. */
-export function saveGame(state: GameState, nowMs: number): boolean {
+export function saveGame(state: MiningState, nowMs: number): boolean {
   try {
     const envelope = toEnvelope(state, nowMs);
     localStorage.setItem(SAVE_KEY, JSON.stringify(envelope));
@@ -60,7 +73,7 @@ export function saveGame(state: GameState, nowMs: number): boolean {
  * Returns a disposer. The ONLY place wall-clock + DOM events are read.
  */
 export function startAutosave(
-  getState: () => GameState,
+  getState: () => MiningState,
   intervalMs: number = DEFAULT_AUTOSAVE_MS,
 ): () => void {
   const intervalId = window.setInterval(() => {
@@ -94,22 +107,23 @@ export function resetGame(): void {
 }
 
 /** Encode the current state as a portable base64 save string (FR-015). */
-export function exportSave(state: GameState): string {
+export function exportSave(state: MiningState): string {
   const json = JSON.stringify(toEnvelope(state, Date.now()));
   // btoa needs Latin-1; encodeURIComponent makes the JSON safe for it.
   return btoa(unescape(encodeURIComponent(json)));
 }
 
 /**
- * Decode a base64 save string back into a GameState (inverse of exportSave).
+ * Decode a base64 save string back into a MiningState (inverse of exportSave).
  * Throws on malformed input so the caller can surface an error to the player.
+ * v6: runs `settleMarket` after deserialize, same as `loadGame`.
  */
-export function importSave(text: string, content: GameContent): GameState {
+export function importSave(text: string, content: MiningContent): MiningState {
   const json = decodeURIComponent(escape(atob(text.trim())));
   const parsed: unknown = JSON.parse(json);
   const validation = validateEnvelope(parsed);
   if (!validation.ok) throw new Error(`Invalid save: ${validation.error}`);
   const migrated = migrate(validation.value);
   const state = deserialize(migrated.state);
-  return { ...reconcileWithContent(state, content), lastTick: Date.now() };
+  return settleMarket(state, content, Date.now());
 }
