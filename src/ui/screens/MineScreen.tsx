@@ -26,10 +26,7 @@ import { useSyncExternalStore } from "react";
 import { content } from "../../content";
 import { Decimal, ZERO } from "../../lib/decimal";
 import { store } from "../../state/store";
-import { Inventory } from "../components/Inventory";
-import { MarketPanel } from "../components/MarketPanel";
 import { SwingButton } from "../components/SwingButton";
-import { ToolPanel } from "../components/ToolPanel";
 import { VeinPanel } from "../components/VeinPanel";
 
 /** Read the first site of the active mine — MVP has exactly one. */
@@ -90,16 +87,6 @@ export function MineScreen() {
   }
   prevInvRef.current = state.mine.inventory;
 
-  // Expected sell-all payout — matches engine/economy.ts::sellAll byte-for-byte
-  // (Σ inventory[c] × prices[c]). Recomputed each render; cheap (≤ 3 channels).
-  let payoutTotal = ZERO;
-  for (const ore of content.oreTypes) {
-    const bal = state.mine.inventory[ore.id] ?? ZERO;
-    const price = state.market.prices[ore.id] ?? ZERO;
-    payoutTotal = payoutTotal.add(bal.mul(price));
-  }
-  const canSell = payoutTotal.gt(0);
-
   return (
     <div className="mine-screen">
       <div className="mine-screen__top">
@@ -108,24 +95,6 @@ export function MineScreen() {
           regenCount={site.regenCount}
           nodeType={nodeType}
           oreTypes={content.oreTypes}
-        />
-        <ToolPanel
-          pickaxes={content.pickaxes}
-          equippedPickaxeId={state.mine.equippedPickaxeId}
-          credits={state.mine.credits}
-          onBuy={() => store.dispatch({ type: "buyUpgrade" })}
-        />
-      </div>
-      <div className="mine-screen__mid">
-        <Inventory inventory={state.mine.inventory} oreTypes={content.oreTypes} />
-        <MarketPanel
-          oreTypes={content.oreTypes}
-          market={state.market}
-          tickIntervalMs={content.marketTuning.tickIntervalMs}
-          payoutTotal={payoutTotal}
-          canSell={canSell}
-          onSellAll={() => store.dispatch({ type: "sellAll" })}
-          onSettle={(nowMs) => store.dispatch({ type: "settleMarket", nowMs })}
         />
       </div>
       <div className="mine-screen__bottom">

@@ -9,9 +9,15 @@
  * positive entry (resolver guarantees exactly one positive channel per
  * non-depleted swing).
  *
+ * 013 → 014: label renamed "Swing" → "Mine" (active state); aria-label
+ * follows the same rename. `disabled={depleted}` removed — the button is
+ * always interactive; clicking "Depleted" dispatches { type: "swing" } and
+ * the engine's ensureRegen stage handles vein regeneration automatically
+ * (R-004 in research.md; BC-SB1 in contracts/swing-button.md).
+ *
  * Stateless: depleted / lastYield / lastChannelName / floatKey come from
- * the parent's swing-delta tracker. A11y label is unchanged
- * (`aria-label="Swing"`) so the smoke test selector keeps working.
+ * the parent's swing-delta tracker. A11y label is "Mine" (active) /
+ * "Depleted" (depleted) so smoke tests use getByRole("button",{name:"Mine"}).
  */
 import { formatInt } from "../../lib/format";
 import type { Decimal } from "../../lib/decimal";
@@ -49,9 +55,7 @@ export function SwingButton({
         type="button"
         className="mine-swing sketch-btn"
         onClick={onSwing}
-        disabled={depleted}
-        aria-label="Swing"
-        aria-disabled={depleted}
+        aria-label={depleted ? "Depleted" : "Mine"}
       >
         <span className="mine-swing__icon" aria-hidden="true">
           {/* Pickaxe glyph — hand-drawn stroke, picks up --sketch-filter on hover */}
@@ -65,7 +69,7 @@ export function SwingButton({
             <path d="M11 13 L12 14" strokeLinecap="round" />
           </svg>
         </span>
-        <span className="mine-swing__label">{depleted ? "Depleted" : "Swing"}</span>
+        <span className="mine-swing__label">{depleted ? "Depleted" : "Mine"}</span>
       </button>
     </div>
   );

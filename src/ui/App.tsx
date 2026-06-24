@@ -24,7 +24,13 @@ import { content } from "../content";
 import { formatInt } from "../lib/format";
 import { fitScale } from "../lib/viewport";
 import { store } from "../state/store";
+import { Sidebar } from "./components/Sidebar";
+import { EquipmentScreen } from "./screens/EquipmentScreen";
+import { InventoryScreen } from "./screens/InventoryScreen";
+import { MarketScreen } from "./screens/MarketScreen";
 import { MineScreen } from "./screens/MineScreen";
+
+export type NavScreen = "mine" | "inventory" | "equipment" | "market";
 
 /** Short 2-letter chip suffix per authored ore id (MVP hardcoded; YAGNI). */
 function oreShortCode(id: string): string {
@@ -34,10 +40,27 @@ function oreShortCode(id: string): string {
 export function App() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [activeScreen, setActiveScreen] = useState<NavScreen>("mine");
   const gearRef = useRef<HTMLButtonElement>(null);
 
   // Start autosave once, on mount.
   useEffect(() => store.start(), []);
+
+  // Background market tick — keeps market ticking regardless of active screen (FR-016).
+  // ponytail: rAF loop in App rather than lifting to store; remove if store grows a scheduler.
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      const s = store.getState();
+      const now = Date.now();
+      if (s.market.lastTickMs + content.marketTuning.tickIntervalMs <= now) {
+        store.dispatch({ type: "settleMarket", nowMs: now });
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
   // Fixed 1280×720 stage (feature 008, preserved). The CSS variable
   // --stage-scale is mutated directly — never React state — so live resize
@@ -133,7 +156,15 @@ export function App() {
             </div>
           </header>
 
-          <MineScreen />
+          <div className="shell-body">
+            <Sidebar activeScreen={activeScreen} onNavigate={setActiveScreen} />
+            <div className="screen-area">
+              {activeScreen === "mine" && <MineScreen />}
+              {activeScreen === "inventory" && <InventoryScreen />}
+              {activeScreen === "equipment" && <EquipmentScreen />}
+              {activeScreen === "market" && <MarketScreen />}
+            </div>
+          </div>
 
           {settingsOpen && (
             <div

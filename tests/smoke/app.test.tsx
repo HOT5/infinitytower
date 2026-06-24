@@ -1,34 +1,16 @@
 /**
  * App smoke — v6 multi-channel + market (013-ore-veins-market US1).
+ * Updated for 014-ui-nav-redesign: sidebar navigation + dedicated screens.
  *
- * Covers (binding smoke contract — design-notes.md §7):
- *  - the four ARIA-labelled surfaces (Vein, Swing, Inventory, Pickaxes) mount
- *  - the new Market panel mounts (aria-label="Market")
- *  - viewport scaffolding (.viewport-backdrop / .stage / .app-shell) intact
- *  - Sell All button reachable via aria-label="Sell all ore" (label preserved
- *    after the move from Inventory → MarketPanel — FR-024)
- *  - VeinPanel renders ≥ 2 channel rows (.vein-channel count ≥ 2)
- *  - Inventory renders ≥ 2 channel rows (.inventory-channel count ≥ 2)
- *  - Swing receipt matches /^\+\d+\s+[A-Z][A-Z\s-]+$/ (e.g. "+3 COPPER",
- *    "+5 IRON ORE") after one swing
- *  - "Next update in MM:SS" text present in MarketPanel
- *  - Combat regex gate (012 verbatim) — no legacy combat words leak through
- *  - Sell + buy round-trip works using state.market.prices (v6 dynamic pricing)
+ * Navigation: sidebar buttons "Mine" | "Inventory" | "Equipment" | "Market"
+ * switch the active screen. The Mine screen SwingButton is also named "Mine"
+ * (aria-label), so use within(.screen-area) to scope swing-button queries.
  *
- * v6 expectations vs v5:
- *  - Vein composition is per-channel — total remaining derived from
- *    summing per-channel values, not a single aggregate selector
- *  - Sell All credits = Σ(inventory[c] × prices[c]) — read from live state
- *  - Receipt shows the picked CHANNEL name (uppercase), not "ore"
- *
- * IMPORTANT: localStorage is cleared in beforeEach so the store always boots
- * a fresh `createInitialMiningState(content, nowMs)` rather than rehydrating
- * a previous test's autosave. The store is a module-level singleton, so
- * `localStorage.clear()` alone is not enough — we force `reset` to re-seed
- * the in-memory state from a fresh `Date.now()` seed.
+ * Market settlement now runs in App's background rAF ticker (FR-016),
+ * independent of which screen is active. MarketPanel's onSettle is a no-op.
  */
 import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "../../src/ui/App";
 import { store } from "../../src/state/store";
 import { content } from "../../src/content";
@@ -62,12 +44,32 @@ beforeEach(() => {
 });
 
 describe("App smoke — mining shell", () => {
-  it("mounts the four ARIA-labelled surfaces of the MineScreen + Market", () => {
-    render(<App />);
-    expect(screen.getByRole("button", { name: "Swing" })).toBeInTheDocument();
+  it("mounts sidebar with four entries; each screen shows its ARIA-labelled surface", () => {
+    const { container } = render(<App />);
+    const nav = container.querySelector(".nav-sidebar")!;
+    const navEl = nav as HTMLElement;
+
+    // Sidebar nav entries
+    expect(within(navEl).getByRole("button", { name: "Mine" })).toBeInTheDocument();
+    expect(within(navEl).getByRole("button", { name: "Inventory" })).toBeInTheDocument();
+    expect(within(navEl).getByRole("button", { name: "Equipment" })).toBeInTheDocument();
+    expect(within(navEl).getByRole("button", { name: "Market" })).toBeInTheDocument();
+
+    // Mine screen (default): vein + swing button
+    const screenArea = container.querySelector(".screen-area") as HTMLElement;
     expect(screen.getByLabelText("Vein")).toBeInTheDocument();
+    expect(within(screenArea).getByRole("button", { name: "Mine" })).toBeInTheDocument();
+
+    // Inventory screen
+    fireEvent.click(within(navEl).getByRole("button", { name: "Inventory" }));
     expect(screen.getByLabelText("Inventory")).toBeInTheDocument();
-    expect(screen.getByLabelText("Pickaxes")).toBeInTheDocument();
+
+    // Equipment screen
+    fireEvent.click(within(navEl).getByRole("button", { name: "Equipment" }));
+    expect(screen.getByLabelText("Equipment")).toBeInTheDocument();
+
+    // Market screen
+    fireEvent.click(within(navEl).getByRole("button", { name: "Market" }));
     expect(screen.getByLabelText("Market")).toBeInTheDocument();
   });
 
@@ -78,17 +80,18 @@ describe("App smoke — mining shell", () => {
     expect(container.querySelector(".stage .app-shell")).not.toBeNull();
   });
 
-  it("Vein + Inventory each render ≥ 2 per-channel rows (multi-channel proof)", () => {
+  it("Vein renders ≥ 2 per-channel rows; Inventory screen renders ≥ 2 channel rows", () => {
     const { container } = render(<App />);
     expect(container.querySelectorAll(".vein-channel").length).toBeGreaterThanOrEqual(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Inventory" }));
     expect(container.querySelectorAll(".inventory-channel").length).toBeGreaterThanOrEqual(2);
   });
 
-  it("Market panel shows current per-channel prices + a 'Next update in MM:SS' line", () => {
+  it("Market screen shows current per-channel prices + a 'Next update in MM:SS' line", () => {
     const { container } = render(<App />);
-    // ≥ 2 price rows visible
+    fireEvent.click(screen.getByRole("button", { name: "Market" }));
     expect(container.querySelectorAll(".market-channel").length).toBeGreaterThanOrEqual(2);
-    // Countdown line present, matches "Next update in MM:SS" format
     const countdownText = container.querySelector(".mine-market__countdown")?.textContent ?? "";
     expect(countdownText).toMatch(/Next update in\s+\d{2}:\d{2}/);
   });
@@ -109,27 +112,27 @@ describe("App smoke — mining shell", () => {
 });
 
 describe("App smoke — swing loop", () => {
-  it("increments ore AND decrements the vein by the same total delta when Swing is clicked", () => {
-    render(<App />);
+  it("increments ore AND decrements the vein by the same total delta when Mine is clicked", () => {
+    const { container } = render(<App />);
     expect(totalInventoryFromStore()).toBe(0);
     const startRemaining = totalRemainingFromStore();
     expect(startRemaining).toBeGreaterThanOrEqual(70);
     expect(startRemaining).toBeLessThanOrEqual(180);
 
-    fireEvent.click(screen.getByRole("button", { name: "Swing" }));
+    const screenArea = container.querySelector(".screen-area")!;
+    fireEvent.click(within(screenArea as HTMLElement).getByRole("button", { name: "Mine" }));
 
     const oreAfter = totalInventoryFromStore();
     const remainingAfter = totalRemainingFromStore();
-    // Rusty pickaxe yields 1–2 per swing — total inventory delta lands there.
     expect(oreAfter).toBeGreaterThanOrEqual(1);
     expect(oreAfter).toBeLessThanOrEqual(2);
-    // Σremaining decrement matches the total yield exactly (FR-007 per-channel clamp).
     expect(startRemaining - remainingAfter).toBe(oreAfter);
   });
 
   it("renders a per-channel receipt matching /^\\+\\d+\\s+[A-Z][A-Z\\s-]+$/ after one swing", () => {
     const { container } = render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "Swing" }));
+    const screenArea = container.querySelector(".screen-area")!;
+    fireEvent.click(within(screenArea as HTMLElement).getByRole("button", { name: "Mine" }));
     const popText = container.querySelector(".float-pop")?.textContent?.trim() ?? "";
     expect(popText).toMatch(/^\+\d+\s+[A-Z][A-Z\s-]+$/);
   });
@@ -152,18 +155,16 @@ describe("App smoke — hard-reset combat regex gate", () => {
 
 describe("App smoke — sell + buy round-trip", () => {
   it("swing N → Sell All → Buy Iron → next swing lands in iron's 3–5 range (FR-008..FR-013)", () => {
-    render(<App />);
-    const swing = screen.getByRole("button", { name: "Swing" });
+    const { container } = render(<App />);
+    const screenArea = container.querySelector(".screen-area")!;
+    const swing = within(screenArea as HTMLElement).getByRole("button", { name: "Mine" });
 
-    // 30 swings of rusty (1–2 ore each, weighted by per-channel remaining).
-    // Test is seed-independent — we read expected credits from live state.
+    // 30 swings on Mine screen
     for (let i = 0; i < 30; i++) fireEvent.click(swing);
 
     const oreBeforeSell = totalInventoryFromStore();
-    expect(oreBeforeSell).toBeGreaterThanOrEqual(30); // ≥ 1 ore × 30 swings
+    expect(oreBeforeSell).toBeGreaterThanOrEqual(30);
 
-    // Compute expected credits dynamically from the live multi-channel state
-    // — matches engine/economy.ts::sellAll exactly (Σ inventory[c] × prices[c]).
     const stateBeforeSell = store.getState();
     let expectedCredits = ZERO;
     for (const ore of content.oreTypes) {
@@ -172,26 +173,28 @@ describe("App smoke — sell + buy round-trip", () => {
       expectedCredits = expectedCredits.add(bal.mul(price));
     }
 
-    // Sell All — every channel → 0, credits → Σ inventory[c] × prices[c].
+    // Navigate to Market → Sell All
+    fireEvent.click(screen.getByRole("button", { name: "Market" }));
     fireEvent.click(screen.getByRole("button", { name: "Sell all ore" }));
     expect(totalInventoryFromStore()).toBe(0);
     expect(store.getState().mine.credits.toString()).toBe(expectedCredits.toString());
 
-    // Iron is "next-up" from Rusty → Buy button enabled.
+    // Navigate to Equipment → Buy Iron
+    fireEvent.click(screen.getByRole("button", { name: "Equipment" }));
     const buyIron = screen.getByRole("button", { name: "Buy Iron Pickaxe" });
     expect(buyIron).not.toBeDisabled();
     const creditsBeforeBuy = Number(store.getState().mine.credits.toString());
     fireEvent.click(buyIron);
 
-    // Iron now equipped → Buy button gone, "Equipped" tag appears.
     expect(screen.queryByRole("button", { name: "Buy Iron Pickaxe" })).toBeNull();
     expect(screen.getAllByText("Equipped").length).toBe(1);
     expect(Number(store.getState().mine.credits.toString())).toBe(creditsBeforeBuy - 10);
 
-    // Next swing yield must land in Iron's [3, 5] band — proves equipped
-    // tier feeds into resolve(). A rusty-still-equipped bug would show 1 or 2.
+    // Navigate back to Mine → verify iron yield range
+    fireEvent.click(screen.getByRole("button", { name: "Mine" }));
+    const swingAfterBuy = within(container.querySelector(".screen-area") as HTMLElement).getByRole("button", { name: "Mine" });
     const oreBeforeIronSwing = totalInventoryFromStore();
-    fireEvent.click(swing);
+    fireEvent.click(swingAfterBuy);
     const yieldThisSwing = totalInventoryFromStore() - oreBeforeIronSwing;
     expect(yieldThisSwing).toBeGreaterThanOrEqual(3);
     expect(yieldThisSwing).toBeLessThanOrEqual(5);
@@ -199,7 +202,10 @@ describe("App smoke — sell + buy round-trip", () => {
 
   it("Sell All is disabled when ore is 0 and Buy Iron is disabled when credits < cost", () => {
     render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Market" }));
     expect(screen.getByRole("button", { name: "Sell all ore" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Equipment" }));
     expect(screen.getByRole("button", { name: "Buy Iron Pickaxe" })).toBeDisabled();
   });
 });
@@ -208,21 +214,19 @@ describe("App smoke — US3 periodic market reset", () => {
   afterEach(() => vi.useRealTimers());
 
   it("after a tick interval elapses, prices re-roll and countdown resets", () => {
-    // Enable fake timers BEFORE render so the rAF scheduled in MarketPanel's
-    // useEffect is the fake one. `Date.now()` inside the store's reducer is
-    // also the fake one — pin it to a stable anchor first.
     vi.useFakeTimers({
       toFake: ["Date", "performance", "requestAnimationFrame", "cancelAnimationFrame"],
     });
     const ANCHOR = 1_700_000_000_000;
     vi.setSystemTime(ANCHOR);
-    // Re-seed the singleton store under the fake clock so market.lastTickMs
-    // anchors to ANCHOR + TICK (createInitialMiningState seeds one synthetic
-    // tick at +TICK).
     store.dispatch({ type: "reset" });
 
     const { container } = render(<App />);
     const TICK = content.marketTuning.tickIntervalMs;
+
+    // Navigate to Market to see countdown
+    fireEvent.click(screen.getByRole("button", { name: "Market" }));
+
     const priceRow = () =>
       Array.from(container.querySelectorAll(".market-channel__price"))
         .map((n) => n.textContent ?? "")
@@ -233,7 +237,6 @@ describe("App smoke — US3 periodic market reset", () => {
     const startTickCount = store.getState().market.tickCount;
     expect(countdownText()).toMatch(/^\d{2}:\d{2}$/);
 
-    // Advance past one full market tick boundary.
     vi.setSystemTime(store.getState().market.lastTickMs + TICK + 1);
     act(() => {
       vi.advanceTimersByTime(100);

@@ -31,8 +31,8 @@ export function ToolPanel({ pickaxes, equippedPickaxeId, credits, onBuy }: ToolP
   };
 
   return (
-    <section className="mine-tools sketch-card" aria-label="Pickaxes">
-      <h2 className="mine-tools__title">Pickaxes</h2>
+    <section className="mine-tools sketch-card" aria-label="Equipment">
+      <h2 className="mine-tools__title">Equipment</h2>
       <ul className="mine-tools__list">
         {pickaxes.map((tier) => {
           const equipped = tier.id === equippedPickaxeId;

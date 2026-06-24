@@ -521,7 +521,9 @@ body {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 1rem;
-  align-items: start;
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
 }
 
 .nav-rail__list {
@@ -561,8 +563,15 @@ body {
   color: var(--ink);
 }
 
+.nav-sidebar {
+  border-right: var(--sketch-stroke) solid var(--ink);
+  padding: 0.5rem 0.25rem 0.5rem 0;
+}
+
 .screen-area {
   min-width: 0;
+  height: 100%;
+  min-height: 0;
 }
 
 .screen-placeholder {
@@ -1362,10 +1371,7 @@ body {
 }
 
 .mine-screen__top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: 1rem;
-  align-items: start;
+  /* ponytail: single-column — VeinPanel is the only child (014, R-003); 2-col template removed */
 }
 
 .mine-screen__bottom {
@@ -1599,18 +1605,7 @@ body {
    .vein-channel-*, .inventory-channel-* per FR-029.
    ============================================================ */
 
-/* ---------- Mid-row grid (Inventory + Market side-by-side) ---------- */
-.mine-screen {
-  grid-template-rows: auto auto 1fr;  /* extend 012's 2-row to 3-row */
-}
-.mine-screen__mid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 1rem;
-  align-items: start;
-}
-
-/* ---------- Vein: per-channel composition bar ---------- */
+/* ---------- Per-channel composition bar (Vein + Inventory) ---------- */
 .vein-channel-bar {
   display: flex;
   height: 1.1rem;
