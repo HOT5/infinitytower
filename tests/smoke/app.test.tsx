@@ -113,7 +113,7 @@ describe("App smoke — mining shell", () => {
 
   it("shows deeper shafts as locked in selector on fresh save", () => {
     render(<App />);
-    expect(screen.getByRole("button", { name: /Fractured Depths/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Iron Hollow/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: /Molten Chasm/i })).toBeDisabled();
   });
 
@@ -129,9 +129,9 @@ describe("App smoke — mining shell", () => {
     env.state.mine.activeMineId = "abandoned-mine";
     store.importSave(btoa(unescape(encodeURIComponent(JSON.stringify(env)))));
     const { container } = render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Fractured Depths/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Iron Hollow/i }));
     // Active shaft gets the --active modifier class
-    expect(container.querySelector(".shaft-selector__item--active")?.textContent).toMatch(/Fractured Depths/i);
+    expect(container.querySelector(".shaft-selector__item--active")?.textContent).toMatch(/Iron Hollow/i);
   });
 });
 
