@@ -91,8 +91,8 @@ describe("migrateV8toV9", () => {
 });
 
 describe("CURRENT_SAVE_VERSION", () => {
-  it("is 9", () => {
-    expect(CURRENT_SAVE_VERSION).toBe(9);
+  it("is 10", () => {
+    expect(CURRENT_SAVE_VERSION).toBe(10);
   });
 });
 

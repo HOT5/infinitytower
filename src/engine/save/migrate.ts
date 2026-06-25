@@ -286,6 +286,12 @@ export function migrateV8toV9(env: RawEnvelope): RawEnvelope {
   };
 }
 
+/** v9 → v10: add autoMinerTierId (field is optional; no-op migration). */
+export function migrateV9toV10(env: RawEnvelope): RawEnvelope {
+  if (env.version !== 9) throw new Error(`migrateV9toV10 called with version ${env.version}`);
+  return { ...env, version: 10 };
+}
+
 /**
  * Ordered migration steps keyed by the version they upgrade FROM. Each
  * step takes the envelope one version forward; the walker exits when
@@ -300,6 +306,7 @@ const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
   6: migrateV6toV7,
   7: migrateV7toV8,
   8: migrateV8toV9,
+  9: migrateV9toV10,
 };
 
 /**

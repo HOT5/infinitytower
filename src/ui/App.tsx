@@ -30,19 +30,33 @@ import { EquipmentScreen } from "./screens/EquipmentScreen";
 import { InventoryScreen } from "./screens/InventoryScreen";
 import { MarketScreen } from "./screens/MarketScreen";
 import { MineScreen } from "./screens/MineScreen";
+import { ShopScreen } from "./screens/ShopScreen";
 
-export type NavScreen = "mine" | "inventory" | "equipment" | "market";
+export type NavScreen = "mine" | "inventory" | "equipment" | "shop" | "market";
 
+
+type GameDialog =
+  | { kind: "confirm"; message: string; onOk: () => void }
+  | { kind: "export"; code: string }
+  | { kind: "import"; error?: string }
+  | null;
 
 export function App() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [activeScreen, setActiveScreen] = useState<NavScreen>("mine");
   const [uiSize, setUiSize] = useState<UISizePresetId>(loadUISize);
+  const [dialog, setDialog] = useState<GameDialog>(null);
   const gearRef = useRef<HTMLButtonElement>(null);
+  const importRef = useRef<HTMLTextAreaElement>(null);
 
-  // Start autosave once, on mount.
-  useEffect(() => store.start(), []);
+  // Start autosave + init Telegram WebApp on mount.
+  useEffect(() => {
+    const stop = store.start();
+    window.Telegram?.WebApp.ready();
+    window.Telegram?.WebApp.expand();
+    return stop;
+  }, []);
 
   // Background market tick — keeps market ticking regardless of active screen (FR-016).
   // ponytail: rAF loop in App rather than lifting to store; remove if store grows a scheduler.
@@ -54,6 +68,7 @@ export function App() {
       if (s.market.lastTickMs + content.marketTuning.tickIntervalMs <= now) {
         store.dispatch({ type: "settleMarket", nowMs: now });
       }
+      store.dispatch({ type: "tick", nowMs: now });
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -74,7 +89,11 @@ export function App() {
       );
     apply();
     window.addEventListener("resize", apply);
-    return () => window.removeEventListener("resize", apply);
+    window.Telegram?.WebApp.onEvent("viewportChanged", apply);
+    return () => {
+      window.removeEventListener("resize", apply);
+      window.Telegram?.WebApp.offEvent("viewportChanged", apply);
+    };
   }, [uiSize]);
 
   const handleUiSizeChange = (id: UISizePresetId) => {
@@ -83,23 +102,33 @@ export function App() {
   };
 
   const handleReset = () => {
-    if (window.confirm("Abandon the mine?\n\nYou'll lose all ore, credits, and upgrades. There's no going back.")) {
-      store.dispatch({ type: "reset" });
-      setSettingsOpen(false);
-    }
+    setDialog({
+      kind: "confirm",
+      message: "Abandon the mine?\n\nYou'll lose all ore, credits, and upgrades. There's no going back.",
+      onOk: () => {
+        store.dispatch({ type: "reset" });
+        setDialog(null);
+        setSettingsOpen(false);
+      },
+    });
   };
 
   const handleExport = () => {
-    window.prompt("Copy your save code:", store.exportSave());
+    setDialog({ kind: "export", code: store.exportSave() });
   };
 
   const handleImport = () => {
-    const code = window.prompt("Paste a save code to load:");
+    setDialog({ kind: "import" });
+  };
+
+  const handleImportLoad = () => {
+    const code = importRef.current?.value.trim() ?? "";
     if (!code) return;
     try {
       store.importSave(code);
+      setDialog(null);
     } catch {
-      window.alert("That save code could not be loaded.");
+      setDialog({ kind: "import", error: "That save code could not be loaded." });
     }
   };
 
@@ -162,6 +191,7 @@ export function App() {
             {activeScreen === "mine" && <MineScreen />}
             {activeScreen === "inventory" && <InventoryScreen />}
             {activeScreen === "equipment" && <EquipmentScreen />}
+            {activeScreen === "shop" && <ShopScreen />}
             {activeScreen === "market" && <MarketScreen />}
           </div>
 
@@ -241,6 +271,47 @@ export function App() {
                 >
                   Close
                 </button>
+              </div>
+            </div>
+          )}
+          {dialog && (
+            <div
+              className="settings-overlay"
+              role="dialog"
+              aria-modal="true"
+              aria-label={dialog.kind === "confirm" ? "Confirm" : dialog.kind === "export" ? "Export save" : "Import save"}
+              onClick={(e) => { if (e.target === e.currentTarget) setDialog(null); }}
+            >
+              <div className="settings-menu sketch-card">
+                {dialog.kind === "confirm" && (
+                  <>
+                    <p className="settings-menu__title" style={{ whiteSpace: "pre-line" }}>{dialog.message}</p>
+                    <button type="button" className="settings-menu__item settings-menu__item--danger sketch-btn" onClick={dialog.onOk}>Yes, reset</button>
+                    <button type="button" className="settings-menu__close sketch-ghost" onClick={() => setDialog(null)}>Cancel</button>
+                  </>
+                )}
+                {dialog.kind === "export" && (
+                  <>
+                    <h2 className="settings-menu__title">Export save</h2>
+                    <textarea
+                      className="save-code-area"
+                      readOnly
+                      value={dialog.code}
+                      rows={4}
+                      onFocus={(e) => e.currentTarget.select()}
+                    />
+                    <button type="button" className="settings-menu__close sketch-ghost" onClick={() => setDialog(null)}>Close</button>
+                  </>
+                )}
+                {dialog.kind === "import" && (
+                  <>
+                    <h2 className="settings-menu__title">Import save</h2>
+                    <textarea ref={importRef} className="save-code-area" placeholder="Paste save code here…" rows={4} />
+                    {dialog.error && <p className="save-code-error">{dialog.error}</p>}
+                    <button type="button" className="settings-menu__item sketch-btn" onClick={handleImportLoad}>Load</button>
+                    <button type="button" className="settings-menu__close sketch-ghost" onClick={() => setDialog(null)}>Cancel</button>
+                  </>
+                )}
               </div>
             </div>
           )}

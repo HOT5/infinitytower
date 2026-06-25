@@ -132,6 +132,18 @@ export interface MarketTuning {
   seedSalt: string;
 }
 
+/** One rung of the auto miner upgrade ladder. */
+export interface AutoMinerTier {
+  id: string;
+  displayName: string;
+  /** Credits earned per second while this tier is active. */
+  creditsPerSecond: Decimal;
+  /** Cost to purchase this tier. */
+  cost: Decimal;
+  /** Tier whose ownership unlocks this one. Absent for the starter tier. */
+  prereqTierId?: string;
+}
+
 /** The whole authoring surface for v6 mining content. */
 export interface MiningContent {
   tuning: MiningTuning;
@@ -140,6 +152,7 @@ export interface MiningContent {
   nodeTypes: NodeTypeDef[];
   pickaxes: PickaxeTier[];
   marketTuning: MarketTuning;
+  autoMiners: AutoMinerTier[];
 }
 
 // ============================================================================
@@ -344,6 +357,12 @@ export const miningContent: MiningContent = {
     tickIntervalMs: 1_800_000, // 30 min, FR-003
     seedSalt: "v6-market",
   },
+  autoMiners: [
+    { id: "crawler",      displayName: "Crawler Drone",   creditsPerSecond: d(0.2),  cost: d(50)    },
+    { id: "mining-bot",   displayName: "Mining Bot",      creditsPerSecond: d(1.5),  cost: d(500),   prereqTierId: "crawler"     },
+    { id: "industrial",   displayName: "Industrial Rig",  creditsPerSecond: d(12),   cost: d(6000),  prereqTierId: "mining-bot"  },
+    { id: "quantum",      displayName: "Quantum Array",   creditsPerSecond: d(100),  cost: d(100000),prereqTierId: "industrial"  },
+  ],
 };
 
 // ============================================================================
@@ -551,6 +570,18 @@ export function validateMiningContent(content: MiningContent): string[] {
   }
   if (typeof content.marketTuning.seedSalt !== "string" || content.marketTuning.seedSalt.length === 0) {
     problems.push(`marketTuning.seedSalt must be a non-empty string`);
+  }
+  // (15) autoMiners: costs > 0, linear chain
+  if (content.autoMiners.length < 1) {
+    problems.push(`autoMiners must contain ≥ 1 entry`);
+  }
+  const autoMinerIds = new Set(content.autoMiners.map((a) => a.id));
+  for (const tier of content.autoMiners) {
+    if (tier.cost.lte(0)) problems.push(`autoMiners[${tier.id}].cost must be > 0`);
+    if (tier.creditsPerSecond.lte(0)) problems.push(`autoMiners[${tier.id}].creditsPerSecond must be > 0`);
+    if (tier.prereqTierId && !autoMinerIds.has(tier.prereqTierId)) {
+      problems.push(`autoMiners[${tier.id}].prereqTierId "${tier.prereqTierId}" not in autoMiners`);
+    }
   }
 
   return problems;

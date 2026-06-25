@@ -51,7 +51,8 @@ export type Action =
   | { type: "refreshMine" }
   | { type: "setActiveShaft"; shaftId: string }
   | { type: "settleMarket"; nowMs: number }
-  | { type: "tick" }
+  | { type: "tick"; nowMs: number }
+  | { type: "buyAutoMiner" }
   | { type: "reset" };
 
 type Listener = () => void;
@@ -294,9 +295,35 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       // UI rAF heartbeat (MarketPanel) calls this when the countdown crosses
       // zero. Pure: identical to load-time settle, just at a different clock.
       return settleMarket(state, content, action.nowMs);
-    case "tick":
-      // Reserved for Tier 1 automation (research §R8); MVP has nothing to settle.
-      return state;
+    case "tick": {
+      if (!state.mine.autoMinerTierId) return { ...state, lastTick: action.nowMs };
+      const tier = content.autoMiners.find((t) => t.id === state.mine.autoMinerTierId);
+      if (!tier) return { ...state, lastTick: action.nowMs };
+      // ponytail: cap delta at 60 s to avoid runaway catch-up on tab resume
+      const deltaMs = Math.min(action.nowMs - state.lastTick, 60_000);
+      if (deltaMs <= 0) return state;
+      const earned = tier.creditsPerSecond.mul(deltaMs / 1000);
+      return {
+        ...state,
+        lastTick: action.nowMs,
+        mine: { ...state.mine, credits: state.mine.credits.add(earned) },
+      };
+    }
+    case "buyAutoMiner": {
+      const owned = state.mine.autoMinerTierId;
+      const next = owned
+        ? content.autoMiners.find((t) => t.prereqTierId === owned)
+        : content.autoMiners.find((t) => !t.prereqTierId);
+      if (!next || state.mine.credits.lt(next.cost)) return state;
+      return {
+        ...state,
+        mine: {
+          ...state.mine,
+          credits: state.mine.credits.sub(next.cost),
+          autoMinerTierId: next.id,
+        },
+      };
+    }
     default:
       return state;
   }
