@@ -24,17 +24,16 @@ import type { Decimal } from "../../lib/decimal";
 
 export interface SwingButtonProps {
   depleted: boolean;
-  /** Ore yielded by the most recent swing; null = no swing yet this session. */
   lastYield: Decimal | null;
-  /** Display name of the picked channel for the most recent swing; null
-   *  alongside `lastYield: null` (no swing yet OR last swing was a depleted
-   *  no-op). Receipt is suppressed when either is null. */
   lastChannelName: string | null;
-  /** Monotonically-increasing key bumped on every swing so the float-pop
-   *  element remounts and the keyframe replays even if the yield is the
-   *  same as the previous swing's. */
   floatKey: number;
   onSwing: () => void;
+  /** Current block's hit progress — 0 when no block is in progress. */
+  hitsLanded: number;
+  hitsRequired: number;
+  /** Display name + ore id of the block being worked; null when no block. */
+  blockOreName: string | null;
+  blockOreId: string | null;
 }
 
 export function SwingButton({
@@ -43,6 +42,10 @@ export function SwingButton({
   lastChannelName,
   floatKey,
   onSwing,
+  hitsLanded,
+  hitsRequired,
+  blockOreName,
+  blockOreId,
 }: SwingButtonProps) {
   return (
     <div className="mine-swing-wrap">
@@ -50,6 +53,25 @@ export function SwingButton({
         <span className="float-pop" key={floatKey} aria-hidden="true">
           +{formatInt(lastYield)} {lastChannelName.toUpperCase()}
         </span>
+      )}
+      {hitsRequired > 0 && blockOreName && (
+        <div className="mine-block-progress">
+          <span className={`vein-channel__dot vein-channel__dot--${blockOreId}`} aria-hidden="true" />
+          <span className="mine-block-progress__name">{blockOreName}</span>
+          <div
+            className="mine-block-progress__bar"
+            role="progressbar"
+            aria-valuenow={hitsLanded}
+            aria-valuemax={hitsRequired}
+            aria-label={`${hitsLanded} of ${hitsRequired} hits`}
+          >
+            <div
+              className="mine-block-progress__fill"
+              style={{ width: `${Math.min((hitsLanded / hitsRequired) * 100, 100)}%` }}
+            />
+          </div>
+          <span className="mine-block-progress__count">{hitsLanded}/{hitsRequired}</span>
+        </div>
       )}
       <button
         type="button"

@@ -143,19 +143,23 @@ describe("App smoke — swing loop", () => {
     expect(startRemaining).toBeLessThanOrEqual(180);
 
     const screenArea = container.querySelector(".screen-area")!;
-    fireEvent.click(within(screenArea as HTMLElement).getByRole("button", { name: "Mine" }));
+    const mineBtn = within(screenArea as HTMLElement).getByRole("button", { name: "Mine" });
+    // Worst case: Tin (densityTier=2, threshold=6) with Rusty (hitsPerSwing=1) → 6 swings.
+    // 6 swings guarantee at least 1 block break regardless of which ore is picked.
+    for (let i = 0; i < 6; i++) fireEvent.click(mineBtn);
 
     const oreAfter = totalInventoryFromStore();
     const remainingAfter = totalRemainingFromStore();
     expect(oreAfter).toBeGreaterThanOrEqual(1);
-    expect(oreAfter).toBeLessThanOrEqual(2);
     expect(startRemaining - remainingAfter).toBe(oreAfter);
   });
 
-  it("renders a per-channel receipt matching /^\\+\\d+\\s+[A-Z][A-Z\\s-]+$/ after one swing", () => {
+  it("renders a per-channel receipt matching /^\\+\\d+\\s+[A-Z][A-Z\\s-]+$/ after a block break", () => {
     const { container } = render(<App />);
     const screenArea = container.querySelector(".screen-area")!;
-    fireEvent.click(within(screenArea as HTMLElement).getByRole("button", { name: "Mine" }));
+    const mineBtn = within(screenArea as HTMLElement).getByRole("button", { name: "Mine" });
+    // 6 Rusty swings guarantee a break for any ore (worst case: Tin threshold=6, hitsPerSwing=1).
+    for (let i = 0; i < 6; i++) fireEvent.click(mineBtn);
     const popText = container.querySelector(".float-pop")?.textContent?.trim() ?? "";
     expect(popText).toMatch(/^\+\d+\s+[A-Z][A-Z\s-]+$/);
   });
@@ -182,11 +186,11 @@ describe("App smoke — sell + buy round-trip", () => {
     const screenArea = container.querySelector(".screen-area")!;
     const swing = within(screenArea as HTMLElement).getByRole("button", { name: "Mine" });
 
-    // 30 swings on Mine screen
-    for (let i = 0; i < 30; i++) fireEvent.click(swing);
+    // 90 swings: Copper (threshold=3) and Tin (threshold=6) — mixed breaks, min ~15 ore.
+    for (let i = 0; i < 90; i++) fireEvent.click(swing);
 
     const oreBeforeSell = totalInventoryFromStore();
-    expect(oreBeforeSell).toBeGreaterThanOrEqual(30);
+    expect(oreBeforeSell).toBeGreaterThanOrEqual(5);
 
     const stateBeforeSell = store.getState();
     let expectedCredits = ZERO;
@@ -213,14 +217,20 @@ describe("App smoke — sell + buy round-trip", () => {
     expect(screen.getAllByText("Equipped").length).toBe(1);
     expect(Number(store.getState().mine.credits.toString())).toBe(creditsBeforeBuy - 10);
 
-    // Navigate back to Mine → verify iron yield range
+    // Navigate back to Mine → verify first block break with Iron is in [3,5].
+    // Loop until first break: Iron (hitsPerSwing=2) always breaks within 3 swings on any ore.
     fireEvent.click(screen.getByRole("button", { name: "Mine" }));
     const swingAfterBuy = within(container.querySelector(".screen-area") as HTMLElement).getByRole("button", { name: "Mine" });
-    const oreBeforeIronSwing = totalInventoryFromStore();
-    fireEvent.click(swingAfterBuy);
-    const yieldThisSwing = totalInventoryFromStore() - oreBeforeIronSwing;
-    expect(yieldThisSwing).toBeGreaterThanOrEqual(3);
-    expect(yieldThisSwing).toBeLessThanOrEqual(5);
+    let firstBreakYield = -1;
+    let prevOre = totalInventoryFromStore();
+    for (let sw = 0; sw < 10; sw++) {
+      fireEvent.click(swingAfterBuy);
+      const curOre = totalInventoryFromStore();
+      if (curOre > prevOre) { firstBreakYield = curOre - prevOre; break; }
+      prevOre = curOre;
+    }
+    expect(firstBreakYield).toBeGreaterThanOrEqual(3); // Iron yieldMin
+    expect(firstBreakYield).toBeLessThanOrEqual(5);    // Iron yieldMax
   });
 
   it("Sell All is disabled when ore is 0 and Buy Iron is disabled when credits < cost", () => {

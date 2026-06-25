@@ -30,6 +30,8 @@ export interface MiningTuning {
   starterPickaxeId: string;
   /** Default active mine id (must match a `MineDef.id`). */
   starterMineId: string;
+  /** Multiplier: hits to break a block = ore.densityTier × hitsPerDensityTier (020). */
+  hitsPerDensityTier: number;
 }
 
 /**
@@ -110,6 +112,8 @@ export interface PickaxeTier {
   /** Inclusive yield range per swing (in ore units; both `Decimal`). */
   yieldMin: Decimal;
   yieldMax: Decimal;
+  /** Hits this pickaxe delivers per swing (020 hit-based mining). */
+  hitsPerSwing: number;
   /** Cost in credits to buy this tier. Absent for the starter tier. */
   upgradeCost?: Decimal;
   /** Tier whose ownership unlocks this one. Absent for the starter tier. */
@@ -156,6 +160,7 @@ export const miningContent: MiningContent = {
   tuning: {
     starterPickaxeId: "rusty",
     starterMineId: "abandoned-mine",
+    hitsPerDensityTier: 3,
   },
   oreTypes: [
     { id: "copper", displayName: "Copper", sellPriceMin: d(1), sellPriceMax: d(2), hardnessTier: 1, densityTier: 1, earliestPickaxeTier: 1 },
@@ -261,7 +266,7 @@ export const miningContent: MiningContent = {
     },
   ],
   pickaxes: [
-    { id: "rusty", displayName: "Rusty Pickaxe", tier: 1, maxHardnessTier: 2, maxDensityTier: 2, yieldMin: d(1), yieldMax: d(2) },
+    { id: "rusty", displayName: "Rusty Pickaxe", tier: 1, maxHardnessTier: 2, maxDensityTier: 2, yieldMin: d(1), yieldMax: d(2), hitsPerSwing: 1 },
     {
       id: "iron",
       displayName: "Iron Pickaxe",
@@ -270,6 +275,7 @@ export const miningContent: MiningContent = {
       maxDensityTier: 3,
       yieldMin: d(3),
       yieldMax: d(5),
+      hitsPerSwing: 2,
       upgradeCost: d(10),
       prereqTierId: "rusty",
     },
@@ -281,6 +287,7 @@ export const miningContent: MiningContent = {
       maxDensityTier: 4,
       yieldMin: d(8),
       yieldMax: d(12),
+      hitsPerSwing: 3,
       upgradeCost: d(30),
       prereqTierId: "iron",
     },
@@ -292,6 +299,7 @@ export const miningContent: MiningContent = {
       maxDensityTier: 5,
       yieldMin: d(14),
       yieldMax: d(20),
+      hitsPerSwing: 4,
       upgradeCost: d(75),
       prereqTierId: "steel",
     },
@@ -303,6 +311,7 @@ export const miningContent: MiningContent = {
       maxDensityTier: 6,
       yieldMin: d(24),
       yieldMax: d(32),
+      hitsPerSwing: 5,
       upgradeCost: d(180),
       prereqTierId: "tungsten",
     },
@@ -314,6 +323,7 @@ export const miningContent: MiningContent = {
       maxDensityTier: 7,
       yieldMin: d(40),
       yieldMax: d(52),
+      hitsPerSwing: 6,
       upgradeCost: d(450),
       prereqTierId: "diamond",
     },
@@ -325,6 +335,7 @@ export const miningContent: MiningContent = {
       maxDensityTier: 8,
       yieldMin: d(64),
       yieldMax: d(80),
+      hitsPerSwing: 7,
       upgradeCost: d(1100),
       prereqTierId: "plasma",
     },
@@ -445,6 +456,13 @@ export function validateMiningContent(content: MiningContent): string[] {
     if (tier.tier < 1 || tier.maxHardnessTier < 1 || tier.maxDensityTier < 1) {
       problems.push(`pickaxes[${tier.id}] tier thresholds must be >= 1`);
     }
+    if (!Number.isInteger(tier.hitsPerSwing) || tier.hitsPerSwing < 1) {
+      problems.push(`pickaxes[${tier.id}].hitsPerSwing must be an integer >= 1`);
+    }
+  }
+  // hitsPerDensityTier tuning sanity
+  if (!Number.isInteger(content.tuning.hitsPerDensityTier) || content.tuning.hitsPerDensityTier < 1) {
+    problems.push(`tuning.hitsPerDensityTier must be an integer >= 1`);
   }
   // (6) tier chain is linear: exactly one starter (prereq undefined), the rest
   //     form a single chain via prereqTierId, no cycles, no orphans.

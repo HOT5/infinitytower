@@ -29,7 +29,7 @@ function buildSavedV6(savedAt: number): MiningState {
       activeMineId: "abandoned-mine",
       activeShaftId: "abandoned-mine",
       unlockedShaftIds: ["abandoned-mine"],
-      sites: { "depleted-ore-vein": { remaining, regenCount: 0 } },
+      sites: { "depleted-ore-vein": { remaining, regenCount: 0, blockProgress: null } },
       equippedPickaxeId: "rusty",
       inventory,
       credits: ZERO,

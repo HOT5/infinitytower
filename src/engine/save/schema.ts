@@ -25,7 +25,7 @@ import { miningContent } from "../../content/mining";
 import type { MarketState, MineState, MiningState, RngState, SiteState } from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 8;
+export const CURRENT_SAVE_VERSION = 9;
 
 export interface SerializedRngState {
   seed: string;
@@ -37,6 +37,8 @@ export interface SerializedSiteState {
   remaining: Record<string, string>;
   /** v6: lifetime regen counter; native number. */
   regenCount: number;
+  /** v9: current block in progress; null when no block targeted. Absent in pre-v9 saves. */
+  blockProgress?: { oreId: string; hitsLanded: number } | null;
 }
 
 export interface SerializedMineState {
@@ -156,7 +158,15 @@ function deserializeSites(raw: unknown): Record<string, SiteState> {
     if (regenCount < 0) {
       throw new Error(`mine.sites.${id}.regenCount must be non-negative`);
     }
-    out[id] = { remaining, regenCount };
+    let blockProgress: { oreId: string; hitsLanded: number } | null = null;
+    if (site.blockProgress !== null && site.blockProgress !== undefined) {
+      const bp = asObject(site.blockProgress, `mine.sites.${id}.blockProgress`);
+      blockProgress = {
+        oreId: asString(bp.oreId, `mine.sites.${id}.blockProgress.oreId`),
+        hitsLanded: asInt(bp.hitsLanded, `mine.sites.${id}.blockProgress.hitsLanded`),
+      };
+    }
+    out[id] = { remaining, regenCount, blockProgress };
   }
   return out;
 }
@@ -215,6 +225,7 @@ export function serialize(state: MiningState): SerializedState {
     sites[id] = {
       remaining: serializeDecimalMap(site.remaining),
       regenCount: site.regenCount,
+      blockProgress: site.blockProgress,
     };
   }
   return {

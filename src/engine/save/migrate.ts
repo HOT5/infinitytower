@@ -262,13 +262,34 @@ export function migrateV7toV8(env: RawEnvelope): RawEnvelope {
   };
 }
 
+/** v8 → v9: add blockProgress: null to every site (020 hit-based mining). */
+export function migrateV8toV9(env: RawEnvelope): RawEnvelope {
+  if (env.version !== 8) {
+    throw new Error(`migrateV8toV9 called with version ${env.version}`);
+  }
+  const state = env.state as { mine?: { sites?: Record<string, unknown> } };
+  const sites = state.mine?.sites ?? {};
+  const patchedSites: Record<string, unknown> = {};
+  for (const [id, site] of Object.entries(sites)) {
+    patchedSites[id] = { ...(site as Record<string, unknown>), blockProgress: null };
+  }
+  return {
+    version: 9,
+    savedAt: env.savedAt,
+    state: {
+      ...(env.state as Record<string, unknown>),
+      mine: {
+        ...((env.state as { mine?: Record<string, unknown> }).mine ?? {}),
+        sites: patchedSites,
+      },
+    },
+  };
+}
+
 /**
  * Ordered migration steps keyed by the version they upgrade FROM. Each
  * step takes the envelope one version forward; the walker exits when
- * `version === CURRENT_SAVE_VERSION` (= 6 in v6).
- *
- * Pre-v5 envelopes walk two steps (discardAndSeed → migrateV5toV6); v5
- * envelopes walk one step; v6 envelopes walk zero.
+ * `version === CURRENT_SAVE_VERSION`.
  */
 const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
   1: migrateV1toV5,
@@ -278,6 +299,7 @@ const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
   5: migrateV5toV6,
   6: migrateV6toV7,
   7: migrateV7toV8,
+  8: migrateV8toV9,
 };
 
 /**

@@ -35,14 +35,14 @@ function siteWith(remainingOnCopper: Decimal): SiteState {
   const remaining: Record<string, Decimal> = {};
   for (const id of oreIds) remaining[id] = ZERO;
   remaining[copperId] = remainingOnCopper;
-  return { remaining, regenCount: 0 };
+  return { remaining, regenCount: 0, blockProgress: null };
 }
 
 /** Build a fully-depleted site (every channel at d(0)). */
 function depletedSite(): SiteState {
   const remaining: Record<string, Decimal> = {};
   for (const id of oreIds) remaining[id] = ZERO;
-  return { remaining, regenCount: 0 };
+  return { remaining, regenCount: 0, blockProgress: null };
 }
 
 /** Fresh yields map — one ZERO per authored channel (matches the resolver init). */
@@ -75,7 +75,7 @@ describe("extract stage (v6 channel-aware)", () => {
     const remaining: Record<string, Decimal> = {};
     for (const id of oreIds) remaining[id] = ZERO;
     remaining[copperId] = d(-5);
-    const ctx = ctxWith({ remaining, regenCount: 0 });
+    const ctx = ctxWith({ remaining, regenCount: 0, blockProgress: null });
     const next = extract(ctx, miningContent);
     expect(next).toBe(ctx);
   });
@@ -139,7 +139,7 @@ describe("extract stage (v6 channel-aware)", () => {
     for (const id of oreIds) remaining[id] = ZERO;
     remaining[oreIds[0]] = d(900);
     remaining[oreIds[1]] = d(100);
-    let ctx = ctxWith({ remaining, regenCount: 0 }, "weight-sanity");
+    let ctx = ctxWith({ remaining, regenCount: 0, blockProgress: null }, "weight-sanity");
     let copperHits = 0;
     let tinHits = 0;
     for (let i = 0; i < 200; i++) {
@@ -153,7 +153,7 @@ describe("extract stage (v6 channel-aware)", () => {
         ...ctx,
         extractable: {
           ...ctx.extractable,
-          site: { remaining: { ...ctx.extractable.site.remaining, [oreIds[0]]: d(900), [oreIds[1]]: d(100) }, regenCount: 0 },
+          site: { remaining: { ...ctx.extractable.site.remaining, [oreIds[0]]: d(900), [oreIds[1]]: d(100) }, regenCount: 0, blockProgress: null },
         },
       };
     }

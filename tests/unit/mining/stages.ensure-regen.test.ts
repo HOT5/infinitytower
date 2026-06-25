@@ -20,14 +20,14 @@ const nodeOreIds = Object.keys(nodeType.regenMix);
 function depleted(): SiteState {
   const r: Record<string, Decimal> = {};
   for (const id of oreIds) r[id] = ZERO;
-  return { remaining: r, regenCount: 0 };
+  return { remaining: r, regenCount: 0, blockProgress: null };
 }
 
 function withRemaining(oreId: string, amount: Decimal): SiteState {
   const r: Record<string, Decimal> = {};
   for (const id of oreIds) r[id] = ZERO;
   r[oreId] = amount;
-  return { remaining: r, regenCount: 3 };
+  return { remaining: r, regenCount: 3, blockProgress: null };
 }
 
 function ctx(site: SiteState, seed: string): ExtractionContext {

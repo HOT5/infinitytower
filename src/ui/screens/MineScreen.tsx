@@ -36,6 +36,12 @@ export function MineScreen() {
   const remainingTotal = sumDecimalMap(site.remaining);
   const oreRows = selectActiveMineOreRows(state);
   const refreshQuote = selectRefreshQuote(state);
+
+  const bp = site.blockProgress;
+  const blockOre = bp ? (content.oreTypes.find((o) => o.id === bp.oreId) ?? null) : null;
+  const hitsRequired = blockOre ? blockOre.densityTier * content.tuning.hitsPerDensityTier : 0;
+  const hitsLanded = bp?.hitsLanded ?? 0;
+  const equippedPickaxe = content.pickaxes.find((p) => p.id === state.mine.equippedPickaxeId);
   const prevInvRef = useRef<Record<string, Decimal>>(state.mine.inventory);
   const floatRef = useRef<YieldFloat>({ value: null, channelName: null, key: 0 });
   let pickedOre: { id: string; displayName: string } | null = null;
@@ -99,18 +105,27 @@ export function MineScreen() {
             lastChannelName={floatRef.current.channelName}
             floatKey={floatRef.current.key}
             onSwing={() => store.dispatch({ type: "swing" })}
+            hitsLanded={hitsLanded}
+            hitsRequired={hitsRequired}
+            blockOreName={blockOre?.displayName ?? null}
+            blockOreId={blockOre?.id ?? null}
           />
-          <button
-            type="button"
-            className={`mine-refresh sketch-btn mine-refresh--${refreshQuote.reason}`}
-            onClick={() => store.dispatch({ type: "refreshMine" })}
-            disabled={!refreshQuote.canRefresh}
-            aria-label="Resurvey mine"
-          >
-            {refreshQuote.cost.eq(0)
-              ? "Resurvey · Free"
-              : `Resurvey · ${formatInt(refreshQuote.cost)} cr`}
-          </button>
+          <div className="mine-bottom-row">
+            <span className="mine-equipped-label">
+              ⛏ {equippedPickaxe?.displayName ?? "—"}
+            </span>
+            <button
+              type="button"
+              className={`mine-refresh sketch-btn mine-refresh--${refreshQuote.reason}`}
+              onClick={() => store.dispatch({ type: "refreshMine" })}
+              disabled={!refreshQuote.canRefresh}
+              aria-label="Resurvey mine"
+            >
+              {refreshQuote.cost.eq(0)
+                ? "Resurvey · Free"
+                : `Resurvey · ${formatInt(refreshQuote.cost)} cr`}
+            </button>
+          </div>
         </div>
       </div>
     </div>

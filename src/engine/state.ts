@@ -23,7 +23,7 @@ import type { MarketState, MineState, MiningState, RngState, SiteState } from ".
 import type { MiningContent, NodeTypeDef } from "../content/mining";
 
 /** save schema marker; kept in sync with `save/schema.ts::CURRENT_SAVE_VERSION`. */
-const VERSION = 8;
+const VERSION = 9;
 
 /**
  * Draw a fresh per-channel `remaining` map for the given node type, using the
@@ -60,7 +60,7 @@ export function createInitialMiningState(content: MiningContent, nowMs: number):
       const nodeType = content.nodeTypes.find((n) => n.id === site.nodeTypeId);
       if (!nodeType) throw new Error(`nodeType "${site.nodeTypeId}" missing from content.nodeTypes`);
       const rolled = rollFreshRemaining(nodeType, rng);
-      sites[site.id] = { remaining: rolled.remaining, regenCount: 0 };
+      sites[site.id] = { remaining: rolled.remaining, regenCount: 0, blockProgress: null };
       rng = rolled.rng;
     }
   }
@@ -121,6 +121,7 @@ export function refreshMineRuntimeState(
     sites[siteDef.id] = {
       remaining: rolled.remaining,
       regenCount: (prev?.regenCount ?? 0) + 1,
+      blockProgress: null,
     };
     rng = rolled.rng;
   }
