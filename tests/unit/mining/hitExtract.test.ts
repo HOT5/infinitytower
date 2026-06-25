@@ -34,7 +34,7 @@ function ctx(
     .filter(([, v]) => v.gt(0))
     .map(([id]) => id);
   return {
-    extractable: { site: s, nodeType, pickaxe, eligibleOreIds: eligible },
+    extractable: { site: s, nodeType, pickaxe, eligibleOreIds: eligible, allowAutoRegen: true },
     yields,
     rng: createRng(seed),
   };

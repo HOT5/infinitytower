@@ -13,7 +13,7 @@ function replay(shaftId: string): string {
   const frames: string[] = [];
   for (let i = 0; i < 25; i++) {
     const r = resolve(
-      { kind: "swing", equippedPickaxeId: "iron", siteNodeTypeId: siteDef.nodeTypeId },
+      { kind: "swing", equippedPickaxeId: "iron", siteNodeTypeId: siteDef.nodeTypeId, mineId: shaftId },
       site,
       content,
       rng,

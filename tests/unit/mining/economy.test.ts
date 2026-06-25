@@ -14,7 +14,7 @@
  *  - sellAll clears EVERY channel (post-sell invariant)
  *  - buyUpgrade affordable / exact-cost / insufficient / top-tier paths
  *  - cost-curve invariant: every adjacent pair in the pickaxe chain has
- *    cost ratio ∈ [2.0, 3.0] AND is monotonically increasing (SC-007)
+ *    cost ratio ≥ 4.0 AND is monotonically increasing (SC-007)
  *  - purity: same input → same output, no RNG drift
  */
 import { describe, expect, it } from "vitest";
@@ -206,7 +206,7 @@ describe("buyUpgrade", () => {
 });
 
 describe("cost-curve invariant (SC-007)", () => {
-  it("every adjacent tier pair has cost ratio ∈ [2.0, 3.0] and monotone-increasing", () => {
+  it("every adjacent tier pair has cost ratio ≥ 4.0 and monotone-increasing", () => {
     const chain: typeof miningContent.pickaxes = [];
     const starter = miningContent.pickaxes.find((p) => p.prereqTierId === undefined);
     if (!starter) throw new Error("no starter tier");
@@ -222,8 +222,7 @@ describe("cost-curve invariant (SC-007)", () => {
       if (prev.upgradeCost && curr.upgradeCost) {
         expect(curr.upgradeCost.gt(prev.upgradeCost)).toBe(true); // monotone
         const ratio = curr.upgradeCost.div(prev.upgradeCost).toNumber();
-        expect(ratio).toBeGreaterThanOrEqual(2.0);
-        expect(ratio).toBeLessThanOrEqual(3.0);
+        expect(ratio).toBeGreaterThanOrEqual(4.0);
       }
     }
   });

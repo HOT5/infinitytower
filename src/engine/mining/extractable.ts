@@ -26,6 +26,8 @@ export interface Extractable {
   pickaxe: PickaxeTier;
   /** Ore ids mineable by the equipped pickaxe thresholds. */
   eligibleOreIds: string[];
+  /** false for percent-of-value mines — ensureRegen skips auto-regen, forcing a paid Resurvey. */
+  allowAutoRegen: boolean;
 }
 
 /**

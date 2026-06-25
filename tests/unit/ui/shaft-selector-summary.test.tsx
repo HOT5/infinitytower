@@ -12,7 +12,7 @@ describe("shaft selector summary", () => {
   it("renders richness tier and dominant channels for each shaft row", () => {
     render(<MineScreen />);
     expect(screen.getByText(/Surface · copper, tin/i)).toBeInTheDocument();
-    expect(screen.getByText(/Earn 50 cr to unlock/i)).toBeInTheDocument();
+    expect(screen.getByText(/Earn 10 cr to unlock/i)).toBeInTheDocument();
     expect(screen.getByText(/Equip a steel pickaxe to unlock/i)).toBeInTheDocument();
   });
 });

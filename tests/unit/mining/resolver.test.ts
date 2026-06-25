@@ -27,6 +27,7 @@ const SWING: MiningAction = {
   kind: "swing",
   equippedPickaxeId: "rusty",
   siteNodeTypeId: "ore-vein",
+  mineId: "abandoned-mine",
 };
 
 const rusty = miningContent.pickaxes.find((p) => p.id === "rusty")!;

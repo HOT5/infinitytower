@@ -215,7 +215,7 @@ describe("App smoke — sell + buy round-trip", () => {
 
     expect(screen.queryByRole("button", { name: "Buy Iron Pickaxe" })).toBeNull();
     expect(screen.getAllByText("Equipped").length).toBe(1);
-    expect(Number(store.getState().mine.credits.toString())).toBe(creditsBeforeBuy - 10);
+    expect(Number(store.getState().mine.credits.toString())).toBe(creditsBeforeBuy - 15);
 
     // Navigate back to Mine → verify first block break with Iron is in [3,5].
     // Loop until first break: Iron (hitsPerSwing=2) always breaks within 3 swings on any ore.

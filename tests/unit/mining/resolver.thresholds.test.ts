@@ -8,7 +8,7 @@ describe("resolver thresholds", () => {
     const state = createInitialMiningState(miningContent, 1700000000000);
     const site = state.mine.sites["fractured-vein"];
     const result = resolve(
-      { kind: "swing", equippedPickaxeId: "rusty", siteNodeTypeId: "deep-ore-vein" },
+      { kind: "swing", equippedPickaxeId: "rusty", siteNodeTypeId: "deep-ore-vein", mineId: "fractured-depths" },
       site,
       miningContent,
       state.rng,

@@ -163,21 +163,21 @@ export const miningContent: MiningContent = {
     hitsPerDensityTier: 3,
   },
   oreTypes: [
-    { id: "copper", displayName: "Copper", sellPriceMin: d(1), sellPriceMax: d(2), hardnessTier: 1, densityTier: 1, earliestPickaxeTier: 1 },
-    { id: "tin", displayName: "Tin", sellPriceMin: d(2), sellPriceMax: d(4), hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
-    { id: "iron-ore", displayName: "Iron Ore", sellPriceMin: d(4), sellPriceMax: d(8), hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
-    { id: "silver", displayName: "Silver", sellPriceMin: d(7), sellPriceMax: d(12), hardnessTier: 4, densityTier: 3, earliestPickaxeTier: 3 },
-    { id: "gold", displayName: "Gold", sellPriceMin: d(10), sellPriceMax: d(16), hardnessTier: 4, densityTier: 4, earliestPickaxeTier: 3 },
-    { id: "platinum", displayName: "Platinum", sellPriceMin: d(15), sellPriceMax: d(24), hardnessTier: 5, densityTier: 5, earliestPickaxeTier: 4 },
-    { id: "titanium", displayName: "Titanium", sellPriceMin: d(20), sellPriceMax: d(30), hardnessTier: 5, densityTier: 4, earliestPickaxeTier: 4 },
-    { id: "obsidian", displayName: "Obsidian", sellPriceMin: d(25), sellPriceMax: d(38), hardnessTier: 6, densityTier: 5, earliestPickaxeTier: 5 },
-    { id: "uranium", displayName: "Uranium", sellPriceMin: d(30), sellPriceMax: d(45), hardnessTier: 6, densityTier: 6, earliestPickaxeTier: 5 },
-    { id: "palladium", displayName: "Palladium", sellPriceMin: d(36), sellPriceMax: d(54), hardnessTier: 7, densityTier: 6, earliestPickaxeTier: 6 },
-    { id: "iridium", displayName: "Iridium", sellPriceMin: d(42), sellPriceMax: d(62), hardnessTier: 7, densityTier: 7, earliestPickaxeTier: 6 },
-    { id: "osmium", displayName: "Osmium", sellPriceMin: d(48), sellPriceMax: d(72), hardnessTier: 8, densityTier: 7, earliestPickaxeTier: 7 },
-    { id: "mythril", displayName: "Mythril", sellPriceMin: d(56), sellPriceMax: d(82), hardnessTier: 8, densityTier: 8, earliestPickaxeTier: 7 },
-    { id: "adamantite", displayName: "Adamantite", sellPriceMin: d(64), sellPriceMax: d(94), hardnessTier: 8, densityTier: 8, earliestPickaxeTier: 7 },
-    { id: "voidstone", displayName: "Voidstone", sellPriceMin: d(75), sellPriceMax: d(110), hardnessTier: 8, densityTier: 8, earliestPickaxeTier: 7 },
+    { id: "copper",    displayName: "Copper",    sellPriceMin: d(0.5), sellPriceMax: d(1),   hardnessTier: 1, densityTier: 1, earliestPickaxeTier: 1 },
+    { id: "tin",       displayName: "Tin",       sellPriceMin: d(1),   sellPriceMax: d(2),   hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
+    { id: "iron-ore",  displayName: "Iron Ore",  sellPriceMin: d(3),   sellPriceMax: d(5),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "silver",    displayName: "Silver",    sellPriceMin: d(5),   sellPriceMax: d(8),   hardnessTier: 4, densityTier: 3, earliestPickaxeTier: 3 },
+    { id: "gold",      displayName: "Gold",      sellPriceMin: d(7),   sellPriceMax: d(12),  hardnessTier: 4, densityTier: 4, earliestPickaxeTier: 3 },
+    { id: "titanium",  displayName: "Titanium",  sellPriceMin: d(10),  sellPriceMax: d(16),  hardnessTier: 5, densityTier: 4, earliestPickaxeTier: 4 },
+    { id: "platinum",  displayName: "Platinum",  sellPriceMin: d(25),  sellPriceMax: d(40),  hardnessTier: 5, densityTier: 5, earliestPickaxeTier: 4 },
+    { id: "obsidian",  displayName: "Obsidian",  sellPriceMin: d(40),  sellPriceMax: d(65),  hardnessTier: 6, densityTier: 5, earliestPickaxeTier: 5 },
+    { id: "uranium",   displayName: "Uranium",   sellPriceMin: d(60),  sellPriceMax: d(95),  hardnessTier: 6, densityTier: 6, earliestPickaxeTier: 5 },
+    { id: "palladium", displayName: "Palladium", sellPriceMin: d(85),  sellPriceMax: d(130), hardnessTier: 7, densityTier: 6, earliestPickaxeTier: 6 },
+    { id: "iridium",   displayName: "Iridium",   sellPriceMin: d(150), sellPriceMax: d(230), hardnessTier: 7, densityTier: 7, earliestPickaxeTier: 6 },
+    { id: "osmium",    displayName: "Osmium",    sellPriceMin: d(200), sellPriceMax: d(300), hardnessTier: 8, densityTier: 7, earliestPickaxeTier: 7 },
+    { id: "mythril",   displayName: "Mythril",   sellPriceMin: d(270), sellPriceMax: d(400), hardnessTier: 8, densityTier: 8, earliestPickaxeTier: 7 },
+    { id: "adamantite",displayName: "Adamantite",sellPriceMin: d(350), sellPriceMax: d(520), hardnessTier: 8, densityTier: 8, earliestPickaxeTier: 7 },
+    { id: "voidstone", displayName: "Voidstone", sellPriceMin: d(480), sellPriceMax: d(720), hardnessTier: 8, densityTier: 8, earliestPickaxeTier: 7 },
   ],
   mines: [
     {
@@ -192,8 +192,8 @@ export const miningContent: MiningContent = {
       id: "fractured-depths",
       displayName: "Fractured Depths",
       sites: [{ id: "fractured-vein", nodeTypeId: "deep-ore-vein" }],
-      unlockRule: { kind: "credits-earned", threshold: d(50) },
-      summary: { richnessTier: "Rich", dominantOreIds: ["iron-ore", "silver", "gold"], unlockHint: "Earn 50 cr to unlock" },
+      unlockRule: { kind: "credits-earned", threshold: d(10) },
+      summary: { richnessTier: "Rich", dominantOreIds: ["iron-ore", "silver", "gold"], unlockHint: "Earn 10 cr to unlock" },
       tierBand: { minPickaxeTier: 2, maxPickaxeTier: 4 },
       refreshPolicy: "percent-of-value",
       refreshPercent: d(0.25),
@@ -276,7 +276,7 @@ export const miningContent: MiningContent = {
       yieldMin: d(3),
       yieldMax: d(5),
       hitsPerSwing: 2,
-      upgradeCost: d(10),
+      upgradeCost: d(15),
       prereqTierId: "rusty",
     },
     {
@@ -288,7 +288,7 @@ export const miningContent: MiningContent = {
       yieldMin: d(8),
       yieldMax: d(12),
       hitsPerSwing: 3,
-      upgradeCost: d(30),
+      upgradeCost: d(300),
       prereqTierId: "iron",
     },
     {
@@ -300,7 +300,7 @@ export const miningContent: MiningContent = {
       yieldMin: d(14),
       yieldMax: d(20),
       hitsPerSwing: 4,
-      upgradeCost: d(75),
+      upgradeCost: d(4000),
       prereqTierId: "steel",
     },
     {
@@ -312,7 +312,7 @@ export const miningContent: MiningContent = {
       yieldMin: d(24),
       yieldMax: d(32),
       hitsPerSwing: 5,
-      upgradeCost: d(180),
+      upgradeCost: d(60000),
       prereqTierId: "tungsten",
     },
     {
@@ -324,7 +324,7 @@ export const miningContent: MiningContent = {
       yieldMin: d(40),
       yieldMax: d(52),
       hitsPerSwing: 6,
-      upgradeCost: d(450),
+      upgradeCost: d(1000000),
       prereqTierId: "diamond",
     },
     {
@@ -336,7 +336,7 @@ export const miningContent: MiningContent = {
       yieldMin: d(64),
       yieldMax: d(80),
       hitsPerSwing: 7,
-      upgradeCost: d(1100),
+      upgradeCost: d(20000000),
       prereqTierId: "plasma",
     },
   ],
@@ -485,7 +485,7 @@ export function validateMiningContent(content: MiningContent): string[] {
       problems.push(`orphan pickaxe tiers not in chain: ${missing.join(",")}`);
     }
   }
-  // (7) adjacent upgradeCosts monotonic increasing with ratio in [2, 3] (SC-007).
+  // (7) adjacent upgradeCosts monotonic increasing with ratio >= 4 (SC-007).
   for (let i = 1; i < chain.length; i++) {
     const prev = chain[i - 1];
     const curr = chain[i];
@@ -496,9 +496,9 @@ export function validateMiningContent(content: MiningContent): string[] {
         );
       }
       const ratio = curr.upgradeCost.div(prev.upgradeCost).toNumber();
-      if (ratio < 2 || ratio > 3) {
+      if (ratio < 4) {
         problems.push(
-          `cost ratio ${prev.id}→${curr.id} = ${ratio} is outside [2.0, 3.0] (SC-007)`,
+          `cost ratio ${prev.id}→${curr.id} = ${ratio} is below 4.0 (SC-007)`,
         );
       }
     }

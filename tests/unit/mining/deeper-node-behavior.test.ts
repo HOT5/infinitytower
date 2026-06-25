@@ -15,7 +15,7 @@ describe("deeper node behavior", () => {
     let rng = createRng("deep-isolation");
     for (let i = 0; i < 40; i++) {
       const r = resolve(
-        { kind: "swing", equippedPickaxeId: "steel", siteNodeTypeId: deepSiteDef.nodeTypeId },
+        { kind: "swing", equippedPickaxeId: "steel", siteNodeTypeId: deepSiteDef.nodeTypeId, mineId: deepMine.id },
         deepSite,
         content,
         rng,
