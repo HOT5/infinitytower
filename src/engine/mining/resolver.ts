@@ -29,7 +29,8 @@ import { ZERO } from "../../lib/decimal";
 import type { KeyedYield, RngState, SiteState } from "../model";
 import type { MiningContent, NodeTypeDef, PickaxeTier } from "../../content/mining";
 import type { EffectStage, ExtractionContext, Extractable } from "./extractable";
-import { extract } from "./stages/extract";
+import { ensureRegen } from "./stages/ensure-regen";
+import { hitExtract } from "./stages/hitExtract";
 
 /**
  * The action the resolver dispatches on. The UI dispatches the bare intent
@@ -60,7 +61,7 @@ export interface ResolveResult {
  * add stages or action kinds; the fold below never changes (Principle XI).
  */
 const actionStages: Record<MiningAction["kind"], EffectStage[]> = {
-  swing: [extract],
+  swing: [ensureRegen, hitExtract],
 };
 
 /** Resolve content references for the equipped pickaxe + the site's node type. */

@@ -252,6 +252,7 @@ describe("v6 round-trip — byte-identical (§8)", () => {
               [oreIds[1]]: d(20),
             },
             regenCount: 3,
+            blockProgress: null,
           },
         },
       },

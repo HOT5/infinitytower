@@ -12,9 +12,9 @@ import { ToolPanel } from "../../../src/ui/components/ToolPanel";
 import type { PickaxeTier } from "../../../src/content/mining";
 
 const pickaxes: PickaxeTier[] = [
-  { id: "a", displayName: "A", tier: 1, maxHardnessTier: 1, maxDensityTier: 1, yieldMin: d(1), yieldMax: d(2) },
-  { id: "b", displayName: "B", tier: 2, maxHardnessTier: 2, maxDensityTier: 1, yieldMin: d(3), yieldMax: d(5), upgradeCost: d(100), prereqTierId: "a" },
-  { id: "c", displayName: "C", tier: 3, maxHardnessTier: 3, maxDensityTier: 2, yieldMin: d(8), yieldMax: d(12), upgradeCost: d(300), prereqTierId: "b" },
+  { id: "a", displayName: "A", tier: 1, maxHardnessTier: 1, maxDensityTier: 1, yieldMin: d(1), yieldMax: d(2), hitsPerSwing: 1 },
+  { id: "b", displayName: "B", tier: 2, maxHardnessTier: 2, maxDensityTier: 1, yieldMin: d(3), yieldMax: d(5), hitsPerSwing: 2, upgradeCost: d(100), prereqTierId: "a" },
+  { id: "c", displayName: "C", tier: 3, maxHardnessTier: 3, maxDensityTier: 2, yieldMin: d(8), yieldMax: d(12), hitsPerSwing: 3, upgradeCost: d(300), prereqTierId: "b" },
 ];
 
 describe("ToolPanel polish (019)", () => {

@@ -52,6 +52,10 @@ export interface SiteState {
    *  `ensureRegen`). Starts at 0 on a fresh vein. Native `number` (R9 —
    *  counter, not a gameplay quantity). */
   regenCount: number;
+  /** Currently-targeted ore block (020 hit-based mining). `null` = no block
+   *  in progress; next swing picks one. `hitsLanded` is native `number` (R9 —
+   *  bounded counter, threshold ≤ tier × hitsPerDensityTier ≤ ~64). */
+  blockProgress: { oreId: string; hitsLanded: number } | null;
 }
 
 /** Top-level periodic-market state (NEW in v6). */

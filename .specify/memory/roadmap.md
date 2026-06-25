@@ -5,7 +5,7 @@
 > end of every feature (it is a Constitution quality gate). New SDD features should
 > read this first to understand the system before writing a spec.
 
-**Last updated**: 2026-06-24 · **Schema/Save version**: 6 (v5 lift preserves rng/credits/inventory/site; v1–v4 chain-collapse to v5 fresh, then v5→v6) · **Current spec**: `018-individual-resource-sell` (✅ shipped — per-ore sell buttons)
+**Last updated**: 2026-06-25 · **Schema/Save version**: 9 (v8→v9 adds `blockProgress: null` to all sites) · **Current spec**: `020-mine-screen-hit-mining` (✅ P1+P2 shipped — hit-based ore breaking + mine screen redesign) · **Tests**: 239 green (28 files)
 
 ---
 
@@ -67,8 +67,7 @@ SkillsScreen), and tests (~28 files) were physically deleted by Phase 2 of
 envelope + autosave, viewport scaffolding, whiteboard CSS theme — survives
 unchanged.
 
-**Test surface**: 75 tests green across 8 files (extract stage / resolver /
-economy / migration / RNG / format / viewport / smoke).
+**Test surface**: 239 tests green across 28 files (hitExtract stage / resolver / extract stage / economy / migration v9 / RNG / format / viewport / smoke + combat-regex gate).
 
 ---
 
@@ -104,6 +103,7 @@ effect handler** — never a resolver rewrite (Principle XI).
 | M-018 | Periodic dynamic market (re-prices per real-time tick) | ✅ Implemented | `013-ore-veins-market`. Pure `settleMarket(state, content, nowMs)` is O(C) in `oreTypes` (reseed trick — O(1) in elapsed ticks); 30-min cadence; rAF countdown in MarketPanel dispatches `settleMarket` on cross-zero. |
 | M-019 | Per-ore sell button (individual resource selling) | ✅ Implemented | `018-individual-resource-sell`. New pure `sellOre(state, content, oreId)` in `economy.ts` (mirrors `sellAll` scoped to one channel); `{ type: "sellOre"; oreId }` action with settle-then-sell ordering in store. Each `mkt-card` with stock renders a `Sell · +{gain} cr` button; disabled when stock is 0. No save migration (read/writes existing `inventory`/`credits` fields only). |
 | M-019.1 | Equipment screen polish (rank, delta, words, progress, lock) | ✅ Implemented | `019-equipment-ui-polish`. UI-only: tier-rank badge per row, Δ line on the next-up row, `HARDNESS_LABELS`/`DENSITY_LABELS` maps in `mining.ts` replace `H/D` codes (subscript-kept for traceability), CSS `::after` cost-progress rule under disabled Buy via `--progress` var, locked rows get dashed border + lock glyph. Engine/store/save schema untouched (FR-013). +1 test (`tests/unit/ui/ToolPanel.test.tsx`). |
+| M-019.2 | Hit-based ore breaking + mine screen redesign | ✅ Implemented | `020-mine-screen-hit-mining` P1+P2. Replaces instant-yield with per-block hit accumulation. New `hitExtract: EffectStage` in `src/engine/mining/stages/hitExtract.ts`; resolver pipeline changed to `[ensureRegen, hitExtract]`; save schema v9 adds `blockProgress: { oreId, hitsLanded } \| null` to `SiteState`; `migrateV8toV9` sets `blockProgress: null` on all sites. `hitsPerSwing` on each pickaxe tier; `hitsPerDensityTier: 3` in tuning; `densityTier` field on `OreType` drives threshold = `densityTier × hitsPerDensityTier`. P2 (UI): `SwingButton` gains `hitsLanded/hitsRequired/blockOreName/blockOreId` props and renders a sketch-bordered hit-progress bar above the Mine button; `MineScreen` computes block ore from `site.blockProgress` and shows equipped pickaxe name alongside the Resurvey button. |
 
 #### Tier 2 — Orbital & asteroid mining
 | ID | Feature | Status | Notes |
