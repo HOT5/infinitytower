@@ -23,7 +23,7 @@ import type { MarketState, MineState, MiningState, RngState, SiteState } from ".
 import type { MiningContent, NodeTypeDef } from "../content/mining";
 
 /** save schema marker; kept in sync with `save/schema.ts::CURRENT_SAVE_VERSION`. */
-const VERSION = 9;
+const VERSION = 10;
 
 /**
  * Draw a fresh per-channel `remaining` map for the given node type, using the

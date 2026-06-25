@@ -28,6 +28,7 @@ const ENTRIES: Array<{ screen: NavScreen; label: string }> = [
   { screen: "mine",      label: "Mine"      },
   { screen: "inventory", label: "Inventory" },
   { screen: "equipment", label: "Equipment" },
+  { screen: "shop",      label: "Shop"      },
   { screen: "market",    label: "Market"    },
 ];
 
@@ -58,6 +59,16 @@ function navIcon(screen: NavScreen): ReactElement {
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M3 8 H16 V10 C16 10 14 11.5 11.5 11.5 L10.5 14 H15 L16 17.5 H6 L7.5 14 H9 L10 11.5 H6.5 C4.5 11.5 3 10 3 8 Z" />
+        </svg>
+      );
+    case "shop":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 2 L4.5 6 H19.5 L18 2" />
+          <path d="M4.5 6 L5.5 16 H18.5 L19.5 6" />
+          <circle cx="9" cy="20" r="1.3" />
+          <circle cx="15" cy="20" r="1.3" />
+          <path d="M9 13 H15" />
         </svg>
       );
     case "market":

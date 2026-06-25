@@ -94,6 +94,8 @@ export interface MineState {
   credits: Decimal;
   /** Last computed refresh cost per mine id for UI transparency. */
   lastRefreshCostByMine?: Record<string, Decimal>;
+  /** Owned auto miner tier id; absent = none purchased. */
+  autoMinerTierId?: string;
 }
 
 /** The top-level v6 game state (saved verbatim via `src/engine/save/schema.ts`). */

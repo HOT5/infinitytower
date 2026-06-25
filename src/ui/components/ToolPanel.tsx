@@ -19,12 +19,9 @@ export interface ToolPanelProps {
   pickaxes: PickaxeTier[];
   equippedPickaxeId: string;
   credits: Decimal;
-  /**
-   * Triggered when the player taps an enabled "Buy" button. The engine
-   * derives the actual tier-to-buy from `state.mine.equippedPickaxeId` via
-   * the prereq chain (contracts/economy.md §2), so the panel does not need
-   * to pass the tier id — only the buy intent.
-   */
+  title?: string;
+  /** When true: no sketch-card wrapper, no title/summary — just the list. */
+  bare?: boolean;
   onBuy: () => void;
 }
 
@@ -44,14 +41,14 @@ function deltaLine(equipped: PickaxeTier, next: PickaxeTier): string | null {
   return `Δ ${parts.join(" · ")}`;
 }
 
-export function ToolPanel({ pickaxes, equippedPickaxeId, credits, onBuy }: ToolPanelProps) {
+export function ToolPanel({ pickaxes, equippedPickaxeId, credits, onBuy, title = "Equipment", bare = false }: ToolPanelProps) {
   const equipped = pickaxes.find((t) => t.id === equippedPickaxeId);
   const nextTier = pickaxes.find((t) => t.prereqTierId === equippedPickaxeId);
 
   return (
-    <section className="mine-tools sketch-card" aria-label="Equipment">
-      <h2 className="mine-tools__title">Equipment</h2>
-      {equipped && (
+    <section className={`mine-tools${bare ? "" : " sketch-card"}`} aria-label="Equipment">
+      {!bare && <h2 className="mine-tools__title">{title}</h2>}
+      {!bare && equipped && (
         <p className="mine-tools__summary">
           Equipped cap: {HARDNESS_LABELS[equipped.maxHardnessTier] ?? `H${equipped.maxHardnessTier}`} ·{" "}
           {DENSITY_LABELS[equipped.maxDensityTier] ?? `D${equipped.maxDensityTier}`}

@@ -25,7 +25,7 @@ import { miningContent } from "../../content/mining";
 import type { MarketState, MineState, MiningState, RngState, SiteState } from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 9;
+export const CURRENT_SAVE_VERSION = 10;
 
 export interface SerializedRngState {
   seed: string;
@@ -53,6 +53,7 @@ export interface SerializedMineState {
   inventory: Record<string, string>;
   credits: string;
   lastRefreshCostByMine?: Record<string, string>;
+  autoMinerTierId?: string;
 }
 
 export interface SerializedMarketState {
@@ -198,6 +199,7 @@ function deserializeMine(raw: unknown): MineState {
       mine.lastRefreshCostByMine ?? {},
       "mine.lastRefreshCostByMine",
     ),
+    autoMinerTierId: typeof mine.autoMinerTierId === "string" ? mine.autoMinerTierId : undefined,
   };
 }
 
@@ -240,6 +242,7 @@ export function serialize(state: MiningState): SerializedState {
       inventory: serializeDecimalMap(state.mine.inventory),
       credits: state.mine.credits.toString(),
       lastRefreshCostByMine: serializeDecimalMap(state.mine.lastRefreshCostByMine ?? {}),
+      autoMinerTierId: state.mine.autoMinerTierId,
     },
     market: {
       prices: serializeDecimalMap(state.market.prices),

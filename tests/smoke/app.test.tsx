@@ -44,7 +44,7 @@ beforeEach(() => {
 });
 
 describe("App smoke — mining shell", () => {
-  it("mounts sidebar with four entries; each screen shows its ARIA-labelled surface", () => {
+  it("mounts sidebar with five entries; each screen shows its ARIA-labelled surface", () => {
     const { container } = render(<App />);
     const nav = container.querySelector(".tab-nav")!;
     const navEl = nav as HTMLElement;
@@ -53,6 +53,7 @@ describe("App smoke — mining shell", () => {
     expect(within(navEl).getByRole("button", { name: "Mine" })).toBeInTheDocument();
     expect(within(navEl).getByRole("button", { name: "Inventory" })).toBeInTheDocument();
     expect(within(navEl).getByRole("button", { name: "Equipment" })).toBeInTheDocument();
+    expect(within(navEl).getByRole("button", { name: "Shop" })).toBeInTheDocument();
     expect(within(navEl).getByRole("button", { name: "Market" })).toBeInTheDocument();
 
     // Mine screen (default): vein + swing button
@@ -64,7 +65,7 @@ describe("App smoke — mining shell", () => {
     fireEvent.click(within(navEl).getByRole("button", { name: "Inventory" }));
     expect(screen.getByLabelText("Inventory")).toBeInTheDocument();
 
-    // Equipment screen
+    // Equipment screen — shows equipped slot
     fireEvent.click(within(navEl).getByRole("button", { name: "Equipment" }));
     expect(screen.getByLabelText("Equipment")).toBeInTheDocument();
 
@@ -206,8 +207,8 @@ describe("App smoke — sell + buy round-trip", () => {
     expect(totalInventoryFromStore()).toBe(0);
     expect(store.getState().mine.credits.toString()).toBe(expectedCredits.toString());
 
-    // Navigate to Equipment → Buy Iron
-    fireEvent.click(screen.getByRole("button", { name: "Equipment" }));
+    // Navigate to Shop → Buy Iron
+    fireEvent.click(screen.getByRole("button", { name: "Shop" }));
     const buyIron = screen.getByRole("button", { name: "Buy Iron Pickaxe" });
     expect(buyIron).not.toBeDisabled();
     const creditsBeforeBuy = Number(store.getState().mine.credits.toString());
@@ -238,7 +239,7 @@ describe("App smoke — sell + buy round-trip", () => {
     fireEvent.click(screen.getByRole("button", { name: "Market" }));
     expect(screen.getByRole("button", { name: "Sell all ore" })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Equipment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Shop" }));
     expect(screen.getByRole("button", { name: "Buy Iron Pickaxe" })).toBeDisabled();
   });
 });
