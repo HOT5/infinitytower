@@ -165,11 +165,19 @@ export function selectActiveMineOreRows(state: MiningState): MineOreRow[] {
 export function isMineDepleted(state: MiningState, mineId: string): boolean {
   const mine = content.mines.find((m) => m.id === mineId);
   if (!mine) return false;
+  const pickaxe = content.pickaxes.find((p) => p.id === state.mine.equippedPickaxeId);
+  if (!pickaxe) return false;
   let total = ZERO;
   for (const site of mine.sites) {
     const runtime = state.mine.sites[site.id];
     if (!runtime) continue;
-    total = total.add(Object.values(runtime.remaining).reduce((a, x) => a.add(x), ZERO));
+    for (const [oreId, remaining] of Object.entries(runtime.remaining)) {
+      const ore = content.oreTypes.find((o) => o.id === oreId);
+      if (!ore) continue;
+      if (pickaxe.maxHardnessTier >= ore.hardnessTier && pickaxe.maxDensityTier >= ore.densityTier) {
+        total = total.add(remaining);
+      }
+    }
   }
   return total.lte(0);
 }
@@ -211,6 +219,7 @@ function reduceSwing(state: MiningState): MiningState {
     kind: "swing",
     equippedPickaxeId: state.mine.equippedPickaxeId,
     siteNodeTypeId: siteNodeTypeId(state, siteId),
+    mineId: state.mine.activeShaftId ?? state.mine.activeMineId,
   };
   const result = resolve(action, site, content, state.rng);
   const inventory: Record<string, Decimal> = { ...state.mine.inventory };

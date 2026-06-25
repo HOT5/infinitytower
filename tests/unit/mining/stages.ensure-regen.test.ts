@@ -33,7 +33,7 @@ function withRemaining(oreId: string, amount: Decimal): SiteState {
 function ctx(site: SiteState, seed: string): ExtractionContext {
   const yields: Record<string, Decimal> = {};
   for (const id of oreIds) yields[id] = ZERO;
-  return { extractable: { site, nodeType, pickaxe, eligibleOreIds: oreIds }, yields, rng: createRng(seed) };
+  return { extractable: { site, nodeType, pickaxe, eligibleOreIds: oreIds, allowAutoRegen: true }, yields, rng: createRng(seed) };
 }
 
 describe("ensureRegen — US2", () => {

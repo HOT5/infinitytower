@@ -15,7 +15,7 @@ function runValue(shaftId: string, swings: number): number {
   let total = ZERO;
   for (let i = 0; i < swings; i++) {
     const r = resolve(
-      { kind: "swing", equippedPickaxeId: "iron", siteNodeTypeId: siteDef.nodeTypeId },
+      { kind: "swing", equippedPickaxeId: "iron", siteNodeTypeId: siteDef.nodeTypeId, mineId: shaftId },
       site,
       content,
       rng,

@@ -24,8 +24,13 @@ import type { EffectStage } from "../extractable";
 
 export const ensureRegen: EffectStage = (ctx) => {
   const { site, nodeType } = ctx.extractable;
-  const total = Object.values(site.remaining).reduce((a, x) => a.add(x), ZERO);
-  if (total.gt(0)) return ctx; // short-circuit; RNG preserved
+  // Check eligible channels only — ineligible ore (too hard/dense for equipped pickaxe)
+  // shouldn't block regen when everything mineable is gone.
+  const eligibleTotal = ctx.extractable.eligibleOreIds.reduce(
+    (a, id) => a.add(site.remaining[id] ?? ZERO), ZERO,
+  );
+  if (eligibleTotal.gt(0)) return ctx; // short-circuit; RNG preserved
+  if (!ctx.extractable.allowAutoRegen) return ctx; // paid mine — player must use Resurvey
 
   let rng = ctx.rng;
   const fresh: Record<string, Decimal> = {};

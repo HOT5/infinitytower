@@ -42,6 +42,7 @@ export type MiningAction = {
   kind: "swing";
   equippedPickaxeId: string;
   siteNodeTypeId: string;
+  mineId: string;
 };
 
 export interface ResolveResult {
@@ -70,11 +71,14 @@ function buildExtractable(
   content: MiningContent,
   siteNodeTypeId: string,
   equippedPickaxeId: string,
+  mineId: string,
 ): Extractable {
   const nodeType = content.nodeTypes.find((n: NodeTypeDef) => n.id === siteNodeTypeId);
   if (!nodeType) throw new Error(`Unknown nodeTypeId "${siteNodeTypeId}"`);
   const pickaxe = content.pickaxes.find((p: PickaxeTier) => p.id === equippedPickaxeId);
   if (!pickaxe) throw new Error(`Unknown equippedPickaxeId "${equippedPickaxeId}"`);
+  const mine = content.mines.find((m) => m.id === mineId);
+  const allowAutoRegen = !mine || mine.refreshPolicy === "free-unlimited";
   const allowedInMine = new Set(Object.keys(nodeType.regenMix));
   const eligibleOreIds = content.oreTypes
     .filter(
@@ -84,7 +88,7 @@ function buildExtractable(
         pickaxe.maxDensityTier >= ore.densityTier,
     )
     .map((ore) => ore.id);
-  return { site, nodeType, pickaxe, eligibleOreIds };
+  return { site, nodeType, pickaxe, eligibleOreIds, allowAutoRegen };
 }
 
 /**
@@ -106,7 +110,7 @@ export function resolve(
   );
 
   const initialCtx: ExtractionContext = {
-    extractable: buildExtractable(site, content, action.siteNodeTypeId, action.equippedPickaxeId),
+    extractable: buildExtractable(site, content, action.siteNodeTypeId, action.equippedPickaxeId, action.mineId),
     yields: initialYields,
     rng,
   };
