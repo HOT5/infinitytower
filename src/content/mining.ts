@@ -195,7 +195,7 @@ export const miningContent: MiningContent = {
   mines: [
     {
       id: "abandoned-mine",
-      displayName: "Abandoned Mine",
+      displayName: "Crumbling Quarry",
       sites: [{ id: "depleted-ore-vein", nodeTypeId: "ore-vein" }],
       summary: { richnessTier: "Surface", dominantOreIds: ["copper", "tin"] },
       tierBand: { minPickaxeTier: 1, maxPickaxeTier: 2 },
@@ -203,7 +203,7 @@ export const miningContent: MiningContent = {
     },
     {
       id: "fractured-depths",
-      displayName: "Fractured Depths",
+      displayName: "Iron Hollow",
       sites: [{ id: "fractured-vein", nodeTypeId: "deep-ore-vein" }],
       unlockRule: { kind: "credits-earned", threshold: d(10) },
       summary: { richnessTier: "Rich", dominantOreIds: ["iron-ore", "silver", "gold"], unlockHint: "Earn 10 cr to unlock" },
@@ -235,7 +235,7 @@ export const miningContent: MiningContent = {
   nodeTypes: [
     {
       id: "ore-vein",
-      displayName: "Ore Vein",
+      displayName: "Shallow Vein",
       regenMix: {
         copper: { startMin: d(55), startMax: d(90) },
         tin: { startMin: d(35), startMax: d(70) },
@@ -243,7 +243,7 @@ export const miningContent: MiningContent = {
     },
     {
       id: "deep-ore-vein",
-      displayName: "Deep Ore Vein",
+      displayName: "Iron Vein",
       regenMix: {
         tin: { startMin: d(20), startMax: d(40) },
         "iron-ore": { startMin: d(40), startMax: d(65) },

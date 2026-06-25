@@ -33,7 +33,7 @@ function deltaLine(equipped: PickaxeTier, next: PickaxeTier): string | null {
   const parts: string[] = [];
   if (dyMin !== 0 || dyMax !== 0) {
     const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
-    parts.push(`${sign(dyMin)}–${sign(dyMax)}/swing`);
+    parts.push(`${sign(dyMin)}–${sign(dyMax)} ore`);
   }
   if (dh) parts.push(`H${equipped.maxHardnessTier}→H${next.maxHardnessTier}`);
   if (dd) parts.push(`D${equipped.maxDensityTier}→D${next.maxDensityTier}`);
@@ -81,14 +81,11 @@ export function ToolPanel({ pickaxes, equippedPickaxeId, credits, onBuy, title =
                   <span className="mine-tools__name">{tier.displayName}</span>
                   <span className="mine-tools__meta">
                     <span className="mine-tools__yield">
-                      {formatInt(tier.yieldMin)}–{formatInt(tier.yieldMax)}/swing
+                      {formatInt(tier.yieldMin)}–{formatInt(tier.yieldMax)} ore
                     </span>
                     <span className="mine-tools__thresholds">
                       {HARDNESS_LABELS[tier.maxHardnessTier] ?? `H${tier.maxHardnessTier}`} ·{" "}
                       {DENSITY_LABELS[tier.maxDensityTier] ?? `D${tier.maxDensityTier}`}
-                      <sub>
-                        H{tier.maxHardnessTier}/D{tier.maxDensityTier}
-                      </sub>
                     </span>
                   </span>
                   {delta && <p className="mine-tools__delta">{delta}</p>}

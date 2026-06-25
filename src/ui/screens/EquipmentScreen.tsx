@@ -29,7 +29,7 @@ export function EquipmentScreen() {
         <div className="eq-card__stats">
           <div className="eq-card__stat">
             <span className="eq-card__stat-label">Yield</span>
-            <span className="eq-card__stat-value">{formatInt(pick.yieldMin)}–{formatInt(pick.yieldMax)}/swing</span>
+            <span className="eq-card__stat-value">{formatInt(pick.yieldMin)}–{formatInt(pick.yieldMax)} ore</span>
           </div>
           <div className="eq-card__stat">
             <span className="eq-card__stat-label">Hardness</span>
@@ -50,7 +50,7 @@ export function EquipmentScreen() {
           <div className="eq-card__stats">
             <div className="eq-card__stat">
               <span className="eq-card__stat-label">Yield</span>
-              <span className="eq-card__stat-value">{formatInt(nextPick.yieldMin)}–{formatInt(nextPick.yieldMax)}/swing</span>
+              <span className="eq-card__stat-value">{formatInt(nextPick.yieldMin)}–{formatInt(nextPick.yieldMax)} ore</span>
             </div>
             <div className="eq-card__stat">
               <span className="eq-card__stat-label">Hardness</span>
