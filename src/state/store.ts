@@ -27,7 +27,7 @@
  * pure (Constitution IV).
  */
 import { content } from "../content";
-import { buyUpgrade, computeRefreshCost, sellAll } from "../engine/economy";
+import { buyUpgrade, computeRefreshCost, sellAll, sellOre } from "../engine/economy";
 import { settleMarket } from "../engine/market";
 import { resolve, type MiningAction } from "../engine/mining/resolver";
 import type { MiningState, SiteState } from "../engine/model";
@@ -46,6 +46,7 @@ import {
 export type Action =
   | { type: "swing" }
   | { type: "sellAll" }
+  | { type: "sellOre"; oreId: string }
   | { type: "buyUpgrade" }
   | { type: "refreshMine" }
   | { type: "setActiveShaft"; shaftId: string }
@@ -244,6 +245,10 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       // tick's prices, never at the stale ones from the last interaction.
       const settled = settleMarket(state, content, Date.now());
       return evaluateShaftUnlocks(sellAll(settled, content));
+    }
+    case "sellOre": {
+      const settled = settleMarket(state, content, Date.now());
+      return evaluateShaftUnlocks(sellOre(settled, content, action.oreId));
     }
     case "buyUpgrade":
       return evaluateShaftUnlocks(buyUpgrade(state, content));

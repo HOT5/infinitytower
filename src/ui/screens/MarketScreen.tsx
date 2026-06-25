@@ -26,6 +26,7 @@ export function MarketScreen() {
       payoutTotal={payoutTotal}
       canSell={payoutTotal.gt(0)}
       onSellAll={() => store.dispatch({ type: "sellAll" })}
+      onSellOre={(oreId) => store.dispatch({ type: "sellOre", oreId })}
       onSettle={noopSettle}
     />
   );
