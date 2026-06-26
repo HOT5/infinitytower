@@ -171,6 +171,7 @@ export function migrateV5toV6(env: RawEnvelope): RawEnvelope {
       inventory,
       credits,
       lastRefreshCostByMine: Object.fromEntries(miningContent.mines.map((m) => [m.id, "0"])),
+      ownedMiners: [],
     },
     market,
     lastTick,
@@ -293,6 +294,29 @@ export function migrateV9toV10(env: RawEnvelope): RawEnvelope {
 }
 
 /**
+ * v10 → v11: replace scalar autoMinerTierId with ownedMiners[] (021 redesign).
+ * If autoMinerTierId exists → produce one OwnedMinerState; else → [].
+ */
+export function migrateV10toV11(env: RawEnvelope): RawEnvelope {
+  if (env.version !== 10) throw new Error(`migrateV10toV11 called with version ${env.version}`);
+  const mine = ((env.state as { mine?: Record<string, unknown> }).mine ?? {}) as Record<string, unknown>;
+  const tierId = typeof mine.autoMinerTierId === "string" ? mine.autoMinerTierId : null;
+  const ownedMiners = tierId
+    ? [{ tierId, assignedShaftId: null, upgradeLevels: {}, lastSwingMs: env.savedAt }]
+    : [];
+  const { autoMinerTierId: _dropped, ...mineRest } = mine;
+  void _dropped;
+  return {
+    version: 11,
+    savedAt: env.savedAt,
+    state: {
+      ...(env.state as Record<string, unknown>),
+      mine: { ...mineRest, ownedMiners },
+    },
+  };
+}
+
+/**
  * Ordered migration steps keyed by the version they upgrade FROM. Each
  * step takes the envelope one version forward; the walker exits when
  * `version === CURRENT_SAVE_VERSION`.
@@ -307,6 +331,7 @@ const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
   7: migrateV7toV8,
   8: migrateV8toV9,
   9: migrateV9toV10,
+  10: migrateV10toV11,
 };
 
 /**

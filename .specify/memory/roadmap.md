@@ -5,7 +5,7 @@
 > end of every feature (it is a Constitution quality gate). New SDD features should
 > read this first to understand the system before writing a spec.
 
-**Last updated**: 2026-06-25 · **Schema/Save version**: 9 (v8→v9 adds `blockProgress: null` to all sites) · **Current spec**: `020-mine-screen-hit-mining` (✅ P1+P2 shipped — hit-based ore breaking + mine screen redesign) · **Tests**: 239 green (28 files)
+**Last updated**: 2026-06-26 · **Schema/Save version**: 11 (v10→v11 replaces scalar `autoMinerTierId` with `ownedMiners[]`) · **Current spec**: `021-autominer-ore-upgrades` (✅ shipped — ore-producing auto miners, shaft assignment, per-unit upgrades, Equipment screen section) · **Tests**: 262 green (29 files)
 
 ---
 
@@ -67,7 +67,7 @@ SkillsScreen), and tests (~28 files) were physically deleted by Phase 2 of
 envelope + autosave, viewport scaffolding, whiteboard CSS theme — survives
 unchanged.
 
-**Test surface**: 239 tests green across 28 files (hitExtract stage / resolver / extract stage / economy / migration v9 / RNG / format / viewport / smoke + combat-regex gate).
+**Test surface**: 262 tests green across 29 files (autoMiner engine / hitExtract stage / resolver / extract stage / economy / migration v9-v11 / RNG / format / viewport / smoke + combat-regex gate).
 
 ---
 
@@ -96,7 +96,7 @@ effect handler** — never a resolver rewrite (Principle XI).
 | M-011 | Deeper shafts (new node types, richer veins) | ✅ Implemented | `015-deeper-shafts`. Starter + 2 deeper shafts with authored richer vein profiles; unlock rules keyed to progression milestones; `unlockedShaftIds`/`activeShaftId` persisted in save v7 (v6→v7 migration); per-shaft site depletion/regen isolation; shaft selector UI with richness tier and dominant-channel summaries. |
 | M-012 | Smelting / refining recipes | 🧭 | Pure recipe handler; bars > raw ore. |
 | M-013 | Research tree (unlocks tools, recipes, hazards mitigations) | 🧭 | Declarative research nodes; effects fold through the extraction pipeline. |
-| M-014 | Automation: auto-swing, conveyor, mine carts | 🧭 | Idle progress; bounded O(1) offline catch-up (Principle VII). |
+| M-014 | Automation: auto-swing, shaft assignment, per-unit upgrades | ✅ Implemented | `021-autominer-ore-upgrades`. Auto miners produce **ores** (not credits) via the `resolve()` pipeline. `ownedMiners: OwnedMinerState[]` replaces scalar `autoMinerTierId`; each miner assigns to an unlocked shaft; per-miner upgrades (Swing Speed × 5L, Yield Bonus × 3L). Equipment screen shows an Automation section (amber accent). Online tick fires ≤ 10 swings/miner/rAF; offline catch-up is O(1) via average-yield formula (8 h cap). Save v10→v11 migration. |
 | M-015 | Environmental hazards (cave-ins, gas pockets) | 🧭 | Hazard = modifier stage in the resolver; mitigated by gear/research, **never by fighting**. |
 | M-016 | Stats & graphs panel (ore/min, depletion curves) | 💡 | |
 | M-017 | Vein auto-regeneration on depletion | ✅ Implemented | `013-ore-veins-market`. New `ensureRegen` stage prepended to the swing pipeline draws a fresh per-channel mix from `regenMix` bounds; `regenCount` persisted + UI badge. Atomic regen+extract in one swing. |

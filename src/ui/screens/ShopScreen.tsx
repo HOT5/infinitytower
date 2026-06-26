@@ -25,11 +25,7 @@ export function ShopScreen() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const [tab, setTab] = useState<ShopTab>("pickaxes");
 
-  const ownedMinerId = state.mine.autoMinerTierId;
-  const ownedMiner = ownedMinerId ? content.autoMiners.find((t) => t.id === ownedMinerId) : undefined;
-  const nextMiner = ownedMinerId
-    ? content.autoMiners.find((t) => t.prereqTierId === ownedMinerId)
-    : content.autoMiners.find((t) => !t.prereqTierId);
+  const ownedIds = new Set(state.mine.ownedMiners.map((m) => m.tierId));
 
   return (
     <div className="shop-screen">
@@ -69,19 +65,16 @@ export function ShopScreen() {
         {tab === "automation" && (
           <>
             <p className="shop-balance">{formatInt(state.mine.credits)} cr</p>
-            <p className="shop-section-label">Auto Miners — earn credits from a free shaft while away</p>
+            <p className="shop-section-label">Auto Miners — mine ores from an assigned shaft automatically</p>
             <div className="miner-grid">
               {content.autoMiners.map((tier) => {
-                const isOwned = ownedMinerId === tier.id;
-                const isNextUp = tier === nextMiner;
-                const isLocked = !isOwned && !isNextUp;
-                const canBuy = isNextUp && state.mine.credits.gte(tier.cost);
-                const ratio =
-                  isNextUp && !canBuy
-                    ? Math.min(1, Math.max(0, state.mine.credits.div(tier.cost).toNumber()))
-                    : null;
-                const delta = isNextUp && ownedMiner
-                  ? `+${tier.creditsPerSecond.minus(ownedMiner.creditsPerSecond).toFixed(1)} cr/s gain`
+                const isOwned = ownedIds.has(tier.id);
+                const prereqOwned = !tier.prereqTierId || ownedIds.has(tier.prereqTierId);
+                const isAvailable = !isOwned && prereqOwned;
+                const isLocked = !isOwned && !prereqOwned;
+                const canBuy = isAvailable && state.mine.credits.gte(tier.cost);
+                const ratio = isAvailable && !canBuy
+                  ? Math.min(1, Math.max(0, state.mine.credits.div(tier.cost).toNumber()))
                   : null;
 
                 return (
@@ -93,10 +86,9 @@ export function ShopScreen() {
                       {minerIcon(tier)}
                     </span>
                     <span className="miner-card__name">{tier.displayName}</span>
-                    <span className="miner-card__rate">{tier.creditsPerSecond.toFixed(1)} cr/s</span>
-                    {delta && <span className="miner-card__delta">{delta}</span>}
+                    <span className="miner-card__rate">swing every {tier.swingIntervalMs / 1000}s</span>
                     {isOwned ? (
-                      <span className="mine-tools__equipped-tag">Active</span>
+                      <span className="mine-tools__equipped-tag">Owned</span>
                     ) : isLocked ? (
                       <span className="miner-card__lock" aria-label="Locked">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" width="18" height="18">

@@ -72,6 +72,18 @@ export interface MarketState {
   tickCount: number;
 }
 
+/** One purchased auto miner instance (021 — replaces scalar autoMinerTierId). */
+export interface OwnedMinerState {
+  /** References an AutoMinerTier.id in content. */
+  tierId: string;
+  /** The shaft (mine id) this miner is working. null = idle. */
+  assignedShaftId: string | null;
+  /** Per-upgrade current level. Key = AutoMinerUpgradeDef.id. */
+  upgradeLevels: Record<string, number>;
+  /** Epoch ms of the last swing this miner fired. Native number (R9 — time anchor). */
+  lastSwingMs: number;
+}
+
 /** Player-side mine state — inventory, credits, equipped tool, per-site remaining. */
 export interface MineState {
   /** Currently-active mine id (matches `MineDef.id`). v6: "abandoned-mine". */
@@ -94,8 +106,8 @@ export interface MineState {
   credits: Decimal;
   /** Last computed refresh cost per mine id for UI transparency. */
   lastRefreshCostByMine?: Record<string, Decimal>;
-  /** Owned auto miner tier id; absent = none purchased. */
-  autoMinerTierId?: string;
+  /** Owned auto miner instances (021 — one per purchased tier). */
+  ownedMiners: OwnedMinerState[];
 }
 
 /** The top-level v6 game state (saved verbatim via `src/engine/save/schema.ts`). */

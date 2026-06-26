@@ -33,6 +33,7 @@ function buildSavedV6(savedAt: number): MiningState {
       equippedPickaxeId: "rusty",
       inventory,
       credits: ZERO,
+      ownedMiners: [],
     },
     market: { prices: {}, lastTickMs: savedAt, tickCount: 0 },
     lastTick: savedAt,

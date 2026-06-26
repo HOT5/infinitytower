@@ -33,6 +33,7 @@ import { resolve, type MiningAction } from "../engine/mining/resolver";
 import type { MiningState, SiteState } from "../engine/model";
 import type { Decimal } from "../lib/decimal";
 import { ZERO } from "../lib/decimal";
+import { assignMinerShaft, buyMinerUpgrade, tickMiner } from "../engine/autoMiner";
 import { createInitialMiningState, refreshMineRuntimeState } from "../engine/state";
 import {
   exportSave as exportSaveString,
@@ -53,6 +54,8 @@ export type Action =
   | { type: "settleMarket"; nowMs: number }
   | { type: "tick"; nowMs: number }
   | { type: "buyAutoMiner" }
+  | { type: "buyMinerUpgrade"; minerTierId: string; upgradeId: string }
+  | { type: "assignMinerShaft"; minerTierId: string; shaftId: string | null }
   | { type: "reset" };
 
 type Listener = () => void;
@@ -296,34 +299,45 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       // zero. Pure: identical to load-time settle, just at a different clock.
       return settleMarket(state, content, action.nowMs);
     case "tick": {
-      if (!state.mine.autoMinerTierId) return { ...state, lastTick: action.nowMs };
-      const tier = content.autoMiners.find((t) => t.id === state.mine.autoMinerTierId);
-      if (!tier) return { ...state, lastTick: action.nowMs };
-      // ponytail: cap delta at 60 s to avoid runaway catch-up on tab resume
-      const deltaMs = Math.min(action.nowMs - state.lastTick, 60_000);
-      if (deltaMs <= 0) return state;
-      const earned = tier.creditsPerSecond.mul(deltaMs / 1000);
-      return {
-        ...state,
-        lastTick: action.nowMs,
-        mine: { ...state.mine, credits: state.mine.credits.add(earned) },
-      };
+      let next = { ...state, lastTick: action.nowMs };
+      for (const miner of state.mine.ownedMiners) {
+        const result = tickMiner(next, miner, action.nowMs, content);
+        next = result.state;
+        // update the miner's lastSwingMs in the ownedMiners array
+        next = {
+          ...next,
+          mine: {
+            ...next.mine,
+            ownedMiners: next.mine.ownedMiners.map((m) =>
+              m.tierId === result.miner.tierId ? result.miner : m,
+            ),
+          },
+        };
+      }
+      return next;
     }
     case "buyAutoMiner": {
-      const owned = state.mine.autoMinerTierId;
-      const next = owned
-        ? content.autoMiners.find((t) => t.prereqTierId === owned)
-        : content.autoMiners.find((t) => !t.prereqTierId);
+      const ownedIds = new Set(state.mine.ownedMiners.map((m) => m.tierId));
+      const next = content.autoMiners.find(
+        (t) => !ownedIds.has(t.id) && (!t.prereqTierId || ownedIds.has(t.prereqTierId)),
+      );
       if (!next || state.mine.credits.lt(next.cost)) return state;
       return {
         ...state,
         mine: {
           ...state.mine,
           credits: state.mine.credits.sub(next.cost),
-          autoMinerTierId: next.id,
+          ownedMiners: [
+            ...state.mine.ownedMiners,
+            { tierId: next.id, assignedShaftId: null, upgradeLevels: {}, lastSwingMs: state.lastTick },
+          ],
         },
       };
     }
+    case "buyMinerUpgrade":
+      return buyMinerUpgrade(state, content, action.minerTierId, action.upgradeId);
+    case "assignMinerShaft":
+      return assignMinerShaft(state, content, action.minerTierId, action.shaftId);
     default:
       return state;
   }
