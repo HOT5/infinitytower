@@ -136,8 +136,8 @@ export interface MarketTuning {
 export interface AutoMinerUpgradeDef {
   id: string;
   displayName: string;
-  upgradeType: "swing-speed" | "yield-bonus";
-  /** Fractional effect per level (e.g. 0.15 = 15% per level). */
+  upgradeType: "swing-speed" | "hits-per-swing" | "yield-bonus";
+  /** Effect per level — fractional for "swing-speed" (e.g. 0.15 = 15% interval reduction), integer hits for "hits-per-swing" (e.g. 1 = +1 hit/swing/level). */
   effectPerLevel: number;
   baseCost: Decimal;
   /** Geometric cost multiplier: cost(L) = baseCost × costGrowth^L. Must be > 1. */
@@ -378,32 +378,36 @@ export const miningContent: MiningContent = {
       id: "crawler", displayName: "Crawler Drone", swingIntervalMs: 10_000, pickaxeId: "rusty",
       cost: d(50),
       upgrades: [
-        { id: "swing-speed", displayName: "Faster Drill",   upgradeType: "swing-speed", effectPerLevel: 0.15, baseCost: d(25),   costGrowth: 2.5, maxLevel: 5 },
-        { id: "yield-bonus", displayName: "Deep Scoop",     upgradeType: "yield-bonus", effectPerLevel: 0.20, baseCost: d(50),   costGrowth: 2.5, maxLevel: 3 },
+        { id: "swing-speed", displayName: "Faster Drill",   upgradeType: "swing-speed",   effectPerLevel: 0.15, baseCost: d(25),    costGrowth: 2.5, maxLevel: 5 },
+        { id: "yield-bonus", displayName: "Power Strike",   upgradeType: "hits-per-swing", effectPerLevel: 1,    baseCost: d(50),    costGrowth: 2.5, maxLevel: 3 },
+        { id: "ore-yield",   displayName: "Deep Scoop",     upgradeType: "yield-bonus",    effectPerLevel: 0.20, baseCost: d(75),    costGrowth: 2.5, maxLevel: 3 },
       ],
     },
     {
       id: "mining-bot", displayName: "Mining Bot", swingIntervalMs: 6_000, pickaxeId: "iron",
       cost: d(500), prereqTierId: "crawler",
       upgrades: [
-        { id: "swing-speed", displayName: "Faster Drill",   upgradeType: "swing-speed", effectPerLevel: 0.15, baseCost: d(150),  costGrowth: 2.5, maxLevel: 5 },
-        { id: "yield-bonus", displayName: "Deep Scoop",     upgradeType: "yield-bonus", effectPerLevel: 0.20, baseCost: d(300),  costGrowth: 2.5, maxLevel: 3 },
+        { id: "swing-speed", displayName: "Faster Drill",   upgradeType: "swing-speed",   effectPerLevel: 0.15, baseCost: d(150),   costGrowth: 2.5, maxLevel: 5 },
+        { id: "yield-bonus", displayName: "Power Strike",   upgradeType: "hits-per-swing", effectPerLevel: 1,    baseCost: d(300),   costGrowth: 2.5, maxLevel: 3 },
+        { id: "ore-yield",   displayName: "Deep Scoop",     upgradeType: "yield-bonus",    effectPerLevel: 0.20, baseCost: d(450),   costGrowth: 2.5, maxLevel: 3 },
       ],
     },
     {
       id: "industrial", displayName: "Industrial Rig", swingIntervalMs: 3_000, pickaxeId: "steel",
       cost: d(6000), prereqTierId: "mining-bot",
       upgrades: [
-        { id: "swing-speed", displayName: "Faster Drill",   upgradeType: "swing-speed", effectPerLevel: 0.15, baseCost: d(2000), costGrowth: 2.5, maxLevel: 5 },
-        { id: "yield-bonus", displayName: "Deep Scoop",     upgradeType: "yield-bonus", effectPerLevel: 0.25, baseCost: d(4000), costGrowth: 2.5, maxLevel: 3 },
+        { id: "swing-speed", displayName: "Faster Drill",   upgradeType: "swing-speed",   effectPerLevel: 0.15, baseCost: d(2000),  costGrowth: 2.5, maxLevel: 5 },
+        { id: "yield-bonus", displayName: "Power Strike",   upgradeType: "hits-per-swing", effectPerLevel: 1,    baseCost: d(4000),  costGrowth: 2.5, maxLevel: 3 },
+        { id: "ore-yield",   displayName: "Deep Scoop",     upgradeType: "yield-bonus",    effectPerLevel: 0.25, baseCost: d(6000),  costGrowth: 2.5, maxLevel: 3 },
       ],
     },
     {
       id: "quantum", displayName: "Quantum Array", swingIntervalMs: 1_500, pickaxeId: "quantum",
       cost: d(100_000), prereqTierId: "industrial",
       upgrades: [
-        { id: "swing-speed", displayName: "Faster Drill",   upgradeType: "swing-speed", effectPerLevel: 0.20, baseCost: d(30_000), costGrowth: 3, maxLevel: 5 },
-        { id: "yield-bonus", displayName: "Deep Scoop",     upgradeType: "yield-bonus", effectPerLevel: 0.30, baseCost: d(60_000), costGrowth: 3, maxLevel: 3 },
+        { id: "swing-speed", displayName: "Faster Drill",   upgradeType: "swing-speed",   effectPerLevel: 0.20, baseCost: d(30_000), costGrowth: 3, maxLevel: 5 },
+        { id: "yield-bonus", displayName: "Power Strike",   upgradeType: "hits-per-swing", effectPerLevel: 2,    baseCost: d(60_000), costGrowth: 3, maxLevel: 3 },
+        { id: "ore-yield",   displayName: "Deep Scoop",     upgradeType: "yield-bonus",    effectPerLevel: 0.30, baseCost: d(90_000), costGrowth: 3, maxLevel: 3 },
       ],
     },
   ],

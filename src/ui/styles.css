@@ -2665,6 +2665,7 @@ details[open] .inv-undiscovered__toggle::before { content: "▾ "; }
   font-variant-numeric: var(--num-features);
 }
 .eq-miner__shaft-select {
+  font-family: var(--ink-font);
   font-size: 0.85rem;
   padding: 0.3rem 0.5rem;
   background: var(--paper);

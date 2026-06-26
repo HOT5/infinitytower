@@ -13,6 +13,7 @@ import {
   assignMinerShaft,
   buyMinerUpgrade,
   effectiveSwingIntervalMs,
+  effectiveExtraHits,
   effectiveYieldMultiplier,
   offlineCatchUpMiner,
   tickMiner,
@@ -61,8 +62,20 @@ describe("effectiveSwingIntervalMs", () => {
 });
 
 // ============================================================================
-// effectiveYieldMultiplier
+// effectiveExtraHits
 // ============================================================================
+
+describe("effectiveExtraHits", () => {
+  it("returns 0 at level 0", () => {
+    const miner = crawlerMiner();
+    expect(effectiveExtraHits(miner, crawlerTier)).toBe(0);
+  });
+
+  it("returns extra hits per level", () => {
+    const miner = crawlerMiner({ upgradeLevels: { "yield-bonus": 2 } });
+    expect(effectiveExtraHits(miner, crawlerTier)).toBe(2);
+  });
+});
 
 describe("effectiveYieldMultiplier", () => {
   it("returns 1 at level 0", () => {
@@ -70,8 +83,8 @@ describe("effectiveYieldMultiplier", () => {
     expect(effectiveYieldMultiplier(miner, crawlerTier).toNumber()).toBeCloseTo(1);
   });
 
-  it("returns > 1 with yield-bonus upgrades", () => {
-    const miner = crawlerMiner({ upgradeLevels: { "yield-bonus": 1 } });
+  it("returns > 1 with ore-yield upgrades", () => {
+    const miner = crawlerMiner({ upgradeLevels: { "ore-yield": 1 } });
     expect(effectiveYieldMultiplier(miner, crawlerTier).toNumber()).toBeGreaterThan(1);
   });
 });

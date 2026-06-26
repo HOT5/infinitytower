@@ -3,7 +3,7 @@ import { d } from "../../lib/decimal";
 import { formatInt } from "../../lib/format";
 import type { AutoMinerTier } from "../../content/mining";
 import type { MiningState, OwnedMinerState } from "../../engine/model";
-import { effectiveSwingIntervalMs, effectiveYieldMultiplier } from "../../engine/autoMiner";
+import { effectiveSwingIntervalMs, effectiveExtraHits, effectiveYieldMultiplier } from "../../engine/autoMiner";
 import { store } from "../../state/store";
 import { content } from "../../content";
 
@@ -15,6 +15,7 @@ interface Props {
 
 export function AutoMinerCard({ miner, tier, state }: Props) {
   const intervalMs = effectiveSwingIntervalMs(miner, tier);
+  const extraHits = effectiveExtraHits(miner, tier);
   const yieldMul = effectiveYieldMultiplier(miner, tier);
   const unlockedShafts = content.mines.filter((m) => state.mine.unlockedShaftIds.includes(m.id));
 
@@ -24,6 +25,7 @@ export function AutoMinerCard({ miner, tier, state }: Props) {
         <span className="eq-miner-card__name">{tier.displayName}</span>
         <span className="eq-miner-card__interval">
           swing every {(intervalMs / 1000).toFixed(1)}s
+          {extraHits > 0 && ` · +${extraHits} hits/swing`}
           {yieldMul.gt(d(1)) && ` · ×${yieldMul.toFixed(2)} yield`}
         </span>
 

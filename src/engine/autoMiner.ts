@@ -23,9 +23,17 @@ export function effectiveSwingIntervalMs(miner: OwnedMinerState, tier: AutoMiner
 
 export function effectiveYieldMultiplier(miner: OwnedMinerState, tier: AutoMinerTier): Decimal {
   const upg = tier.upgrades.find((u) => u.upgradeType === "yield-bonus");
-  const level = miner.upgradeLevels["yield-bonus"] ?? 0;
-  const bonus = upg ? upg.effectPerLevel * level : 0;
-  return d(1 + bonus);
+  if (!upg) return d(1);
+  const level = miner.upgradeLevels[upg.id] ?? 0;
+  return d(1 + upg.effectPerLevel * level);
+}
+
+/** Extra hits per swing added on top of the pickaxe's base hitsPerSwing. */
+export function effectiveExtraHits(miner: OwnedMinerState, tier: AutoMinerTier): number {
+  const upg = tier.upgrades.find((u) => u.upgradeType === "hits-per-swing");
+  if (!upg) return 0;
+  const level = miner.upgradeLevels[upg.id] ?? 0;
+  return Math.round(upg.effectPerLevel * level);
 }
 
 /** Online tick: fires up to MAX_LIVE_SWINGS resolver calls for one miner. */
@@ -49,7 +57,12 @@ export function tickMiner(
   );
   if (swingCount <= 0) return { state, miner };
 
+  const extraHits = effectiveExtraHits(miner, tier);
   const yieldMul = effectiveYieldMultiplier(miner, tier);
+  // ponytail: patch pickaxe inline — avoids a new param on resolve(); replace if miner gets own hitsPerSwing field
+  const patchedContent = extraHits > 0
+    ? { ...content, pickaxes: content.pickaxes.map((p) => p.id === tier.pickaxeId ? { ...p, hitsPerSwing: p.hitsPerSwing + extraHits } : p) }
+    : content;
   let cur = state;
 
   for (let i = 0; i < swingCount; i++) {
@@ -61,7 +74,7 @@ export function tickMiner(
       siteNodeTypeId: siteDef.nodeTypeId,
       mineId: miner.assignedShaftId,
     };
-    const result = resolve(action, siteState, content, cur.rng);
+    const result = resolve(action, siteState, patchedContent, cur.rng);
     const inventory: Record<string, Decimal> = { ...cur.mine.inventory };
     for (const ore of content.oreTypes) {
       const add = (result.yields[ore.id] ?? ZERO).mul(yieldMul);
@@ -113,8 +126,10 @@ export function offlineCatchUpMiner(
   const elapsed = Math.min(nowMs - miner.lastSwingMs, OFFLINE_CAP_MS);
   const intervalMs = effectiveSwingIntervalMs(miner, tier);
   const hitsPerDensityTier = content.tuning.hitsPerDensityTier;
+  const extraHits = effectiveExtraHits(miner, tier);
+  const effectiveHPS = pickaxe.hitsPerSwing + extraHits;
 
-  // Weighted average hits required across reachable ore channels.
+  // Weighted average hits-threshold across reachable ore channels.
   let totalWeight = 0;
   let weightedHits = 0;
   for (const [oreId, mix] of Object.entries(nodeType.regenMix)) {
@@ -127,8 +142,9 @@ export function offlineCatchUpMiner(
   }
   if (totalWeight <= 0) return { state, miner };
 
-  const avgHitsRequired = weightedHits / totalWeight;
-  const completedBreaks = Math.floor(elapsed / intervalMs / avgHitsRequired);
+  const avgHitsThreshold = weightedHits / totalWeight;
+  const swingsPerBreak = avgHitsThreshold / effectiveHPS;
+  const completedBreaks = Math.floor(elapsed / intervalMs / swingsPerBreak);
   if (completedBreaks <= 0) return { state, miner };
 
   const yieldMul = effectiveYieldMultiplier(miner, tier);
@@ -150,7 +166,7 @@ export function offlineCatchUpMiner(
     miner: {
       ...miner,
       lastSwingMs: Math.min(
-        miner.lastSwingMs + completedBreaks * intervalMs * avgHitsRequired,
+        miner.lastSwingMs + completedBreaks * intervalMs * swingsPerBreak,
         nowMs,
       ),
     },
