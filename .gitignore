@@ -35,3 +35,10 @@ coverage/
 
 # Playwright MCP browser session artifacts (manual playtest console/page dumps)
 .playwright-mcp/
+
+# design-sync — generated output and machine state (committed: .design-sync/config.json, NOTES.md, conventions.md, previews/, overrides/)
+.ds-sync/
+ds-bundle/
+.design-sync/.cache/
+.design-sync/learnings/
+.design-sync/node_modules

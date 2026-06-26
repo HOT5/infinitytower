@@ -1,35 +1,14 @@
-/**
- * VeinPanel — multi-channel vein (design-notes.md §4.1, FR-022).
- *
- * One row per authored `OreType`, each with display name + current remaining.
- * Above the rows is a composition bar that visually splits the track in
- * proportion to each channel's remaining (flex-grow does the math; no JS).
- *
- * 013 changes vs 012:
- *  - Renders per-channel rows instead of a single aggregate progress bar.
- *  - The "Vein depleted" indicator is GONE (FR-022 — US2 auto-regen makes
- *    sustained-depleted unreachable in normal play).
- *  - A `resurveyed × N` badge appears only when `regenCount > 0` (US2 — the
- *    component takes the prop now; until T035 it's permanently 0).
- *
- * Stateless: props are the per-channel `remaining` map + the authored
- * `OreType[]` (iteration order = authored insertion order = render order).
- * Store binding happens in `<MineScreen>`.
- */
 import { formatInt } from "../../lib/format";
 import type { NodeTypeDef, OreType } from "../../content/mining";
 import type { Decimal } from "../../lib/decimal";
+import { OreIcon, getOreBg } from "./OreIcon";
 
 export interface VeinPanelProps {
-  /** Per-channel remaining, keyed by `OreType.id`. Every authored channel
-   *  has an entry (the resolver/state-init contract guarantees it). */
   remaining: Record<string, Decimal>;
-  /** Lifetime regen count for this site. Badge shows only when > 0. */
   regenCount: number;
   nodeType: NodeTypeDef;
   shaftName: string;
   richnessTier: string;
-  /** Authored channel list — drives row order + composition-bar segments. */
   oreTypes: OreType[];
   oreRows?: Array<{
     id: string;
@@ -39,6 +18,11 @@ export interface VeinPanelProps {
     remaining: Decimal;
     eligible: boolean;
   }>;
+  hitsLanded?: number;
+  hitsRequired?: number;
+  blockOreName?: string | null;
+  blockOreId?: string | null;
+  equippedPickaxeName?: string | null;
 }
 
 export function VeinPanel({
@@ -49,6 +33,10 @@ export function VeinPanel({
   shaftName,
   richnessTier,
   oreRows,
+  hitsLanded = 0,
+  hitsRequired = 0,
+  blockOreName,
+  equippedPickaxeName,
 }: VeinPanelProps) {
   const rows =
     oreRows ??
@@ -60,43 +48,67 @@ export function VeinPanel({
       remaining: remaining[ore.id],
       eligible: true,
     }));
+
+  const pct = hitsRequired > 0 ? Math.min((hitsLanded / hitsRequired) * 100, 100) : 0;
+
   return (
-    <section className="mine-vein sketch-card" aria-label="Vein">
-      <h2 className="mine-vein__title">{nodeType.displayName}</h2>
-      <p className="mine-vein__shaft">{shaftName} · {richnessTier}</p>
-      {regenCount > 0 && (
-        <span
-          className="mine-vein__regen-badge"
-          aria-label={`Resurveyed ${regenCount} times`}
-        >
-          resurveyed × {regenCount}
-        </span>
-      )}
-      <div className="vein-channel-bar" aria-hidden="true">
-        {rows.map((ore) => {
-          // Decimal → number for flex-grow; MVP remainders are O(100). Larger
-          // magnitudes (Tier 1+) would need a log-scale; not this spec.
-          const grow = Math.max(0, Number(ore.remaining.toString()));
-          return (
+    <section className="mine-vein" aria-label="Vein">
+      {/* Left: headline + hits progress + equipped */}
+      <div className="mine-vein__left">
+        <h2 className="mine-vein__title">{nodeType.displayName}</h2>
+        <p className="mine-vein__shaft">
+          {shaftName} · {richnessTier}
+          {regenCount > 0 && ` · resurveyed ×${regenCount}`}
+        </p>
+
+        {hitsRequired > 0 && blockOreName && (
+          <div className="mine-vein__hits">
+            <div className="mine-vein__hits-head">
+              <span>Block progress</span>
+              <b className="mine-vein__hits-count">{hitsLanded} / {hitsRequired} hits</b>
+            </div>
             <div
-              key={ore.id}
-              className={`vein-channel-bar__seg vein-channel-bar__seg--${ore.id}`}
-              style={{ flexGrow: grow }}
-            />
-          );
-        })}
+              className="mine-vein__bar"
+              role="progressbar"
+              aria-valuenow={hitsLanded}
+              aria-valuemax={hitsRequired}
+              aria-label={`${hitsLanded} of ${hitsRequired} hits`}
+            >
+              <span className="mine-vein__bar-fill" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+        )}
+
+        {equippedPickaxeName && (
+          <div className="mine-vein__equipped">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M3 7c5-3.4 13-3.4 18 0" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/>
+              <path d="M11 6 17 21" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/>
+            </svg>
+            <span>Equipped ·</span>
+            <b className="mine-vein__equipped-name">{equippedPickaxeName}</b>
+          </div>
+        )}
       </div>
-      <dl className="vein-channel-list">
+
+      {/* Right: ore channels with 3D icon boxes */}
+      <div className="mine-vein__right" aria-label="Ore channels">
         {rows.map((ore) => (
           <div key={ore.id} className={`vein-channel${ore.eligible ? "" : " vein-channel--blocked"}`}>
-            <dt className="vein-channel__name">
-              <span className={`vein-channel__dot vein-channel__dot--${ore.id}`} aria-hidden="true" />
-              {ore.displayName}
-            </dt>
-            <dd className="vein-channel__remaining">{formatInt(ore.remaining)}</dd>
+            <span
+              className="vein-channel__ico"
+              style={{ background: getOreBg(ore.id) }}
+            >
+              <OreIcon oreId={ore.id} size={16} />
+            </span>
+            <div className="vein-channel__info">
+              <span className="vein-channel__name">{ore.displayName}</span>
+              <small className="vein-channel__sub">{ore.eligible ? "Eligible" : "Blocked"}</small>
+            </div>
+            <span className="vein-channel__remaining">{formatInt(ore.remaining)}</span>
           </div>
         ))}
-      </dl>
+      </div>
     </section>
   );
 }

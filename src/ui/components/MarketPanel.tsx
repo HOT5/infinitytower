@@ -4,6 +4,7 @@ import { ZERO as ZERO_DECIMAL } from "../../lib/decimal";
 import type { Decimal } from "../../lib/decimal";
 import type { OreType } from "../../content/mining";
 import type { MarketState } from "../../engine/model";
+import { OreIcon, getOreBg } from "./OreIcon";
 
 /* eslint-disable react-refresh/only-export-components */
 export function formatCountdown(ms: number): string {
@@ -60,52 +61,69 @@ export function MarketPanel({
 
   return (
     <section className="mkt-screen" aria-label="Market">
+      {/* Header */}
       <div className="mkt-header">
+        <span className="mkt-header__label">Market</span>
         <p className="mine-market__countdown" aria-label="Next market update">
           Next update in{" "}
           <span className="mine-market__countdown-time">{formatCountdown(remainingMs)}</span>
         </p>
-        <button
-          type="button"
-          className={`mkt-sell-btn sketch-btn${canSell ? " sketch-btn--primary" : ""}`}
-          onClick={onSellAll}
-          disabled={!canSell}
-          aria-label="Sell all ore"
-        >
-          {canSell ? `Sell All · +${formatInt(payoutTotal)} cr` : "Sell All"}
-        </button>
       </div>
 
-      <div className="mkt-grid">
+      {/* Per-ore rows */}
+      <div className="mkt-rows">
         {oreTypes.map((ore) => {
-          const bal = inventory[ore.id];
-          const hasStock = bal?.gt(0) ?? false;
-          const gain = hasStock ? bal.mul(market.prices[ore.id] ?? ZERO_DECIMAL) : ZERO_DECIMAL;
+          const bal = inventory[ore.id] ?? ZERO_DECIMAL;
+          const hasStock = bal.gt(0);
+          const price = market.prices[ore.id] ?? ZERO_DECIMAL;
+          const est = hasStock ? bal.mul(price) : ZERO_DECIMAL;
+
           return (
-            <div key={ore.id} className={`mkt-card${hasStock ? " mkt-card--has-stock" : ""}`}>
-              <span className="mkt-card__name">
-                <span className={`vein-channel__dot vein-channel__dot--${ore.id}`} aria-hidden="true" />
-                {ore.displayName}
-              </span>
-              <span className="mkt-card__price market-channel__price">
-                {formatInt(market.prices[ore.id])} cr
-              </span>
-              {hasStock && (
-                <span className="mkt-card__stock">{formatInt(bal)} in stash</span>
-              )}
+            <div key={ore.id} className="mkt-row">
+              {/* Who */}
+              <div className="mkt-row__who">
+                <span
+                  className="mkt-row__ico"
+                  style={{ background: getOreBg(ore.id) }}
+                >
+                  <OreIcon oreId={ore.id} size={18} />
+                </span>
+                <div>
+                  <span className="mkt-row__name">{ore.displayName}</span>
+                  <span className="mkt-row__held">{hasStock ? `${formatInt(bal)} held` : "none held"}</span>
+                </div>
+              </div>
+              {/* Price */}
+              <span className="mkt-row__price">{formatInt(price)} cr</span>
+              {/* Trend placeholder */}
+              <span className="mkt-row__trend mkt-row__trend--up" aria-hidden="true">—</span>
+              {/* Est value */}
+              <span className="mkt-row__est">{hasStock ? `${formatInt(est)} cr` : "—"}</span>
+              {/* Sell button */}
               <button
                 type="button"
-                className={`mkt-card__sell sketch-btn${hasStock ? " sketch-btn--primary" : ""}`}
+                className={`mkt-row__sell${hasStock ? "" : " mkt-row__sell--no"}`}
                 onClick={() => onSellOre(ore.id)}
                 disabled={!hasStock}
                 aria-label={`Sell all ${ore.displayName}`}
               >
-                {hasStock ? `Sell · +${formatInt(gain)} cr` : "Sell"}
+                {hasStock ? `Sell · +${formatInt(est)} cr` : "Sell"}
               </button>
             </div>
           );
         })}
       </div>
+
+      {/* Sell everything bar */}
+      <button
+        type="button"
+        className="mkt-sellall"
+        onClick={onSellAll}
+        disabled={!canSell}
+        aria-label="Sell all ore"
+      >
+        {canSell ? `Sell everything · +${formatInt(payoutTotal)} cr` : "Sell everything"}
+      </button>
     </section>
   );
 }
