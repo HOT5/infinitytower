@@ -2063,9 +2063,20 @@ body {
 .equipment-screen__mine-band { margin: 0.35rem 0 0; }
 
 /* ---------- Top-bar mini-tally per-channel chips ---------- */
-.mine-tally__ore--copper    { color: var(--accent-amber); }
+.mine-tally__ore--copper    { color: #c87941; }
 .mine-tally__ore--tin       { color: var(--ink-soft); }
 .mine-tally__ore--iron-ore  { color: var(--accent-violet); }
+.mine-tally__ore--silver    { color: #c0c0d0; }
+.mine-tally__ore--gold      { color: var(--accent-amber); }
+.mine-tally__ore--titanium  { color: #5b8db8; }
+.mine-tally__ore--platinum  { color: #e0d8f8; }
+.mine-tally__ore--obsidian  { color: #9955cc; }
+.mine-tally__ore--palladium { color: #aaccee; }
+.mine-tally__ore--iridium   { color: #ff8844; }
+.mine-tally__ore--osmium    { color: #4477aa; }
+.mine-tally__ore--mythril   { color: #44aaff; }
+.mine-tally__ore--adamantite{ color: #cc3333; }
+.mine-tally__ore--voidstone { color: #cc44ff; }
 
 /* ============================================================
    Dark Mine Theme — 017 redesign
@@ -2294,10 +2305,13 @@ body {
 .vein-channel__dot--gold      { background: var(--accent-amber); }
 .vein-channel__dot--platinum  { background: #e0d8f8; }
 .vein-channel__dot--obsidian  { background: #9955cc; }
+.vein-channel__dot--titanium  { background: #5b8db8; }
 .vein-channel__dot--uranium   { background: #88cc44; }
 .vein-channel__dot--palladium { background: #aaccee; }
 .vein-channel__dot--iridium   { background: #ff8844; }
+.vein-channel__dot--osmium    { background: #4477aa; }
 .vein-channel__dot--mythril   { background: #44aaff; }
+.vein-channel__dot--adamantite{ background: #cc3333; }
 .vein-channel__dot--voidstone { background: #cc44ff; }
 
 .vein-channel__name { display: inline-flex; align-items: center; }
@@ -2314,10 +2328,13 @@ body {
 .vein-channel-bar__seg--gold      { background: var(--accent-amber); }
 .vein-channel-bar__seg--platinum  { background: #e0d8f8; }
 .vein-channel-bar__seg--obsidian  { background: #9955cc; }
+.vein-channel-bar__seg--titanium  { background: #5b8db8; }
 .vein-channel-bar__seg--uranium   { background: #88cc44; }
 .vein-channel-bar__seg--palladium { background: #aaccee; }
 .vein-channel-bar__seg--iridium   { background: #ff8844; }
+.vein-channel-bar__seg--osmium    { background: #4477aa; }
 .vein-channel-bar__seg--mythril   { background: #44aaff; }
+.vein-channel-bar__seg--adamantite{ background: #cc3333; }
 .vein-channel-bar__seg--voidstone { background: #cc44ff; }
 
 /* Misc hover/overlay fixes for dark bg */
@@ -2605,6 +2622,109 @@ details[open] .inv-undiscovered__toggle::before { content: "▾ "; }
   font-size: 0.9rem;
   color: var(--ink-soft);
   font-style: italic;
+}
+
+/* ---------- Equipment — Automation section (021) ---------- */
+.eq-automation {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.eq-automation__header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.eq-automation__rule {
+  flex: 1;
+  border: none;
+  border-top: 1.5px solid var(--accent-amber);
+  opacity: 0.4;
+  margin: 0;
+}
+.eq-automation__label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--accent-amber);
+  white-space: nowrap;
+}
+.eq-miner-card {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  background: var(--paper);
+  border: 1.5px solid var(--paper-edge);
+  border-left: 3.5px solid var(--accent-amber);
+  border-radius: 6px;
+}
+.eq-miner-card__left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.eq-miner-card__right {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.eq-miner-card__name {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.eq-miner-card__interval {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  font-variant-numeric: var(--num-features);
+}
+.eq-miner__shaft-select {
+  font-family: var(--ink-font);
+  font-size: 0.85rem;
+  padding: 0.3rem 0.5rem;
+  background: var(--paper);
+  border: 1.5px solid var(--paper-edge);
+  border-radius: 4px;
+  color: var(--ink);
+  cursor: pointer;
+  width: 100%;
+}
+.eq-miner__shaft-select:focus {
+  outline: none;
+  border-color: var(--accent-amber);
+}
+.eq-upgrades {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.eq-upgrade-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+.eq-upgrade-row__label {
+  font-size: 0.82rem;
+  color: var(--ink);
+}
+.eq-upgrade-row__level {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+  font-variant-numeric: var(--num-features);
+  min-width: 2.5rem;
+  text-align: center;
+}
+.eq-upgrade-row__level--maxed {
+  color: var(--accent-amber);
+}
+.eq-upgrade-row__buy {
+  font-size: 0.78rem;
+  padding: 0.2rem 0.5rem;
 }
 
 /* ---------- Shop tab nav — flush to edges ---------- */

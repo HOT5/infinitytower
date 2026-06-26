@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, beforeEach } from "vitest";
 import { miningContent } from "../../../src/content/mining";
-import { migrateV8toV9 } from "../../../src/engine/save/migrate";
+import { migrateV8toV9, migrateV10toV11 } from "../../../src/engine/save/migrate";
 import { loadGame } from "../../../src/engine/save/storage";
 import { SAVE_KEY, CURRENT_SAVE_VERSION } from "../../../src/engine/save/schema";
 import type { RawEnvelope } from "../../../src/engine/save/schema";
@@ -90,9 +90,91 @@ describe("migrateV8toV9", () => {
   });
 });
 
+// ============================================================================
+// v10 → v11 (021: autoMinerTierId → ownedMiners[])
+// ============================================================================
+
+describe("migrateV10toV11", () => {
+  const baseV10State = {
+    rng: { seed: "test", counter: 0 },
+    mine: {
+      activeMineId: "abandoned-mine",
+      activeShaftId: "abandoned-mine",
+      unlockedShaftIds: ["abandoned-mine"],
+      equippedPickaxeId: "rusty",
+      inventory: { copper: "5", tin: "2" },
+      credits: "100",
+      sites: {},
+    },
+    market: { prices: {}, lastTickMs: 1700000000000, tickCount: 0 },
+    lastTick: 1700000000000,
+  };
+
+  it("bumps version from 10 to 11", () => {
+    const env = { version: 10, savedAt: 1700000000000, state: { ...baseV10State } };
+    expect(migrateV10toV11(env).version).toBe(11);
+  });
+
+  it("produces ownedMiners with one entry when autoMinerTierId was set", () => {
+    const env = {
+      version: 10,
+      savedAt: 1700000000000,
+      state: {
+        ...baseV10State,
+        mine: { ...baseV10State.mine, autoMinerTierId: "crawler" },
+      },
+    };
+    const out = migrateV10toV11(env);
+    const mine = (out.state as { mine: Record<string, unknown> }).mine;
+    const ownedMiners = mine.ownedMiners as Array<Record<string, unknown>>;
+    expect(Array.isArray(ownedMiners)).toBe(true);
+    expect(ownedMiners).toHaveLength(1);
+    expect(ownedMiners[0].tierId).toBe("crawler");
+    expect(ownedMiners[0].assignedShaftId).toBeNull();
+    expect(ownedMiners[0].upgradeLevels).toEqual({});
+    expect(ownedMiners[0].lastSwingMs).toBe(1700000000000);
+  });
+
+  it("produces empty ownedMiners when autoMinerTierId was absent", () => {
+    const env = { version: 10, savedAt: 1700000000000, state: { ...baseV10State } };
+    const out = migrateV10toV11(env);
+    const mine = (out.state as { mine: Record<string, unknown> }).mine;
+    expect((mine.ownedMiners as unknown[]).length).toBe(0);
+  });
+
+  it("removes autoMinerTierId from mine state", () => {
+    const env = {
+      version: 10,
+      savedAt: 1700000000000,
+      state: {
+        ...baseV10State,
+        mine: { ...baseV10State.mine, autoMinerTierId: "crawler" },
+      },
+    };
+    const out = migrateV10toV11(env);
+    const mine = (out.state as { mine: Record<string, unknown> }).mine;
+    expect("autoMinerTierId" in mine).toBe(false);
+  });
+
+  it("preserves credits and ore inventory unchanged", () => {
+    const env = {
+      version: 10,
+      savedAt: 1700000000000,
+      state: {
+        ...baseV10State,
+        mine: { ...baseV10State.mine, autoMinerTierId: "crawler" },
+      },
+    };
+    const out = migrateV10toV11(env);
+    const mine = (out.state as { mine: Record<string, unknown> }).mine;
+    expect((mine.credits as string)).toBe("100");
+    expect((mine.inventory as Record<string, string>).copper).toBe("5");
+  });
+});
+
 describe("CURRENT_SAVE_VERSION", () => {
-  it("is 10", () => {
-    expect(CURRENT_SAVE_VERSION).toBe(10);
+  it("is 11", () => {
+    expect(CURRENT_SAVE_VERSION).toBe(11);
   });
 });
 

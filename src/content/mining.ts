@@ -132,16 +132,32 @@ export interface MarketTuning {
   seedSalt: string;
 }
 
-/** One rung of the auto miner upgrade ladder. */
+/** One purchasable upgrade on an owned auto miner (021). */
+export interface AutoMinerUpgradeDef {
+  id: string;
+  displayName: string;
+  upgradeType: "swing-speed" | "hits-per-swing" | "yield-bonus";
+  /** Effect per level — fractional for "swing-speed" (e.g. 0.15 = 15% interval reduction), integer hits for "hits-per-swing" (e.g. 1 = +1 hit/swing/level). */
+  effectPerLevel: number;
+  baseCost: Decimal;
+  /** Geometric cost multiplier: cost(L) = baseCost × costGrowth^L. Must be > 1. */
+  costGrowth: number;
+  maxLevel: number;
+}
+
+/** One rung of the auto miner tier ladder (021: redesigned from credits/s to ore-producing). */
 export interface AutoMinerTier {
   id: string;
   displayName: string;
-  /** Credits earned per second while this tier is active. */
-  creditsPerSecond: Decimal;
+  /** Base time between auto-swings in ms (before speed upgrades). */
+  swingIntervalMs: number;
+  /** References a PickaxeTier.id — used as the miner's tool in resolve(). */
+  pickaxeId: string;
   /** Cost to purchase this tier. */
   cost: Decimal;
   /** Tier whose ownership unlocks this one. Absent for the starter tier. */
   prereqTierId?: string;
+  upgrades: AutoMinerUpgradeDef[];
 }
 
 /** The whole authoring surface for v6 mining content. */
@@ -358,10 +374,42 @@ export const miningContent: MiningContent = {
     seedSalt: "v6-market",
   },
   autoMiners: [
-    { id: "crawler",      displayName: "Crawler Drone",   creditsPerSecond: d(0.2),  cost: d(50)    },
-    { id: "mining-bot",   displayName: "Mining Bot",      creditsPerSecond: d(1.5),  cost: d(500),   prereqTierId: "crawler"     },
-    { id: "industrial",   displayName: "Industrial Rig",  creditsPerSecond: d(12),   cost: d(6000),  prereqTierId: "mining-bot"  },
-    { id: "quantum",      displayName: "Quantum Array",   creditsPerSecond: d(100),  cost: d(100000),prereqTierId: "industrial"  },
+    {
+      id: "crawler", displayName: "Crawler Drone", swingIntervalMs: 10_000, pickaxeId: "rusty",
+      cost: d(50),
+      upgrades: [
+        { id: "swing-speed", displayName: "Faster Drill",   upgradeType: "swing-speed",   effectPerLevel: 0.15, baseCost: d(25),    costGrowth: 2.5, maxLevel: 5 },
+        { id: "yield-bonus", displayName: "Power Strike",   upgradeType: "hits-per-swing", effectPerLevel: 1,    baseCost: d(50),    costGrowth: 2.5, maxLevel: 3 },
+        { id: "ore-yield",   displayName: "Deep Scoop",     upgradeType: "yield-bonus",    effectPerLevel: 0.20, baseCost: d(75),    costGrowth: 2.5, maxLevel: 3 },
+      ],
+    },
+    {
+      id: "mining-bot", displayName: "Mining Bot", swingIntervalMs: 6_000, pickaxeId: "iron",
+      cost: d(500), prereqTierId: "crawler",
+      upgrades: [
+        { id: "swing-speed", displayName: "Faster Drill",   upgradeType: "swing-speed",   effectPerLevel: 0.15, baseCost: d(150),   costGrowth: 2.5, maxLevel: 5 },
+        { id: "yield-bonus", displayName: "Power Strike",   upgradeType: "hits-per-swing", effectPerLevel: 1,    baseCost: d(300),   costGrowth: 2.5, maxLevel: 3 },
+        { id: "ore-yield",   displayName: "Deep Scoop",     upgradeType: "yield-bonus",    effectPerLevel: 0.20, baseCost: d(450),   costGrowth: 2.5, maxLevel: 3 },
+      ],
+    },
+    {
+      id: "industrial", displayName: "Industrial Rig", swingIntervalMs: 3_000, pickaxeId: "steel",
+      cost: d(6000), prereqTierId: "mining-bot",
+      upgrades: [
+        { id: "swing-speed", displayName: "Faster Drill",   upgradeType: "swing-speed",   effectPerLevel: 0.15, baseCost: d(2000),  costGrowth: 2.5, maxLevel: 5 },
+        { id: "yield-bonus", displayName: "Power Strike",   upgradeType: "hits-per-swing", effectPerLevel: 1,    baseCost: d(4000),  costGrowth: 2.5, maxLevel: 3 },
+        { id: "ore-yield",   displayName: "Deep Scoop",     upgradeType: "yield-bonus",    effectPerLevel: 0.25, baseCost: d(6000),  costGrowth: 2.5, maxLevel: 3 },
+      ],
+    },
+    {
+      id: "quantum", displayName: "Quantum Array", swingIntervalMs: 1_500, pickaxeId: "quantum",
+      cost: d(100_000), prereqTierId: "industrial",
+      upgrades: [
+        { id: "swing-speed", displayName: "Faster Drill",   upgradeType: "swing-speed",   effectPerLevel: 0.20, baseCost: d(30_000), costGrowth: 3, maxLevel: 5 },
+        { id: "yield-bonus", displayName: "Power Strike",   upgradeType: "hits-per-swing", effectPerLevel: 2,    baseCost: d(60_000), costGrowth: 3, maxLevel: 3 },
+        { id: "ore-yield",   displayName: "Deep Scoop",     upgradeType: "yield-bonus",    effectPerLevel: 0.30, baseCost: d(90_000), costGrowth: 3, maxLevel: 3 },
+      ],
+    },
   ],
 };
 
@@ -571,16 +619,21 @@ export function validateMiningContent(content: MiningContent): string[] {
   if (typeof content.marketTuning.seedSalt !== "string" || content.marketTuning.seedSalt.length === 0) {
     problems.push(`marketTuning.seedSalt must be a non-empty string`);
   }
-  // (15) autoMiners: costs > 0, linear chain
+  // (15) autoMiners: costs > 0, linear chain, 021 fields valid
   if (content.autoMiners.length < 1) {
     problems.push(`autoMiners must contain ≥ 1 entry`);
   }
   const autoMinerIds = new Set(content.autoMiners.map((a) => a.id));
   for (const tier of content.autoMiners) {
     if (tier.cost.lte(0)) problems.push(`autoMiners[${tier.id}].cost must be > 0`);
-    if (tier.creditsPerSecond.lte(0)) problems.push(`autoMiners[${tier.id}].creditsPerSecond must be > 0`);
+    if (tier.swingIntervalMs <= 0) problems.push(`autoMiners[${tier.id}].swingIntervalMs must be > 0`);
+    if (!pickaxeIds.has(tier.pickaxeId)) problems.push(`autoMiners[${tier.id}].pickaxeId "${tier.pickaxeId}" not found in pickaxes`);
     if (tier.prereqTierId && !autoMinerIds.has(tier.prereqTierId)) {
       problems.push(`autoMiners[${tier.id}].prereqTierId "${tier.prereqTierId}" not in autoMiners`);
+    }
+    for (const upg of tier.upgrades) {
+      if (upg.costGrowth <= 1) problems.push(`autoMiners[${tier.id}].upgrades[${upg.id}].costGrowth must be > 1`);
+      if (upg.maxLevel < 1) problems.push(`autoMiners[${tier.id}].upgrades[${upg.id}].maxLevel must be >= 1`);
     }
   }
 

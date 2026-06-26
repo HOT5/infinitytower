@@ -176,6 +176,7 @@ describe("seedMarketAtMigration — byte-identical to settleMarket (§6)", () =>
         equippedPickaxeId: "rusty",
         inventory: Object.fromEntries(oreIds.map((id) => [id, d(0)])),
         credits: d(0),
+        ownedMiners: [],
       },
       market: { prices: {}, lastTickMs: SAVED_AT, tickCount: 0 } satisfies MarketState,
       lastTick: SAVED_AT,
@@ -306,6 +307,7 @@ describe("malformed-channel deserialize → throws (caller treats as 'start fres
         equippedPickaxeId: "rusty",
         inventory: { ...Object.fromEntries(oreIds.map((id) => [id, "0"])), [firstOreId]: "not-a-number" },
         credits: "0",
+        ownedMiners: [],
       },
       market: {
         prices: Object.fromEntries(oreIds.map((id) => [id, "1"])),
@@ -334,6 +336,7 @@ describe("malformed-channel deserialize → throws (caller treats as 'start fres
         // Missing tin + iron-ore keys.
         inventory: { [firstOreId]: "0" },
         credits: "0",
+        ownedMiners: [],
       },
       market: {
         prices: Object.fromEntries(oreIds.map((id) => [id, "1"])),

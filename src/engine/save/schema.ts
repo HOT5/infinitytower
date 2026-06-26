@@ -22,10 +22,10 @@
  */
 import { Decimal, d } from "../../lib/decimal";
 import { miningContent } from "../../content/mining";
-import type { MarketState, MineState, MiningState, RngState, SiteState } from "../model";
+import type { MarketState, MineState, MiningState, OwnedMinerState, RngState, SiteState } from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 10;
+export const CURRENT_SAVE_VERSION = 11;
 
 export interface SerializedRngState {
   seed: string;
@@ -41,6 +41,14 @@ export interface SerializedSiteState {
   blockProgress?: { oreId: string; hitsLanded: number } | null;
 }
 
+/** v11: serialized form of OwnedMinerState. */
+export interface SerializedOwnedMinerState {
+  tierId: string;
+  assignedShaftId: string | null;
+  upgradeLevels: Record<string, number>;
+  lastSwingMs: number;
+}
+
 export interface SerializedMineState {
   activeMineId: string;
   activeShaftId: string;
@@ -53,7 +61,8 @@ export interface SerializedMineState {
   inventory: Record<string, string>;
   credits: string;
   lastRefreshCostByMine?: Record<string, string>;
-  autoMinerTierId?: string;
+  /** v11: owned auto miner instances (replaces scalar autoMinerTierId). */
+  ownedMiners: SerializedOwnedMinerState[];
 }
 
 export interface SerializedMarketState {
@@ -178,8 +187,27 @@ function deserializeInventory(raw: unknown): Record<string, Decimal> {
   return inv;
 }
 
+function deserializeOwnedMiner(raw: unknown, idx: number): OwnedMinerState {
+  const m = asObject(raw, `mine.ownedMiners[${idx}]`);
+  const upgradeLevels: Record<string, number> = {};
+  if (m.upgradeLevels && typeof m.upgradeLevels === "object" && !Array.isArray(m.upgradeLevels)) {
+    for (const [k, v] of Object.entries(m.upgradeLevels as Record<string, unknown>)) {
+      upgradeLevels[k] = asInt(v, `mine.ownedMiners[${idx}].upgradeLevels.${k}`);
+    }
+  }
+  return {
+    tierId: asString(m.tierId, `mine.ownedMiners[${idx}].tierId`),
+    assignedShaftId: typeof m.assignedShaftId === "string" ? m.assignedShaftId : null,
+    upgradeLevels,
+    lastSwingMs: asInt(m.lastSwingMs, `mine.ownedMiners[${idx}].lastSwingMs`),
+  };
+}
+
 function deserializeMine(raw: unknown): MineState {
   const mine = asObject(raw, "mine");
+  const ownedMiners: OwnedMinerState[] = Array.isArray(mine.ownedMiners)
+    ? mine.ownedMiners.map((m, i) => deserializeOwnedMiner(m, i))
+    : [];
   return {
     activeMineId: asString(mine.activeMineId, "mine.activeMineId"),
     activeShaftId: asString(mine.activeShaftId, "mine.activeShaftId"),
@@ -199,7 +227,7 @@ function deserializeMine(raw: unknown): MineState {
       mine.lastRefreshCostByMine ?? {},
       "mine.lastRefreshCostByMine",
     ),
-    autoMinerTierId: typeof mine.autoMinerTierId === "string" ? mine.autoMinerTierId : undefined,
+    ownedMiners,
   };
 }
 
@@ -242,7 +270,7 @@ export function serialize(state: MiningState): SerializedState {
       inventory: serializeDecimalMap(state.mine.inventory),
       credits: state.mine.credits.toString(),
       lastRefreshCostByMine: serializeDecimalMap(state.mine.lastRefreshCostByMine ?? {}),
-      autoMinerTierId: state.mine.autoMinerTierId,
+      ownedMiners: state.mine.ownedMiners.map((m) => ({ ...m })),
     },
     market: {
       prices: serializeDecimalMap(state.market.prices),

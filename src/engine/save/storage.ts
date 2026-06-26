@@ -18,6 +18,7 @@ import { createInitialMiningState } from "../state";
 import type { MiningState } from "../model";
 import type { MiningContent } from "../../content/mining";
 import { settleMarket } from "../market";
+import { offlineCatchUpMiner } from "../autoMiner";
 import { migrate } from "./migrate";
 import { SAVE_KEY, deserialize, toEnvelope, validateEnvelope } from "./schema";
 
@@ -47,9 +48,22 @@ export function loadGame(content: MiningContent, nowMs: number): MiningState {
 
     const migrated = migrate(validation.value);
     const state = deserialize(migrated.state);
-    // v6 binding (contracts/market.md §4): catch up the price grid for any
-    // whole tick intervals that elapsed while the tab was closed.
-    return settleMarket(state, content, nowMs);
+    // v6 binding (contracts/market.md §4): catch up the price grid.
+    let settled = settleMarket(state, content, nowMs);
+    // 021: offline catch-up for each owned auto miner.
+    for (const miner of settled.mine.ownedMiners) {
+      const result = offlineCatchUpMiner(settled, miner, nowMs, content);
+      settled = {
+        ...result.state,
+        mine: {
+          ...result.state.mine,
+          ownedMiners: result.state.mine.ownedMiners.map((m) =>
+            m.tierId === result.miner.tierId ? result.miner : m,
+          ),
+        },
+      };
+    }
+    return settled;
   } catch (err) {
     console.warn("[save] load failed, starting fresh:", err);
     return createInitialMiningState(content, nowMs);

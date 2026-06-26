@@ -1,10 +1,11 @@
-/** EquipmentScreen — 2-column: hero card (equipped) + upgrade preview. */
+/** EquipmentScreen — 2-column: hero card (equipped) + upgrade preview + automation section. */
 import { useSyncExternalStore } from "react";
 import { content } from "../../content";
 import { store } from "../../state/store";
 import { HARDNESS_LABELS, DENSITY_LABELS } from "../../content/mining";
 import { formatInt } from "../../lib/format";
 import { PickaxeIcon } from "../components/icons";
+import { AutoMinerCard } from "../components/AutoMinerCard";
 
 export function EquipmentScreen() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
@@ -74,6 +75,23 @@ export function EquipmentScreen() {
         <div className="eq-upgrade-preview eq-upgrade-preview--maxed">
           <p className="eq-slot-label">Upgrades</p>
           <span className="eq-empty">Max tier reached.</span>
+        </div>
+      )}
+
+      {state.mine.ownedMiners.length > 0 && (
+        <div className="eq-automation">
+          <div className="eq-automation__header">
+            <hr className="eq-automation__rule" />
+            <span className="eq-automation__label">Automation</span>
+            <hr className="eq-automation__rule" />
+          </div>
+          {state.mine.ownedMiners.map((miner) => {
+            const tier = content.autoMiners.find((t) => t.id === miner.tierId);
+            if (!tier) return null;
+            return (
+              <AutoMinerCard key={miner.tierId} miner={miner} tier={tier} state={state} />
+            );
+          })}
         </div>
       )}
     </div>

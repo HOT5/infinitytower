@@ -35,6 +35,7 @@ function freshState(nowMs: number): MiningState {
       equippedPickaxeId: "rusty",
       inventory,
       credits: ZERO,
+      ownedMiners: [],
     },
     market: { prices: {}, lastTickMs: nowMs, tickCount: 0 },
     lastTick: nowMs,

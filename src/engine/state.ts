@@ -23,7 +23,7 @@ import type { MarketState, MineState, MiningState, RngState, SiteState } from ".
 import type { MiningContent, NodeTypeDef } from "../content/mining";
 
 /** save schema marker; kept in sync with `save/schema.ts::CURRENT_SAVE_VERSION`. */
-const VERSION = 10;
+const VERSION = 11;
 
 /**
  * Draw a fresh per-channel `remaining` map for the given node type, using the
@@ -80,6 +80,7 @@ export function createInitialMiningState(content: MiningContent, nowMs: number):
     inventory,
     credits: ZERO,
     lastRefreshCostByMine: Object.fromEntries(content.mines.map((m) => [m.id, ZERO])),
+    ownedMiners: [],
   };
 
   // Initial empty market state: lastTickMs = nowMs, tickCount = 0, prices
