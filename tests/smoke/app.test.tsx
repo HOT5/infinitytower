@@ -46,7 +46,7 @@ beforeEach(() => {
 describe("App smoke — mining shell", () => {
   it("mounts sidebar with five entries; each screen shows its ARIA-labelled surface", () => {
     const { container } = render(<App />);
-    const nav = container.querySelector(".tab-nav")!;
+    const nav = container.querySelector(".topbar-nav")!;
     const navEl = nav as HTMLElement;
 
     // Tab nav entries
@@ -92,7 +92,7 @@ describe("App smoke — mining shell", () => {
   it("Market screen shows current per-channel prices + a 'Next update in MM:SS' line", () => {
     const { container } = render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Market" }));
-    expect(container.querySelectorAll(".mkt-card").length).toBeGreaterThanOrEqual(2);
+    expect(container.querySelectorAll(".mkt-row").length).toBeGreaterThanOrEqual(2);
     const countdownText = container.querySelector(".mine-market__countdown")?.textContent ?? "";
     expect(countdownText).toMatch(/Next update in\s+\d{2}:\d{2}/);
   });
@@ -108,7 +108,7 @@ describe("App smoke — mining shell", () => {
 
   it("shows the game title in the header", () => {
     const { container } = render(<App />);
-    expect(container.querySelector(".top-bar__title")?.textContent).toBe("∞ Infinity Miner");
+    expect(container.querySelector(".brand-title")?.textContent).toBe("Infinity Miner");
   });
 
   it("shows deeper shafts as locked in selector on fresh save", () => {
@@ -262,7 +262,7 @@ describe("App smoke — US3 periodic market reset", () => {
     fireEvent.click(screen.getByRole("button", { name: "Market" }));
 
     const priceRow = () =>
-      Array.from(container.querySelectorAll(".market-channel__price"))
+      Array.from(container.querySelectorAll(".mkt-row__price"))
         .map((n) => n.textContent ?? "")
         .join("|");
     const countdownText = () =>

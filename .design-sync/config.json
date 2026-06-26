@@ -1,0 +1,22 @@
+{
+  "projectId": "a79cbcdb-5b34-4ed8-89a6-04d1f83bb5db",
+  "pkg": "infinity-miner-ds",
+  "globalName": "InfinityMinerDS",
+  "shape": "package",
+  "buildCmd": "npm run build",
+  "cssEntry": "src/game-styles.css",
+  "srcDir": "src",
+  "readmeHeader": ".design-sync/conventions.md",
+  "overrides": {
+    "AppShell": {"cardMode": "single", "primaryStory": "MineView"},
+    "AutoMinerCard": {"cardMode": "column"},
+    "EquipmentScreen": {"cardMode": "column"},
+    "Inventory": {"cardMode": "column"},
+    "MarketPanel": {"cardMode": "column"},
+    "MineScreen": {"cardMode": "column"},
+    "Sidebar": {"cardMode": "column"},
+    "SwingButton": {"cardMode": "column"},
+    "ToolPanel": {"cardMode": "column"},
+    "VeinPanel": {"cardMode": "column"}
+  }
+}

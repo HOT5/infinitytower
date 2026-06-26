@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infinity Miner — Modern UI</title>
+<link rel="stylesheet" href="_ds/infinity-miner-a79cbcdb-5b34-4ed8-89a6-04d1f83bb5db/fonts/fonts.css">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap');
+:root{
+  --excali:"Excalifont","Virgil",ui-rounded,system-ui,sans-serif;
+  --sans:"Space Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --em:#34d399; --lime:#a3e635; --gold:#fcd34d;
+  --txt:#e7f3ec; --mut:#7e9389; --mut2:#6f857b;
+  --line:rgba(255,255,255,.06); --surf:rgba(255,255,255,.03); --surf2:rgba(255,255,255,.05);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--sans);-webkit-font-smoothing:antialiased;background:#05100b;display:grid;place-items:center;overflow:hidden}
+#stage{width:100vw;height:100vh;display:grid;place-items:center}
+#canvas{width:1280px;height:720px;position:relative;border-radius:22px;overflow:hidden;transform-origin:center center;
+  background:
+    radial-gradient(1100px 600px at 78% -10%, rgba(52,211,153,.10), transparent 60%),
+    radial-gradient(800px 500px at 5% 110%, rgba(132,204,22,.07), transparent 55%),
+    linear-gradient(180deg,#08130e 0%,#06100c 100%);
+  box-shadow:0 40px 120px -30px rgba(0,0,0,.8);
+}
+.screen{width:100%;height:100%;display:grid;grid-template-rows:auto 1fr;color:var(--txt)}
+button{font-family:var(--sans)}
+
+/* ---------- TOPBAR ---------- */
+.topbar{display:flex;align-items:center;gap:26px;padding:22px 34px;border-bottom:1px solid var(--line)}
+.brand{font-family:var(--excali);font-size:24px;color:#eafff3;display:flex;align-items:center;gap:11px}
+.brand .mk{width:30px;height:30px;display:grid;place-items:center;background:linear-gradient(135deg,var(--em),var(--lime));border-radius:9px;box-shadow:0 4px 16px rgba(52,211,153,.35)}
+.nav{display:flex;gap:6px;margin-left:14px}
+.nav button{font-size:15px;background:none;border:none;color:var(--mut);padding:9px 16px;border-radius:11px;cursor:pointer;transition:.18s}
+.nav button:hover{color:#cfe9dc}
+.nav button.on{color:#06140d;background:linear-gradient(135deg,var(--em),#8fe04b);font-weight:600}
+.wallet{margin-left:auto;display:flex;gap:10px}
+.chip{display:flex;align-items:center;gap:9px;padding:9px 15px;background:var(--surf);border:1px solid var(--line);border-radius:13px}
+.chip .v{font-family:var(--excali);font-size:19px;transition:.2s}
+.chip small{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
+.v.cr{color:var(--gold)} .v.ore{color:#7ee8a6}
+.v.bump{transform:translateY(-2px) scale(1.1)}
+
+/* ---------- VIEW SCAFFOLD ---------- */
+#view{padding:24px 34px 30px;overflow:hidden}
+.panel-title{font-family:var(--excali);font-size:15px;color:var(--mut2);letter-spacing:.06em;text-transform:uppercase;margin-bottom:14px}
+.hr{display:flex;align-items:center;gap:14px;margin:6px 0 16px}
+.hr span{font-family:var(--excali);font-size:14px;color:var(--mut2);letter-spacing:.1em;text-transform:uppercase}
+.hr:after{content:"";flex:1;height:1px;background:var(--line)}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.015));border:1px solid var(--line);border-radius:18px}
+.tier{font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:7px;color:#9bf3bb;background:rgba(52,211,153,.12)}
+.tier.rich{color:#fde68a;background:rgba(245,200,72,.12)}
+.tier.epic{color:#d8b4fe;background:rgba(168,85,247,.14)}
+.excf{font-family:var(--excali)}
+
+/* ---------- MINE ---------- */
+.mine-grid{display:grid;grid-template-columns:300px 1fr;gap:24px;height:100%}
+.shaft{padding:16px 18px;border-radius:16px;background:rgba(255,255,255,.025);border:1px solid var(--surf2);margin-bottom:12px;cursor:pointer;transition:.18s;position:relative}
+.shaft:hover{background:var(--surf2)}
+.shaft.sel{background:linear-gradient(135deg,rgba(52,211,153,.16),rgba(132,204,22,.06));border-color:rgba(52,211,153,.45)}
+.shaft.sel::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:3px;background:linear-gradient(var(--em),var(--lime))}
+.shaft .nm{font-family:var(--excali);font-size:19px;color:#eafff3}
+.shaft .meta{display:flex;gap:8px;margin-top:8px;align-items:center}
+.dom{font-size:12px;color:var(--mut)}
+.shaft.lock{opacity:.5;cursor:not-allowed}
+.lockrow{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--mut)}
+.stagecol{display:grid;grid-template-rows:1fr auto;gap:22px;min-height:0}
+.vein{padding:26px 28px;display:grid;grid-template-columns:1fr 300px;gap:28px}
+.vein-head h2{font-family:var(--excali);font-size:34px;color:#f3fff8}
+.vein-head .sub{color:var(--mut);font-size:14px;margin-top:4px}
+.hits{margin-top:26px}
+.hits .hl{display:flex;justify-content:space-between;font-size:13px;color:#8aa093;margin-bottom:9px}
+.hits .hl b{font-family:var(--excali);color:var(--lime);font-size:15px}
+.bar{height:10px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--em),var(--lime));transition:width .35s cubic-bezier(.2,.7,.2,1)}
+.pick{margin-top:24px;display:inline-flex;align-items:center;gap:10px;font-size:13px;color:#8aa093}
+.pick b{font-family:var(--excali);color:#d7efe1;font-weight:400;font-size:15px}
+.channels{display:flex;flex-direction:column;gap:11px;align-content:start}
+.ch{display:flex;align-items:center;gap:13px;padding:14px 16px;border-radius:14px;background:var(--surf);border:1px solid var(--surf2)}
+.ch.dim{opacity:.4}
+.ch .ico{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex:0 0 auto}
+.ch .cn{font-family:var(--excali);font-size:16px}
+.ch .ca{margin-left:auto;font-family:var(--excali);font-size:20px;color:#7ee8a6;transition:.2s}
+.ch small{display:block;font-size:11px;color:var(--mut2);text-transform:uppercase;letter-spacing:.07em}
+.control{display:flex;align-items:center;gap:22px}
+.mine{flex:1;height:104px;border:none;border-radius:22px;cursor:pointer;font-family:var(--excali);font-size:40px;letter-spacing:.06em;color:#06140d;
+  background:linear-gradient(135deg,#3ee08a 0%,var(--lime) 100%);
+  box-shadow:0 14px 40px -8px rgba(94,219,120,.55),inset 0 1px 0 rgba(255,255,255,.4);
+  display:flex;align-items:center;justify-content:center;gap:16px;animation:breathe 3.4s ease-in-out infinite;transition:transform .08s}
+.mine:active{transform:translateY(3px) scale(.99)}
+@keyframes breathe{0%,100%{box-shadow:0 14px 40px -10px rgba(94,219,120,.45),inset 0 1px 0 rgba(255,255,255,.4)}50%{box-shadow:0 16px 52px -6px rgba(94,219,120,.7),inset 0 1px 0 rgba(255,255,255,.4)}}
+@media (prefers-reduced-motion:reduce){.mine{animation:none}}
+.mine .pk{display:inline-flex}
+.mine.swing .pk{animation:swing .32s ease}
+@keyframes swing{0%{transform:rotate(0)}35%{transform:rotate(-26deg)}70%{transform:rotate(8deg)}100%{transform:rotate(0)}}
+.resurvey{width:200px;height:104px;border-radius:22px;background:var(--surf);border:1px dashed rgba(255,255,255,.14);color:#8aa093;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:13px;cursor:pointer;transition:.18s}
+.resurvey:hover{background:var(--surf2);color:#cfe9dc}
+.resurvey b{font-family:var(--excali);font-size:17px;color:#b9cfc3;font-weight:400}
+.pop{position:absolute;font-family:var(--excali);font-size:22px;color:var(--lime);pointer-events:none;animation:pop .7s ease forwards;text-shadow:0 2px 10px rgba(0,0,0,.4);z-index:5}
+@keyframes pop{0%{opacity:0;transform:translateY(0) scale(.8)}20%{opacity:1}100%{opacity:0;transform:translateY(-46px) scale(1.05)}}
+
+/* ---------- INVENTORY ---------- */
+.inv-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.ore-card{padding:20px;border-radius:16px;display:flex;flex-direction:column;gap:14px}
+.ore-card .top{display:flex;align-items:center;justify-content:space-between}
+.ore-card .ico{width:46px;height:46px;border-radius:12px;display:grid;place-items:center}
+.ore-card .nm{font-family:var(--excali);font-size:20px;color:#eafff3}
+.ore-card .amt{font-family:var(--excali);font-size:32px;color:#7ee8a6}
+.ore-card .val{font-size:12px;color:var(--mut)}
+.ore-card.undisc{opacity:.45;border-style:dashed;align-items:center;justify-content:center;text-align:center;min-height:150px}
+.ore-card.undisc .q{font-family:var(--excali);font-size:34px;color:var(--mut)}
+
+/* ---------- EQUIPMENT ---------- */
+.equip-hero{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.pxcard{padding:24px;border-radius:18px;position:relative}
+.pxcard.equipped{border-color:rgba(52,211,153,.5);box-shadow:0 0 30px -10px rgba(52,211,153,.4)}
+.pxcard .badge{position:absolute;top:18px;right:18px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;padding:4px 10px;border-radius:8px}
+.badge.eq{color:#06140d;background:linear-gradient(135deg,var(--em),var(--lime));font-weight:600}
+.badge.nx{color:var(--gold);background:rgba(245,200,72,.12)}
+.pxcard .pxname{font-family:var(--excali);font-size:26px;color:#f3fff8;margin-bottom:6px}
+.pxcard .pxsub{font-size:13px;color:var(--mut);margin-bottom:20px}
+.stat{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;color:#bcd4c7}
+.stat b{font-family:var(--excali);color:var(--lime);font-weight:400;font-size:16px}
+.buy{margin-top:20px;width:100%;height:48px;border:none;border-radius:13px;font-family:var(--excali);font-size:18px;cursor:pointer;transition:.16s}
+.buy.ok{color:#06140d;background:linear-gradient(135deg,var(--em),var(--lime))}
+.buy.ok:hover{filter:brightness(1.08)}
+.buy.no{color:var(--mut);background:var(--surf);border:1px solid var(--line);cursor:not-allowed}
+.auto-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.auto{padding:18px;border-radius:16px}
+.auto .an{font-family:var(--excali);font-size:18px;color:#eafff3}
+.auto .rate{font-size:12px;color:var(--mut);margin-top:3px}
+.auto .assign{margin-top:14px;font-size:13px;color:#bcd4c7;display:flex;align-items:center;gap:8px}
+.auto select{font-family:var(--sans);background:#0c1812;color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:13px;cursor:pointer}
+.auto.lock{opacity:.5}
+
+/* ---------- SHOP ---------- */
+.shop-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.shop-list{display:flex;flex-direction:column;gap:12px}
+.shop-row{display:flex;align-items:center;gap:16px;padding:16px 18px;border-radius:14px;background:var(--surf);border:1px solid var(--surf2)}
+.shop-row .ico{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto}
+.shop-row .info{flex:1}
+.shop-row .rn{font-family:var(--excali);font-size:17px;color:#eafff3}
+.shop-row .rd{font-size:12px;color:var(--mut);margin-top:2px}
+.shop-row .price{font-family:var(--excali);font-size:18px;color:var(--gold)}
+.minibuy{padding:9px 16px;border-radius:10px;border:none;font-family:var(--excali);font-size:15px;cursor:pointer;transition:.16s}
+.minibuy.ok{color:#06140d;background:linear-gradient(135deg,var(--em),var(--lime))}
+.minibuy.ok:hover{filter:brightness(1.08)}
+.minibuy.no{color:var(--mut);background:rgba(255,255,255,.04);border:1px solid var(--line);cursor:not-allowed}
+.minibuy.owned{color:var(--em);background:rgba(52,211,153,.1);cursor:default}
+
+/* ---------- MARKET ---------- */
+.mkt{display:grid;grid-template-rows:auto 1fr auto;gap:18px;height:100%}
+.mkt-head{display:flex;align-items:center;justify-content:space-between}
+.tick{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:8px}
+.tick b{font-family:var(--excali);color:var(--lime);font-weight:400}
+.mkt-rows{display:flex;flex-direction:column;gap:11px}
+.mrow{display:grid;grid-template-columns:2fr 1.4fr 1.2fr 1fr auto;align-items:center;gap:16px;padding:15px 18px;border-radius:14px;background:var(--surf);border:1px solid var(--surf2)}
+.mrow .ico{width:38px;height:38px;border-radius:10px;display:grid;place-items:center}
+.mrow .who{display:flex;align-items:center;gap:13px}
+.mrow .mn{font-family:var(--excali);font-size:17px}
+.mrow .held{font-size:12px;color:var(--mut)}
+.mrow .pr{font-family:var(--excali);font-size:17px}
+.mrow .trend{font-size:13px;display:flex;align-items:center;gap:5px}
+.up{color:#7ee8a6} .down{color:#f59ca0}
+.mrow .est{font-family:var(--excali);font-size:16px;color:var(--gold);text-align:right}
+.sellbtn{padding:9px 18px;border-radius:10px;border:none;font-family:var(--excali);font-size:15px;cursor:pointer;color:#06140d;background:linear-gradient(135deg,var(--em),var(--lime));transition:.16s}
+.sellbtn:hover{filter:brightness(1.08)}
+.sellbtn.no{color:var(--mut);background:rgba(255,255,255,.04);cursor:not-allowed;filter:none}
+.sellall{height:52px;border:none;border-radius:14px;font-family:var(--excali);font-size:20px;color:#06140d;background:linear-gradient(135deg,var(--em),var(--lime));cursor:pointer;box-shadow:0 10px 30px -10px rgba(94,219,120,.5)}
+.sellall:hover{filter:brightness(1.06)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="canvas">
+    <div class="screen">
+      <div class="topbar">
+        <div class="brand"><span class="mk"><svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M3 7c5-3.4 13-3.4 18 0" stroke="#06140d" stroke-width="2.4" stroke-linecap="round"/><path d="M11 6 17 21" stroke="#06140d" stroke-width="2.4" stroke-linecap="round"/></svg></span>Infinity Miner</div>
+        <nav class="nav" id="nav"></nav>
+        <div class="wallet" id="wallet"></div>
+      </div>
+      <div id="view"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ ICONS ============ */
+function oreIcon(id,s){
+  s=s||16;
+  const cols={coal:['#cbd5e1','#94a3b8','#64748b'],iron:['#e7e5e4','#d6d3d1','#a8a29e'],
+    gold:['#fde68a','#fbbf24','#d97706'],copper:['#fdba74','#fb923c','#c2410c'],
+    silver:['#f1f5f9','#cbd5e1','#94a3b8'],ruby:['#fda4af','#f43f5e','#9f1239'],
+    emerald:['#86efac','#34d399','#059669'],obsidian:['#94a3b8','#475569','#1e293b']};
+  const c=cols[id]||cols.coal;
+  return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 16 16"><path d="M8 1l6 4-6 4-6-4z" fill="'+c[0]+'"/><path d="M2 5v6l6 4V9z" fill="'+c[1]+'"/><path d="M14 5v6l-6 4V9z" fill="'+c[2]+'"/></svg>';
+}
+function oreBg(id){
+  const g={coal:'#475569,#1e293b',iron:'#a8a29e,#57534e',gold:'#f59e0b,#b45309',
+    copper:'#ea580c,#9a3412',silver:'#cbd5e1,#64748b',ruby:'#e11d48,#881337',
+    emerald:'#10b981,#065f46',obsidian:'#334155,#0f172a'};
+  return 'linear-gradient(135deg,'+(g[id]||g.coal)+')';
+}
+function pickIcon(s,col){col=col||'#06140d';s=s||34;return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none"><path d="M3 7c5-3.4 13-3.4 18 0" stroke="'+col+'" stroke-width="2.6" stroke-linecap="round"/><path d="M11 6 17 21" stroke="'+col+'" stroke-width="2.6" stroke-linecap="round"/></svg>';}
+
+/* ============ GAME STATE ============ */
+const S = {
+  screen:'mine',
+  credits:1240,
+  ores:{coal:380,iron:80,gold:12,copper:46,silver:0,ruby:0},
+  oreNames:{coal:'Coal',iron:'Iron',gold:'Gold',copper:'Copper',silver:'Silver',ruby:'Ruby',emerald:'Emerald',obsidian:'Obsidian'},
+  prices:{coal:3,iron:11,gold:95,copper:7,silver:38,ruby:160},
+  trends:{coal:1,iron:-1,gold:1,copper:1,silver:-1,ruby:1},
+  undiscovered:[{id:'emerald'},{id:'obsidian'}],
+  shafts:[
+    {id:'s1',name:'Upper Shaft',tier:'Common',dom:'Coal-rich',ore:'coal',req:3,unlocked:true},
+    {id:'s2',name:'Fractured Depths',tier:'Rich',dom:'Gold-rich',ore:'gold',req:5,unlocked:true},
+    {id:'s3',name:'Abyssal Bore',tier:'Epic',dom:'Ruby-rich',ore:'ruby',req:8,unlocked:false,cost:10000}
+  ],
+  activeShaft:'s1',
+  hits:1,
+  pickaxes:[
+    {id:'stone',name:'Stone Pickaxe',power:1,yield:'1× ore',owned:true},
+    {id:'iron',name:'Iron Pickaxe',power:2,yield:'2× ore',owned:true},
+    {id:'steel',name:'Steel Pickaxe',power:4,yield:'4× ore · faster swings',cost:850,owned:false},
+    {id:'diamond',name:'Diamond Pickaxe',power:9,yield:'9× ore · crit chance',cost:6000,owned:false}
+  ],
+  equipped:'iron',
+  miners:[
+    {id:'m1',name:'Coal Drone',rate:'4 coal / sec',owned:true,shaft:'s1'},
+    {id:'m2',name:'Deep Crawler',rate:'9 ore / sec',owned:true,shaft:'s2'},
+    {id:'m3',name:'Quantum Bore',rate:'40 ore / sec',cost:4500,owned:false}
+  ],
+  secondsUntilTick:18
+};
+const NAV=['Mine','Inventory','Equipment','Shop','Market'];
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+
+/* ============ TOPBAR ============ */
+function renderNav(){
+  document.getElementById('nav').innerHTML = NAV.map(n=>
+    `<button class="${S.screen===n.toLowerCase()?'on':''}" data-nav="${n.toLowerCase()}">${n}</button>`).join('');
+}
+function renderWallet(){
+  document.getElementById('wallet').innerHTML =
+    `<div class="chip"><div><small>Credits</small><div class="v cr" id="w-cr">${fmt(S.credits)}</div></div></div>
+     <div class="chip"><div><small>Coal</small><div class="v ore" id="w-coal">${fmt(S.ores.coal)}</div></div></div>
+     <div class="chip"><div><small>Gold</small><div class="v ore" id="w-gold">${fmt(S.ores.gold)}</div></div></div>`;
+}
+function bump(id){const el=document.getElementById(id);if(!el)return;el.classList.add('bump');setTimeout(()=>el.classList.remove('bump'),200);}
+
+/* ============ SCREENS ============ */
+function viewMine(){
+  const sh=S.shafts.find(x=>x.id===S.activeShaft);
+  const eq=S.pickaxes.find(p=>p.id===S.equipped);
+  const shaftList=S.shafts.map(x=>{
+    if(!x.unlocked) return `<div class="shaft lock"><div class="nm">${x.name}</div>
+      <div class="lockrow"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><rect x="5" y="11" width="14" height="9" rx="2" stroke="#86a194" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="#86a194" stroke-width="2"/></svg> Reach ${fmt(x.cost)} cr to unlock</div></div>`;
+    const tc=x.tier==='Rich'?'tier rich':x.tier==='Epic'?'tier epic':'tier';
+    return `<div class="shaft ${x.id===S.activeShaft?'sel':''}" data-shaft="${x.id}">
+      <div class="nm">${x.name}</div>
+      <div class="meta"><span class="${tc}">${x.tier}</span><span class="dom">${x.dom}</span></div></div>`;
+  }).join('');
+  const second = sh.ore==='coal'?'iron':'coal';
+  const chans = [sh.ore, second].map((oid,i)=>`
+    <div class="ch">
+      <div class="ico" style="background:${oreBg(oid)}">${oreIcon(oid)}</div>
+      <div><div class="cn">${S.oreNames[oid]}</div><small>Eligible</small></div>
+      <div class="ca" id="vein-${oid}">${fmt(S.ores[oid]||0)}</div>
+    </div>`).join('');
+  return `<div class="mine-grid">
+    <div><div class="panel-title">Shafts</div>${shaftList}</div>
+    <div class="stagecol">
+      <div class="card vein">
+        <div class="vein-head">
+          <h2>${S.oreNames[sh.ore]} Seam</h2>
+          <div class="sub">${sh.name} · ${sh.tier} richness · resurveyed 2×</div>
+          <div class="hits">
+            <div class="hl"><span>Block progress</span><b><span id="hits">${S.hits}</span> / ${sh.req} hits</b></div>
+            <div class="bar"><i id="barfill" style="width:${(S.hits-1)/sh.req*100+6}%"></i></div>
+          </div>
+          <div class="pick">Equipped · <b>${eq.name}</b></div>
+        </div>
+        <div class="channels">${chans}</div>
+      </div>
+      <div class="control">
+        <button class="mine" id="mineBtn"><span class="pk">${pickIcon(34)}</span>MINE</button>
+        <div class="resurvey" data-resurvey><span>Resurvey</span><b>Free</b><span style="font-size:11px;opacity:.7">Reroll the vein</span></div>
+      </div>
+    </div></div>`;
+}
+
+function viewInventory(){
+  const owned=Object.keys(S.ores).map(id=>{
+    const val=(S.ores[id]||0)*(S.prices[id]||0);
+    return `<div class="card ore-card">
+      <div class="top"><div class="nm">${S.oreNames[id]}</div>
+        <div class="ico" style="background:${oreBg(id)}">${oreIcon(id,22)}</div></div>
+      <div><div class="amt">${fmt(S.ores[id]||0)}</div>
+      <div class="val">≈ ${fmt(val)} cr at market</div></div>
+    </div>`;}).join('');
+  const undisc=S.undiscovered.map(u=>`<div class="card ore-card undisc"><div class="q">?</div><div class="val">Undiscovered ore</div></div>`).join('');
+  return `<div class="panel-title">Inventory · ${Object.keys(S.ores).length} ore types</div>
+    <div class="inv-grid">${owned}${undisc}</div>`;
+}
+
+function viewEquipment(){
+  const eq=S.pickaxes.find(p=>p.id===S.equipped);
+  const idx=S.pickaxes.findIndex(p=>p.id===S.equipped);
+  const next=S.pickaxes[idx+1];
+  const canBuy=next && !next.owned && S.credits>=next.cost;
+  const eqCard=`<div class="card pxcard equipped">
+    <div class="badge eq">Equipped</div>
+    <div class="pxname">${eq.name}</div><div class="pxsub">Your current tool</div>
+    <div class="stat"><span>Mining power</span><b>${eq.power}×</b></div>
+    <div class="stat"><span>Yield</span><b>${eq.yield}</b></div>
+    <div class="stat"><span>Condition</span><b>Pristine</b></div></div>`;
+  const nextCard = next?`<div class="card pxcard">
+    <div class="badge nx">Next upgrade</div>
+    <div class="pxname">${next.name}</div><div class="pxsub">${next.owned?'Owned — tap to equip':'Available in shop'}</div>
+    <div class="stat"><span>Mining power</span><b>${next.power}×</b></div>
+    <div class="stat"><span>Yield</span><b>${next.yield}</b></div>
+    <div class="stat"><span>Cost</span><b>${next.owned?'—':fmt(next.cost)+' cr'}</b></div>
+    <button class="buy ${next.owned||canBuy?'ok':'no'}" data-buypick="${next.id}">${next.owned?'Equip '+next.name:(canBuy?'Buy & equip · '+fmt(next.cost)+' cr':'Need '+fmt(next.cost-S.credits)+' more cr')}</button>
+    </div>`:'';
+  const minerCards=S.miners.map(m=>{
+    if(!m.owned) return `<div class="card auto lock"><div class="an">${m.name}</div><div class="rate">${m.rate}</div>
+      <div class="assign">🔒 Buy in shop · ${fmt(m.cost)} cr</div></div>`;
+    const opts=S.shafts.filter(x=>x.unlocked).map(x=>`<option value="${x.id}" ${m.shaft===x.id?'selected':''}>${x.name}</option>`).join('');
+    return `<div class="card auto"><div class="an">${m.name}</div><div class="rate">${m.rate}</div>
+      <div class="assign">Assigned to <select data-miner="${m.id}">${opts}<option value="">— Idle —</option></select></div></div>`;
+  }).join('');
+  return `<div class="panel-title">Equipment</div>
+    <div class="equip-hero">${eqCard}${nextCard}</div>
+    <div class="hr"><span>Automation</span></div>
+    <div class="auto-grid">${minerCards}</div>`;
+}
+
+function viewShop(){
+  const px=S.pickaxes.filter(p=>!p.owned).map(p=>{
+    const ok=S.credits>=p.cost;
+    return `<div class="shop-row">
+      <div class="ico" style="background:linear-gradient(135deg,#34d399,#a3e635)">${pickIcon(22)}</div>
+      <div class="info"><div class="rn">${p.name}</div><div class="rd">${p.yield}</div></div>
+      <div class="price">${fmt(p.cost)} cr</div>
+      <button class="minibuy ${ok?'ok':'no'}" data-shoppick="${p.id}">${ok?'Buy':'Locked'}</button></div>`;}).join('') || emptyRow('All pickaxes owned');
+  const mn=S.miners.filter(m=>!m.owned).map(m=>{
+    const ok=S.credits>=m.cost;
+    return `<div class="shop-row">
+      <div class="ico" style="background:linear-gradient(135deg,#22d3ee,#34d399)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="4" y="8" width="16" height="11" rx="2" stroke="#06140d" stroke-width="2"/><path d="M9 8V6a3 3 0 0 1 6 0v2" stroke="#06140d" stroke-width="2"/></svg></div>
+      <div class="info"><div class="rn">${m.name}</div><div class="rd">Auto-miner · ${m.rate}</div></div>
+      <div class="price">${fmt(m.cost)} cr</div>
+      <button class="minibuy ${ok?'ok':'no'}" data-shopminer="${m.id}">${ok?'Buy':'Locked'}</button></div>`;}).join('') || emptyRow('All miners owned');
+  return `<div class="panel-title">Shop</div>
+    <div class="shop-grid">
+      <div><div class="hr"><span>Pickaxes</span></div><div class="shop-list">${px}</div></div>
+      <div><div class="hr"><span>Auto-miners</span></div><div class="shop-list">${mn}</div></div>
+    </div>`;
+}
+function emptyRow(t){return `<div class="shop-row" style="opacity:.5;justify-content:center"><div class="rd">${t}</div></div>`;}
+
+function viewMarket(){
+  const rows=Object.keys(S.prices).map(id=>{
+    const held=S.ores[id]||0, pr=S.prices[id], est=held*pr, up=S.trends[id]>0;
+    return `<div class="mrow">
+      <div class="who"><div class="ico" style="background:${oreBg(id)}">${oreIcon(id,18)}</div>
+        <div><div class="mn">${S.oreNames[id]}</div><div class="held">${fmt(held)} held</div></div></div>
+      <div class="pr">${pr} cr<span class="trend ${up?'up':'down'}"> ${up?'▲':'▼'} ${up?'+':'−'}${(Math.random()*4+1).toFixed(1)}%</span></div>
+      <div class="est">${fmt(est)} cr</div>
+      <div></div>
+      <button class="sellbtn ${held>0?'':'no'}" data-sell="${id}">Sell all</button></div>`;}).join('');
+  const total=Object.keys(S.prices).reduce((a,id)=>a+(S.ores[id]||0)*S.prices[id],0);
+  return `<div class="mkt">
+    <div class="mkt-head"><div class="panel-title" style="margin:0">Market</div>
+      <div class="tick">Next price tick in <b id="tickv">${S.secondsUntilTick}s</b></div></div>
+    <div class="mkt-rows">${rows}</div>
+    <button class="sellall" data-sellall ${total>0?'':'disabled'}>Sell everything · +${fmt(total)} cr</button>
+  </div>`;
+}
+
+/* ============ RENDER ============ */
+function render(){
+  renderNav();renderWallet();
+  const v=document.getElementById('view');
+  if(S.screen==='mine')v.innerHTML=viewMine();
+  else if(S.screen==='inventory')v.innerHTML=viewInventory();
+  else if(S.screen==='equipment')v.innerHTML=viewEquipment();
+  else if(S.screen==='shop')v.innerHTML=viewShop();
+  else if(S.screen==='market')v.innerHTML=viewMarket();
+}
+
+/* ============ INTERACTION ============ */
+function doMine(btn){
+  const sh=S.shafts.find(x=>x.id===S.activeShaft);
+  const eq=S.pickaxes.find(p=>p.id===S.equipped);
+  btn.classList.remove('swing');void btn.offsetWidth;btn.classList.add('swing');
+  S.hits++;
+  if(S.hits>sh.req){
+    S.hits=1;
+    const y=eq.power*(4+Math.floor(Math.random()*4));
+    S.ores[sh.ore]=(S.ores[sh.ore]||0)+y;
+    S.credits+=Math.round(y*(S.prices[sh.ore]||1)*0.4);
+    popReward(btn,'+'+y+' '+S.oreNames[sh.ore].toLowerCase());
+    // update live numbers
+    const vc=document.getElementById('vein-'+sh.ore); if(vc){vc.textContent=fmt(S.ores[sh.ore]);}
+    renderWallet();bump('w-cr');if(sh.ore==='coal')bump('w-coal');if(sh.ore==='gold')bump('w-gold');
+  }
+  document.getElementById('hits').textContent=S.hits;
+  document.getElementById('barfill').style.width=((S.hits-1)/sh.req*100+6)+'%';
+}
+function popReward(btn,text){
+  const p=document.createElement('div');p.className='pop';p.textContent=text;
+  const r=btn.getBoundingClientRect();const cv=document.getElementById('canvas').getBoundingClientRect();
+  const s=getScale();
+  p.style.left=((r.left-cv.left)/s+90+Math.random()*50)+'px';
+  p.style.top=((r.top-cv.top)/s-6)+'px';
+  document.getElementById('canvas').appendChild(p);setTimeout(()=>p.remove(),750);
+}
+
+document.getElementById('canvas').addEventListener('click',e=>{
+  const nav=e.target.closest('[data-nav]');
+  if(nav){S.screen=nav.dataset.nav;render();return;}
+  const mb=e.target.closest('#mineBtn');
+  if(mb){doMine(mb);return;}
+  const rs=e.target.closest('[data-resurvey]');
+  if(rs){S.hits=1;render();return;}
+  const sf=e.target.closest('[data-shaft]');
+  if(sf){S.activeShaft=sf.dataset.shaft;S.hits=1;render();return;}
+  // equipment buy/equip
+  const bp=e.target.closest('[data-buypick]');
+  if(bp){const p=S.pickaxes.find(x=>x.id===bp.dataset.buypick);
+    if(p.owned){S.equipped=p.id;}
+    else if(S.credits>=p.cost){S.credits-=p.cost;p.owned=true;S.equipped=p.id;}
+    render();return;}
+  // shop
+  const sp=e.target.closest('[data-shoppick]');
+  if(sp){const p=S.pickaxes.find(x=>x.id===sp.dataset.shoppick);
+    if(!p.owned&&S.credits>=p.cost){S.credits-=p.cost;p.owned=true;}render();return;}
+  const sm=e.target.closest('[data-shopminer]');
+  if(sm){const m=S.miners.find(x=>x.id===sm.dataset.shopminer);
+    if(!m.owned&&S.credits>=m.cost){S.credits-=m.cost;m.owned=true;m.shaft=S.shafts.find(x=>x.unlocked).id;}render();return;}
+  // market
+  const sell=e.target.closest('[data-sell]');
+  if(sell){const id=sell.dataset.sell;const held=S.ores[id]||0;
+    if(held>0){S.credits+=held*S.prices[id];S.ores[id]=0;}render();return;}
+  const sa=e.target.closest('[data-sellall]');
+  if(sa){Object.keys(S.prices).forEach(id=>{const h=S.ores[id]||0;if(h>0){S.credits+=h*S.prices[id];S.ores[id]=0;}});render();return;}
+});
+document.getElementById('canvas').addEventListener('change',e=>{
+  const ms=e.target.closest('[data-miner]');
+  if(ms){const m=S.miners.find(x=>x.id===ms.dataset.miner);m.shaft=ms.value||null;}
+});
+
+/* market countdown */
+setInterval(()=>{
+  if(S.screen!=='market')return;
+  S.secondsUntilTick--;
+  if(S.secondsUntilTick<=0){S.secondsUntilTick=18;
+    Object.keys(S.prices).forEach(id=>{
+      const drift=1+(Math.random()*0.16-0.08);S.prices[id]=Math.max(1,Math.round(S.prices[id]*drift));
+      S.trends[id]=drift>=1?1:-1;});
+    render();return;}
+  const t=document.getElementById('tickv');if(t)t.textContent=S.secondsUntilTick+'s';
+},1000);
+
+/* ============ FIT ============ */
+function getScale(){return Math.min(window.innerWidth/1280,window.innerHeight/720);}
+function fit(){document.getElementById('canvas').style.transform='scale('+getScale()+')';}
+window.addEventListener('resize',fit);
+render();fit();
+</script>
+</body>
+</html>

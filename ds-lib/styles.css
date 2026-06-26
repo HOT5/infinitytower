@@ -1,0 +1,4 @@
+/* Infinity Miner design-system styles.
+   Imports the game's single stylesheet so the ds-lib bundle and the game
+   always use the same tokens, sketch utilities, and component classes. */
+@import url("../src/ui/styles.css");

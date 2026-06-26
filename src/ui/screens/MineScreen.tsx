@@ -42,6 +42,7 @@ export function MineScreen() {
   const hitsRequired = blockOre ? blockOre.densityTier * content.tuning.hitsPerDensityTier : 0;
   const hitsLanded = bp?.hitsLanded ?? 0;
   const equippedPickaxe = content.pickaxes.find((p) => p.id === state.mine.equippedPickaxeId);
+
   const prevInvRef = useRef<Record<string, Decimal>>(state.mine.inventory);
   const floatRef = useRef<YieldFloat>({ value: null, channelName: null, key: 0 });
   let pickedOre: { id: string; displayName: string } | null = null;
@@ -62,9 +63,9 @@ export function MineScreen() {
 
   return (
     <div className="mine-screen">
+      {/* Left: shaft list */}
       <div className="mine-screen__shaft-col">
-        <section className="shaft-selector sketch-card" aria-label="Shaft selector">
-          <h2 className="shaft-selector__title">Shafts</h2>
+        <section className="shaft-selector" aria-label="Shaft selector">
           <ul className="shaft-selector__list">
             {shaftItems.map((shaft) => (
               <li key={shaft.id}>
@@ -86,6 +87,8 @@ export function MineScreen() {
           </ul>
         </section>
       </div>
+
+      {/* Right: vein panel + control row */}
       <div className="mine-screen__right">
         <div className="mine-screen__top">
           <VeinPanel
@@ -96,8 +99,14 @@ export function MineScreen() {
             shaftName={shaftDef.displayName}
             richnessTier={shaftDef.summary.richnessTier}
             oreRows={oreRows}
+            hitsLanded={hitsLanded}
+            hitsRequired={hitsRequired}
+            blockOreName={blockOre?.displayName ?? null}
+            blockOreId={blockOre?.id ?? null}
+            equippedPickaxeName={equippedPickaxe?.displayName ?? null}
           />
         </div>
+        {/* Control row: MINE + Resurvey */}
         <div className="mine-screen__bottom">
           <SwingButton
             depleted={remainingTotal.lte(0)}
@@ -110,22 +119,16 @@ export function MineScreen() {
             blockOreName={blockOre?.displayName ?? null}
             blockOreId={blockOre?.id ?? null}
           />
-          <div className="mine-bottom-row">
-            <span className="mine-equipped-label">
-              ⛏ {equippedPickaxe?.displayName ?? "—"}
-            </span>
-            <button
-              type="button"
-              className={`mine-refresh sketch-btn mine-refresh--${refreshQuote.reason}`}
-              onClick={() => store.dispatch({ type: "refreshMine" })}
-              disabled={!refreshQuote.canRefresh}
-              aria-label="Resurvey mine"
-            >
-              {refreshQuote.cost.eq(0)
-                ? "Resurvey · Free"
-                : `Resurvey · ${formatInt(refreshQuote.cost)} cr`}
-            </button>
-          </div>
+          <button
+            type="button"
+            className={`mine-refresh mine-refresh--${refreshQuote.reason}`}
+            onClick={() => store.dispatch({ type: "refreshMine" })}
+            disabled={!refreshQuote.canRefresh}
+            aria-label="Resurvey mine"
+          >
+            <strong style={{ fontFamily: "var(--excali)", fontSize: 16, color: "inherit" }}>Resurvey</strong>
+            <span>{refreshQuote.cost.eq(0) ? "Free" : `${formatInt(refreshQuote.cost)} cr`}</span>
+          </button>
         </div>
       </div>
     </div>

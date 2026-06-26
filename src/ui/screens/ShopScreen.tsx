@@ -1,15 +1,9 @@
-/** ShopScreen — tabbed: Pickaxes | Automation */
-import type { CSSProperties } from "react";
-import { useState } from "react";
 import { useSyncExternalStore } from "react";
 import { content } from "../../content";
 import { store } from "../../state/store";
-import { ToolPanel } from "../components/ToolPanel";
-import { CrawlerDroneIcon, MiningBotIcon, IndustrialRigIcon, QuantumArrayIcon } from "../components/icons";
 import { formatInt } from "../../lib/format";
+import { CrawlerDroneIcon, MiningBotIcon, IndustrialRigIcon, QuantumArrayIcon, PickaxeIcon } from "../components/icons";
 import type { AutoMinerTier } from "../../content/mining";
-
-type ShopTab = "pickaxes" | "automation";
 
 function minerIcon(tier: AutoMinerTier) {
   switch (tier.id) {
@@ -23,97 +17,109 @@ function minerIcon(tier: AutoMinerTier) {
 
 export function ShopScreen() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
-  const [tab, setTab] = useState<ShopTab>("pickaxes");
-
-  const ownedIds = new Set(state.mine.ownedMiners.map((m) => m.tierId));
+  const ownedMinerIds = new Set(state.mine.ownedMiners.map((m) => m.tierId));
+  const equippedId = state.mine.equippedPickaxeId;
+  const shopPickaxes = content.pickaxes;
 
   return (
     <div className="shop-screen">
-      <nav className="tab-nav shop-tab-nav">
-        <ul className="tab-nav__list" role="tablist">
-          {(["pickaxes", "automation"] as const).map((t) => (
-            <li key={t}>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === t}
-                className={`tab-nav__item${tab === t ? " tab-nav__item--active" : ""}`}
-                onClick={() => setTab(t)}
-              >
-                {t === "pickaxes" ? "Pickaxes" : "Automation"}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {/* ---- Left: Pickaxes ---- */}
+      <div className="shop-col">
+        <div className="shop-col__header">
+          <span className="shop-col__title">Pickaxes</span>
+        </div>
 
-      <div className="shop-screen__content">
-        {tab === "pickaxes" && (
-          <>
-            <p className="shop-balance">{formatInt(state.mine.credits)} cr</p>
-            <ToolPanel
-              bare
-              title="Pickaxes"
-              pickaxes={content.pickaxes}
-              equippedPickaxeId={state.mine.equippedPickaxeId}
-              credits={state.mine.credits}
-              onBuy={() => store.dispatch({ type: "buyUpgrade" })}
-            />
-          </>
-        )}
+        {shopPickaxes.length === 0 ? (
+          <p className="shop-empty">All pickaxes owned.</p>
+        ) : (
+          shopPickaxes.map((pick) => {
+            const isEquipped = pick.id === equippedId;
+            const isNext = pick.prereqTierId === equippedId;
+            const isLocked = !isEquipped && !isNext;
+            const canBuy = isNext && pick.upgradeCost !== undefined && state.mine.credits.gte(pick.upgradeCost);
 
-        {tab === "automation" && (
-          <>
-            <p className="shop-balance">{formatInt(state.mine.credits)} cr</p>
-            <p className="shop-section-label">Auto Miners — mine ores from an assigned shaft automatically</p>
-            <div className="miner-grid">
-              {content.autoMiners.map((tier) => {
-                const isOwned = ownedIds.has(tier.id);
-                const prereqOwned = !tier.prereqTierId || ownedIds.has(tier.prereqTierId);
-                const isAvailable = !isOwned && prereqOwned;
-                const isLocked = !isOwned && !prereqOwned;
-                const canBuy = isAvailable && state.mine.credits.gte(tier.cost);
-                const ratio = isAvailable && !canBuy
-                  ? Math.min(1, Math.max(0, state.mine.credits.div(tier.cost).toNumber()))
-                  : null;
-
-                return (
-                  <div
-                    key={tier.id}
-                    className={`miner-card${isOwned ? " miner-card--owned" : isLocked ? " miner-card--locked" : " miner-card--available"}`}
+            return (
+              <div key={pick.id} className="shop-row">
+                <span className="shop-row__icon" aria-hidden="true">
+                  <PickaxeIcon size={20} />
+                </span>
+                <div className="shop-row__info">
+                  <span className="shop-row__name">{pick.displayName}</span>
+                  <span className="shop-row__desc">
+                    {formatInt(pick.yieldMin)}–{formatInt(pick.yieldMax)} ore/hit
+                  </span>
+                </div>
+                {pick.upgradeCost && !isEquipped && (
+                  <span className="shop-row__price">{formatInt(pick.upgradeCost)} cr</span>
+                )}
+                {isEquipped ? (
+                  <span className="shop-row__buy shop-row__buy--owned">Equipped</span>
+                ) : isLocked ? (
+                  <button type="button" className="shop-row__buy shop-row__buy--no" disabled>
+                    Locked
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={`shop-row__buy ${canBuy ? "shop-row__buy--ok" : "shop-row__buy--no"}`}
+                    onClick={() => store.dispatch({ type: "buyUpgrade" })}
+                    disabled={!canBuy}
+                    aria-label={`Buy ${pick.displayName}`}
                   >
-                    <span className={`miner-card__icon${isLocked ? " miner-card__icon--locked" : ""}`} aria-hidden="true">
-                      {minerIcon(tier)}
-                    </span>
-                    <span className="miner-card__name">{tier.displayName}</span>
-                    <span className="miner-card__rate">swing every {tier.swingIntervalMs / 1000}s</span>
-                    {isOwned ? (
-                      <span className="mine-tools__equipped-tag">Owned</span>
-                    ) : isLocked ? (
-                      <span className="miner-card__lock" aria-label="Locked">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" width="18" height="18">
-                          <path d="M8 11 V8 a4 4 0 0 1 8 0 v3 M6 11 h12 v9 H6 z" />
-                        </svg>
-                        {formatInt(tier.cost)} cr
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className={`mine-tools__buy sketch-btn${canBuy ? " sketch-btn--primary" : ""}`}
-                        onClick={() => store.dispatch({ type: "buyAutoMiner" })}
-                        disabled={!canBuy}
-                        aria-label={`Buy ${tier.displayName}`}
-                        style={ratio !== null ? ({ ["--progress"]: ratio.toFixed(3) } as CSSProperties) : undefined}
-                      >
-                        Buy · {formatInt(tier.cost)} cr
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </>
+                    {canBuy ? "Buy" : "Locked"}
+                  </button>
+                )}
+              </div>
+            );
+          })
         )}
+      </div>
+
+      {/* ---- Right: Auto Miners ---- */}
+      <div className="shop-col">
+        <div className="shop-col__header">
+          <span className="shop-col__title">Auto Miners</span>
+        </div>
+
+        {content.autoMiners.map((tier) => {
+          const isOwned = ownedMinerIds.has(tier.id);
+          const prereqOwned = !tier.prereqTierId || ownedMinerIds.has(tier.prereqTierId);
+          const isAvailable = !isOwned && prereqOwned;
+          const isLocked = !isOwned && !prereqOwned;
+          const canBuy = isAvailable && state.mine.credits.gte(tier.cost);
+
+          return (
+            <div key={tier.id} className="shop-row">
+              <span className="shop-row__icon" aria-hidden="true">
+                {minerIcon(tier)}
+              </span>
+              <div className="shop-row__info">
+                <span className="shop-row__name">{tier.displayName}</span>
+                <span className="shop-row__desc">
+                  swing every {tier.swingIntervalMs / 1000}s
+                </span>
+              </div>
+              <span className="shop-row__price">{formatInt(tier.cost)} cr</span>
+              {isOwned ? (
+                <span className="shop-row__buy shop-row__buy--owned">Owned</span>
+              ) : isLocked ? (
+                <button type="button" className="shop-row__buy shop-row__buy--no" disabled>
+                  Locked
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={`shop-row__buy ${canBuy ? "shop-row__buy--ok" : "shop-row__buy--no"}`}
+                  onClick={() => store.dispatch({ type: "buyAutoMiner" })}
+                  disabled={!canBuy}
+                  aria-label={`Buy ${tier.displayName}`}
+                >
+                  {canBuy ? "Buy" : "Locked"}
+                </button>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
