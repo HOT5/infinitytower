@@ -4,7 +4,8 @@ import { ZERO as ZERO_DECIMAL } from "../../lib/decimal";
 import type { Decimal } from "../../lib/decimal";
 import type { OreType } from "../../content/mining";
 import type { MarketState } from "../../engine/model";
-import { OreIcon, getOreBg } from "./OreIcon";
+import { OreIcon } from "./OreIcon";
+import { getOreBg } from "./oreColors";
 
 /* eslint-disable react-refresh/only-export-components */
 export function formatCountdown(ms: number): string {

@@ -1,5 +1,5 @@
 import type { OwnedMinerData, ShaftItem } from "./types";
-import { fmt } from "./format";
+
 
 export interface AutoMinerCardProps {
   miner: OwnedMinerData;

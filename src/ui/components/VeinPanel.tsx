@@ -1,7 +1,8 @@
 import { formatInt } from "../../lib/format";
 import type { NodeTypeDef, OreType } from "../../content/mining";
 import type { Decimal } from "../../lib/decimal";
-import { OreIcon, getOreBg } from "./OreIcon";
+import { OreIcon } from "./OreIcon";
+import { getOreBg } from "./oreColors";
 
 export interface VeinPanelProps {
   remaining: Record<string, Decimal>;

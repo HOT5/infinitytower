@@ -1,7 +1,7 @@
 import { VeinPanel } from "./VeinPanel";
 import { SwingButton } from "./SwingButton";
 import type { ShaftItem, OreChannel } from "./types";
-import { fmt } from "./format";
+
 
 export interface MineScreenProps {
   shafts: ShaftItem[];

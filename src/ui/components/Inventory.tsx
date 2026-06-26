@@ -2,7 +2,8 @@ import { formatInt } from "../../lib/format";
 import type { Decimal } from "../../lib/decimal";
 import type { OreType } from "../../content/mining";
 import { ZERO } from "../../lib/decimal";
-import { OreIcon, getOreBg } from "./OreIcon";
+import { OreIcon } from "./OreIcon";
+import { getOreBg } from "./oreColors";
 
 export interface InventoryProps {
   inventory: Record<string, Decimal>;
