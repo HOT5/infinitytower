@@ -2063,9 +2063,20 @@ body {
 .equipment-screen__mine-band { margin: 0.35rem 0 0; }
 
 /* ---------- Top-bar mini-tally per-channel chips ---------- */
-.mine-tally__ore--copper    { color: var(--accent-amber); }
+.mine-tally__ore--copper    { color: #c87941; }
 .mine-tally__ore--tin       { color: var(--ink-soft); }
 .mine-tally__ore--iron-ore  { color: var(--accent-violet); }
+.mine-tally__ore--silver    { color: #c0c0d0; }
+.mine-tally__ore--gold      { color: var(--accent-amber); }
+.mine-tally__ore--titanium  { color: #5b8db8; }
+.mine-tally__ore--platinum  { color: #e0d8f8; }
+.mine-tally__ore--obsidian  { color: #9955cc; }
+.mine-tally__ore--palladium { color: #aaccee; }
+.mine-tally__ore--iridium   { color: #ff8844; }
+.mine-tally__ore--osmium    { color: #4477aa; }
+.mine-tally__ore--mythril   { color: #44aaff; }
+.mine-tally__ore--adamantite{ color: #cc3333; }
+.mine-tally__ore--voidstone { color: #cc44ff; }
 
 /* ============================================================
    Dark Mine Theme — 017 redesign
@@ -2294,10 +2305,13 @@ body {
 .vein-channel__dot--gold      { background: var(--accent-amber); }
 .vein-channel__dot--platinum  { background: #e0d8f8; }
 .vein-channel__dot--obsidian  { background: #9955cc; }
+.vein-channel__dot--titanium  { background: #5b8db8; }
 .vein-channel__dot--uranium   { background: #88cc44; }
 .vein-channel__dot--palladium { background: #aaccee; }
 .vein-channel__dot--iridium   { background: #ff8844; }
+.vein-channel__dot--osmium    { background: #4477aa; }
 .vein-channel__dot--mythril   { background: #44aaff; }
+.vein-channel__dot--adamantite{ background: #cc3333; }
 .vein-channel__dot--voidstone { background: #cc44ff; }
 
 .vein-channel__name { display: inline-flex; align-items: center; }
@@ -2314,10 +2328,13 @@ body {
 .vein-channel-bar__seg--gold      { background: var(--accent-amber); }
 .vein-channel-bar__seg--platinum  { background: #e0d8f8; }
 .vein-channel-bar__seg--obsidian  { background: #9955cc; }
+.vein-channel-bar__seg--titanium  { background: #5b8db8; }
 .vein-channel-bar__seg--uranium   { background: #88cc44; }
 .vein-channel-bar__seg--palladium { background: #aaccee; }
 .vein-channel-bar__seg--iridium   { background: #ff8844; }
+.vein-channel-bar__seg--osmium    { background: #4477aa; }
 .vein-channel-bar__seg--mythril   { background: #44aaff; }
+.vein-channel-bar__seg--adamantite{ background: #cc3333; }
 .vein-channel-bar__seg--voidstone { background: #cc44ff; }
 
 /* Misc hover/overlay fixes for dark bg */
