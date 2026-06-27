@@ -17,6 +17,8 @@ jobs:
       - run: npm run lint
       - run: npm run test
       - run: npm run build
+        env:
+          VITE_CLOUD_SAVE_URL: ${{ secrets.VITE_CLOUD_SAVE_URL }}
       - uses: actions/upload-artifact@v4
         with:
           name: dist
