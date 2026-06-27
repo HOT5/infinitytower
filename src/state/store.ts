@@ -43,6 +43,7 @@ import {
   saveGame,
   startAutosave,
 } from "../engine/save/storage";
+import { pushCloudSave } from "../lib/cloudSave";
 
 export type Action =
   | { type: "swing" }
@@ -70,6 +71,12 @@ export interface Store {
   importSave(text: string): void;
   /** Start autosave. Returns a disposer that persists a final snapshot. */
   start(): () => void;
+  /** Set the Telegram user ID for cloud save. Call before start(). */
+  setTelegramId(id: number | null): void;
+  /** Push current save to cloud. Returns true on success. */
+  cloudSave(): Promise<boolean>;
+  /** Epoch ms of last successful cloud push, or null if never synced. */
+  getLastCloudSyncMs(): number | null;
 }
 
 /** Pick the first (MVP: only) site of the active mine in deterministic order. */
@@ -346,6 +353,8 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
 export function createStore(): Store {
   let state: MiningState = loadGame(content, Date.now());
   const listeners = new Set<Listener>();
+  let telegramId: number | null = null;
+  let lastCloudSyncMs: number | null = null;
 
   const emit = () => {
     for (const listener of listeners) listener();
@@ -365,11 +374,22 @@ export function createStore(): Store {
     }
   };
 
+  const cloudSave = async (): Promise<boolean> => {
+    if (telegramId === null) return false;
+    const now = Date.now();
+    const ok = await pushCloudSave(telegramId, exportSaveString(state), now);
+    if (ok) lastCloudSyncMs = now;
+    return ok;
+  };
+
   const start = (): (() => void) => {
-    const stopAutosave = startAutosave(() => state);
+    // ponytail: fire-and-forget cloudPush; failures are logged inside pushCloudSave
+    const cloudPush = telegramId !== null ? () => { void cloudSave(); } : undefined;
+    const stopAutosave = startAutosave(() => state, cloudPush);
     return () => {
       stopAutosave();
-      saveGame(state, Date.now()); // persist a final snapshot on teardown
+      saveGame(state, Date.now());
+      if (cloudPush) cloudPush();
     };
   };
 
@@ -387,6 +407,9 @@ export function createStore(): Store {
       emit();
     },
     start,
+    setTelegramId: (id) => { telegramId = id; },
+    cloudSave,
+    getLastCloudSyncMs: () => lastCloudSyncMs,
   };
 }
 

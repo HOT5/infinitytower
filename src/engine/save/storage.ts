@@ -84,21 +84,32 @@ export function saveGame(state: MiningState, nowMs: number): boolean {
 
 /**
  * Start autosave: persists every `intervalMs` and on `visibilitychange`/`pagehide`.
+ * Optional `cloudPush` is called on visibility/pagehide events and every 15 min.
  * Returns a disposer. The ONLY place wall-clock + DOM events are read.
  */
 export function startAutosave(
   getState: () => MiningState,
+  cloudPush?: () => void,
   intervalMs: number = DEFAULT_AUTOSAVE_MS,
 ): () => void {
   const intervalId = window.setInterval(() => {
     saveGame(getState(), Date.now());
   }, intervalMs);
 
+  // ponytail: 15-min cloud push, skipped if no cloudPush callback
+  const cloudIntervalId = cloudPush
+    ? window.setInterval(cloudPush, 15 * 60 * 1000)
+    : null;
+
   const onVisibilityChange = () => {
-    if (document.visibilityState === "hidden") saveGame(getState(), Date.now());
+    if (document.visibilityState === "hidden") {
+      saveGame(getState(), Date.now());
+      cloudPush?.();
+    }
   };
   const onPageHide = () => {
     saveGame(getState(), Date.now());
+    cloudPush?.();
   };
 
   document.addEventListener("visibilitychange", onVisibilityChange);
@@ -106,6 +117,7 @@ export function startAutosave(
 
   return () => {
     window.clearInterval(intervalId);
+    if (cloudIntervalId !== null) window.clearInterval(cloudIntervalId);
     document.removeEventListener("visibilitychange", onVisibilityChange);
     window.removeEventListener("pagehide", onPageHide);
   };
