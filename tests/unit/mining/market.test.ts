@@ -8,7 +8,6 @@
 import { describe, expect, it } from "vitest";
 // Vite raw-import: pulls the module source as a string at build time so the
 // purity gate scans the actual file the engine ships.
-// @ts-expect-error — vite raw query has no .d.ts; treated as default string.
 import marketSrc from "../../../src/engine/market.ts?raw";
 import { ZERO, d } from "../../../src/lib/decimal";
 import type { Decimal } from "../../../src/lib/decimal";

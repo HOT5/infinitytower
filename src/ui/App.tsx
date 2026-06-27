@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
 import { useSyncExternalStore } from "react";
 import { content } from "../content";
 import { ZERO } from "../lib/decimal";
@@ -6,6 +6,7 @@ import { formatInt } from "../lib/format";
 import { fitScale, loadUISize, resolveUISizePreset, saveUISize, UI_SIZE_PRESETS } from "../lib/viewport";
 import type { UISizePresetId } from "../lib/viewport";
 import { store } from "../state/store";
+import { fetchCloudSave } from "../lib/cloudSave";
 import { EquipmentScreen } from "./screens/EquipmentScreen";
 import { InventoryScreen } from "./screens/InventoryScreen";
 import { MarketScreen } from "./screens/MarketScreen";
@@ -34,14 +35,47 @@ export function App() {
   const [activeScreen, setActiveScreen] = useState<NavScreen>("mine");
   const [uiSize, setUiSize] = useState<UISizePresetId>(loadUISize);
   const [dialog, setDialog] = useState<GameDialog>(null);
+  const [tgId, setTgId] = useState<number | null>(null);
+  const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [lastSyncedMs, setLastSyncedMs] = useState<number | null>(null);
   const gearRef = useRef<HTMLButtonElement>(null);
   const importRef = useRef<HTMLTextAreaElement>(null);
+  const stopRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    const stop = store.start();
     window.Telegram?.WebApp.ready();
     window.Telegram?.WebApp.expand();
-    return stop;
+    const id = window.Telegram?.WebApp.initDataUnsafe?.user?.id ?? null;
+    setTgId(id);
+
+    (async () => {
+      if (id) {
+        const cloud = await fetchCloudSave(id);
+        const localRaw = localStorage.getItem("infinity-tower/save");
+        const localSavedAt: number = localRaw
+          ? ((JSON.parse(localRaw) as { savedAt?: number }).savedAt ?? 0)
+          : 0;
+
+        if (cloud && cloud.savedAt >= localSavedAt) {
+          try { store.importSave(cloud.blob); } catch { /* corrupt cloud save, keep local */ }
+        } else if (!cloud && localRaw) {
+          // no cloud save yet — upload local so other devices can sync
+          store.setTelegramId(id);
+          void store.cloudSave();
+        }
+      }
+      store.setTelegramId(id);
+      stopRef.current = store.start();
+    })();
+
+    return () => { stopRef.current?.(); };
+  }, []);
+
+  const handleCloudSave = useCallback(async () => {
+    setCloudSyncing(true);
+    const ok = await store.cloudSave();
+    setCloudSyncing(false);
+    if (ok) setLastSyncedMs(Date.now());
   }, []);
 
   useEffect(() => {
@@ -206,6 +240,23 @@ export function App() {
                     })}
                   </div>
                 </fieldset>
+                {tgId && (
+                  <>
+                    <button
+                      type="button"
+                      className="settings-menu__item sketch-btn"
+                      onClick={() => { void handleCloudSave(); }}
+                      disabled={cloudSyncing}
+                    >
+                      {cloudSyncing ? "Saving…" : "Save to cloud"}
+                    </button>
+                    {lastSyncedMs && (
+                      <p className="settings-menu__hint">
+                        Synced {new Date(lastSyncedMs).toLocaleTimeString()}
+                      </p>
+                    )}
+                  </>
+                )}
                 <button type="button" className="settings-menu__item sketch-btn" onClick={handleExport}>Export save</button>
                 <button type="button" className="settings-menu__item sketch-btn" onClick={handleImport}>Import save</button>
                 <button type="button" className="settings-menu__item settings-menu__item--danger sketch-btn" onClick={handleReset}>Reset progress</button>
