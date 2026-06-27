@@ -17,9 +17,9 @@ export function Inventory({ inventory, oreTypes, prices }: InventoryProps) {
 
   return (
     <section className="inv-screen" aria-label="Inventory">
-      <h2 className="inv-screen__title">Stash</h2>
+      <h2 className="inv-screen__title">Inventory · {stash.length} ore type{stash.length !== 1 ? "s" : ""}</h2>
 
-      {stash.length === 0 ? (
+      {stash.length === 0 && undiscovered.length === 0 ? (
         <p className="inv-empty-hint">Nothing mined yet — head to the Mine.</p>
       ) : (
         <div className="inv-grid">
@@ -46,23 +46,13 @@ export function Inventory({ inventory, oreTypes, prices }: InventoryProps) {
               </div>
             );
           })}
+          {undiscovered.map((ore) => (
+            <div key={ore.id} className="inv-card inv-card--undiscovered" aria-label="Undiscovered ore">
+              <span className="inv-card__undiscovered-q">?</span>
+              <span className="inv-card__val">Undiscovered ore</span>
+            </div>
+          ))}
         </div>
-      )}
-
-      {undiscovered.length > 0 && (
-        <details className="inv-undiscovered">
-          <summary className="inv-undiscovered__toggle">
-            {undiscovered.length} ore{undiscovered.length !== 1 ? "s" : ""} not yet found
-          </summary>
-          <div className="inv-undiscovered__grid">
-            {undiscovered.map((ore) => (
-              <div key={ore.id} className="inv-undiscovered__row">
-                <span style={{ fontFamily: "var(--excali)", fontSize: 28, color: "var(--mut)" }}>?</span>
-                <span style={{ fontSize: 12, color: "var(--mut)" }}>Undiscovered ore</span>
-              </div>
-            ))}
-          </div>
-        </details>
       )}
     </section>
   );
