@@ -193,11 +193,11 @@ export function App() {
             <button
               ref={gearRef}
               type="button"
-              className="gear-btn"
+              className={`gear-btn${settingsOpen ? " gear-btn--open" : ""}`}
               aria-haspopup="dialog"
               aria-expanded={settingsOpen}
               aria-label="Settings"
-              onClick={() => setSettingsOpen(true)}
+              onClick={() => setSettingsOpen((v) => !v)}
             >
               <span className="gear-btn__icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -216,57 +216,49 @@ export function App() {
             {activeScreen === "market"    && <MarketScreen />}
           </div>
 
-          {settingsOpen && (
-            <div
-              className="settings-overlay"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Settings"
-              onClick={(e) => { if (e.target === e.currentTarget) { setSettingsOpen(false); gearRef.current?.focus(); } }}
-            >
-              <div className="settings-menu sketch-card">
-                <h2 className="settings-menu__title">Settings</h2>
-                <fieldset className="ui-size-control">
-                  <legend className="ui-size-control__legend">UI size</legend>
-                  <div className="ui-size-control__options">
-                    {UI_SIZE_PRESETS.map((preset) => {
-                      const checked = preset.id === uiSize;
-                      return (
-                        <label key={preset.id} className={`ui-size-option${checked ? " ui-size-option--active" : ""}`}>
-                          <input type="radio" name="ui-size" className="ui-size-option__input" value={preset.id} checked={checked} onChange={() => handleUiSizeChange(preset.id)} />
-                          <span className="ui-size-option__label">{preset.label} ({preset.width}×{preset.height})</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-                {tgId && (
-                  <>
-                    <button
-                      type="button"
-                      className="settings-menu__item sketch-btn"
-                      onClick={() => { void handleCloudSave(); }}
-                      disabled={cloudSyncing}
-                    >
-                      {cloudSyncing ? "Saving…" : "Save to cloud"}
-                    </button>
-                    {lastSyncedMs && (
-                      <p className="settings-menu__hint">
-                        Synced {new Date(lastSyncedMs).toLocaleTimeString()}
-                      </p>
-                    )}
-                  </>
-                )}
-                <button type="button" className="settings-menu__item sketch-btn" onClick={handleExport}>Export save</button>
-                <button type="button" className="settings-menu__item sketch-btn" onClick={handleImport}>Import save</button>
-                <button type="button" className="settings-menu__item settings-menu__item--danger sketch-btn" onClick={handleReset}>Reset progress</button>
-                <button type="button" className="settings-menu__close sketch-ghost" onClick={() => { setSettingsOpen(false); gearRef.current?.focus(); }}>Close</button>
-              </div>
+          <div
+            className={`settings-overlay${settingsOpen ? " settings-overlay--open" : ""}`}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Settings"
+            aria-hidden={!settingsOpen}
+          >
+            <div className="settings-menu sketch-card">
+              <h2 className="settings-menu__title">Settings</h2>
+              <fieldset className="ui-size-control">
+                <legend className="ui-size-control__legend">UI size</legend>
+                <div className="ui-size-control__options">
+                  {UI_SIZE_PRESETS.map((preset) => {
+                    const checked = preset.id === uiSize;
+                    return (
+                      <label key={preset.id} className={`ui-size-option${checked ? " ui-size-option--active" : ""}`}>
+                        <input type="radio" name="ui-size" className="ui-size-option__input" value={preset.id} checked={checked} onChange={() => handleUiSizeChange(preset.id)} />
+                        <span className="ui-size-option__label">{preset.label} ({preset.width}×{preset.height})</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              <button
+                type="button"
+                className="settings-menu__item sketch-btn"
+                onClick={() => { void handleCloudSave(); }}
+                disabled={cloudSyncing || !tgId}
+              >
+                {cloudSyncing ? "Saving…" : "Save to cloud"}
+              </button>
+              {lastSyncedMs && (
+                <p className="settings-menu__hint">Synced {new Date(lastSyncedMs).toLocaleTimeString()}</p>
+              )}
+              <button type="button" className="settings-menu__item sketch-btn" onClick={handleExport}>Export save</button>
+              <button type="button" className="settings-menu__item sketch-btn" onClick={handleImport}>Import save</button>
+              <button type="button" className="settings-menu__item settings-menu__item--danger sketch-btn" onClick={handleReset}>Reset progress</button>
+              <button type="button" className="settings-menu__close sketch-ghost" onClick={() => { setSettingsOpen(false); gearRef.current?.focus(); }}>Close</button>
             </div>
-          )}
+          </div>
           {dialog && (
             <div
-              className="settings-overlay"
+              className="settings-overlay settings-overlay--open"
               role="dialog"
               aria-modal="true"
               aria-label={dialog.kind === "confirm" ? "Confirm" : dialog.kind === "export" ? "Export save" : "Import save"}

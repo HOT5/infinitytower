@@ -2205,13 +2205,14 @@ body {
 
 /* Gear */
 .gear-btn {
-  background: none; border: none; color: var(--mut);
-  cursor: pointer; padding: 7px; border-radius: 8px;
-  display: inline-flex; align-items: center; justify-content: center;
-  transition: .18s; box-shadow: none; flex-shrink: 0;
+  width: 42px; height: 42px; border-radius: 12px;
+  display: grid; place-items: center; cursor: pointer;
+  background: var(--surf); border: 1px solid var(--line); color: #9fb6aa;
+  transition: .18s; flex-shrink: 0; padding: 0; box-shadow: none;
 }
-.gear-btn:hover { color: var(--txt); background: rgba(255,255,255,.04); }
-.gear-btn__icon svg { width: 20px; height: 20px; display: block; }
+.gear-btn:hover { color: #d7efe1; border-color: rgba(52,211,153,.4); background: var(--surf2); }
+.gear-btn--open { color: #06140d !important; background: linear-gradient(135deg,var(--em),#8fe04b) !important; border-color: transparent !important; }
+.gear-btn__icon svg { width: 21px; height: 21px; display: block; }
 
 /* Hide old nav bar — it's now inline in the topbar */
 .tab-nav    { display: none !important; }
@@ -2256,25 +2257,110 @@ body {
   border-radius: 10px !important;
 }
 .sketch-ghost:hover, .ghost-btn:hover { background: rgba(255,255,255,.06); transform: none; }
-.settings-overlay { background: rgba(0,0,0,.75); }
+/* Settings scrim — absolute inside the canvas */
+.app-shell { position: relative; }
+.settings-overlay {
+  position: absolute; inset: 0; z-index: 40;
+  background: rgba(2,6,3,.82);
+  display: flex; align-items: flex-start; justify-content: flex-end;
+  padding: 78px 30px 30px;
+  opacity: 0; pointer-events: none;
+  transition: opacity .22s ease;
+}
+.settings-overlay--open { opacity: 1 !important; pointer-events: auto !important; }
 .settings-menu {
-  background: #111d15;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 20px;
-  min-width: 260px;
+  width: 312px; border-radius: 18px; padding: 22px;
+  background: #0c1a13; border: 1px solid rgba(255,255,255,.1) !important;
+  box-shadow: 0 30px 80px -20px rgba(0,0,0,.9), 0 0 0 1px rgba(52,211,153,.1) inset !important;
+  transform: translateY(-10px) scale(.97);
+  transition: transform .22s cubic-bezier(.2,.8,.2,1);
+  display: flex; flex-direction: column; gap: 10px;
 }
-.settings-menu__title { color: var(--txt); margin-bottom: 12px; }
+.settings-overlay--open .settings-menu { transform: none; }
+/* Settings popup — flat glass buttons, no sketch style */
+.settings-menu__title {
+  font-family: var(--excali); font-size: 22px; color: #f3fff8;
+  letter-spacing: .04em; margin: 0 0 4px;
+}
+.settings-menu .sketch-btn,
 .settings-menu__item {
-  border-color: var(--line); color: var(--txt);
-  border-radius: 10px; background: var(--surf);
+  height: 44px !important; border-radius: 12px !important;
+  border: 1px solid var(--line) !important; background: var(--surf) !important;
+  font-family: var(--excali) !important; font-size: 16px !important; color: #dcefe2 !important;
+  box-shadow: none !important; transition: background .16s, border-color .16s, color .16s;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; width: 100%;
 }
-.settings-menu__item--danger { color: var(--accent-danger) !important; border-color: rgba(245,92,100,.3) !important; }
-.ui-size-control { border-color: var(--line); }
-.ui-size-control__legend { color: var(--mut); }
-.ui-size-option { color: var(--txt); border-color: transparent; }
-.ui-size-option--active { border-color: var(--em); box-shadow: none; }
-.ui-size-option--active .ui-size-option__label { font-weight: 700; }
+.settings-menu .sketch-btn:hover:not(:disabled),
+.settings-menu__item:hover:not(:disabled) {
+  background: var(--surf2) !important; color: #f3fff8 !important;
+  border-color: rgba(52,211,153,.35) !important; transform: none !important;
+}
+.settings-menu .sketch-btn:disabled {
+  opacity: .4 !important; cursor: not-allowed !important;
+  background: var(--surf) !important; color: #dcefe2 !important;
+  border-color: var(--line) !important;
+}
+.settings-menu__item--danger,
+.settings-menu .sketch-btn.settings-menu__item--danger {
+  color: #f59ca0 !important; border-color: rgba(245,156,160,.3) !important;
+}
+.settings-menu__item--danger:hover,
+.settings-menu .sketch-btn.settings-menu__item--danger:hover {
+  background: rgba(245,156,160,.08) !important; border-color: rgba(245,156,160,.55) !important; color: #ffb9bc !important;
+}
+.settings-menu .sketch-ghost,
+.settings-menu__close {
+  height: 38px !important; border-radius: 12px !important;
+  border: 1px solid transparent !important; background: transparent !important;
+  font-family: var(--excali) !important; font-size: 14px !important; color: var(--mut) !important;
+  box-shadow: none !important; transition: .16s;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; width: 100%;
+}
+.settings-menu .sketch-ghost:hover,
+.settings-menu__close:hover {
+  color: #cfe9dc !important; background: var(--surf) !important; transform: none !important;
+}
+/* UI size options — custom card-style radios */
+.ui-size-control {
+  border: none !important; padding: 0 !important;
+  display: flex; flex-direction: column; gap: 7px;
+}
+.ui-size-control__legend {
+  font-family: var(--excali); font-size: 13px; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--mut2); padding: 0 !important; margin-bottom: 2px;
+}
+.ui-size-option {
+  display: flex; align-items: center; gap: 12px;
+  padding: 11px 14px; border-radius: 12px !important;
+  background: var(--surf); border: 1px solid var(--line) !important;
+  cursor: pointer; transition: background .16s; transform: none !important;
+  height: auto !important;
+}
+.ui-size-option:hover { background: var(--surf2); }
+.ui-size-option--active {
+  border-color: rgba(52,211,153,.5) !important;
+  background: linear-gradient(135deg,rgba(52,211,153,.14),rgba(132,204,22,.05)) !important;
+  box-shadow: none !important;
+}
+/* Hide native radio, show styled circle */
+.ui-size-option__input {
+  appearance: none; -webkit-appearance: none;
+  width: 18px; height: 18px; min-width: 18px; border-radius: 50%;
+  border: 2px solid var(--mut2); margin: 0;
+  display: grid; place-items: center; transition: border-color .16s;
+  accent-color: unset;
+}
+.ui-size-option--active .ui-size-option__input { border-color: var(--em); }
+.ui-size-option--active .ui-size-option__input::after {
+  content: ""; width: 8px; height: 8px; border-radius: 50%;
+  background: linear-gradient(135deg,var(--em),var(--lime));
+}
+.ui-size-option__label {
+  font-family: var(--excali); font-size: 15px; color: #dcefe2; font-weight: 400;
+}
+.ui-size-option--active .ui-size-option__label { color: #f3fff8; }
 .save-code-area { background: #0a1710; color: var(--txt); border-color: var(--line); }
 :where(button, a, [tabindex]):focus-visible { outline: 2px solid rgba(52,211,153,.7); outline-offset: 2px; }
 
@@ -2350,10 +2436,10 @@ body {
   background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.015));
   border: 1px solid var(--line);
   border-radius: 18px;
-  padding: 20px 22px;
+  padding: 26px 28px;
   display: grid;
-  grid-template-columns: 1fr 244px;
-  gap: 22px;
+  grid-template-columns: 1fr 300px;
+  gap: 28px;
   height: 100%;
   box-sizing: border-box;
   position: relative;
@@ -2361,16 +2447,16 @@ body {
 }
 .mine-vein__left  { display: flex; flex-direction: column; }
 .mine-vein__right {
-  display: flex; flex-direction: column; gap: 7px;
+  display: flex; flex-direction: column; gap: 11px;
   border-left: 1px solid var(--line);
-  padding-left: 20px;
+  padding-left: 22px;
   overflow-y: auto;
 }
 .mine-vein__title {
   font-family: var(--excali);
-  font-size: 26px;
+  font-size: 34px;
   color: #f3fff8;
-  margin: 0 0 3px;
+  margin: 0 0 4px;
   text-transform: none;
   letter-spacing: 0;
   font-weight: 400;
@@ -2405,9 +2491,8 @@ body {
   transition: width .35s cubic-bezier(.2,.7,.2,1);
 }
 .mine-vein__equipped {
-  margin-top: auto; display: flex; align-items: center;
+  margin-top: 20px; display: flex; align-items: center;
   gap: 8px; font-size: 13px; color: var(--mut);
-  padding-top: 12px;
 }
 .mine-vein__equipped-name { font-family: var(--excali); color: #d7efe1; font-size: 14px; }
 
@@ -2421,7 +2506,6 @@ body {
   background: var(--surf);
   border: 1px solid var(--surf2);
 }
-.vein-channel + .vein-channel { margin-top: 8px; }
 .vein-channel--blocked { opacity: .4; }
 .vein-channel__ico {
   width: 34px; height: 34px; border-radius: 9px;
@@ -2539,6 +2623,13 @@ body {
 }
 .inv-card__val { font-size: 12px; color: var(--mut); }
 .inv-card__dot { display: none; }
+/* Undiscovered ore inline card */
+.inv-card--undiscovered {
+  border-style: dashed !important; opacity: .45;
+  align-items: center; justify-content: center; text-align: center;
+  min-height: 130px; gap: 6px;
+}
+.inv-card__undiscovered-q { font-family: var(--excali); font-size: 34px; color: var(--mut); }
 .inv-undiscovered { border-top: 1px solid var(--line); padding-top: 13px; margin-top: 13px; }
 .inv-undiscovered__toggle {
   font-size: 12px; color: var(--mut); letter-spacing: .04em;
