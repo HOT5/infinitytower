@@ -177,6 +177,7 @@ describe("seedMarketAtMigration — byte-identical to settleMarket (§6)", () =>
         inventory: Object.fromEntries(oreIds.map((id) => [id, d(0)])),
         credits: d(0),
         ownedMiners: [],
+        statUpgradeLevels: {},
       },
       market: { prices: {}, lastTickMs: SAVED_AT, tickCount: 0 } satisfies MarketState,
       lastTick: SAVED_AT,

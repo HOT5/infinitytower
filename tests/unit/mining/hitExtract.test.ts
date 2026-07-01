@@ -8,13 +8,14 @@ import { ZERO, d } from "../../../src/lib/decimal";
 import type { Decimal } from "../../../src/lib/decimal";
 import { miningContent } from "../../../src/content/mining";
 import { hitExtract } from "../../../src/engine/mining/stages/hitExtract";
+import { computePlayerStats, type PlayerStats } from "../../../src/engine/mining/stats";
 import { createRng } from "../../../src/engine/rng";
 import type { ExtractionContext } from "../../../src/engine/mining/extractable";
 import type { SiteState } from "../../../src/engine/model";
 
 const nodeType = miningContent.nodeTypes.find((n) => n.id === "ore-vein")!;
-const rusty = miningContent.pickaxes.find((p) => p.id === "rusty")!;     // hitsPerSwing=1
-const iron = miningContent.pickaxes.find((p) => p.id === "iron")!;       // hitsPerSwing=2
+const rustyStats = computePlayerStats(miningContent, { equippedPickaxeId: "rusty", statUpgradeLevels: {} }); // hitPower=1
+const ironStats = computePlayerStats(miningContent, { equippedPickaxeId: "iron", statUpgradeLevels: {} });   // hitPower=2
 const copper = miningContent.oreTypes.find((o) => o.id === "copper")!;   // densityTier=1
 const tin = miningContent.oreTypes.find((o) => o.id === "tin")!;         // densityTier=2
 const oreIds = miningContent.oreTypes.map((o) => o.id);
@@ -25,7 +26,7 @@ function site(remaining: Record<string, Decimal>, blockProgress: SiteState["bloc
 
 function ctx(
   s: SiteState,
-  pickaxe = rusty,
+  stats: PlayerStats = rustyStats,
   seed = "hitextract-test",
 ): ExtractionContext {
   const yields: Record<string, Decimal> = {};
@@ -34,7 +35,7 @@ function ctx(
     .filter(([, v]) => v.gt(0))
     .map(([id]) => id);
   return {
-    extractable: { site: s, nodeType, pickaxe, eligibleOreIds: eligible, allowAutoRegen: true },
+    extractable: { site: s, nodeType, stats, eligibleOreIds: eligible, allowAutoRegen: true },
     yields,
     rng: createRng(seed),
   };
@@ -63,18 +64,18 @@ describe("hitExtract — block state machine", () => {
     const out = hitExtract(c, miningContent);
     // no break yet (threshold=3 with rusty hitsPerSwing=1)
     expect(out.extractable.site.blockProgress).not.toBeNull();
-    expect(out.extractable.site.blockProgress!.hitsLanded).toBe(rusty.hitsPerSwing);
+    expect(out.extractable.site.blockProgress!.hitsLanded).toBe(rustyStats.hitPower);
     expect(out.rng.counter).toBe(before + 1); // +1 for pickChannel
     expect(Object.values(out.yields).every((y) => y.eq(0))).toBe(true);
   });
 
   it("existing block continues accumulating hits (RNG NOT advanced)", () => {
-    const c = ctx(copperOnly(d(100)), rusty, "hitextract-continue");
+    const c = ctx(copperOnly(d(100)), rustyStats, "hitextract-continue");
     // pre-set blockProgress at hitsLanded=1
     const withBlock = { ...c, extractable: { ...c.extractable, site: { ...c.extractable.site, blockProgress: { oreId: "copper", hitsLanded: 1 } } } };
     const before = withBlock.rng.counter;
     const out = hitExtract(withBlock, miningContent);
-    expect(out.extractable.site.blockProgress!.hitsLanded).toBe(1 + rusty.hitsPerSwing);
+    expect(out.extractable.site.blockProgress!.hitsLanded).toBe(1 + rustyStats.hitPower);
     expect(out.rng.counter).toBe(before); // no RNG draw
     expect(Object.values(out.yields).every((y) => y.eq(0))).toBe(true);
   });
@@ -82,19 +83,19 @@ describe("hitExtract — block state machine", () => {
   it("hitsLanded >= threshold → block breaks, yield in [yieldMin, yieldMax], blockProgress=null", () => {
     // Copper densityTier=1, threshold=1×3=3. Rusty hitsPerSwing=1, so pre-set hitsLanded=2.
     const threshold = copper.densityTier * miningContent.tuning.hitsPerDensityTier; // 3
-    const c = ctx(copperOnly(d(100)), rusty, "hitextract-break");
+    const c = ctx(copperOnly(d(100)), rustyStats, "hitextract-break");
     const withBlock = {
       ...c,
       extractable: {
         ...c.extractable,
-        site: { ...c.extractable.site, blockProgress: { oreId: "copper", hitsLanded: threshold - rusty.hitsPerSwing } },
+        site: { ...c.extractable.site, blockProgress: { oreId: "copper", hitsLanded: threshold - rustyStats.hitPower } },
       },
     };
     const out = hitExtract(withBlock, miningContent);
     expect(out.extractable.site.blockProgress).toBeNull();
     const total = Object.values(out.yields).reduce((a, x) => a.add(x), ZERO);
-    expect(total.gte(rusty.yieldMin)).toBe(true);
-    expect(total.lte(rusty.yieldMax)).toBe(true);
+    expect(total.gte(rustyStats.yieldMin)).toBe(true);
+    expect(total.lte(rustyStats.yieldMax)).toBe(true);
     // exactly one channel has yield
     const positiveChannels = Object.entries(out.yields).filter(([, y]) => y.gt(0));
     expect(positiveChannels.length).toBe(1);
@@ -103,13 +104,13 @@ describe("hitExtract — block state machine", () => {
 
   it("yield is clamped to remaining (cannot extract more than vein holds)", () => {
     const tiny = d(0.5);
-    const c = ctx(copperOnly(tiny), rusty, "hitextract-clamp");
+    const c = ctx(copperOnly(tiny), rustyStats, "hitextract-clamp");
     const threshold = copper.densityTier * miningContent.tuning.hitsPerDensityTier;
     const withBlock = {
       ...c,
       extractable: {
         ...c.extractable,
-        site: { ...c.extractable.site, blockProgress: { oreId: "copper", hitsLanded: threshold - rusty.hitsPerSwing } },
+        site: { ...c.extractable.site, blockProgress: { oreId: "copper", hitsLanded: threshold - rustyStats.hitPower } },
       },
     };
     const out = hitExtract(withBlock, miningContent);
@@ -119,7 +120,7 @@ describe("hitExtract — block state machine", () => {
 
   it("Iron pickaxe (hitsPerSwing=2) breaks Copper in 2 swings from null", () => {
     // Swing 1: 0+2=2 < 3 → no break
-    const c1 = ctx(copperOnly(d(100)), iron, "hitextract-iron-1");
+    const c1 = ctx(copperOnly(d(100)), ironStats, "hitextract-iron-1");
     const out1 = hitExtract(c1, miningContent);
     expect(out1.extractable.site.blockProgress!.hitsLanded).toBe(2);
     expect(Object.values(out1.yields).every((y) => y.eq(0))).toBe(true);
@@ -129,8 +130,8 @@ describe("hitExtract — block state machine", () => {
     const out2 = hitExtract(c2, miningContent);
     expect(out2.extractable.site.blockProgress).toBeNull();
     const total2 = Object.values(out2.yields).reduce((a, x) => a.add(x), ZERO);
-    expect(total2.gte(iron.yieldMin)).toBe(true);
-    expect(total2.lte(iron.yieldMax)).toBe(true);
+    expect(total2.gte(ironStats.yieldMin)).toBe(true);
+    expect(total2.lte(ironStats.yieldMax)).toBe(true);
   });
 
   it("Tin (densityTier=2, threshold=6) takes 6 Rusty swings to break", () => {
@@ -140,13 +141,13 @@ describe("hitExtract — block state machine", () => {
     const threshold = tin.densityTier * miningContent.tuning.hitsPerDensityTier; // 6
     expect(threshold).toBe(6);
 
-    let c = ctx(site(r, null), rusty, "hitextract-tin");
+    let c = ctx(site(r, null), rustyStats, "hitextract-tin");
     for (let sw = 0; sw < threshold - 1; sw++) {
       c = { ...c, extractable: { ...c.extractable, site: hitExtract(c, miningContent).extractable.site }, rng: hitExtract(c, miningContent).rng };
       // re-run just for site+rng (two calls in loop body is a bit wasteful but fine for a unit test)
     }
     // Actually, run properly:
-    let state = ctx(site(r, null), rusty, "hitextract-tin-clean");
+    let state = ctx(site(r, null), rustyStats, "hitextract-tin-clean");
     let lastOut = hitExtract(state, miningContent);
     for (let sw = 1; sw < threshold; sw++) {
       state = { ...state, extractable: { ...state.extractable, site: lastOut.extractable.site }, rng: lastOut.rng };

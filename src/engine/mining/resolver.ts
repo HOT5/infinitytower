@@ -27,20 +27,21 @@
  */
 import { ZERO } from "../../lib/decimal";
 import type { KeyedYield, RngState, SiteState } from "../model";
-import type { MiningContent, NodeTypeDef, PickaxeTier } from "../../content/mining";
+import type { MiningContent, NodeTypeDef } from "../../content/mining";
 import type { EffectStage, ExtractionContext, Extractable } from "./extractable";
+import type { PlayerStats } from "./stats";
 import { ensureRegen } from "./stages/ensure-regen";
 import { hitExtract } from "./stages/hitExtract";
 
 /**
  * The action the resolver dispatches on. The UI dispatches the bare intent
- * `{ type: "swing" }`; the store reducer enriches it with the equipped
- * pickaxe + the active site's node type id (both looked up from state +
- * content) and passes the enriched `MiningAction` here.
+ * `{ type: "swing" }`; the store reducer enriches it with the player's
+ * effective stats (022 — computed via `computePlayerStats`) plus the active
+ * site's node type id, and passes the enriched `MiningAction` here.
  */
 export type MiningAction = {
   kind: "swing";
-  equippedPickaxeId: string;
+  stats: PlayerStats;
   siteNodeTypeId: string;
   mineId: string;
 };
@@ -65,18 +66,16 @@ const actionStages: Record<MiningAction["kind"], EffectStage[]> = {
   swing: [ensureRegen, hitExtract],
 };
 
-/** Resolve content references for the equipped pickaxe + the site's node type. */
+/** Resolve content references for the player's stats + the site's node type. */
 function buildExtractable(
   site: SiteState,
   content: MiningContent,
   siteNodeTypeId: string,
-  equippedPickaxeId: string,
+  stats: PlayerStats,
   mineId: string,
 ): Extractable {
   const nodeType = content.nodeTypes.find((n: NodeTypeDef) => n.id === siteNodeTypeId);
   if (!nodeType) throw new Error(`Unknown nodeTypeId "${siteNodeTypeId}"`);
-  const pickaxe = content.pickaxes.find((p: PickaxeTier) => p.id === equippedPickaxeId);
-  if (!pickaxe) throw new Error(`Unknown equippedPickaxeId "${equippedPickaxeId}"`);
   const mine = content.mines.find((m) => m.id === mineId);
   const allowAutoRegen = !mine || mine.refreshPolicy === "free-unlimited";
   const allowedInMine = new Set(Object.keys(nodeType.regenMix));
@@ -84,11 +83,11 @@ function buildExtractable(
     .filter(
       (ore) =>
         allowedInMine.has(ore.id) &&
-        pickaxe.maxHardnessTier >= ore.hardnessTier &&
-        pickaxe.maxDensityTier >= ore.densityTier,
+        stats.hardnessCap >= ore.hardnessTier &&
+        stats.densityCap >= ore.densityTier,
     )
     .map((ore) => ore.id);
-  return { site, nodeType, pickaxe, eligibleOreIds, allowAutoRegen };
+  return { site, nodeType, stats, eligibleOreIds, allowAutoRegen };
 }
 
 /**
@@ -110,7 +109,7 @@ export function resolve(
   );
 
   const initialCtx: ExtractionContext = {
-    extractable: buildExtractable(site, content, action.siteNodeTypeId, action.equippedPickaxeId, action.mineId),
+    extractable: buildExtractable(site, content, action.siteNodeTypeId, action.stats, action.mineId),
     yields: initialYields,
     rng,
   };
@@ -125,14 +124,14 @@ export function resolve(
       .filter((ore) => ctx.extractable.nodeType.regenMix[ore.id])
       .filter(
         (ore) =>
-          ctx.extractable.pickaxe.maxHardnessTier < ore.hardnessTier ||
-          ctx.extractable.pickaxe.maxDensityTier < ore.densityTier,
+          ctx.extractable.stats.hardnessCap < ore.hardnessTier ||
+          ctx.extractable.stats.densityCap < ore.densityTier,
       )
       .map((ore) => [
         ore.id,
         {
-          hardness: Math.max(0, ore.hardnessTier - ctx.extractable.pickaxe.maxHardnessTier),
-          density: Math.max(0, ore.densityTier - ctx.extractable.pickaxe.maxDensityTier),
+          hardness: Math.max(0, ore.hardnessTier - ctx.extractable.stats.hardnessCap),
+          density: Math.max(0, ore.densityTier - ctx.extractable.stats.densityCap),
         },
       ]),
   );

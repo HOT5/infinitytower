@@ -18,19 +18,21 @@ import { describe, expect, it } from "vitest";
 import { Decimal, ZERO } from "../../../src/lib/decimal";
 import { miningContent } from "../../../src/content/mining";
 import { resolve, type MiningAction } from "../../../src/engine/mining/resolver";
+import { computePlayerStats } from "../../../src/engine/mining/stats";
 import { createRng } from "../../../src/engine/rng";
 import { CURRENT_SAVE_VERSION } from "../../../src/engine/save/schema";
 import type { MiningState, SiteState } from "../../../src/engine/model";
 import { createInitialMiningState } from "../../../src/engine/state";
 
+const rustyStats = computePlayerStats(miningContent, { equippedPickaxeId: "rusty", statUpgradeLevels: {} });
+
 const SWING: MiningAction = {
   kind: "swing",
-  equippedPickaxeId: "rusty",
+  stats: rustyStats,
   siteNodeTypeId: "ore-vein",
   mineId: "abandoned-mine",
 };
 
-const rusty = miningContent.pickaxes.find((p) => p.id === "rusty")!;
 const oreIds = miningContent.oreTypes.map((o) => o.id);
 
 /** Σremaining across all channels of a site. */
@@ -61,8 +63,8 @@ describe("resolve(swing) — v6 channel-aware", () => {
       const total = totalYield(result.yields);
       if (total.gt(0)) {
         // Block broke — yield on exactly one channel, bounded by pickaxe range.
-        expect(total.gte(rusty.yieldMin)).toBe(true);
-        expect(total.lte(rusty.yieldMax)).toBe(true);
+        expect(total.gte(rustyStats.yieldMin)).toBe(true);
+        expect(total.lte(rustyStats.yieldMax)).toBe(true);
         const positiveChannels = Object.values(result.yields).filter((y) => y.gt(0));
         expect(positiveChannels.length).toBe(1);
         breakCount++;
@@ -164,5 +166,21 @@ describe("resolve(swing) — v6 channel-aware", () => {
   it("typechecks against MiningState shape (v6 current version)", () => {
     const state: MiningState = createInitialMiningState(miningContent, 1700000000000);
     expect(state.version).toBe(CURRENT_SAVE_VERSION);
+  });
+
+  it("mines from base stats alone with zero upgrades (SC-001)", () => {
+    // Base-only player: no equipped pickaxe, no stat upgrades. Copper (h1/d1) is
+    // breakable by the bare-hands caps; ore accrues over enough swings.
+    const baseStats = computePlayerStats(miningContent, { equippedPickaxeId: "", statUpgradeLevels: {} });
+    const action: MiningAction = { kind: "swing", stats: baseStats, siteNodeTypeId: "ore-vein", mineId: "abandoned-mine" };
+    let state = createInitialMiningState(miningContent, 1700000000000);
+    const siteId = miningContent.mines[0].sites[0].id;
+    let extracted = ZERO;
+    for (let i = 0; i < 80; i++) {
+      const result = resolve(action, state.mine.sites[siteId], miningContent, state.rng);
+      extracted = extracted.add(totalYield(result.yields));
+      state = { ...state, rng: result.rng, mine: { ...state.mine, sites: { ...state.mine.sites, [siteId]: result.nextSite } } };
+    }
+    expect(extracted.gt(0)).toBe(true); // base stats are functional
   });
 });

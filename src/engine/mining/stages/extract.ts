@@ -62,7 +62,7 @@ export function pickChannel(
 }
 
 export const extract: EffectStage = (ctx) => {
-  const { site, pickaxe } = ctx.extractable;
+  const { site, stats } = ctx.extractable;
   const eligible = ctx.extractable.eligibleOreIds;
   const eligibleRemaining = Object.fromEntries(
     eligible.map((id) => [id, site.remaining[id] ?? ZERO]),
@@ -71,7 +71,7 @@ export const extract: EffectStage = (ctx) => {
   if (total.lte(0)) return ctx; // FR-015 defensive no-op (RNG preserved)
 
   const pick = pickChannel(eligibleRemaining, ctx.rng);
-  const roll = rollDecimal(pick.rng, pickaxe.yieldMin, pickaxe.yieldMax);
+  const roll = rollDecimal(pick.rng, stats.yieldMin, stats.yieldMax);
   const yielded = Decimal.min(roll.value, site.remaining[pick.picked]); // per-channel clamp
 
   return {

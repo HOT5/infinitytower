@@ -2753,6 +2753,33 @@ details[open] .inv-undiscovered__toggle::before { content: "▾ "; }
   margin-top: 6px; display: block;
 }
 
+/* 022 — stat sheet: base / bonus / effective */
+.stat-sheet {
+  grid-column: 1 / -1;
+  background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.015));
+  border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px;
+}
+.stat-sheet__head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.stat-sheet__title { font-family: var(--excali); font-size: 17px; color: #f3fff8; letter-spacing: .03em; }
+.stat-sheet__tool { font-size: 13px; color: var(--mut); }
+.stat-table { display: flex; flex-direction: column; }
+.stat-table__row {
+  display: grid; grid-template-columns: 1.4fr 1fr 1.3fr 1fr; align-items: baseline;
+  gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.stat-table__row:last-child { border-bottom: none; }
+.stat-table__row--head {
+  color: var(--mut2); font-size: 11px; text-transform: uppercase; letter-spacing: .08em;
+}
+.stat-table__label { color: var(--txt); font-size: 14px; }
+.stat-table__base { color: var(--mut); font-size: 14px; }
+.stat-table__bonus { color: var(--mut); font-size: 14px; }
+.stat-table__bonus--on { color: var(--lime); }
+.stat-table__eff { font-family: var(--excali); font-size: 16px; color: #eafff3; }
+.stat-table__eff--on { color: var(--lime); }
+.eq-upgrade-delta { font-size: 13px; color: var(--lime); margin: 2px 0 0; }
+
 /* ============================================================
    SHOP SCREEN
    ============================================================ */
@@ -2794,6 +2821,10 @@ details[open] .inv-undiscovered__toggle::before { content: "▾ "; }
 .shop-row__buy--no { color: var(--mut); background: rgba(255,255,255,.04); border: 1px solid var(--line); cursor: not-allowed; }
 .shop-row__buy--owned { color: var(--em); background: rgba(52,211,153,.1); cursor: default; }
 .shop-empty { color: var(--mut); font-size: 13px; text-align: center; padding: 14px; }
+/* 022 — three-column shop (Pickaxes · Stat Upgrades · Auto Miners) */
+.shop-screen--triple { grid-template-columns: 1fr 1fr 1fr; gap: 18px; }
+.shop-row__delta { font-size: 11px; color: var(--lime); margin-top: 2px; display: block; }
+.shop-row__level { font-size: 12px; color: var(--mut); }
 /* Hide old shop elements */
 .shop-balance { display: none; }
 .shop-section-label { display: none; }

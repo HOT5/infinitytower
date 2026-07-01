@@ -9,7 +9,8 @@
  * keyed yields).
  */
 import type { KeyedYield, RngState, SiteState } from "../model";
-import type { MiningContent, NodeTypeDef, PickaxeTier } from "../../content/mining";
+import type { MiningContent, NodeTypeDef } from "../../content/mining";
+import type { PlayerStats } from "./stats";
 
 /**
  * The triple a stage needs to read: the mutable site state, the authored
@@ -22,9 +23,10 @@ export interface Extractable {
   site: SiteState;
   /** Authored node-type metadata; `ensureRegen` reads `regenMix` from here. */
   nodeType: NodeTypeDef;
-  /** Equipped tool tier. Read-only inside stages. */
-  pickaxe: PickaxeTier;
-  /** Ore ids mineable by the equipped pickaxe thresholds. */
+  /** Effective player stats (base + active modifiers) — 022 replaces the raw
+   *  equipped pickaxe. Read-only inside stages. */
+  stats: PlayerStats;
+  /** Ore ids mineable by the player's effective hardness/density caps. */
   eligibleOreIds: string[];
   /** false for percent-of-value mines — ensureRegen skips auto-regen, forcing a paid Resurvey. */
   allowAutoRegen: boolean;

@@ -8,12 +8,13 @@ import { ZERO, d } from "../../../src/lib/decimal";
 import type { Decimal } from "../../../src/lib/decimal";
 import { miningContent } from "../../../src/content/mining";
 import { ensureRegen } from "../../../src/engine/mining/stages/ensure-regen";
+import { computePlayerStats } from "../../../src/engine/mining/stats";
 import { createRng } from "../../../src/engine/rng";
 import type { ExtractionContext } from "../../../src/engine/mining/extractable";
 import type { SiteState } from "../../../src/engine/model";
 
 const nodeType = miningContent.nodeTypes.find((n) => n.id === "ore-vein")!;
-const pickaxe = miningContent.pickaxes.find((p) => p.id === "rusty")!;
+const stats = computePlayerStats(miningContent, { equippedPickaxeId: "rusty", statUpgradeLevels: {} });
 const oreIds = miningContent.oreTypes.map((o) => o.id);
 const nodeOreIds = Object.keys(nodeType.regenMix);
 
@@ -33,7 +34,7 @@ function withRemaining(oreId: string, amount: Decimal): SiteState {
 function ctx(site: SiteState, seed: string): ExtractionContext {
   const yields: Record<string, Decimal> = {};
   for (const id of oreIds) yields[id] = ZERO;
-  return { extractable: { site, nodeType, pickaxe, eligibleOreIds: oreIds, allowAutoRegen: true }, yields, rng: createRng(seed) };
+  return { extractable: { site, nodeType, stats, eligibleOreIds: oreIds, allowAutoRegen: true }, yields, rng: createRng(seed) };
 }
 
 describe("ensureRegen — US2", () => {

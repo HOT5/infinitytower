@@ -102,22 +102,69 @@ export interface NodeTypeDef {
   regenMix: Record<string, { startMin: Decimal; startMax: Decimal }>;
 }
 
-/** One rung of the pickaxe upgrade ladder. Chain is by `prereqTierId`. */
+/**
+ * Player stat keys the extraction math consumes (022). Additive stats compose
+ * `(base + Σflat) × (1 + Σpct)`; capability stats (`hardnessCap`/`densityCap`)
+ * take the best-of across base and active sources. See
+ * specs/022-player-mining-stats/contracts/player-stats.md.
+ */
+export type StatKey = "hitPower" | "yieldMin" | "yieldMax" | "luck" | "hardnessCap" | "densityCap";
+
+/** flat = add to the base sum · pct = add to the percent accumulator (0.15 = +15%)
+ *  · cap = best-of candidate for a capability stat. */
+export type StatOp = "flat" | "pct" | "cap";
+
+/** One contribution to one stat from one source (a pickaxe or a stat upgrade). */
+export interface StatModifier {
+  stat: StatKey;
+  op: StatOp;
+  value: Decimal;
+}
+
+/** Authored player baseline — functional with zero upgrades (022 FR-001). */
+export interface BaseStats {
+  hitPower: Decimal;
+  yieldMin: Decimal;
+  yieldMax: Decimal;
+  luck: Decimal;
+  /** Upper clamp for effective luck (luck never biases past this). */
+  luckCap: Decimal;
+  hardnessCap: Decimal;
+  densityCap: Decimal;
+}
+
+/**
+ * One rung of the pickaxe upgrade ladder. Chain is by `prereqTierId`. 022: the
+ * tier no longer *defines* stats — it *contributes* `modifiers` that stack on
+ * the player's base stats (only the equipped pickaxe is active).
+ */
 export interface PickaxeTier {
   id: string;
   displayName: string;
   tier: number;
-  maxHardnessTier: number;
-  maxDensityTier: number;
-  /** Inclusive yield range per swing (in ore units; both `Decimal`). */
-  yieldMin: Decimal;
-  yieldMax: Decimal;
-  /** Hits this pickaxe delivers per swing (020 hit-based mining). */
-  hitsPerSwing: number;
+  /** Stat modifiers this pickaxe contributes while equipped (non-empty). */
+  modifiers: StatModifier[];
   /** Cost in credits to buy this tier. Absent for the starter tier. */
   upgradeCost?: Decimal;
   /** Tier whose ownership unlocks this one. Absent for the starter tier. */
   prereqTierId?: string;
+}
+
+/**
+ * One non-pickaxe, credit-bought, leveled stat source (022 FR-012). A level-`L`
+ * upgrade contributes one modifier `{ stat, op, value: valuePerLevel × L }`.
+ * Cost of the next level = `baseCost × costGrowth^currentLevel`.
+ */
+export interface StatUpgradeDef {
+  id: string;
+  displayName: string;
+  stat: StatKey;
+  /** Additive only — capability stats are gated by pickaxes, not upgrades. */
+  op: "flat" | "pct";
+  valuePerLevel: Decimal;
+  baseCost: Decimal;
+  costGrowth: number;
+  maxLevel: number;
 }
 
 /** Periodic-market tuning knobs (NEW in v6). */
@@ -163,10 +210,14 @@ export interface AutoMinerTier {
 /** The whole authoring surface for v6 mining content. */
 export interface MiningContent {
   tuning: MiningTuning;
+  /** Player base stats — the floor every upgrade stacks on (022). */
+  baseStats: BaseStats;
   oreTypes: OreType[];
   mines: MineDef[];
   nodeTypes: NodeTypeDef[];
   pickaxes: PickaxeTier[];
+  /** Non-pickaxe, credit-bought stat sources (022 FR-012; ≥ 1, MVP ≥ 2). */
+  statUpgrades: StatUpgradeDef[];
   marketTuning: MarketTuning;
   autoMiners: AutoMinerTier[];
 }
@@ -190,6 +241,19 @@ export const miningContent: MiningContent = {
     starterPickaxeId: "rusty",
     starterMineId: "abandoned-mine",
     hitsPerDensityTier: 3,
+  },
+  // Player base stats (022) — a bare-hands floor: 1 hit/swing, 1 ore/break,
+  // no luck, can break the starter ore (copper h1/d1) but not tin (h2/d2).
+  // Each pickaxe's flat modifiers lift these to the tier's authored absolutes,
+  // so effective stats stay identical to the pre-022 per-tier numbers.
+  baseStats: {
+    hitPower: d(1),
+    yieldMin: d(1),
+    yieldMax: d(1),
+    luck: d(0),
+    luckCap: d(1),
+    hardnessCap: d(1),
+    densityCap: d(1),
   },
   oreTypes: [
     { id: "copper",    displayName: "Copper",    sellPriceMin: d(0.5), sellPriceMax: d(1),   hardnessTier: 1, densityTier: 1, earliestPickaxeTier: 1 },
@@ -295,79 +359,61 @@ export const miningContent: MiningContent = {
     },
   ],
   pickaxes: [
-    { id: "rusty", displayName: "Rusty Pickaxe", tier: 1, maxHardnessTier: 2, maxDensityTier: 2, yieldMin: d(1), yieldMax: d(2), hitsPerSwing: 1 },
-    {
-      id: "iron",
-      displayName: "Iron Pickaxe",
-      tier: 2,
-      maxHardnessTier: 3,
-      maxDensityTier: 3,
-      yieldMin: d(3),
-      yieldMax: d(5),
-      hitsPerSwing: 2,
-      upgradeCost: d(15),
-      prereqTierId: "rusty",
-    },
-    {
-      id: "steel",
-      displayName: "Steel Pickaxe",
-      tier: 3,
-      maxHardnessTier: 4,
-      maxDensityTier: 4,
-      yieldMin: d(8),
-      yieldMax: d(12),
-      hitsPerSwing: 3,
-      upgradeCost: d(300),
-      prereqTierId: "iron",
-    },
-    {
-      id: "tungsten",
-      displayName: "Tungsten Pickaxe",
-      tier: 4,
-      maxHardnessTier: 5,
-      maxDensityTier: 5,
-      yieldMin: d(14),
-      yieldMax: d(20),
-      hitsPerSwing: 4,
-      upgradeCost: d(4000),
-      prereqTierId: "steel",
-    },
-    {
-      id: "diamond",
-      displayName: "Diamond Pickaxe",
-      tier: 5,
-      maxHardnessTier: 6,
-      maxDensityTier: 6,
-      yieldMin: d(24),
-      yieldMax: d(32),
-      hitsPerSwing: 5,
-      upgradeCost: d(60000),
-      prereqTierId: "tungsten",
-    },
-    {
-      id: "plasma",
-      displayName: "Plasma Pickaxe",
-      tier: 6,
-      maxHardnessTier: 7,
-      maxDensityTier: 7,
-      yieldMin: d(40),
-      yieldMax: d(52),
-      hitsPerSwing: 6,
-      upgradeCost: d(1000000),
-      prereqTierId: "diamond",
-    },
-    {
-      id: "quantum",
-      displayName: "Quantum Pickaxe",
-      tier: 7,
-      maxHardnessTier: 8,
-      maxDensityTier: 8,
-      yieldMin: d(64),
-      yieldMax: d(80),
-      hitsPerSwing: 7,
-      upgradeCost: d(20000000),
-      prereqTierId: "plasma",
-    },
+    { id: "rusty", displayName: "Rusty Pickaxe", tier: 1, modifiers: [
+      { stat: "yieldMax", op: "flat", value: d(1) },
+      { stat: "hardnessCap", op: "cap", value: d(2) },
+      { stat: "densityCap", op: "cap", value: d(2) },
+    ] },
+    { id: "iron", displayName: "Iron Pickaxe", tier: 2, upgradeCost: d(15), prereqTierId: "rusty", modifiers: [
+      { stat: "hitPower", op: "flat", value: d(1) },
+      { stat: "yieldMin", op: "flat", value: d(2) },
+      { stat: "yieldMax", op: "flat", value: d(4) },
+      { stat: "hardnessCap", op: "cap", value: d(3) },
+      { stat: "densityCap", op: "cap", value: d(3) },
+    ] },
+    { id: "steel", displayName: "Steel Pickaxe", tier: 3, upgradeCost: d(300), prereqTierId: "iron", modifiers: [
+      { stat: "hitPower", op: "flat", value: d(2) },
+      { stat: "yieldMin", op: "flat", value: d(7) },
+      { stat: "yieldMax", op: "flat", value: d(11) },
+      { stat: "hardnessCap", op: "cap", value: d(4) },
+      { stat: "densityCap", op: "cap", value: d(4) },
+    ] },
+    { id: "tungsten", displayName: "Tungsten Pickaxe", tier: 4, upgradeCost: d(4000), prereqTierId: "steel", modifiers: [
+      { stat: "hitPower", op: "flat", value: d(3) },
+      { stat: "yieldMin", op: "flat", value: d(13) },
+      { stat: "yieldMax", op: "flat", value: d(19) },
+      { stat: "hardnessCap", op: "cap", value: d(5) },
+      { stat: "densityCap", op: "cap", value: d(5) },
+    ] },
+    { id: "diamond", displayName: "Diamond Pickaxe", tier: 5, upgradeCost: d(60000), prereqTierId: "tungsten", modifiers: [
+      { stat: "hitPower", op: "flat", value: d(4) },
+      { stat: "yieldMin", op: "flat", value: d(23) },
+      { stat: "yieldMax", op: "flat", value: d(31) },
+      { stat: "hardnessCap", op: "cap", value: d(6) },
+      { stat: "densityCap", op: "cap", value: d(6) },
+    ] },
+    { id: "plasma", displayName: "Plasma Pickaxe", tier: 6, upgradeCost: d(1000000), prereqTierId: "diamond", modifiers: [
+      { stat: "hitPower", op: "flat", value: d(5) },
+      { stat: "yieldMin", op: "flat", value: d(39) },
+      { stat: "yieldMax", op: "flat", value: d(51) },
+      { stat: "hardnessCap", op: "cap", value: d(7) },
+      { stat: "densityCap", op: "cap", value: d(7) },
+    ] },
+    { id: "quantum", displayName: "Quantum Pickaxe", tier: 7, upgradeCost: d(20000000), prereqTierId: "plasma", modifiers: [
+      { stat: "hitPower", op: "flat", value: d(6) },
+      { stat: "yieldMin", op: "flat", value: d(63) },
+      { stat: "yieldMax", op: "flat", value: d(79) },
+      { stat: "hardnessCap", op: "cap", value: d(8) },
+      { stat: "densityCap", op: "cap", value: d(8) },
+    ] },
+  ],
+  // Non-pickaxe stat sources (022 FR-012) — credit-bought, leveled, stack on
+  // base + equipped pickaxe. Demonstrates flat, pct, and luck ops all flowing
+  // through the same modifier mechanism.
+  statUpgrades: [
+    { id: "lucky-charm",     displayName: "Lucky Charm",     stat: "luck",     op: "flat", valuePerLevel: d(0.1), baseCost: d(20), costGrowth: 2,   maxLevel: 5 },
+    { id: "reinforced-grip", displayName: "Reinforced Grip", stat: "hitPower", op: "flat", valuePerLevel: d(1),   baseCost: d(40), costGrowth: 2.2, maxLevel: 3 },
+    { id: "keen-eye",        displayName: "Keen Eye",        stat: "yieldMax", op: "pct",  valuePerLevel: d(0.1), baseCost: d(30), costGrowth: 2,   maxLevel: 5 },
   ],
   marketTuning: {
     tickIntervalMs: 1_800_000, // 30 min, FR-003
@@ -512,20 +558,56 @@ export function validateMiningContent(content: MiningContent): string[] {
       }
     }
   }
-  // (4) yieldMin ≤ yieldMax per tier; (5) upgradeCost > 0 when present
+  // (4/5) Pickaxe stat modifiers well-formed; upgradeCost > 0 when present (022).
+  const CAP_STATS = new Set<StatKey>(["hardnessCap", "densityCap"]);
+  const ALL_STATS = new Set<StatKey>(["hitPower", "yieldMin", "yieldMax", "luck", "hardnessCap", "densityCap"]);
+  const checkModifier = (label: string, m: StatModifier) => {
+    if (!ALL_STATS.has(m.stat)) problems.push(`${label} unknown stat "${m.stat}"`);
+    if (CAP_STATS.has(m.stat) && m.op !== "cap") problems.push(`${label} capability stat "${m.stat}" must use op "cap"`);
+    if (!CAP_STATS.has(m.stat) && m.op === "cap") problems.push(`${label} additive stat "${m.stat}" cannot use op "cap"`);
+  };
   for (const tier of content.pickaxes) {
-    if (tier.yieldMin.gt(tier.yieldMax)) {
-      problems.push(`pickaxes[${tier.id}] yieldMin > yieldMax`);
-    }
     if (tier.upgradeCost && tier.upgradeCost.lte(0)) {
       problems.push(`pickaxes[${tier.id}].upgradeCost must be > 0 when present`);
     }
-    if (tier.tier < 1 || tier.maxHardnessTier < 1 || tier.maxDensityTier < 1) {
-      problems.push(`pickaxes[${tier.id}] tier thresholds must be >= 1`);
+    if (tier.tier < 1) {
+      problems.push(`pickaxes[${tier.id}].tier must be >= 1`);
     }
-    if (!Number.isInteger(tier.hitsPerSwing) || tier.hitsPerSwing < 1) {
-      problems.push(`pickaxes[${tier.id}].hitsPerSwing must be an integer >= 1`);
+    if (!Array.isArray(tier.modifiers) || tier.modifiers.length === 0) {
+      problems.push(`pickaxes[${tier.id}].modifiers must be non-empty`);
+    } else {
+      for (const m of tier.modifiers) checkModifier(`pickaxes[${tier.id}].modifiers`, m);
     }
+  }
+  // (4b) Base stats functional at zero upgrades (022 FR-001 / SC-001).
+  const bs = content.baseStats;
+  if (bs.hitPower.lt(1)) problems.push(`baseStats.hitPower must be >= 1`);
+  if (bs.yieldMin.lte(0)) problems.push(`baseStats.yieldMin must be > 0`);
+  if (bs.yieldMin.gt(bs.yieldMax)) problems.push(`baseStats.yieldMin > yieldMax`);
+  if (bs.luck.lt(0) || bs.luckCap.lt(bs.luck)) problems.push(`baseStats.luck must be in [0, luckCap]`);
+  {
+    const starterMine = content.mines.find((m) => m.id === content.tuning.starterMineId);
+    const starterNodeIds = new Set((starterMine?.sites ?? []).map((s) => s.nodeTypeId));
+    const starterOreIds = new Set<string>();
+    for (const node of content.nodeTypes) {
+      if (starterNodeIds.has(node.id)) for (const id of Object.keys(node.regenMix)) starterOreIds.add(id);
+    }
+    const breakable = content.oreTypes.some(
+      (o) => starterOreIds.has(o.id) && bs.hardnessCap.gte(o.hardnessTier) && bs.densityCap.gte(o.densityTier),
+    );
+    if (!breakable) problems.push(`baseStats caps cannot break any starter ore (SC-001)`);
+  }
+  // (4c) Stat upgrades well-formed (022 FR-012).
+  const statUpgradeIds = new Set<string>();
+  for (const up of content.statUpgrades) {
+    if (statUpgradeIds.has(up.id)) problems.push(`statUpgrades duplicate id "${up.id}"`);
+    statUpgradeIds.add(up.id);
+    if (CAP_STATS.has(up.stat)) problems.push(`statUpgrades[${up.id}].stat "${up.stat}" must be additive (not capability)`);
+    else if (!ALL_STATS.has(up.stat)) problems.push(`statUpgrades[${up.id}] unknown stat "${up.stat}"`);
+    if (up.valuePerLevel.lte(0)) problems.push(`statUpgrades[${up.id}].valuePerLevel must be > 0`);
+    if (up.baseCost.lte(0)) problems.push(`statUpgrades[${up.id}].baseCost must be > 0`);
+    if (up.costGrowth <= 1) problems.push(`statUpgrades[${up.id}].costGrowth must be > 1`);
+    if (up.maxLevel < 1) problems.push(`statUpgrades[${up.id}].maxLevel must be >= 1`);
   }
   // hitsPerDensityTier tuning sanity
   if (!Number.isInteger(content.tuning.hitsPerDensityTier) || content.tuning.hitsPerDensityTier < 1) {

@@ -18,6 +18,15 @@ export function PickaxeIcon({ size = 24 }: { size?: number }) {
   );
 }
 
+export function StatUpgradeIcon({ size = 24 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} {...base}>
+      <path d="M12 3 L12 21"/>
+      <path d="M6 9 L12 3 L18 9"/>
+    </svg>
+  );
+}
+
 export function CrawlerDroneIcon({ size = 32 }: { size?: number }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} {...base}>

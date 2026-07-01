@@ -108,6 +108,9 @@ export interface MineState {
   lastRefreshCostByMine?: Record<string, Decimal>;
   /** Owned auto miner instances (021 — one per purchased tier). */
   ownedMiners: OwnedMinerState[];
+  /** v12: level per non-pickaxe stat upgrade (key = StatUpgradeDef.id).
+   *  Empty on a fresh or freshly-migrated save (022). */
+  statUpgradeLevels: Record<string, number>;
 }
 
 /** The top-level v6 game state (saved verbatim via `src/engine/save/schema.ts`). */

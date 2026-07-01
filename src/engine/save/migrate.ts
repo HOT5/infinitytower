@@ -317,6 +317,29 @@ export function migrateV10toV11(env: RawEnvelope): RawEnvelope {
 }
 
 /**
+ * v11 → v12: add `statUpgradeLevels: {}` to `mine` (022 — non-pickaxe stat
+ * sources). All prior progress preserved verbatim; pickaxe stat fields moved
+ * to content `modifiers`, not the save, so the equipped tier keeps its
+ * effective stats under `computePlayerStats`.
+ */
+export function migrateV11toV12(env: RawEnvelope): RawEnvelope {
+  if (env.version !== 11) throw new Error(`migrateV11toV12 called with version ${env.version}`);
+  const mine = ((env.state as { mine?: Record<string, unknown> }).mine ?? {}) as Record<string, unknown>;
+  const statUpgradeLevels =
+    mine.statUpgradeLevels && typeof mine.statUpgradeLevels === "object" && !Array.isArray(mine.statUpgradeLevels)
+      ? mine.statUpgradeLevels
+      : {};
+  return {
+    version: 12,
+    savedAt: env.savedAt,
+    state: {
+      ...(env.state as Record<string, unknown>),
+      mine: { ...mine, statUpgradeLevels },
+    },
+  };
+}
+
+/**
  * Ordered migration steps keyed by the version they upgrade FROM. Each
  * step takes the envelope one version forward; the walker exits when
  * `version === CURRENT_SAVE_VERSION`.
@@ -332,6 +355,7 @@ const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
   8: migrateV8toV9,
   9: migrateV9toV10,
   10: migrateV10toV11,
+  11: migrateV11toV12,
 };
 
 /**

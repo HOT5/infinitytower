@@ -25,7 +25,7 @@ import { miningContent } from "../../content/mining";
 import type { MarketState, MineState, MiningState, OwnedMinerState, RngState, SiteState } from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 11;
+export const CURRENT_SAVE_VERSION = 12;
 
 export interface SerializedRngState {
   seed: string;
@@ -63,6 +63,8 @@ export interface SerializedMineState {
   lastRefreshCostByMine?: Record<string, string>;
   /** v11: owned auto miner instances (replaces scalar autoMinerTierId). */
   ownedMiners: SerializedOwnedMinerState[];
+  /** v12: level per non-pickaxe stat upgrade (022). Absent in pre-v12 saves. */
+  statUpgradeLevels?: Record<string, number>;
 }
 
 export interface SerializedMarketState {
@@ -208,6 +210,14 @@ function deserializeMine(raw: unknown): MineState {
   const ownedMiners: OwnedMinerState[] = Array.isArray(mine.ownedMiners)
     ? mine.ownedMiners.map((m, i) => deserializeOwnedMiner(m, i))
     : [];
+  const statUpgradeLevels: Record<string, number> = {};
+  if (mine.statUpgradeLevels && typeof mine.statUpgradeLevels === "object" && !Array.isArray(mine.statUpgradeLevels)) {
+    for (const [k, v] of Object.entries(mine.statUpgradeLevels as Record<string, unknown>)) {
+      const level = asInt(v, `mine.statUpgradeLevels.${k}`);
+      if (level < 0) throw new Error(`mine.statUpgradeLevels.${k} must be non-negative`);
+      statUpgradeLevels[k] = level;
+    }
+  }
   return {
     activeMineId: asString(mine.activeMineId, "mine.activeMineId"),
     activeShaftId: asString(mine.activeShaftId, "mine.activeShaftId"),
@@ -228,6 +238,7 @@ function deserializeMine(raw: unknown): MineState {
       "mine.lastRefreshCostByMine",
     ),
     ownedMiners,
+    statUpgradeLevels,
   };
 }
 
@@ -271,6 +282,7 @@ export function serialize(state: MiningState): SerializedState {
       credits: state.mine.credits.toString(),
       lastRefreshCostByMine: serializeDecimalMap(state.mine.lastRefreshCostByMine ?? {}),
       ownedMiners: state.mine.ownedMiners.map((m) => ({ ...m })),
+      statUpgradeLevels: { ...state.mine.statUpgradeLevels },
     },
     market: {
       prices: serializeDecimalMap(state.market.prices),

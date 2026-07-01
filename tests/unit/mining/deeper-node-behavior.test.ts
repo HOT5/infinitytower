@@ -3,6 +3,7 @@ import { content } from "../../../src/content";
 import { createRng } from "../../../src/engine/rng";
 import { createInitialMiningState } from "../../../src/engine/state";
 import { resolve } from "../../../src/engine/mining/resolver";
+import { computePlayerStats } from "../../../src/engine/mining/stats";
 
 describe("deeper node behavior", () => {
   it("keeps per-shaft site state isolated", () => {
@@ -15,7 +16,12 @@ describe("deeper node behavior", () => {
     let rng = createRng("deep-isolation");
     for (let i = 0; i < 40; i++) {
       const r = resolve(
-        { kind: "swing", equippedPickaxeId: "steel", siteNodeTypeId: deepSiteDef.nodeTypeId, mineId: deepMine.id },
+        {
+          kind: "swing",
+          stats: computePlayerStats(content, { equippedPickaxeId: "steel", statUpgradeLevels: {} }),
+          siteNodeTypeId: deepSiteDef.nodeTypeId,
+          mineId: deepMine.id,
+        },
         deepSite,
         content,
         rng,

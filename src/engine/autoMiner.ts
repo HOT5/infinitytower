@@ -10,6 +10,7 @@ import type { Decimal } from "../lib/decimal";
 import type { MiningContent, AutoMinerTier } from "../content/mining";
 import type { MiningState, OwnedMinerState } from "./model";
 import { resolve, type MiningAction } from "./mining/resolver";
+import { computePlayerStats, type PlayerStats } from "./mining/stats";
 
 const MAX_LIVE_SWINGS = 10;
 const OFFLINE_CAP_MS = 8 * 3600 * 1000;
@@ -59,10 +60,10 @@ export function tickMiner(
 
   const extraHits = effectiveExtraHits(miner, tier);
   const yieldMul = effectiveYieldMultiplier(miner, tier);
-  // ponytail: patch pickaxe inline — avoids a new param on resolve(); replace if miner gets own hitsPerSwing field
-  const patchedContent = extraHits > 0
-    ? { ...content, pickaxes: content.pickaxes.map((p) => p.id === tier.pickaxeId ? { ...p, hitsPerSwing: p.hitsPerSwing + extraHits } : p) }
-    : content;
+  // Miner effective stats: the tier's pickaxe over base, plus its hits upgrade.
+  // (Replaces the old inline pickaxe-patch hack — resolve() now takes stats.)
+  const pickaxeStats = computePlayerStats(content, { equippedPickaxeId: tier.pickaxeId, statUpgradeLevels: {} });
+  const stats: PlayerStats = { ...pickaxeStats, hitPower: pickaxeStats.hitPower + extraHits };
   let cur = state;
 
   for (let i = 0; i < swingCount; i++) {
@@ -70,11 +71,11 @@ export function tickMiner(
     if (!siteState) break;
     const action: MiningAction = {
       kind: "swing",
-      equippedPickaxeId: tier.pickaxeId,
+      stats,
       siteNodeTypeId: siteDef.nodeTypeId,
       mineId: miner.assignedShaftId,
     };
-    const result = resolve(action, siteState, patchedContent, cur.rng);
+    const result = resolve(action, siteState, content, cur.rng);
     const inventory: Record<string, Decimal> = { ...cur.mine.inventory };
     for (const ore of content.oreTypes) {
       const add = (result.yields[ore.id] ?? ZERO).mul(yieldMul);
@@ -120,14 +121,13 @@ export function offlineCatchUpMiner(
   const nodeType = content.nodeTypes.find((n) => n.id === siteDef.nodeTypeId);
   if (!nodeType) return { state, miner };
 
-  const pickaxe = content.pickaxes.find((p) => p.id === tier.pickaxeId);
-  if (!pickaxe) return { state, miner };
+  const stats = computePlayerStats(content, { equippedPickaxeId: tier.pickaxeId, statUpgradeLevels: {} });
 
   const elapsed = Math.min(nowMs - miner.lastSwingMs, OFFLINE_CAP_MS);
   const intervalMs = effectiveSwingIntervalMs(miner, tier);
   const hitsPerDensityTier = content.tuning.hitsPerDensityTier;
   const extraHits = effectiveExtraHits(miner, tier);
-  const effectiveHPS = pickaxe.hitsPerSwing + extraHits;
+  const effectiveHPS = stats.hitPower + extraHits;
 
   // Weighted average hits-threshold across reachable ore channels.
   let totalWeight = 0;
@@ -135,7 +135,7 @@ export function offlineCatchUpMiner(
   for (const [oreId, mix] of Object.entries(nodeType.regenMix)) {
     const ore = content.oreTypes.find((o) => o.id === oreId);
     if (!ore) continue;
-    if (pickaxe.maxHardnessTier < ore.hardnessTier || pickaxe.maxDensityTier < ore.densityTier) continue;
+    if (stats.hardnessCap < ore.hardnessTier || stats.densityCap < ore.densityTier) continue;
     const midpoint = (mix.startMin.toNumber() + mix.startMax.toNumber()) / 2;
     totalWeight += midpoint;
     weightedHits += midpoint * (ore.densityTier * hitsPerDensityTier);
@@ -148,13 +148,13 @@ export function offlineCatchUpMiner(
   if (completedBreaks <= 0) return { state, miner };
 
   const yieldMul = effectiveYieldMultiplier(miner, tier);
-  const avgYield = pickaxe.yieldMin.add(pickaxe.yieldMax).div(2);
+  const avgYield = stats.yieldMin.add(stats.yieldMax).div(2);
 
   const inventory: Record<string, Decimal> = { ...state.mine.inventory };
   for (const [oreId, mix] of Object.entries(nodeType.regenMix)) {
     const ore = content.oreTypes.find((o) => o.id === oreId);
     if (!ore) continue;
-    if (pickaxe.maxHardnessTier < ore.hardnessTier || pickaxe.maxDensityTier < ore.densityTier) continue;
+    if (stats.hardnessCap < ore.hardnessTier || stats.densityCap < ore.densityTier) continue;
     const midpoint = (mix.startMin.toNumber() + mix.startMax.toNumber()) / 2;
     const weight = d(midpoint / totalWeight);
     const total = avgYield.mul(d(completedBreaks)).mul(yieldMul).mul(weight);

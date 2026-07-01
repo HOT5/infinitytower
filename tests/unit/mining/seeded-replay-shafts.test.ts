@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { content } from "../../../src/content";
 import { createInitialMiningState } from "../../../src/engine/state";
 import { resolve } from "../../../src/engine/mining/resolver";
+import { computePlayerStats } from "../../../src/engine/mining/stats";
 import { createRng } from "../../../src/engine/rng";
+
+const ironStats = computePlayerStats(content, { equippedPickaxeId: "iron", statUpgradeLevels: {} });
 
 function replay(shaftId: string): string {
   const seeded = createInitialMiningState(content, 1000);
@@ -13,7 +16,7 @@ function replay(shaftId: string): string {
   const frames: string[] = [];
   for (let i = 0; i < 25; i++) {
     const r = resolve(
-      { kind: "swing", equippedPickaxeId: "iron", siteNodeTypeId: siteDef.nodeTypeId, mineId: shaftId },
+      { kind: "swing", stats: ironStats, siteNodeTypeId: siteDef.nodeTypeId, mineId: shaftId },
       site,
       content,
       rng,

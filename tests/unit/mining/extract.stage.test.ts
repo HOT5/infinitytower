@@ -19,12 +19,13 @@ import { describe, expect, it } from "vitest";
 import { Decimal, d, ZERO } from "../../../src/lib/decimal";
 import { miningContent } from "../../../src/content/mining";
 import { extract } from "../../../src/engine/mining/stages/extract";
+import { computePlayerStats } from "../../../src/engine/mining/stats";
 import { createRng } from "../../../src/engine/rng";
 import type { ExtractionContext } from "../../../src/engine/mining/extractable";
 import type { SiteState } from "../../../src/engine/model";
 
 const nodeType = miningContent.nodeTypes[0]; // "ore-vein"
-const rusty = miningContent.pickaxes.find((p) => p.id === "rusty")!;
+const rustyStats = computePlayerStats(miningContent, { equippedPickaxeId: "rusty", statUpgradeLevels: {} });
 
 /** Authored channels for the MVP ore-vein (copper, tin, iron-ore). */
 const oreIds = miningContent.oreTypes.map((o) => o.id);
@@ -54,7 +55,7 @@ function freshYields(): Record<string, Decimal> {
 
 function ctxWith(site: SiteState, seed = "stage-test"): ExtractionContext {
   return {
-    extractable: { site, nodeType, pickaxe: rusty, eligibleOreIds: oreIds, allowAutoRegen: true },
+    extractable: { site, nodeType, stats: rustyStats, eligibleOreIds: oreIds, allowAutoRegen: true },
     yields: freshYields(),
     rng: createRng(seed),
   };
@@ -85,8 +86,8 @@ describe("extract stage (v6 channel-aware)", () => {
     for (let i = 0; i < 20; i++) {
       const next = extract(ctx, miningContent);
       const delta = next.yields[copperId].sub(ctx.yields[copperId]);
-      expect(delta.gte(rusty.yieldMin)).toBe(true);
-      expect(delta.lte(rusty.yieldMax)).toBe(true);
+      expect(delta.gte(rustyStats.yieldMin)).toBe(true);
+      expect(delta.lte(rustyStats.yieldMax)).toBe(true);
       ctx = next;
     }
   });

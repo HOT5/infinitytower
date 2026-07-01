@@ -29,7 +29,7 @@ import type { EffectStage } from "../extractable";
 import { pickChannel } from "./extract";
 
 export const hitExtract: EffectStage = (ctx, content) => {
-  const { site, pickaxe } = ctx.extractable;
+  const { site, stats } = ctx.extractable;
   const eligible = ctx.extractable.eligibleOreIds;
   const eligibleRemaining = Object.fromEntries(
     eligible.map((id) => [id, site.remaining[id] ?? ZERO]),
@@ -46,14 +46,14 @@ export const hitExtract: EffectStage = (ctx, content) => {
     block = { oreId: pick.picked, hitsLanded: 0 };
   }
 
-  const hitsLanded = block.hitsLanded + pickaxe.hitsPerSwing;
+  const hitsLanded = block.hitsLanded + stats.hitPower;
   const ore = content.oreTypes.find((o) => o.id === block!.oreId);
   if (!ore) return ctx; // defensive: unknown oreId — should not occur in valid authored state
 
   const threshold = ore.densityTier * content.tuning.hitsPerDensityTier;
 
   if (hitsLanded >= threshold) {
-    const roll = rollDecimal(rng, pickaxe.yieldMin, pickaxe.yieldMax);
+    const roll = rollDecimal(rng, stats.yieldMin, stats.yieldMax, stats.luck);
     const remaining = site.remaining[block.oreId] ?? ZERO;
     const yielded = Decimal.min(roll.value, remaining);
     return {

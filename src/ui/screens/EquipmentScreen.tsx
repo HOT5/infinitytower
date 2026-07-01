@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { content } from "../../content";
-import { store } from "../../state/store";
-import { HARDNESS_LABELS, DENSITY_LABELS } from "../../content/mining";
+import { store, selectPlayerStats, selectBaseStats, selectStatsWithPickaxe } from "../../state/store";
 import { formatInt } from "../../lib/format";
 import { AutoMinerCard } from "../components/AutoMinerCard";
+import { STAT_ROWS, formatStat, statBonus, hasBonus, pickaxeDelta } from "../statDisplay";
 
 export function EquipmentScreen() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
@@ -11,59 +11,51 @@ export function EquipmentScreen() {
   const nextPick = pick ? content.pickaxes.find((p) => p.prereqTierId === pick.id) : undefined;
   const canAfford = nextPick && nextPick.upgradeCost ? state.mine.credits.gte(nextPick.upgradeCost) : false;
 
-  if (!pick) {
-    return (
-      <div className="eq-screen eq-screen--empty" aria-label="Equipment">
-        <p className="eq-empty">No pickaxe equipped.</p>
-      </div>
-    );
-  }
+  const base = selectBaseStats();
+  const effective = selectPlayerStats(state);
+  const wouldBe = nextPick ? selectStatsWithPickaxe(state, nextPick.id) : null;
+  const upgradeDelta = wouldBe ? pickaxeDelta(effective, wouldBe) : "";
 
   return (
     <div className="eq-screen" aria-label="Equipment">
-      {/* Equipped card */}
-      <div className="eq-hero">
-        <p className="eq-slot-label">Equipped</p>
-        <span className="eq-card__name">{pick.displayName}</span>
-        <div className="eq-card__stats">
-          <div className="eq-card__stat">
-            <span className="eq-card__stat-label">Yield</span>
-            <span className="eq-card__stat-value">{formatInt(pick.yieldMin)}–{formatInt(pick.yieldMax)} ore</span>
+      {/* Stat sheet: base + bonus = effective */}
+      <div className="stat-sheet sketch-card">
+        <div className="stat-sheet__head">
+          <span className="stat-sheet__title">Miner Stats</span>
+          <span className="stat-sheet__tool">{pick?.displayName ?? "Bare hands"}</span>
+        </div>
+        <div className="stat-table" role="table" aria-label="Player stats">
+          <div className="stat-table__row stat-table__row--head" role="row">
+            <span role="columnheader">Stat</span>
+            <span role="columnheader">Base</span>
+            <span role="columnheader">Bonus</span>
+            <span role="columnheader">Effective</span>
           </div>
-          <div className="eq-card__stat">
-            <span className="eq-card__stat-label">Hardness</span>
-            <span className="eq-card__stat-value">{HARDNESS_LABELS[pick.maxHardnessTier] ?? `H${pick.maxHardnessTier}`}</span>
-          </div>
-          <div className="eq-card__stat">
-            <span className="eq-card__stat-label">Density</span>
-            <span className="eq-card__stat-value">{DENSITY_LABELS[pick.maxDensityTier] ?? `D${pick.maxDensityTier}`}</span>
-          </div>
+          {STAT_ROWS.map(({ key, label }) => {
+            const bonus = statBonus(key, base, effective);
+            const boosted = hasBonus(key, base, effective);
+            return (
+              <div className="stat-table__row" role="row" key={key}>
+                <span className="stat-table__label" role="cell">{label}</span>
+                <span className="stat-table__base" role="cell">{formatStat(key, base)}</span>
+                <span className={`stat-table__bonus${boosted ? " stat-table__bonus--on" : ""}`} role="cell">
+                  {bonus}
+                </span>
+                <span className={`stat-table__eff${boosted ? " stat-table__eff--on" : ""}`} role="cell">
+                  {formatStat(key, effective)}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
 
-      {/* Next upgrade card */}
-      {nextPick ? (
+      {/* Next pickaxe upgrade — previews the stat change before buying */}
+      {nextPick && nextPick.upgradeCost ? (
         <div className="eq-upgrade-preview">
           <p className="eq-slot-label">Next Upgrade</p>
           <span className="eq-card__name">{nextPick.displayName}</span>
-          <div className="eq-card__stats">
-            <div className="eq-card__stat">
-              <span className="eq-card__stat-label">Yield</span>
-              <span className="eq-card__stat-value">{formatInt(nextPick.yieldMin)}–{formatInt(nextPick.yieldMax)} ore</span>
-            </div>
-            <div className="eq-card__stat">
-              <span className="eq-card__stat-label">Hardness</span>
-              <span className="eq-card__stat-value">{HARDNESS_LABELS[nextPick.maxHardnessTier] ?? `H${nextPick.maxHardnessTier}`}</span>
-            </div>
-            <div className="eq-card__stat">
-              <span className="eq-card__stat-label">Density</span>
-              <span className="eq-card__stat-value">{DENSITY_LABELS[nextPick.maxDensityTier] ?? `D${nextPick.maxDensityTier}`}</span>
-            </div>
-            <div className="eq-card__stat" style={{ border: "none", paddingBottom: 0 }}>
-              <span className="eq-card__stat-label">Cost</span>
-              <span className="eq-card__stat-value">{formatInt(nextPick.upgradeCost!)} cr</span>
-            </div>
-          </div>
+          {upgradeDelta && <p className="eq-upgrade-delta">Δ {upgradeDelta}</p>}
           <button
             type="button"
             className={`sketch-btn${canAfford ? " sketch-btn--primary" : ""}`}
@@ -71,8 +63,8 @@ export function EquipmentScreen() {
             disabled={!canAfford}
           >
             {canAfford
-              ? `Buy & equip · ${formatInt(nextPick.upgradeCost!)} cr`
-              : `Need ${formatInt(nextPick.upgradeCost!.sub(state.mine.credits))} more cr`}
+              ? `Buy & equip · ${formatInt(nextPick.upgradeCost)} cr`
+              : `Need ${formatInt(nextPick.upgradeCost.sub(state.mine.credits))} more cr`}
           </button>
         </div>
       ) : (

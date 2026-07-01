@@ -3,8 +3,11 @@ import { content } from "../../../src/content";
 import { createRng } from "../../../src/engine/rng";
 import { createInitialMiningState } from "../../../src/engine/state";
 import { resolve } from "../../../src/engine/mining/resolver";
+import { computePlayerStats } from "../../../src/engine/mining/stats";
 import type { SiteState } from "../../../src/engine/model";
 import { ZERO } from "../../../src/lib/decimal";
+
+const ironStats = computePlayerStats(content, { equippedPickaxeId: "iron", statUpgradeLevels: {} });
 
 function runValue(shaftId: string, swings: number): number {
   const state = createInitialMiningState(content, 1000);
@@ -15,7 +18,7 @@ function runValue(shaftId: string, swings: number): number {
   let total = ZERO;
   for (let i = 0; i < swings; i++) {
     const r = resolve(
-      { kind: "swing", equippedPickaxeId: "iron", siteNodeTypeId: siteDef.nodeTypeId, mineId: shaftId },
+      { kind: "swing", stats: ironStats, siteNodeTypeId: siteDef.nodeTypeId, mineId: shaftId },
       site,
       content,
       rng,

@@ -1,7 +1,7 @@
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan at
-specs/021-autominer-ore-upgrades/plan.md
+specs/022-player-mining-stats/plan.md
 <!-- SPECKIT END -->
 
 ## Spec-Driven Development (SDD) — Mandatory Workflow

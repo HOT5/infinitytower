@@ -30,9 +30,10 @@ import { content } from "../content";
 import { buyUpgrade, computeRefreshCost, sellAll, sellOre } from "../engine/economy";
 import { settleMarket } from "../engine/market";
 import { resolve, type MiningAction } from "../engine/mining/resolver";
+import { computePlayerStats, type PlayerStats } from "../engine/mining/stats";
 import type { MiningState, SiteState } from "../engine/model";
 import type { Decimal } from "../lib/decimal";
-import { ZERO } from "../lib/decimal";
+import { ZERO, d } from "../lib/decimal";
 import { assignMinerShaft, buyMinerUpgrade, tickMiner } from "../engine/autoMiner";
 import { createInitialMiningState, refreshMineRuntimeState } from "../engine/state";
 import {
@@ -57,6 +58,7 @@ export type Action =
   | { type: "buyAutoMiner" }
   | { type: "buyMinerUpgrade"; minerTierId: string; upgradeId: string }
   | { type: "assignMinerShaft"; minerTierId: string; shaftId: string | null }
+  | { type: "buyStatUpgrade"; upgradeId: string }
   | { type: "reset" };
 
 type Listener = () => void;
@@ -153,12 +155,102 @@ export interface MineOreRow {
   eligible: boolean;
 }
 
+/** Effective player stats (base + equipped pickaxe + stat upgrades) — 022. */
+export function selectPlayerStats(state: MiningState): PlayerStats {
+  return computePlayerStats(content, {
+    equippedPickaxeId: state.mine.equippedPickaxeId,
+    statUpgradeLevels: state.mine.statUpgradeLevels ?? {},
+  });
+}
+
+/** Pure base stats (no equipped pickaxe, no upgrades) — the stat-table baseline. */
+export function selectBaseStats(): PlayerStats {
+  return computePlayerStats(content, { equippedPickaxeId: "", statUpgradeLevels: {} });
+}
+
+/** Effective stats if `pickaxeId` were equipped, keeping current stat upgrades
+ *  — powers the "Next Upgrade" before-buy preview. */
+export function selectStatsWithPickaxe(state: MiningState, pickaxeId: string): PlayerStats {
+  return computePlayerStats(content, {
+    equippedPickaxeId: pickaxeId,
+    statUpgradeLevels: state.mine.statUpgradeLevels ?? {},
+  });
+}
+
+/** Short label for a stat key, used by upgrade effect strings + the stat table. */
+export const STAT_LABELS: Record<string, string> = {
+  hitPower: "hit power",
+  yieldMin: "min yield",
+  yieldMax: "max yield",
+  luck: "luck",
+  hardnessCap: "hardness",
+  densityCap: "density",
+};
+
+/** Next-level cost of a stat upgrade at a given current level. */
+export function statUpgradeCost(baseCost: Decimal, costGrowth: number, level: number): Decimal {
+  return baseCost.mul(d(Math.pow(costGrowth, level)));
+}
+
+/** Purchase one level of a non-pickaxe stat upgrade (022 FR-012). No-op when
+ *  unknown, maxed, or unaffordable (reference-equal return preserves the store
+ *  no-emit contract). */
+export function buyStatUpgrade(state: MiningState, upgradeId: string): MiningState {
+  const def = content.statUpgrades.find((u) => u.id === upgradeId);
+  if (!def) return state;
+  const level = state.mine.statUpgradeLevels[upgradeId] ?? 0;
+  if (level >= def.maxLevel) return state;
+  const cost = statUpgradeCost(def.baseCost, def.costGrowth, level);
+  if (state.mine.credits.lt(cost)) return state;
+  return {
+    ...state,
+    mine: {
+      ...state.mine,
+      credits: state.mine.credits.sub(cost),
+      statUpgradeLevels: { ...state.mine.statUpgradeLevels, [upgradeId]: level + 1 },
+    },
+  };
+}
+
+export interface StatUpgradeRow {
+  id: string;
+  displayName: string;
+  /** e.g. "+0.1 luck / level" or "+10% max yield / level". */
+  effect: string;
+  level: number;
+  maxLevel: number;
+  /** Next-level cost, or null when maxed. */
+  nextCost: Decimal | null;
+  maxed: boolean;
+  affordable: boolean;
+}
+
+export function selectStatUpgradeRows(state: MiningState): StatUpgradeRow[] {
+  return content.statUpgrades.map((up) => {
+    const level = state.mine.statUpgradeLevels[up.id] ?? 0;
+    const maxed = level >= up.maxLevel;
+    const nextCost = maxed ? null : statUpgradeCost(up.baseCost, up.costGrowth, level);
+    const label = STAT_LABELS[up.stat] ?? up.stat;
+    const per = up.op === "pct" ? `+${up.valuePerLevel.mul(100).toNumber()}%` : `+${up.valuePerLevel.toNumber()}`;
+    return {
+      id: up.id,
+      displayName: up.displayName,
+      effect: `${per} ${label} / level`,
+      level,
+      maxLevel: up.maxLevel,
+      nextCost,
+      maxed,
+      affordable: nextCost !== null && state.mine.credits.gte(nextCost),
+    };
+  });
+}
+
 export function selectActiveMineOreRows(state: MiningState): MineOreRow[] {
   const mine = content.mines.find((m) => m.id === state.mine.activeMineId);
   const site = mine ? state.mine.sites[mine.sites[0].id] : undefined;
   const nodeType = mine ? content.nodeTypes.find((n) => n.id === mine.sites[0].nodeTypeId) : undefined;
-  const pickaxe = content.pickaxes.find((p) => p.id === state.mine.equippedPickaxeId);
-  if (!mine || !site || !nodeType || !pickaxe) return [];
+  const stats = selectPlayerStats(state);
+  if (!mine || !site || !nodeType) return [];
   return content.oreTypes
     .filter((ore) => nodeType.regenMix[ore.id])
     .map((ore) => ({
@@ -168,16 +260,15 @@ export function selectActiveMineOreRows(state: MiningState): MineOreRow[] {
       densityTier: ore.densityTier,
       remaining: site.remaining[ore.id] ?? ZERO,
       eligible:
-        pickaxe.maxHardnessTier >= ore.hardnessTier &&
-        pickaxe.maxDensityTier >= ore.densityTier,
+        stats.hardnessCap >= ore.hardnessTier &&
+        stats.densityCap >= ore.densityTier,
     }));
 }
 
 export function isMineDepleted(state: MiningState, mineId: string): boolean {
   const mine = content.mines.find((m) => m.id === mineId);
   if (!mine) return false;
-  const pickaxe = content.pickaxes.find((p) => p.id === state.mine.equippedPickaxeId);
-  if (!pickaxe) return false;
+  const stats = selectPlayerStats(state);
   let total = ZERO;
   for (const site of mine.sites) {
     const runtime = state.mine.sites[site.id];
@@ -185,7 +276,7 @@ export function isMineDepleted(state: MiningState, mineId: string): boolean {
     for (const [oreId, remaining] of Object.entries(runtime.remaining)) {
       const ore = content.oreTypes.find((o) => o.id === oreId);
       if (!ore) continue;
-      if (pickaxe.maxHardnessTier >= ore.hardnessTier && pickaxe.maxDensityTier >= ore.densityTier) {
+      if (stats.hardnessCap >= ore.hardnessTier && stats.densityCap >= ore.densityTier) {
         total = total.add(remaining);
       }
     }
@@ -228,7 +319,10 @@ function reduceSwing(state: MiningState): MiningState {
   if (!site) throw new Error(`site "${siteId}" missing from state.mine.sites`);
   const action: MiningAction = {
     kind: "swing",
-    equippedPickaxeId: state.mine.equippedPickaxeId,
+    stats: computePlayerStats(content, {
+      equippedPickaxeId: state.mine.equippedPickaxeId,
+      statUpgradeLevels: state.mine.statUpgradeLevels ?? {},
+    }),
     siteNodeTypeId: siteNodeTypeId(state, siteId),
     mineId: state.mine.activeShaftId ?? state.mine.activeMineId,
   };
@@ -345,6 +439,8 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       return buyMinerUpgrade(state, content, action.minerTierId, action.upgradeId);
     case "assignMinerShaft":
       return assignMinerShaft(state, content, action.minerTierId, action.shaftId);
+    case "buyStatUpgrade":
+      return buyStatUpgrade(state, action.upgradeId);
     default:
       return state;
   }

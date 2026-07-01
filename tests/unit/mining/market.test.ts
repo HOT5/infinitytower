@@ -35,6 +35,7 @@ function freshState(nowMs: number): MiningState {
       inventory,
       credits: ZERO,
       ownedMiners: [],
+      statUpgradeLevels: {},
     },
     market: { prices: {}, lastTickMs: nowMs, tickCount: 0 },
     lastTick: nowMs,
