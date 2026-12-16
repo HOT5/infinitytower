@@ -6,6 +6,8 @@ import { formatInt } from "../lib/format";
 import { fitScale, loadUISize, resolveUISizePreset, saveUISize, UI_SIZE_PRESETS } from "../lib/viewport";
 import type { UISizePresetId } from "../lib/viewport";
 import { store } from "../state/store";
+import { CoinIcon } from "./components/icons";
+import { OreIcon } from "./components/OreIcon";
 import { fetchCloudSave } from "../lib/cloudSave";
 import { EquipmentScreen } from "./screens/EquipmentScreen";
 import { InventoryScreen } from "./screens/InventoryScreen";
@@ -150,8 +152,8 @@ export function App() {
             {/* Brand */}
             <span className="brand-mark" aria-hidden="true">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
-                <path d="M3 7c5-3.4 13-3.4 18 0" stroke="#06140d" strokeWidth="2.4" strokeLinecap="round"/>
-                <path d="M11 6 17 21" stroke="#06140d" strokeWidth="2.4" strokeLinecap="round"/>
+                <path d="M3 7c5-3.4 13-3.4 18 0" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/>
+                <path d="M11 6 17 21" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/>
               </svg>
             </span>
             <span className="brand-title">Infinity Miner</span>
@@ -174,6 +176,7 @@ export function App() {
             {/* Wallet chips */}
             <div className="wallet-chips" aria-label="Resources">
               <span className="wallet-chip">
+                <CoinIcon size={14} />
                 <span className="wallet-chip__label">Credits</span>
                 <span className="wallet-chip__value wallet-chip__value--credits">
                   {formatInt(state.mine.credits)}
@@ -181,6 +184,7 @@ export function App() {
               </span>
               {oreChips.map((ore) => (
                 <span key={ore.id} className="wallet-chip">
+                  <OreIcon oreId={ore.id} size={14} />
                   <span className="wallet-chip__label">{ore.displayName}</span>
                   <span className="wallet-chip__value wallet-chip__value--ore">
                     {formatInt(state.mine.inventory[ore.id])}

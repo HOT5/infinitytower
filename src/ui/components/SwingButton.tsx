@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { formatInt } from "../../lib/format";
 import type { Decimal } from "../../lib/decimal";
 
@@ -20,6 +21,8 @@ export function SwingButton({
   floatKey,
   onSwing,
 }: SwingButtonProps) {
+  // Remounting the icon span restarts the CSS swing keyframe per click.
+  const [swings, setSwings] = useState(0);
   return (
     <div className="mine-swing-wrap">
       {lastYield && lastYield.gt(0) && lastChannelName && (
@@ -30,10 +33,13 @@ export function SwingButton({
       <button
         type="button"
         className="mine-swing"
-        onClick={onSwing}
+        onClick={() => {
+          setSwings((n) => n + 1);
+          onSwing();
+        }}
         aria-label={depleted ? "Depleted" : "Mine"}
       >
-        <span className="mine-swing__icon" aria-hidden="true">
+        <span key={swings} className={`mine-swing__icon${swings > 0 ? " swinging" : ""}`} aria-hidden="true">
           <svg width="34" height="34" viewBox="0 0 24 24" fill="none">
             <path d="M3 7c5-3.4 13-3.4 18 0" stroke="#06140d" strokeWidth="2.6" strokeLinecap="round"/>
             <path d="M11 6 17 21" stroke="#06140d" strokeWidth="2.6" strokeLinecap="round"/>

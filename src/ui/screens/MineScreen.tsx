@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { content } from "../../content";
 import { Decimal, ZERO } from "../../lib/decimal";
 import { selectActiveMineOreRows, selectRefreshQuote, selectShaftSelectorItems, store } from "../../state/store";
+import { OpsColumn } from "../components/OpsColumn";
 import { SwingButton } from "../components/SwingButton";
 import { VeinPanel } from "../components/VeinPanel";
 import { formatInt } from "../../lib/format";
@@ -88,48 +89,47 @@ export function MineScreen() {
         </section>
       </div>
 
-      {/* Right: vein panel + control row */}
-      <div className="mine-screen__right">
-        <div className="mine-screen__top">
-          <VeinPanel
-            remaining={site.remaining}
-            regenCount={site.regenCount}
-            nodeType={nodeType}
-            oreTypes={content.oreTypes}
-            shaftName={shaftDef.displayName}
-            richnessTier={shaftDef.summary.richnessTier}
-            oreRows={oreRows}
-            hitsLanded={hitsLanded}
-            hitsRequired={hitsRequired}
-            blockOreName={blockOre?.displayName ?? null}
-            blockOreId={blockOre?.id ?? null}
-            equippedPickaxeName={equippedPickaxe?.displayName ?? null}
-          />
-        </div>
-        {/* Control row: MINE + Resurvey */}
-        <div className="mine-screen__bottom">
-          <SwingButton
-            depleted={remainingTotal.lte(0)}
-            lastYield={floatRef.current.value}
-            lastChannelName={floatRef.current.channelName}
-            floatKey={floatRef.current.key}
-            onSwing={() => store.dispatch({ type: "swing" })}
-            hitsLanded={hitsLanded}
-            hitsRequired={hitsRequired}
-            blockOreName={blockOre?.displayName ?? null}
-            blockOreId={blockOre?.id ?? null}
-          />
-          <button
-            type="button"
-            className={`mine-refresh mine-refresh--${refreshQuote.reason}`}
-            onClick={() => store.dispatch({ type: "refreshMine" })}
-            disabled={!refreshQuote.canRefresh}
-            aria-label="Resurvey mine"
-          >
-            <strong style={{ fontFamily: "var(--excali)", fontSize: 16, color: "inherit" }}>Resurvey</strong>
-            <span>{refreshQuote.cost.eq(0) ? "Free" : `${formatInt(refreshQuote.cost)} cr`}</span>
-          </button>
-        </div>
+      {/* Middle: vein panel above the action row */}
+      <div className="mine-screen__top">
+        <VeinPanel
+          remaining={site.remaining}
+          regenCount={site.regenCount}
+          nodeType={nodeType}
+          oreTypes={content.oreTypes}
+          shaftName={shaftDef.displayName}
+          richnessTier={shaftDef.summary.richnessTier}
+          oreRows={oreRows}
+          hitsLanded={hitsLanded}
+          hitsRequired={hitsRequired}
+          blockOreName={blockOre?.displayName ?? null}
+          blockOreId={blockOre?.id ?? null}
+          equippedPickaxeName={equippedPickaxe?.displayName ?? null}
+        />
+      </div>
+      <OpsColumn />
+      {/* Action row: MINE + Resurvey */}
+      <div className="mine-screen__bottom">
+        <SwingButton
+          depleted={remainingTotal.lte(0)}
+          lastYield={floatRef.current.value}
+          lastChannelName={floatRef.current.channelName}
+          floatKey={floatRef.current.key}
+          onSwing={() => store.dispatch({ type: "swing" })}
+          hitsLanded={hitsLanded}
+          hitsRequired={hitsRequired}
+          blockOreName={blockOre?.displayName ?? null}
+          blockOreId={blockOre?.id ?? null}
+        />
+        <button
+          type="button"
+          className={`mine-refresh mine-refresh--${refreshQuote.reason}`}
+          onClick={() => store.dispatch({ type: "refreshMine" })}
+          disabled={!refreshQuote.canRefresh}
+          aria-label="Resurvey mine"
+        >
+          <strong>Resurvey</strong>
+          <span>{refreshQuote.cost.eq(0) ? "Free" : `${formatInt(refreshQuote.cost)} cr`}</span>
+        </button>
       </div>
     </div>
   );

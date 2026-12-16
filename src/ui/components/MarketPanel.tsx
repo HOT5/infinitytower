@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { formatInt } from "../../lib/format";
 import { ZERO as ZERO_DECIMAL } from "../../lib/decimal";
 import type { Decimal } from "../../lib/decimal";
-import type { OreType } from "../../content/mining";
+import { DENSITY_LABELS, HARDNESS_LABELS, type OreType } from "../../content/mining";
 import type { MarketState } from "../../engine/model";
 import { OreIcon } from "./OreIcon";
 import { getOreBg } from "./oreColors";
+import { oreRarity, rarClass } from "./rarity";
 
 /* eslint-disable react-refresh/only-export-components */
 export function formatCountdown(ms: number): string {
@@ -63,16 +64,19 @@ export function MarketPanel({
   return (
     <section className="mkt-screen" aria-label="Market">
       {/* Header */}
-      <div className="mkt-header">
+      <div className="mkt-header panel-face">
         <span className="mkt-header__label">Market</span>
         <p className="mine-market__countdown" aria-label="Next market update">
           Next update in{" "}
           <span className="mine-market__countdown-time">{formatCountdown(remainingMs)}</span>
         </p>
+        <span className="mkt-head-value">
+          Haul value <b>{formatInt(payoutTotal)} cr</b>
+        </span>
       </div>
 
       {/* Per-ore rows */}
-      <div className="mkt-rows">
+      <div className="mkt-rows panel-face">
         {oreTypes.map((ore) => {
           const bal = inventory[ore.id] ?? ZERO_DECIMAL;
           const hasStock = bal.gt(0);
@@ -80,7 +84,11 @@ export function MarketPanel({
           const est = hasStock ? bal.mul(price) : ZERO_DECIMAL;
 
           return (
-            <div key={ore.id} className="mkt-row">
+            <div
+              key={ore.id}
+              className={`mkt-row ${rarClass(oreRarity(ore))}`}
+              tabIndex={0}
+            >
               {/* Who */}
               <div className="mkt-row__who">
                 <span
@@ -110,6 +118,13 @@ export function MarketPanel({
               >
                 {hasStock ? `Sell · +${formatInt(est)} cr` : "Sell"}
               </button>
+              <span className="tip tip--below" role="tooltip">
+                <span className="tip__title">{ore.displayName}</span>
+                <span className="tip__row"><span>Hardness</span><b>{HARDNESS_LABELS[ore.hardnessTier] ?? ore.hardnessTier}</b></span>
+                <span className="tip__row"><span>Density</span><b>{DENSITY_LABELS[ore.densityTier] ?? ore.densityTier}</b></span>
+                <span className="tip__row"><span>Price</span><b>{formatInt(price)} cr</b></span>
+                <span className="tip__row"><span>Held</span><b>{formatInt(bal)}</b></span>
+              </span>
             </div>
           );
         })}

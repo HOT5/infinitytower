@@ -4,6 +4,8 @@ import { store } from "../../state/store";
 import { HARDNESS_LABELS, DENSITY_LABELS } from "../../content/mining";
 import { formatInt } from "../../lib/format";
 import { AutoMinerCard } from "../components/AutoMinerCard";
+import { LockIcon, MinerIcon } from "../components/icons";
+import { pickaxeRarity, rarClass } from "../components/rarity";
 
 export function EquipmentScreen() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
@@ -59,7 +61,7 @@ export function EquipmentScreen() {
               <span className="eq-card__stat-label">Density</span>
               <span className="eq-card__stat-value">{DENSITY_LABELS[nextPick.maxDensityTier] ?? `D${nextPick.maxDensityTier}`}</span>
             </div>
-            <div className="eq-card__stat" style={{ border: "none", paddingBottom: 0 }}>
+            <div className="eq-card__stat eq-card__stat--plain">
               <span className="eq-card__stat-label">Cost</span>
               <span className="eq-card__stat-value">{formatInt(nextPick.upgradeCost!)} cr</span>
             </div>
@@ -78,28 +80,93 @@ export function EquipmentScreen() {
       ) : (
         <div className="eq-upgrade-preview eq-upgrade-preview--maxed">
           <p className="eq-slot-label">Upgrades</p>
-          <span className="eq-card__name" style={{ color: "var(--mut)" }}>Max tier</span>
+          <span className="eq-card__name eq-card__name--maxed">Max tier</span>
           <p className="eq-empty">All pickaxe upgrades owned.</p>
         </div>
       )}
 
-      {/* Automation section */}
-      {state.mine.ownedMiners.length > 0 && (
-        <div className="eq-automation">
-          <div className="eq-automation__header">
-            <hr className="eq-automation__rule" />
-            <span className="eq-automation__label">Automation</span>
-            <hr className="eq-automation__rule" />
-          </div>
-          <div className="eq-automation__grid">
-            {state.mine.ownedMiners.map((miner) => {
-              const tier = content.autoMiners.find((t) => t.id === miner.tierId);
-              if (!tier) return null;
-              return <AutoMinerCard key={miner.tierId} miner={miner} tier={tier} state={state} />;
+      {/* Pickaxe ladder */}
+      <section className="panel-face eq-ladder" aria-label="Pickaxe ladder">
+        <header className="panel-face__head">
+          <span className="eyebrow">Pickaxe ladder</span>
+          <span className="shop-col__summary">tier {pick.tier} / {content.pickaxes.length}</span>
+        </header>
+        <div className="panel-face__body">
+          <div className="eq-ladder__grid">
+            {content.pickaxes.map((p) => {
+              const owned = p.tier <= pick.tier;
+              const equipped = p.id === pick.id;
+              return (
+                <div
+                  key={p.id}
+                  className={`item-card eq-ladder-card ${rarClass(pickaxeRarity(p.tier))}${equipped ? " eq-ladder-card--equipped" : ""}${owned ? "" : " eq-ladder-card--locked"}`}
+                  tabIndex={0}
+                >
+                  <div className="eq-ladder-card__top">
+                    <span className="eq-ladder-card__tier">{p.tier}</span>
+                    <span className="eq-ladder-card__name">{p.displayName}</span>
+                    {!owned && (
+                      <span className="eq-ladder-card__lock" aria-hidden="true">
+                        <LockIcon />
+                      </span>
+                    )}
+                  </div>
+                  <span className="eq-ladder-card__meta">
+                    {formatInt(p.yieldMin)}–{formatInt(p.yieldMax)} ore · H{p.maxHardnessTier} D{p.maxDensityTier}
+                  </span>
+                  <span className="tip" role="tooltip">
+                    <span className="tip__title">{p.displayName}</span>
+                    <span className="tip__row"><span>Yield</span><b>{formatInt(p.yieldMin)}–{formatInt(p.yieldMax)} ore</b></span>
+                    <span className="tip__row"><span>Hardness</span><b>{HARDNESS_LABELS[p.maxHardnessTier] ?? `H${p.maxHardnessTier}`}</b></span>
+                    <span className="tip__row"><span>Density</span><b>{DENSITY_LABELS[p.maxDensityTier] ?? `D${p.maxDensityTier}`}</b></span>
+                    <span className="tip__row"><span>Hits / swing</span><b>{p.hitsPerSwing}</b></span>
+                    <span className="tip__row"><span>Status</span><b>{equipped ? "Equipped" : owned ? "Owned" : "Locked"}</b></span>
+                  </span>
+                </div>
+              );
             })}
           </div>
         </div>
-      )}
+      </section>
+
+      {/* Automation section */}
+      <section className="panel-face eq-automation" aria-label="Automation">
+        <header className="panel-face__head">
+          <span className="eyebrow">Automation</span>
+          <span className="shop-col__summary">
+            {state.mine.ownedMiners.length > 0 ? `${state.mine.ownedMiners.length} rig${state.mine.ownedMiners.length !== 1 ? "s" : ""}` : ""}
+          </span>
+        </header>
+        <div className="panel-face__body">
+          {state.mine.ownedMiners.length === 0 ? (
+            <>
+              <p className="ops-hint">No auto-miners yet — the Shop sells them. Assigned rigs swing for you on their shaft.</p>
+              <div className="eq-roster">
+                {content.autoMiners.map((tier) => (
+                  <div className="ops-row" key={tier.id}>
+                    <span className="ops-row__ico ops-row__ico--miner">
+                      <MinerIcon minerId={tier.id} size={14} />
+                    </span>
+                    <span className="ops-row__name">
+                      {tier.displayName}
+                      <span className="ops-row__sub">in the Shop</span>
+                    </span>
+                    <span className="ops-row__val ops-row__val--gold">{formatInt(tier.cost)} cr</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="eq-automation__grid">
+              {state.mine.ownedMiners.map((miner) => {
+                const tier = content.autoMiners.find((t) => t.id === miner.tierId);
+                if (!tier) return null;
+                return <AutoMinerCard key={miner.tierId} miner={miner} tier={tier} state={state} />;
+              })}
+            </div>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

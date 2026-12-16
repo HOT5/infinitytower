@@ -8,6 +8,16 @@ const base = {
   strokeLinejoin: "round" as const,
 };
 
+export function CoinIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} {...base}>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="4.5" />
+      <path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2" />
+    </svg>
+  );
+}
+
 export function PickaxeIcon({ size = 24 }: { size?: number }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} {...base}>
@@ -69,6 +79,23 @@ export function QuantumArrayIcon({ size = 32 }: { size?: number }) {
       <ellipse cx="12" cy="12" rx="10" ry="4"/>
       <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/>
       <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/>
+    </svg>
+  );
+}
+
+/** Miner icon by authored tier id (shop rows + ops column share this map). */
+export function MinerIcon({ minerId, size = 20 }: { minerId: string; size?: number }) {
+  if (minerId === "crawler") return <CrawlerDroneIcon size={size} />;
+  if (minerId === "mining-bot") return <MiningBotIcon size={size} />;
+  if (minerId === "industrial") return <IndustrialRigIcon size={size} />;
+  return <QuantumArrayIcon size={size} />;
+}
+
+export function LockIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} {...base}>
+      <rect x="5" y="10" width="14" height="10" rx="2"/>
+      <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
     </svg>
   );
 }

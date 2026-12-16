@@ -6,6 +6,7 @@ import type { MiningState, OwnedMinerState } from "../../engine/model";
 import { effectiveSwingIntervalMs, effectiveExtraHits, effectiveYieldMultiplier } from "../../engine/autoMiner";
 import { store } from "../../state/store";
 import { content } from "../../content";
+import { minerRarity, rarClass } from "./rarity";
 
 interface Props {
   miner: OwnedMinerState;
@@ -18,9 +19,10 @@ export function AutoMinerCard({ miner, tier, state }: Props) {
   const extraHits = effectiveExtraHits(miner, tier);
   const yieldMul = effectiveYieldMultiplier(miner, tier);
   const unlockedShafts = content.mines.filter((m) => state.mine.unlockedShaftIds.includes(m.id));
+  const ladderIdx = content.autoMiners.findIndex((t) => t.id === tier.id);
 
   return (
-    <div className="eq-miner-card">
+    <div className={`eq-miner-card ${rarClass(minerRarity(ladderIdx))}`} tabIndex={0}>
       <div className="eq-miner-card__left">
         <span className="eq-miner-card__name">{tier.displayName}</span>
         <span className="eq-miner-card__interval">
@@ -82,6 +84,13 @@ export function AutoMinerCard({ miner, tier, state }: Props) {
           })}
         </div>
       </div>
+      <span className="tip" role="tooltip">
+        <span className="tip__title">{tier.displayName}</span>
+        <span className="tip__row"><span>Swing</span><b>every {(intervalMs / 1000).toFixed(1)}s</b></span>
+        <span className="tip__row"><span>Hits / swing</span><b>+{extraHits}</b></span>
+        <span className="tip__row"><span>Yield</span><b>×{yieldMul.toFixed(2)}</b></span>
+        <span className="tip__row"><span>Upgrades</span><b>{tier.upgrades.length}</b></span>
+      </span>
     </div>
   );
 }
