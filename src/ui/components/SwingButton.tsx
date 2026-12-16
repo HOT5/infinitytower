@@ -37,11 +37,11 @@ export function SwingButton({
           className="float-pop"
           aria-hidden="true"
           style={{
-            left: `calc(50% + ${(i - (floats.length - 1) / 2) * 96}px)`,
-            top: `${-8 - (i % 2) * 16}px`,
+            left: `calc(50% + ${(i - (floats.length - 1) / 2) * 180}px)`,
+            top: `${-52 - (i % 2) * 16}px`,
           }}
         >
-          <OreIcon oreId={f.oreId} size={22} />
+          <OreIcon oreId={f.oreId} size={30} />
           <span className="float-pop__num" style={{ color: ORE_COLORS[f.oreId][0] }}>
             +{formatInt(f.value)}
           </span>{" "}

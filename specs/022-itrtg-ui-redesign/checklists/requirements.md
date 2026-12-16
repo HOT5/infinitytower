@@ -59,3 +59,9 @@
 - [x] Float receipt shows ore illustration + accent-coloured +N + name; multiple ores fan out without overlapping
 - [x] Existing float-pop animation and prefers-reduced-motion hide retained; CI text contract preserved
 - [x] typecheck/lint/build green; mine screenshot re-captured
+
+## Revision R6 — float pill «Крупнее и с воздухом» (PR #28)
+
+- [x] Icon 30px, +N and name 22px; pill backdrop rgba(10,14,12,.85) + rgba(255,255,255,.1) border, fully rounded
+- [x] Float starts clear of the MINE button edge with flight headroom (screenshot-verified, not touching)
+- [x] Fan offsets, reduced-motion hide and CI +N NAME contract preserved; gates green; mine screenshot re-captured

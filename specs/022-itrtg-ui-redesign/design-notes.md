@@ -203,3 +203,12 @@ Owner rejected the §10 darkened surfaces («фон должен остават�
 ## 12. Revision R5 (owner feedback) — composite float receipt
 
 The swing receipt was plain handwritten text (`+12 TIN`). It is now a composite per ore gained in a swing: the ore's 22px floating illustration + `+N` in the ore's accent colour (`ORE_COLORS[id][0]`) + the ore name in muted ink, all inside the existing `.float-pop` float-up animation (reduced-motion still hides it). Several ores in one swing render several `.float-pop` elements fanned out horizontally (96px steps, alternating 16px vertical offset) so they never collide. The CI smoke contract (`textContent` matching `+\d+ NAME`) is preserved by keeping the name in the text.
+
+## 13. Revision R6 (owner decision) — float receipt «Крупнее и с воздухом»
+
+Owner picked the larger, airier treatment for the R5 composite:
+
+1. **Bigger.** Ore illustration 30px, `+N` and ore name at 22px (was 18px), gap 8px.
+2. **Clearance.** The float starts at `top: -52px` (pill bottom edge ~10px above the MINE button's top edge) with the existing 56px flight upward, so it never touches or overlaps the button at any animation frame.
+3. **Pill backdrop.** Whole composite sits in a rounded pill: `background: rgba(10,14,12,.85)`, `border: 1px solid rgba(255,255,255,.1)`, `border-radius: 999px`, `padding: 5px 14px` — readable over any surface.
+4. **Preserved.** Multi-ore fan widened to 180px X steps (pill width grew), alternating 16px Y offset; `prefers-reduced-motion` hide unchanged; CI text contract `+N NAME` unchanged.
