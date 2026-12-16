@@ -226,6 +226,7 @@ export function App() {
             aria-modal="true"
             aria-label="Settings"
             aria-hidden={!settingsOpen}
+            onClick={(e) => { if (e.target === e.currentTarget) setSettingsOpen(false); }}
           >
             <div className="settings-menu sketch-card">
               <h2 className="settings-menu__title">Settings</h2>
