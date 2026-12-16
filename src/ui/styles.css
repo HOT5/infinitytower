@@ -49,7 +49,7 @@
   --sketch-radius: 8px;
   --sketch-radius-alt: 8px;
   --sketch-stroke: 1px;
-  --motion-float: 0.7s ease-out;
+  --motion-float: 0.45s ease-out;
 
   /* Rarity scale defaults (overridden per .rar-* class) */
   --rar: #98a2b3;
@@ -1144,7 +1144,9 @@ body {
 }
 
 @keyframes float-pop {
+  /* Flight reaches ~80% height by 55%, then opacity collapses fast at the end. */
   from { opacity: 1; transform: translate(-50%, 0) rotate(-3deg); }
+  55%  { opacity: 1; transform: translate(-50%, -44px) rotate(2deg); }
   to   { opacity: 0; transform: translate(-50%, -56px) rotate(4deg); }
 }
 
@@ -1167,7 +1169,7 @@ body {
   pointer-events: none;
   white-space: nowrap;
   z-index: 5;
-  animation: float-pop var(--motion-float) ease-out forwards;
+  animation: float-pop var(--motion-float) forwards;
 }
 
 .float-pop__num {

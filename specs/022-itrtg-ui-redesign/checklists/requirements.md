@@ -65,3 +65,9 @@
 - [x] Icon 30px, +N and name 22px; pill backdrop rgba(10,14,12,.85) + rgba(255,255,255,.1) border, fully rounded
 - [x] Float starts clear of the MINE button edge with flight headroom (screenshot-verified, not touching)
 - [x] Fan offsets, reduced-motion hide and CI +N NAME contract preserved; gates green; mine screenshot re-captured
+
+## Revision R7 — faster float (PR #28)
+
+- [x] --motion-float 0.45s; keyframes hold opacity to 55% then collapse (flight stays readable)
+- [x] Fast-click burst verified: one float set at a time, fully faded well under 800ms
+- [x] Gates typecheck/lint/build green; CI watched on the pushed commit

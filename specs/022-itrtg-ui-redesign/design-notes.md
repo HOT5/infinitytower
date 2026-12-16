@@ -212,3 +212,7 @@ Owner picked the larger, airier treatment for the R5 composite:
 2. **Clearance.** The float starts at `top: -52px` (pill bottom edge ~10px above the MINE button's top edge) with the existing 56px flight upward, so it never touches or overlaps the button at any animation frame.
 3. **Pill backdrop.** Whole composite sits in a rounded pill: `background: rgba(10,14,12,.85)`, `border: 1px solid rgba(255,255,255,.1)`, `border-radius: 999px`, `padding: 5px 14px` — readable over any surface.
 4. **Preserved.** Multi-ore fan widened to 180px X steps (pill width grew), alternating 16px Y offset; `prefers-reduced-motion` hide unchanged; CI text contract `+N NAME` unchanged.
+
+## 14. Revision R7 (owner feedback) — float disappears faster
+
+Owner: «it should disaper faster». `--motion-float` cut from 0.7s to **0.45s**, and the `float-pop` keyframes compressed so the flight still reads: opacity holds at 1 until the 55% stop (pill already at ~80% of its 56px climb), then collapses to 0 over the final 45% (~0.2s). The duplicated `ease-out` in the animation shorthand (the variable already carries it) was removed. Fast-burst check (8–12 clicks at ~60–120ms): `.float-pop` count never exceeds the current swing's ore count (React remounts the set per swing key), pill fully faded 800ms after the last click — no visual accumulation.
