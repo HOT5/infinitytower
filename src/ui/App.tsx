@@ -176,7 +176,7 @@ export function App() {
             {/* Wallet chips */}
             <div className="wallet-chips" aria-label="Resources">
               <span className="wallet-chip">
-                <CoinIcon size={14} />
+                <CoinIcon size={18} />
                 <span className="wallet-chip__label">Credits</span>
                 <span className="wallet-chip__value wallet-chip__value--credits">
                   {formatInt(state.mine.credits)}
@@ -184,7 +184,7 @@ export function App() {
               </span>
               {oreChips.map((ore) => (
                 <span key={ore.id} className="wallet-chip">
-                  <OreIcon oreId={ore.id} size={14} />
+                  <OreIcon oreId={ore.id} size={20} />
                   <span className="wallet-chip__label">{ore.displayName}</span>
                   <span className="wallet-chip__value wallet-chip__value--ore">
                     {formatInt(state.mine.inventory[ore.id])}

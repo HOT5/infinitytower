@@ -33,3 +33,23 @@
 - The spec deliberately does not pick the rarity colours or layout metrics — those are design-notes.md's job (gate output), keeping the spec technology-agnostic.
 - CI-only test policy means FR-012/contract preservation carries the regression weight that local test runs normally would; the contract file lists every asserted selector verbatim.
 - Screenshot evidence is part of the deliverable (SC-001): before-captures are taken on the clean tree before any edit.
+## Revision R1 — ore iconography (owner feedback, PR #28)
+
+- [x] Every ore type in `src/content/mining.ts` has a recognisable per-material motif (rocks chunk + characteristic-colour metal veins/nuggets/crystals/glow), specified in design-notes.md §9
+- [x] Inline SVG only, Charcoal Forge palette, no external assets, no copied third-party art
+- [x] Applied to all ore surfaces via the single `OreIcon` swap: Inventory cards, undiscovered silhouettes, Market rows, Mine vein channels, Haul rail, topbar wallet chips
+- [x] `OreIcon` public API and all CI test contracts unchanged; typecheck/lint/build green; after-screenshots re-captured
+
+## Revision R3 — owner variant C «Глубина» (PR #28)
+
+- [x] Ore icons float without tile containers on Inventory, Market, Mine channels, Haul rail, wallet chips; `ORE_BG` dead code removed
+- [x] Icon sizes raised (56/46/40/36/26/20px per surface) within the fixed 1280×720 stage
+- [x] Darkened depth surfaces with radial top light, vignette, soft shadow per owner recipe; rarity bars/tooltips/aria contracts untouched
+- [x] `drop-shadow` under every ore icon; reduced-motion unaffected (static filter)
+- [x] typecheck/lint/build green; after-screenshots re-captured
+
+## Revision R4 — background rollback (PR #28)
+
+- [x] All §10 depth-surface changes reverted; backgrounds/panels/cards identical to pre-variant-C branch state (diff-verified: only icon-treatment hunks remain in styles.css)
+- [x] Variant C kept only as icon treatment: bigger floating icons with drop-shadow, no containers
+- [x] After-screenshots re-captured against restored backgrounds; gates green

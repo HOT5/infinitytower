@@ -159,3 +159,43 @@ Mapping: `rarityOfTier(n)` → index `min(6, n-1)` into `[common, uncommon, rare
 3. Net effect expected: ~2900 → ~1500–1700 lines.
 
 `ponytail:` note — tooltip is CSS-only (no portal/positioning lib); upgrade path: a floating-layer tooltip only if edge clipping ever bites at new content sizes.
+---
+
+## 9. Revision R1 (owner feedback on PR #28) — ore iconography
+
+**Requirement (owner):** the original abstract cube/diamond glyphs must go. Every ore type in `src/content/mining.ts` gets an icon that recognizably evokes the material itself — stylised illustration of a rock chunk with veins/nuggets of the metal in its characteristic colour. Inline SVG only, Charcoal Forge palette, no external assets, no copied art. Applied everywhere `OreIcon` renders: Inventory cards, undiscovered strip silhouettes, Market rows, Mine vein-channel rows, Haul rail (OpsColumn), topbar wallet chips.
+
+**System:** one shared rock-chunk silhouette (heptagonal, viewBox 24) with facet shading in charcoal stone tones (`#39414f` body / `#4d5668` light facet / `#272d3a` shade; obsidian + voidstone use a darker glassy rock `#232834/#313847/#171b24`). On top, a per-ore metal motif in `ORE_COLORS[oreId]` (bright `m0`, metal `m1`). Motif archetypes keep same-family ores distinct:
+
+| Ore | Motif | Metal hue |
+|-----|-------|-----------|
+| Copper | rounded nuggets + flecks | bright orange `#fb923c` |
+| Tin | flat speckles + thin vein | grey-silver `#a5b4c8` |
+| Iron ore | angular rusty chunks + rust flecks | rust `#b45309` (retuned from stone-grey — recognisability) |
+| Silver | bright branching veins | white `#cbd5e1` |
+| Gold | large nuggets + highlights | gold `#fbbf24` |
+| Titanium | parallel plate sheen | steel blue `#60a5fa` |
+| Platinum | vein + sparkle stars | icy lavender-white `#c4b5fd` (retuned — was identical purple family to voidstone) |
+| Obsidian | conchoidal glass fractures + violet sheen on near-black rock | slate + `#a78bfa` glint |
+| Uranium | glowing veins + halo dots | lime `#a3e635`/`#bef264` |
+| Palladium | soft glowing curved vein | cyan `#22d3ee` |
+| Iridium | angular crystal spikes | burnt orange `#ea580c` (retuned — was identical to copper) |
+| Osmium | dense fine speckle + vein | deep blue `#3b82f6` |
+| Mythril | teal gem facets | teal `#2dd4bf` (retuned — was identical blue to titanium) |
+| Adamantite | red hex crystals | red `#ef4444` |
+| Voidstone | glowing violet cracks + void dot on near-black rock | violet `#c084fc` |
+
+`ORE_COLORS`/`ORE_BG` retunes (iron-ore rust, platinum lavender-white, mythril teal, iridium burnt orange + matching washes) live in `src/ui/components/oreColors.ts` — presentation-only, no content change. Undiscovered tiles keep their `brightness(0) invert(1)` silhouette filter (targets the `svg` element, colour-agnostic). Public `OreIcon` API unchanged (`oreId`, `size`).
+
+## 10. Revision R3 (owner decision on PR #28) — variant C «Глубина»
+
+Owner saw the R2 icons and chose the «Глубина» background direction. Final treatment, applied consistently to Inventory, Market, Mine vein channels, the Haul rail, and topbar wallet chips:
+
+1. **No tiles.** Every colored tile/frame behind an ore icon is gone (`inv-card__ore-icon`, `vein-channel__ico`, `mkt-row__ico`, `ops-row__ico` for ore rows, and the dashed undiscovered box). Icons float; `ORE_BG`/`getOreBg` deleted as dead code. Undiscovered ores stay as faint floating silhouettes (same `brightness(0) invert(1)` filter, no box).
+2. **Bigger icons.** Inventory cards 56px, vein channels 46px, market rows 40px, undiscovered silhouettes 36px, Haul rail 26px, wallet chips 20px (coin 18px).
+3. **Darkened depth surfaces.** `.inv-card`, `.mkt-row`, `.vein-channel`, `.mine-vein`, `.ops-panel`, `.mkt-header`, `.mkt-rows` get: rarity wash (`--rar-soft`) + `radial-gradient(120% 90% at 50% 0%, rgba(255,255,255,.05), transparent 55%)` over `linear-gradient(180deg,#0d1712,#0a120e)`, border `rgba(255,255,255,.08)` (rarity left bar preserved), `box-shadow: 0 10px 24px -12px rgba(0,0,0,.8)` + inner vignette; hover adds a `inset 0 0 0 100px rgba(255,255,255,.04)` lift instead of a flat background swap.
+4. **Icon shadow.** `.ore-icon { filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)) }` on every ore icon; undiscovered silhouettes keep their own filter (no shadow — they are ghosts).
+
+## 11. Revision R4 (owner rollback on PR #28) — backgrounds untouched
+
+Owner rejected the §10 darkened surfaces («фон должен оставаться таким, как и был»). §10 is reverted in full: no depth recipe, no vignette, no card/panel shadows, hover rules back to `var(--surf2)`; panel/card/row backgrounds are byte-identical to the pre-variant-C state. Of variant C only the icon treatment survives: larger icons, no tile/frame container, floating with `filter: drop-shadow(0 4px 6px rgba(0,0,0,.6))`. Screenshots re-captured; backgrounds now match the previous branch version exactly.

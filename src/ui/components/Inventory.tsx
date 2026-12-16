@@ -3,7 +3,6 @@ import type { Decimal } from "../../lib/decimal";
 import { DENSITY_LABELS, HARDNESS_LABELS, type OreType } from "../../content/mining";
 import { ZERO } from "../../lib/decimal";
 import { OreIcon } from "./OreIcon";
-import { getOreBg } from "./oreColors";
 import { oreRarity, rarClass } from "./rarity";
 
 export interface InventoryProps {
@@ -36,13 +35,7 @@ export function Inventory({ inventory, oreTypes, prices }: InventoryProps) {
               >
                 <div className="inv-card__top">
                   <span className="inv-card__name">{ore.displayName}</span>
-                  <span
-                    className="inv-card__ore-icon"
-                    style={{ background: getOreBg(ore.id) }}
-                    aria-hidden="true"
-                  >
-                    <OreIcon oreId={ore.id} size={22} />
-                  </span>
+                  <OreIcon oreId={ore.id} size={56} />
                 </div>
                 <span className="inv-card__bal">{formatInt(bal)}</span>
                 {estVal && (
@@ -72,7 +65,7 @@ export function Inventory({ inventory, oreTypes, prices }: InventoryProps) {
             <div className="inv-undiscovered__tiles">
               {undiscovered.map((ore) => (
                 <span key={ore.id} className="inv-card inv-card--undiscovered" aria-label="Undiscovered ore">
-                  <OreIcon oreId={ore.id} size={22} />
+                  <OreIcon oreId={ore.id} size={36} />
                 </span>
               ))}
             </div>

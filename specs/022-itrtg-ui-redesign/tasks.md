@@ -89,3 +89,9 @@ description: "Task list for 022 ITRTG-Style UI Redesign"
 - `[P]` parallel markers: none — one worker, one stylesheet.
 - The throwaway screenshot script lives outside the commit (copy kept in the session scratch dir).
 - ToolPanel.tsx / Sidebar.tsx and their CSS are intentionally untouched (dead-but-tested components; deletion is a separate chore).
+## Revision R1 — ore iconography (2026-12-16, owner feedback on PR #28)
+
+- [x] T023 Rewrite `OreIcon.tsx`: shared charcoal rock chunk + per-ore metal motifs (15 archetypes per design-notes §9); retune colliding hues in `oreColors.ts`; typecheck/lint/build green; re-capture after-screenshots; push to PR #28 branch.
+- [x] T024 R2 (owner feedback round 1): recognizable per-ore motifs (§9) + larger icons + tile variants A/B explored; superseded by owner's variant C decision.
+- [x] T025 R3 (owner variant C «Глубина», §10): tiles removed, floating icons at 20–56px, darkened depth surfaces, drop shadows; gates green; after-screenshots re-captured.
+- [x] T026 R4 (owner rollback): revert §10 depth surfaces entirely, keep only icon treatment; backgrounds diff-verified identical to pre-C state; screenshots re-captured.

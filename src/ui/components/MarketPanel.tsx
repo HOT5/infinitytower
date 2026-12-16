@@ -5,7 +5,6 @@ import type { Decimal } from "../../lib/decimal";
 import { DENSITY_LABELS, HARDNESS_LABELS, type OreType } from "../../content/mining";
 import type { MarketState } from "../../engine/model";
 import { OreIcon } from "./OreIcon";
-import { getOreBg } from "./oreColors";
 import { oreRarity, rarClass } from "./rarity";
 
 /* eslint-disable react-refresh/only-export-components */
@@ -91,12 +90,7 @@ export function MarketPanel({
             >
               {/* Who */}
               <div className="mkt-row__who">
-                <span
-                  className="mkt-row__ico"
-                  style={{ background: getOreBg(ore.id) }}
-                >
-                  <OreIcon oreId={ore.id} size={18} />
-                </span>
+                <OreIcon oreId={ore.id} size={40} />
                 <div>
                   <span className="mkt-row__name">{ore.displayName}</span>
                   <span className="mkt-row__held">{hasStock ? `${formatInt(bal)} held` : "none held"}</span>

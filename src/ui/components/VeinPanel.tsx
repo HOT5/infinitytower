@@ -2,7 +2,6 @@ import { formatInt } from "../../lib/format";
 import { DENSITY_LABELS, HARDNESS_LABELS, type NodeTypeDef, type OreType } from "../../content/mining";
 import { ZERO, type Decimal } from "../../lib/decimal";
 import { OreIcon } from "./OreIcon";
-import { getOreBg } from "./oreColors";
 import { oreRarity, rarClass } from "./rarity";
 
 export interface VeinPanelProps {
@@ -108,12 +107,7 @@ export function VeinPanel({
               className={`vein-channel ${rarClass(full ? oreRarity(full) : "common")}${ore.eligible ? "" : " vein-channel--blocked"}`}
               tabIndex={0}
             >
-              <span
-                className="vein-channel__ico"
-                style={{ background: getOreBg(ore.id) }}
-              >
-                <OreIcon oreId={ore.id} size={16} />
-              </span>
+              <OreIcon oreId={ore.id} size={46} />
               <div className="vein-channel__info">
                 <span className="vein-channel__name">{ore.displayName}</span>
                 <small className="vein-channel__sub">{ore.eligible ? "Eligible" : "Blocked"}</small>

@@ -3,7 +3,6 @@ import { content } from "../../content";
 import { store } from "../../state/store";
 import { formatInt } from "../../lib/format";
 import { OreIcon } from "./OreIcon";
-import { getOreBg } from "./oreColors";
 import { MinerIcon } from "./icons";
 
 /**
@@ -40,9 +39,7 @@ export function OpsColumn() {
           {haul.length === 0 && <p className="ops-hint">Swing your pickaxe to fill the haul.</p>}
           {haul.map(({ ore, bal }) => (
             <div className="ops-row" key={ore.id}>
-              <span className="ops-row__ico" style={{ background: getOreBg(ore.id) }}>
-                <OreIcon oreId={ore.id} size={14} />
-              </span>
+              <OreIcon oreId={ore.id} size={26} />
               <span className="ops-row__name">{ore.displayName}</span>
               <span className="ops-row__val">{formatInt(bal!)}</span>
             </div>
