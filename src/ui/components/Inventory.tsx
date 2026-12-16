@@ -40,6 +40,9 @@ export function Inventory({
   const undiscovered = oreTypes.filter((ore) => (inventory[ore.id] ?? ZERO).lte(0));
   const hasMeter = used !== undefined && capacity !== undefined && capacity.gt(ZERO);
   const fillPct = hasMeter ? Math.min(100, (used!.toNumber() / capacity!.toNumber()) * 100) : 0;
+  // Legacy saves can load over capacity (lossless v12 migration) — say "over
+  // capacity" rather than the misleading "full" when that happens.
+  const isOver = hasMeter && used!.gt(capacity!);
   const isFull = hasMeter && used!.gte(capacity!);
 
   return (
@@ -49,34 +52,41 @@ export function Inventory({
       {hasMeter && (
         <section className="panel-face inv-undiscovered-strip" aria-label="Backpack capacity">
           <div className="panel-face__body">
-            <p className="inv-undiscovered__hint">
-              Carried {formatInt(used!)} / {formatInt(capacity!)}
-              {isFull && " — backpack full, sell ore to free space"}
-            </p>
+            <div className="inv-capacity__row">
+              <p className="inv-undiscovered__hint">
+                Carried {formatInt(used!)} / {formatInt(capacity!)}
+                {isOver && " — over capacity, sell ore to mine again"}
+                {!isOver && isFull && " — backpack full, sell ore to mine again"}
+              </p>
+              {upgradeViews && upgradeViews.length > 0 && onBuyUpgrade && (
+                <div className="inv-capacity__buys">
+                  {upgradeViews.map((u) => (
+                    <span key={u.id} className="inv-capacity__buy">
+                      <span className="inv-capacity__name">{u.displayName}</span>
+                      <span className="inv-capacity__level">
+                        {u.level >= u.maxLevel ? `Lv ${u.level} · maxed` : `Lv ${u.level}/${u.maxLevel}`}
+                      </span>
+                      {u.level >= u.maxLevel ? (
+                        <span className="shop-row__buy shop-row__buy--owned">Maxed</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className={`shop-row__buy ${u.affordable ? "shop-row__buy--ok" : "shop-row__buy--no"}`}
+                          onClick={() => onBuyUpgrade(u.id)}
+                          disabled={!u.affordable}
+                          aria-label={`Buy ${u.displayName} level ${u.level + 1} for ${formatInt(u.cost)} credits`}
+                        >
+                          {formatInt(u.cost)} cr
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
             <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fillPct)} aria-label="Backpack fill">
               <span className="bar-fill" style={{ width: `${fillPct}%` }} />
             </div>
-            {upgradeViews && upgradeViews.length > 0 && onBuyUpgrade && upgradeViews.map((u) => (
-              <div key={u.id} className={`item-card shop-row`}>
-                <div className="shop-row__info">
-                  <span className="shop-row__name">{u.displayName}</span>
-                  <span className="shop-row__desc">level {u.level} / {u.maxLevel}</span>
-                </div>
-                {u.level >= u.maxLevel ? (
-                  <span className="shop-row__buy shop-row__buy--owned">Maxed</span>
-                ) : (
-                  <button
-                    type="button"
-                    className={`shop-row__buy ${u.affordable ? "shop-row__buy--ok" : "shop-row__buy--no"}`}
-                    onClick={() => onBuyUpgrade(u.id)}
-                    disabled={!u.affordable}
-                    aria-label={`Buy ${u.displayName} level ${u.level + 1} for ${formatInt(u.cost)} credits`}
-                  >
-                    {formatInt(u.cost)} cr
-                  </button>
-                )}
-              </div>
-            ))}
           </div>
         </section>
       )}

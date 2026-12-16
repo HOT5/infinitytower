@@ -3,16 +3,19 @@
  * Covers: depositUpToCapacity (exact fit, clamp-to-headroom, zero headroom,
  * multi-channel insertion-order allocation, no input mutation),
  * backpackUsed / backpackHeadroom, buyBackpackUpgrade (cost curve, max-level
- * and credit guards, level derivation).
+ * and credit guards, level derivation), reduceAction swing block at zero
+ * headroom (PR #30 review revision).
  */
 import { describe, expect, it } from "vitest";
-import { d } from "../../../src/lib/decimal";
+import { d, ZERO } from "../../../src/lib/decimal";
+import type { Decimal } from "../../../src/lib/decimal";
 import { miningContent } from "../../../src/content/mining";
 import {
   backpackHeadroom,
   backpackUsed,
   depositUpToCapacity,
 } from "../../../src/engine/mining/backpack";
+import { reduceAction } from "../../../src/state/store";
 import {
   backpackUpgradeCost,
   backpackUpgradeLevel,
@@ -90,6 +93,43 @@ describe("depositUpToCapacity", () => {
     const inv = { copper: d(0), tin: d(0) };
     const out = depositUpToCapacity(inv, { copper: d(80), tin: d(80) }, d(100));
     expect(backpackUsed(out).toString()).toBe("100");
+  });
+});
+
+// ============================================================================
+// reduceAction swing — narrow stop-on-full (PR #30 review revision)
+// ============================================================================
+
+/** Inventory filled to exactly `capacity` (zero headroom) or `capacity - 1`. */
+function inventoryFilledTo(capacity: Decimal): Record<string, Decimal> {
+  const inv: Record<string, Decimal> = {};
+  for (const ore of miningContent.oreTypes) inv[ore.id] = ZERO;
+  inv[miningContent.oreTypes[0].id] = capacity;
+  return inv;
+}
+
+describe("reduceAction swing at zero headroom", () => {
+  it("blocks the swing: same state reference, no vein spend, no RNG (FR-004)", () => {
+    const state = baseState();
+    const full = {
+      ...state,
+      mine: { ...state.mine, inventory: inventoryFilledTo(state.mine.backpackCapacity) },
+    };
+    expect(reduceAction(full, { type: "swing" })).toBe(full);
+  });
+
+  it("still swings with partial headroom and never exceeds capacity (FR-005)", () => {
+    const state = baseState();
+    const nearFull = {
+      ...state,
+      mine: {
+        ...state.mine,
+        inventory: inventoryFilledTo(state.mine.backpackCapacity.sub(d(1))),
+      },
+    };
+    const next = reduceAction(nearFull, { type: "swing" });
+    expect(next).not.toBe(nearFull);
+    expect(backpackUsed(next.mine.inventory).lte(nearFull.mine.backpackCapacity)).toBe(true);
   });
 });
 

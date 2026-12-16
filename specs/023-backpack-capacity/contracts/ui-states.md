@@ -3,7 +3,7 @@
 **Spec**: `specs/023-backpack-capacity/spec.md` · **Date**: 2026-12-16
 **Binding for**: `src/ui/screens/InventoryScreen.tsx`, `src/ui/components/Inventory.tsx`, `src/ui/screens/ShopScreen.tsx`
 
-> **Owner decision (2026-12-16)**: swings are never blocked, so the Mine screen has no blocked state to render — §3 below is superseded (the Inventory meter is the single surface).
+> **Owner revision (2026-12-16, PR #30 review)**: zero-headroom mining is **blocked** — §3 is revived in narrow form (disabled Mine control + hint). Partial headroom still clamps; the Inventory meter (§2) remains the fill-state surface.
 
 > **Constitution XII gate**: any change to the visual/interactive surface must clear `/frontend-design` **before** implementation begins. The Charcoal Forge token set from `022-itrtg-ui-redesign` is the binding visual system. This contract specifies *states and data*, not pixels — the gate owns the pixels.
 
@@ -17,7 +17,7 @@ Four states. `used` and `capacity` come from state; `ratio` is a derived number 
 |---|---|---|
 | **roomy** | `used / capacity < 0.7` | Normal mining. |
 | **near-full** | `0.7 ≤ used / capacity < 1` | Warning: next few swings will clamp. |
-| **full** | `used >= capacity` | Deposits clamp to zero. Must sell. |
+| **full** | `used >= capacity` | Zero headroom — mining is **blocked**; Mine control disabled. Must sell. |
 | **over** | `used > capacity` | Only reachable by loading a legacy save over the starter default (FR-025). Not an error; a transient. |
 
 `over` is deliberately distinct from `full`: the player must be able to tell "I need to sell" from "my old save dropped me above the line".
@@ -46,23 +46,25 @@ When state is `over`:
 
 The sell affordance is the existing `018` per-ore sell button and sell-all. No new selling mechanic.
 
-### 2.3 Capacity upgrade entry
+### 2.3 Capacity upgrade entry (as implemented, PR #30 review)
 
-If the Shop carries backpack upgrades, the Inventory screen may show a compact "Expand backpack — {cost} cr" entry linking to the same purchase. If Shop is the canonical surface, this is optional and must not duplicate the buy button in two places with divergent enabled states.
-
----
-
-## 3. ~~Mine screen (swing affordance)~~ — SUPERSEDED (owner decision)
-
-Swings are never blocked, so there is no blocked state to communicate. The Inventory meter (§2) is the single fill-state surface; the Mine screen is untouched.
+Backpack upgrades live **only in Inventory** (Shop does not carry them). Rendered as a compact inline control on the meter row — name + `Lv {level}/{maxLevel}`, buy pill reusing the `shop-row__buy` treatment — not a full-width `item-card shop-row` card (owner rejected that layout, 2026-12-16). Maxed shows the `--owned` "Maxed" pill; unaffordable uses `--no`.
 
 ---
 
-## 4. Shop screen
+## 3. Mine screen (swing affordance) — revived in narrow form (owner revision)
 
-- Backpack capacity upgrades render as `item-card shop-row` entries, matching the existing pickaxe and automation rows (including the `shop-row__buy--no` disabled treatment when unaffordable or maxed).
-- Each row shows: display name, current level / max level, capacity delta, cost in credits.
-- Disabled when credits are insufficient or the upgrade is maxed — same visual language as the existing automation rows.
+At zero headroom (`used >= capacity`) the Mine/swing control is **disabled** — reusing the existing `.mine-swing:disabled` treatment (same visual language as the "Depleted" state). The label swaps to `Backpack Full`, and a status hint appears beneath:
+
+> **Backpack is full — sell ore to free space.**
+
+With partial headroom the button stays enabled and the deposit clamps (no Mine-screen change). `depleted` takes precedence over `full` when both apply.
+
+---
+
+## 4. ~~Shop screen~~ — not applicable
+
+Backpack capacity upgrades ship in Inventory only (§2.3); Shop carries no backpack row. If that changes, rows must follow the §2.3 compact treatment rather than a full-width `item-card shop-row`.
 
 ---
 
@@ -80,7 +82,7 @@ Swings are never blocked, so there is no blocked state to communicate. The Inven
 | Check | Asserts |
 |---|---|
 | Render at `used < 0.7·C` | roomy state, no warning row |
-| Render at `used ≥ C` | full state, sell CTA visible, progressbar `aria-valuenow = C` |
+| Render at `used >= C` | full state, sell CTA visible, progressbar `aria-valuenow = C`, Mine control disabled + hint |
 | Render over-capacity | `over` state copy, not `full` copy |
 | Render at max upgrade | row shows maxed, buy disabled |
 | Combat-regex smoke gate | passes |

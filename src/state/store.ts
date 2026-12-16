@@ -30,7 +30,7 @@ import { content } from "../content";
 import { buyBackpackUpgrade, buyUpgrade, computeRefreshCost, sellAll, sellOre } from "../engine/economy";
 import { settleMarket } from "../engine/market";
 import { resolve, type MiningAction } from "../engine/mining/resolver";
-import { depositUpToCapacity } from "../engine/mining/backpack";
+import { backpackHeadroom, depositUpToCapacity } from "../engine/mining/backpack";
 import type { MiningState, SiteState } from "../engine/model";
 import type { Decimal } from "../lib/decimal";
 import { ZERO } from "../lib/decimal";
@@ -219,11 +219,13 @@ export function selectShaftSelectorItems(state: MiningState): ShaftSelectorItem[
 }
 
 /**
- * Pure swing reducer — calls resolver and folds per-channel yields into
- * inventory via the backpack clamp (023): excess over headroom is CUT, the
- * swing still resolves (vein/RNG advance), nothing is blocked.
+ * Pure swing reducer (023): BLOCKED when headroom is zero — the same state
+ * reference is returned, so no vein is spent and no RNG is consumed. With
+ * partial headroom the swing resolves and the deposit clamps: excess over
+ * headroom is CUT.
  */
 function reduceSwing(state: MiningState): MiningState {
+  if (backpackHeadroom(state.mine.backpackCapacity, state.mine.inventory).lte(ZERO)) return state;
   const siteId = activeSiteId(state);
   const site = state.mine.sites[siteId];
   if (!site) throw new Error(`site "${siteId}" missing from state.mine.sites`);

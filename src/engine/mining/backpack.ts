@@ -1,7 +1,8 @@
 /**
  * Backpack helpers (023). Deposit-side clamp: every path that adds ore to the
- * inventory routes through `depositUpToCapacity`. Excess is cut (not refunded,
- * not blocked) — swings and auto-miner ticks always resolve.
+ * inventory routes through `depositUpToCapacity`. Partial headroom → deposit
+ * clamps, excess cut. Zero headroom → the swing/tick is BLOCKED upstream
+ * (no vein spent, no RNG consumed); see reduceSwing/tickMiner guards.
  *
  * Pure. No Math.random, no Date.now (Constitution IV).
  */

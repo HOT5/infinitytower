@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-16
 
-**Status**: Resolved — owner decisions applied (2026-12-16): (1) no per-tap ceiling; (2) mining over a nearly-full backpack deposits **only the remaining headroom — excess is cut** (no blocking, no vein refund); (3) capacity-only MVP ships.
+**Status**: Resolved — owner decisions applied (2026-12-16): (1) no per-tap ceiling; (2) mining over a nearly-full backpack deposits **only the remaining headroom — excess is cut** (no vein refund); (3) capacity-only MVP ships. **Revision (PR #30 review, 2026-12-16)**: stop-on-full returns in narrow form — at **zero headroom** the swing/tick is **blocked** (button disabled, vein not spent, RNG not consumed, explicit "backpack full" feedback); the deposit clamp remains for partial headroom.
 
 **Input**: User description: "背包 (backpack) capacity concept — the backpack has an overall size limit that accumulates; while it is full you cannot mine/deposit ore and must free space (sell/discard). The limit grows via an upgrade purchased for in-game currency (Shop/Inventory). No overflow reset. Save migration v11 → v12."
 
@@ -15,7 +15,7 @@ Today the player's ore inventory (`MineState.inventory`, a `Record<oreId, Decima
 This spec introduces a **backpack capacity** that bounds how much ore the player can carry at once:
 
 1. The backpack has an overall size. Ore accumulates toward it.
-2. When the rolled yield exceeds the free space, only the **remaining headroom is deposited — the excess is cut** (owner decision 2026-12-16). Mining is never blocked; a full backpack deposits nothing but still consumes the swing.
+2. When the rolled yield exceeds the free space, only the **remaining headroom is deposited — the excess is cut** (owner decision 2026-12-16). When headroom is **zero**, mining is **blocked** (owner revision, PR #30 review): the swing does not fire, the vein is not decremented, and no RNG is consumed.
 3. To keep banking ore you must **free space** by selling ore (`018`'s per-ore sell and sell-all).
 4. Capacity is **expanded by an upgrade** purchased with credits (Shop / Inventory), not by discarding ore. There is **no overflow reset** — ore is never silently destroyed.
 
@@ -33,18 +33,18 @@ Rationale: it is the minimal-diff model — `inventory` is already a keyed `Deci
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 — Backpack fills, deposits clamp to headroom (Priority: P1)
+### User Story 1 — Backpack fills, deposits clamp to headroom, zero headroom blocks (Priority: P1)
 
-The player carries ore until the backpack is full. Swings keep working exactly as today — the vein is mined and RNG advances — but the **deposit is clamped to the free headroom**; anything beyond capacity is cut. The player must sell ore to make room before new ore can be banked again.
+The player carries ore until the backpack is full. With partial headroom, swings keep working — the vein is mined and RNG advances — but the **deposit is clamped to the free headroom**; anything beyond capacity is cut. At **zero headroom** mining is **blocked**: the Mine control is disabled with explicit feedback ("Backpack Full — sell ore to free space"), the vein is untouched, and no RNG is spent. The player must sell ore to make room before mining resumes.
 
 **Why this priority**: This is the entire feature. Without the cap there is no backpack, no sell pressure, and no upgrade motivation. Every other story is an add-on to this limit.
 
-**Independent Test**: With a small authored capacity, swing until the backpack reports full, then swing again and observe that inventory is unchanged (clamped to zero headroom) while the vein is still decremented. Sell one ore channel and confirm the next swing banks ore again. Fully testable without any upgrade, UI meter, or autominer work.
+**Independent Test**: With a small authored capacity, swing until the backpack reports full, then confirm the Mine control is disabled and that a swing attempt leaves inventory, vein remainder, and RNG counter unchanged. Sell one ore channel and confirm the next swing banks ore again. Fully testable without any upgrade, UI meter, or autominer work.
 
 **Acceptance Scenarios**:
 
 1. **Given** a backpack with capacity `C` and current total `U < C`, **When** the player swings and the rolled yield fits in the remaining headroom, **Then** ore is deposited exactly as today.
-2. **Given** the backpack total equals capacity (`U == C`), **When** the player swings, **Then** no ore is added to inventory (zero headroom), while the vein `remaining` is still decremented and the RNG counter still advances (owner decision: clamping on the yield, not blocking the action).
+2. **Given** the backpack total equals capacity (`U == C`), **When** the player attempts to swing, **Then** the swing is **blocked** (owner revision, PR #30 review): the Mine control is disabled, no deposit occurs, the vein `remaining` is unchanged, and the RNG counter does not advance.
 3. **Given** headroom is smaller than the rolled yield (e.g. `U = C - 2`, roll = 5), **When** the player swings, **Then** only 2 ore is deposited and the remaining 3 are **cut** (owner decision: excess is cut, not refunded to the vein; the vein is decremented by the full roll as today).
 4. **Given** the backpack is full, **When** the player sells any ore, **Then** capacity headroom increases by the sold amount and the next swing banks ore normally.
 5. **Given** the backpack is full, **When** the player reloads the game, **Then** the backpack is still full and deposits are still clamped (the cap is not reset by load).
@@ -125,7 +125,7 @@ Saves written before this feature load without error and receive the authored st
 
 ### Edge Cases
 
-- **Headroom is zero.** The swing resolves exactly as today — the vein is mined, RNG advances, `blockProgress` updates — but the deposit is clamped to zero. The player loses the roll (owner decision: excess is cut; the swing is never blocked).
+- **Headroom is zero.** Mining is blocked (owner revision, PR #30 review): the reducer returns the same state reference — no vein spent, no RNG consumed, `blockProgress` untouched — and the Mine control is disabled with a "sell ore" hint. (Superseded earlier decision: the swing used to resolve and clamp to zero.)
 - **A single yield exceeds total capacity.** The whole roll is cut; nothing is deposited. Capacity upgrades must eventually out-grow the top pickaxe's `yieldMax`, or the player can never bank ore again — this is a content-tuning constraint, checked at content load (FR-011).
 - **Capacity upgrade purchased while the backpack is over-capacity** (possible only if a future mechanic lowers capacity). Capacity is never reduced by this feature, so this cannot occur; the guard is still written defensively.
 - **Sell-all zeroes every channel.** Headroom becomes the full capacity in one action; the next swing banks normally. No special handling.
@@ -182,8 +182,8 @@ Saves written before this feature load without error and receive the authored st
 - **FR-001**: System MUST track a single backpack capacity value per player, expressed as the project's arbitrary-precision number type, authored in `src/content/mining.ts` (declarative content, Constitution II).
 - **FR-002**: Backpack used-volume MUST be computed as the sum of all ore channels in `MineState.inventory`. Capacity MUST NOT be tracked per channel.
 - **FR-003**: System MUST enforce the cap at every ore **deposit** point so that *every* ore-producing path is covered — manual swings and auto-miner swings alike. The resolver is NOT modified (Constitution XI; `resolve(action, site, content, rng)` is signature-locked): enforcement is a single shared pure deposit helper (`depositUpToCapacity`) applied by all deposit callers (store `reduceSwing`, `tickMiner`, `offlineCatchUpMiner`). *(Owner decision 2026-12-16: clamp at deposit, not resolver stages — a resolver stage cannot see backpack state without breaking the locked signature, and `tickMiner`'s post-resolver multiplier would defeat it.)*
-- **FR-004**: Swings are NEVER blocked by capacity (owner decision). The swing resolves exactly as today — vein `remaining` decremented, `blockProgress` and RNG updated — regardless of how full the backpack is.
-- **FR-005**: When the yield to deposit exceeds the remaining headroom, System MUST deposit only the headroom amount. The un-taken remainder is **cut** (owner decision: "excess отрезается") — it is NOT refunded to the vein and NOT carried. The vein is decremented by the full roll, exactly as today.
+- **FR-004**: Swings are blocked at **zero headroom** (owner revision, PR #30 review, 2026-12-16): when used ≥ capacity, `reduceSwing` returns the unchanged state — vein `remaining` is NOT decremented, RNG is NOT consumed, `blockProgress` is untouched — and the Mine control is disabled with a "backpack full — sell ore" hint. With partial headroom the swing resolves exactly as today. *(Supersedes the earlier "NEVER blocked" decision.)*
+- **FR-005**: With partial headroom, when the yield to deposit exceeds it, System MUST deposit only the headroom amount. The un-taken remainder is **cut** (owner decision: "excess отрезается") — it is NOT refunded to the vein and NOT carried. The vein is decremented by the full roll, exactly as today.
 - **FR-006**: No overflow *reset* exists — inventory is never truncated to zero by this feature. The only inventory loss path is the FR-005 clamp of an over-capacity deposit, which the owner explicitly accepted.
 
 **Upgrades**
@@ -206,7 +206,7 @@ Saves written before this feature load without error and receive the authored st
 - **FR-016**: Auto-miner swings MUST be subject to the same capacity gate as manual swings.
 - **FR-017**: The auto-miner yield-bonus multiplier MUST be applied *before* the capacity clamp, or the clamp MUST be re-applied after it, so a boosted yield can never push total inventory past capacity.
 - **FR-018**: Offline catch-up MUST be bounded by remaining headroom. It MUST NOT deposit ore beyond capacity.
-- **FR-019**: A full backpack MUST NOT stop an auto miner from being assigned or running; the miner simply deposits nothing until space frees.
+- **FR-019**: A full backpack pauses auto-miner swings (owner revision, PR #30 review): a tick at zero headroom mines nothing — veins are NOT consumed and RNG is NOT spent — and the miner auto-resumes on the next tick once the player sells and frees space. Offline catch-up at zero headroom leaves `lastSwingMs` untouched, so the earned backlog is not lost.
 
 **Sell integration (`018`)**
 
@@ -243,11 +243,11 @@ Saves written before this feature load without error and receive the authored st
 
 ### Measurable Outcomes
 
-- **SC-001**: With a small authored capacity, a player can fill the backpack and observe deposits stop completely — inventory unchanged on a zero-headroom swing while the swing itself still resolves (vein and RNG advance).
+- **SC-001**: With a small authored capacity, a player can fill the backpack and observe that a zero-headroom swing is blocked — the Mine control is disabled and, even if a swing is dispatched, inventory, vein remainder, and RNG counter are all unchanged.
 - **SC-002**: A partially-filling swing deposits exactly the headroom and the excess is cut; total inventory never exceeds capacity.
 - **SC-003**: Selling any ore immediately restores headroom and the next swing extracts normally — no reload, no reassignment, no waiting.
 - **SC-004**: A capacity upgrade purchase raises capacity by the authored delta, deducts credits, and survives a full reload.
-- **SC-005**: An auto miner with a full backpack deposits zero ore over a 2-minute observation window, and resumes within one tick of the player selling.
+- **SC-005**: An auto miner with a full backpack mines nothing over a 2-minute observation window (veins and RNG untouched), and resumes within one tick of the player selling.
 - **SC-006**: An 8-hour offline period produces deposited ore bounded by headroom, never by the raw catch-up formula.
 - **SC-007**: A hand-written v11 fixture without a capacity field loads to a valid v12 state with the starter default and zero field loss.
 - **SC-008**: A v1 save still loads via the existing chain-collapse path and lands on valid v12 state.

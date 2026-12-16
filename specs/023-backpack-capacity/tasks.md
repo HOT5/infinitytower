@@ -53,9 +53,9 @@ Single project: `src/`, `tests/` at repository root (web app, four-layer archite
 
 ## Phase 3: User Story 1 — Backpack fills, deposits clamp to headroom (Priority: P1) 🎯 MVP
 
-**Goal**: Every deposit point clamps to headroom; excess is cut. Swings are never blocked (owner decision).
+**Goal**: Every deposit point clamps to headroom; excess is cut. At zero headroom the swing is blocked (owner revision, PR #30 review): no vein spend, no RNG.
 
-**Independent Test**: Small authored capacity → swing until full → swing again → inventory unchanged (deposit clamps to zero) while vein/RNG advance. Sell one channel → next swing banks ore.
+**Independent Test**: Small authored capacity → swing until full → Mine control disabled; a dispatched swing leaves inventory, vein, and RNG unchanged. Sell one channel → next swing banks ore.
 
 ### Tests for User Story 1 (CI only) ⚠️
 
@@ -65,7 +65,8 @@ Single project: `src/`, `tests/` at repository root (web app, four-layer archite
 
 ### Implementation for User Story 1
 
-- [x] ~~T015/T016/T017~~ **CANCELLED (owner decision)** — no `backpackGate`/`backpackClamp` resolver stages; the resolver is untouched and swings are never blocked.
+- [x] ~~T015/T016/T017~~ **CANCELLED (owner decision)** — no `backpackGate`/`backpackClamp` resolver stages; the resolver is untouched.
+- [x] T018a [US1] **NEW (PR #30 review)** — zero-headroom block upstream of resolve: `reduceSwing` guard returns same state; `tickMiner` breaks before resolve with a `taken` counter so `lastSwingMs` advances only for swings taken; `offlineCatchUpMiner` early-returns unchanged when full
 - [ ] T018 [US1] Route `store.ts::reduceSwing`'s inventory fold through `depositUpToCapacity` (and the autominer call paths T033/T034)
 
 **Checkpoint**: US1 functional and independently testable. Deposits stop at capacity; selling resumes them.
@@ -110,8 +111,8 @@ Single project: `src/`, `tests/` at repository root (web app, four-layer archite
 - [ ] T025 [P] [US3] Add capacity meter + fill indicator to `src/ui/components/Inventory.tsx` (used/capacity via `formatInt`, non-colour-only indicator)
 - [ ] T026 [US3] Add full/near-full/over call-to-action rows in `src/ui/components/Inventory.tsx` pointing at `018` sell (FR-013)
 - [ ] T027 [P] [US3] Pass `used`/`capacity` from `src/ui/screens/InventoryScreen.tsx` into `Inventory` (FR-014: render + dispatch only)
-- [x] ~~T028~~ **CANCELLED (owner decision)** — swings are never blocked, so there is no blocked state to communicate on the Mine screen.
-- [ ] T029 [US3] Add backpack upgrade rows to `src/ui/screens/ShopScreen.tsx` (match `item-card shop-row` + `shop-row__buy--no` disabled treatment)
+- [x] T028 [US3] **REVIVED (PR #30 review)** — Mine screen blocked state: `SwingButton` gains `full` prop → disabled + `Backpack Full` label + status hint, mirroring the existing "Depleted" disabled treatment
+- [x] T029a [US3] **REVISED (PR #30 review)** — backpack upgrade entry lives in `Inventory.tsx` meter row as a compact inline control (name + level + `shop-row__buy` pill), not a full-width `item-card shop-row` card (owner: "выглядит очень плохо")
 
 **Checkpoint**: US1–US3 functional. Player can see the cap and act on it.
 
@@ -133,7 +134,7 @@ Single project: `src/`, `tests/` at repository root (web app, four-layer archite
 
 - [ ] T033 [US4] Fix the post-resolution leak in `src/engine/autoMiner.ts::tickMiner`: apply `effectiveYieldMultiplier` to the builds `adds` record **before** handing it to `depositUpToCapacity`, so the clamp sees the final boosted number (FR-017, research §R4.1 — deposit-side, no resolver context move needed)
 - [ ] T034 [US4] Bound `offlineCatchUpMiner` in `src/engine/autoMiner.ts` by remaining headroom via `depositUpToCapacity` (FR-018, research §R4.2)
-- [ ] T035 [US4] Ensure a full backpack does not stop miner assignment/running — miner simply deposits nothing until space frees (FR-019)
+- [x] T035 [US4] **REVISED (PR #30 review)** — full backpack pauses ticks: veins/RNG untouched; `lastSwingMs` advances only for taken swings (auto-resume); offline catch-up at full leaves `lastSwingMs` put so the backlog survives (FR-019)
 
 **Checkpoint**: US1–US4 functional. Feature is shippable.
 
@@ -256,4 +257,4 @@ With multiple developers:
 - Commit after each task or logical group (via speckit.git.commit-push after implement — **do NOT push or open a PR without owner command**)
 - Stop at any checkpoint to validate a story independently
 - Avoid: vague tasks, same-file conflicts, cross-story dependencies that break independence
-- The `[OPEN QUESTION]` is **RESOLVED**: no per-tap ceiling (Phase 9 rejected); over-capacity deposits clamp to headroom with excess cut — implemented at the deposit sites, not as resolver stages
+- The `[OPEN QUESTION]` is **RESOLVED**: no per-tap ceiling (Phase 9 rejected); deposits clamp to headroom with excess cut — implemented at the deposit sites, not as resolver stages. **PR #30 review revision**: at zero headroom the swing/tick is blocked upstream (no vein, no RNG), and the Mine control is disabled with a hint

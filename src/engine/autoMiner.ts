@@ -10,7 +10,7 @@ import type { Decimal } from "../lib/decimal";
 import type { MiningContent, AutoMinerTier } from "../content/mining";
 import type { MiningState, OwnedMinerState } from "./model";
 import { resolve, type MiningAction } from "./mining/resolver";
-import { depositUpToCapacity } from "./mining/backpack";
+import { backpackHeadroom, depositUpToCapacity } from "./mining/backpack";
 
 const MAX_LIVE_SWINGS = 10;
 const OFFLINE_CAP_MS = 8 * 3600 * 1000;
@@ -65,10 +65,15 @@ export function tickMiner(
     ? { ...content, pickaxes: content.pickaxes.map((p) => p.id === tier.pickaxeId ? { ...p, hitsPerSwing: p.hitsPerSwing + extraHits } : p) }
     : content;
   let cur = state;
+  // A full backpack BLOCKS the tick (023): no vein spent, no RNG consumed,
+  // and lastSwingMs only advances by the swings actually taken — so the miner
+  // auto-resumes on the next tick once the player sells and frees space.
+  let taken = 0;
 
   for (let i = 0; i < swingCount; i++) {
     const siteState = cur.mine.sites[siteDef.id];
     if (!siteState) break;
+    if (backpackHeadroom(cur.mine.backpackCapacity, cur.mine.inventory).lte(ZERO)) break;
     const action: MiningAction = {
       kind: "swing",
       equippedPickaxeId: tier.pickaxeId,
@@ -93,11 +98,12 @@ export function tickMiner(
         sites: { ...cur.mine.sites, [siteDef.id]: result.nextSite },
       },
     };
+    taken += 1;
   }
 
   return {
     state: cur,
-    miner: { ...miner, lastSwingMs: miner.lastSwingMs + swingCount * intervalMs },
+    miner: { ...miner, lastSwingMs: miner.lastSwingMs + taken * intervalMs },
   };
 }
 
@@ -112,6 +118,11 @@ export function offlineCatchUpMiner(
   nowMs: number,
   content: MiningContent,
 ): { state: MiningState; miner: OwnedMinerState } {
+  // Full backpack blocks offline catch-up too (023): lastSwingMs stays put,
+  // so the moment the player sells, the next tick earns the backlog (capped).
+  if (backpackHeadroom(state.mine.backpackCapacity, state.mine.inventory).lte(ZERO)) {
+    return { state, miner };
+  }
   const tier = content.autoMiners.find((t) => t.id === miner.tierId);
   if (!tier || !miner.assignedShaftId) return { state, miner };
 
