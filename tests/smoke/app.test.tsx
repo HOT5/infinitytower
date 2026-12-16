@@ -86,7 +86,7 @@ describe("App smoke — mining shell", () => {
     expect(container.querySelectorAll(".vein-channel").length).toBeGreaterThanOrEqual(2);
 
     fireEvent.click(screen.getByRole("button", { name: "Inventory" }));
-    expect(container.querySelectorAll(".inv-undiscovered__row").length).toBeGreaterThanOrEqual(2);
+    expect(container.querySelectorAll(".inv-card--undiscovered").length).toBeGreaterThanOrEqual(2);
   });
 
   it("Market screen shows current per-channel prices + a 'Next update in MM:SS' line", () => {
