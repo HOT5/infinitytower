@@ -6,6 +6,7 @@ import { selectActiveMineOreRows, selectRefreshQuote, selectShaftSelectorItems, 
 import { OpsColumn } from "../components/OpsColumn";
 import { SwingButton, type FloatItem } from "../components/SwingButton";
 import { VeinPanel } from "../components/VeinPanel";
+import { backpackHeadroom } from "../../engine/mining/backpack";
 import { formatInt } from "../../lib/format";
 
 function firstSite(activeShaftId: string) {
@@ -105,6 +106,7 @@ export function MineScreen() {
       <div className="mine-screen__bottom">
         <SwingButton
           depleted={remainingTotal.lte(0)}
+          full={backpackHeadroom(state.mine.backpackCapacity, state.mine.inventory).lte(ZERO)}
           floats={floatRef.current.items}
           floatKey={floatRef.current.key}
           onSwing={() => store.dispatch({ type: "swing" })}

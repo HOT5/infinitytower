@@ -1,12 +1,14 @@
 /**
- * Auto miner engine tests (021).
+ * Auto miner engine tests (021, 023).
  *
- * Covers: tickMiner (seeded swing, swing cap, unassigned), offlineCatchUpMiner
- * (1h elapsed → ore), buyMinerUpgrade (deduct cost, increment level, max guard),
+ * Covers: tickMiner (seeded swing, swing cap, unassigned, full-backpack block),
+ * offlineCatchUpMiner (1h elapsed → ore, full-backpack block),
+ * buyMinerUpgrade (deduct cost, increment level, max guard),
  * assignMinerShaft (unlocked → success, locked → no-op, null → clears).
  */
 import { describe, expect, it } from "vitest";
-import { ZERO } from "../../src/lib/decimal";
+import { d, ZERO } from "../../src/lib/decimal";
+import type { Decimal } from "../../src/lib/decimal";
 import { miningContent } from "../../src/content/mining";
 import { createInitialMiningState } from "../../src/engine/state";
 import {
@@ -37,6 +39,15 @@ function crawlerMiner(overrides: Partial<OwnedMinerState> = {}): OwnedMinerState
 }
 
 const crawlerTier = miningContent.autoMiners.find((t) => t.id === "crawler")!;
+
+/** State with the backpack filled to exactly starter capacity (zero headroom). */
+function fullBackpackState() {
+  const base = baseState();
+  const inv: Record<string, Decimal> = {};
+  for (const ore of miningContent.oreTypes) inv[ore.id] = ZERO;
+  inv[miningContent.oreTypes[0].id] = base.mine.backpackCapacity;
+  return { ...base, mine: { ...base.mine, inventory: inv } };
+}
 
 // ============================================================================
 // effectiveSwingIntervalMs
@@ -138,6 +149,24 @@ describe("tickMiner", () => {
     expect(result.miner.lastSwingMs).toBe(NOW);
     expect(result.state.rng.counter).toBe(state.rng.counter);
   });
+
+  it("full backpack blocks the tick: state, veins and RNG untouched (023 FR-019)", () => {
+    const state = fullBackpackState();
+    const miner = crawlerMiner();
+    const result = tickMiner(state, miner, NOW + crawlerTier.swingIntervalMs * 5, miningContent);
+    expect(result.state).toBe(state); // same reference — nothing resolved
+    expect(result.miner.lastSwingMs).toBe(NOW); // taken === 0
+    expect(result.state.rng.counter).toBe(state.rng.counter);
+  });
+
+  it("auto-resumes on the next tick once space frees (023 FR-019)", () => {
+    const full = fullBackpackState();
+    const freed = { ...full, mine: { ...full.mine, backpackCapacity: d(500) } };
+    const miner = crawlerMiner();
+    const result = tickMiner(freed, miner, NOW + crawlerTier.swingIntervalMs, miningContent);
+    expect(result.miner.lastSwingMs).toBeGreaterThan(NOW);
+    expect(result.state.rng.counter).toBeGreaterThan(freed.rng.counter);
+  });
 });
 
 // ============================================================================
@@ -164,6 +193,14 @@ describe("offlineCatchUpMiner", () => {
         state.mine.inventory[ore.id].toString(),
       );
     }
+  });
+
+  it("full backpack blocks catch-up and leaves lastSwingMs put (023 FR-019)", () => {
+    const state = fullBackpackState();
+    const miner = crawlerMiner();
+    const result = offlineCatchUpMiner(state, miner, NOW + 3_600_000, miningContent);
+    expect(result.state).toBe(state);
+    expect(result.miner.lastSwingMs).toBe(NOW); // backlog survives until the player sells
   });
 
   it("caps at 8 hours regardless of elapsed time", () => {

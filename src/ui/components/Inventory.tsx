@@ -5,19 +5,91 @@ import { ZERO } from "../../lib/decimal";
 import { OreIcon } from "./OreIcon";
 import { oreRarity, rarClass } from "./rarity";
 
+/** One purchasable backpack-capacity upgrade row (023). */
+export interface BackpackUpgradeView {
+  id: string;
+  displayName: string;
+  level: number;
+  maxLevel: number;
+  cost: Decimal;
+  affordable: boolean;
+}
+
 export interface InventoryProps {
   inventory: Record<string, Decimal>;
   oreTypes: OreType[];
   prices?: Record<string, Decimal>;
+  /** Total ore carried (023). */
+  used?: Decimal;
+  /** Backpack capacity (023). */
+  capacity?: Decimal;
+  upgradeViews?: BackpackUpgradeView[];
+  onBuyUpgrade?: (upgradeId: string) => void;
 }
 
-export function Inventory({ inventory, oreTypes, prices }: InventoryProps) {
+export function Inventory({
+  inventory,
+  oreTypes,
+  prices,
+  used,
+  capacity,
+  upgradeViews,
+  onBuyUpgrade,
+}: InventoryProps) {
   const stash = oreTypes.filter((ore) => (inventory[ore.id] ?? ZERO).gt(0));
   const undiscovered = oreTypes.filter((ore) => (inventory[ore.id] ?? ZERO).lte(0));
+  const hasMeter = used !== undefined && capacity !== undefined && capacity.gt(ZERO);
+  const fillPct = hasMeter ? Math.min(100, (used!.toNumber() / capacity!.toNumber()) * 100) : 0;
+  // Legacy saves can load over capacity (lossless v12 migration) — say "over
+  // capacity" rather than the misleading "full" when that happens.
+  const isOver = hasMeter && used!.gt(capacity!);
+  const isFull = hasMeter && used!.gte(capacity!);
 
   return (
     <section className="inv-screen" aria-label="Inventory">
       <h2 className="inv-screen__title">Inventory · {stash.length} ore type{stash.length !== 1 ? "s" : ""}</h2>
+
+      {hasMeter && (
+        <section className="panel-face inv-undiscovered-strip" aria-label="Backpack capacity">
+          <div className="panel-face__body">
+            <div className="inv-capacity__row">
+              <p className="inv-undiscovered__hint">
+                Carried {formatInt(used!)} / {formatInt(capacity!)}
+                {isOver && " — over capacity, sell ore to mine again"}
+                {!isOver && isFull && " — backpack full, sell ore to mine again"}
+              </p>
+              {upgradeViews && upgradeViews.length > 0 && onBuyUpgrade && (
+                <div className="inv-capacity__buys">
+                  {upgradeViews.map((u) => (
+                    <span key={u.id} className="inv-capacity__buy">
+                      <span className="inv-capacity__name">{u.displayName}</span>
+                      <span className="inv-capacity__level">
+                        {u.level >= u.maxLevel ? `Lv ${u.level} · maxed` : `Lv ${u.level}/${u.maxLevel}`}
+                      </span>
+                      {u.level >= u.maxLevel ? (
+                        <span className="shop-row__buy shop-row__buy--owned">Maxed</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className={`shop-row__buy ${u.affordable ? "shop-row__buy--ok" : "shop-row__buy--no"}`}
+                          onClick={() => onBuyUpgrade(u.id)}
+                          disabled={!u.affordable}
+                          aria-label={`Buy ${u.displayName} level ${u.level + 1} for ${formatInt(u.cost)} credits`}
+                        >
+                          {formatInt(u.cost)} cr
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fillPct)} aria-label="Backpack fill">
+              <span className="bar-fill" style={{ width: `${fillPct}%` }} />
+            </div>
+          </div>
+        </section>
+      )}
 
       {stash.length === 0 && undiscovered.length === 0 ? (
         <p className="inv-empty-hint">Nothing mined yet — head to the Mine.</p>

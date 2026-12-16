@@ -172,6 +172,7 @@ export function migrateV5toV6(env: RawEnvelope): RawEnvelope {
       credits,
       lastRefreshCostByMine: Object.fromEntries(miningContent.mines.map((m) => [m.id, "0"])),
       ownedMiners: [],
+      backpackCapacity: miningContent.tuning.backpackStarterCapacity.toString(),
     },
     market,
     lastTick,
@@ -316,6 +317,24 @@ export function migrateV10toV11(env: RawEnvelope): RawEnvelope {
   };
 }
 
+/** v11 → v12: add mine.backpackCapacity (023). Forward-only, lossless —
+ *  legacy inventory over capacity is PRESERVED (not truncated); deposits
+ *  clamp to zero headroom until the player sells. */
+export function migrateV11toV12(env: RawEnvelope): RawEnvelope {
+  if (env.version !== 11) throw new Error(`migrateV11toV12 called with version ${env.version}`);
+  const mine = ((env.state as { mine?: Record<string, unknown> }).mine ?? {}) as Record<string, unknown>;
+  const starter = miningContent.tuning.backpackStarterCapacity.toString();
+  const backpackCapacity = typeof mine.backpackCapacity === "string" ? mine.backpackCapacity : starter;
+  return {
+    version: 12,
+    savedAt: env.savedAt,
+    state: {
+      ...(env.state as Record<string, unknown>),
+      mine: { ...mine, backpackCapacity },
+    },
+  };
+}
+
 /**
  * Ordered migration steps keyed by the version they upgrade FROM. Each
  * step takes the envelope one version forward; the walker exits when
@@ -332,6 +351,7 @@ const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
   8: migrateV8toV9,
   9: migrateV9toV10,
   10: migrateV10toV11,
+  11: migrateV11toV12,
 };
 
 /**

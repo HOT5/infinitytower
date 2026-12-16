@@ -34,6 +34,7 @@ function buildSavedV6(savedAt: number): MiningState {
       inventory,
       credits: ZERO,
       ownedMiners: [],
+      backpackCapacity: d(100),
     },
     market: { prices: {}, lastTickMs: savedAt, tickCount: 0 },
     lastTick: savedAt,

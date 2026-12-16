@@ -10,6 +10,7 @@ import type { Decimal } from "../lib/decimal";
 import type { MiningContent, AutoMinerTier } from "../content/mining";
 import type { MiningState, OwnedMinerState } from "./model";
 import { resolve, type MiningAction } from "./mining/resolver";
+import { backpackHeadroom, depositUpToCapacity } from "./mining/backpack";
 
 const MAX_LIVE_SWINGS = 10;
 const OFFLINE_CAP_MS = 8 * 3600 * 1000;
@@ -64,10 +65,15 @@ export function tickMiner(
     ? { ...content, pickaxes: content.pickaxes.map((p) => p.id === tier.pickaxeId ? { ...p, hitsPerSwing: p.hitsPerSwing + extraHits } : p) }
     : content;
   let cur = state;
+  // A full backpack BLOCKS the tick (023): no vein spent, no RNG consumed,
+  // and lastSwingMs only advances by the swings actually taken — so the miner
+  // auto-resumes on the next tick once the player sells and frees space.
+  let taken = 0;
 
   for (let i = 0; i < swingCount; i++) {
     const siteState = cur.mine.sites[siteDef.id];
     if (!siteState) break;
+    if (backpackHeadroom(cur.mine.backpackCapacity, cur.mine.inventory).lte(ZERO)) break;
     const action: MiningAction = {
       kind: "swing",
       equippedPickaxeId: tier.pickaxeId,
@@ -75,13 +81,14 @@ export function tickMiner(
       mineId: miner.assignedShaftId,
     };
     const result = resolve(action, siteState, patchedContent, cur.rng);
-    const inventory: Record<string, Decimal> = { ...cur.mine.inventory };
+    // yieldMul applied to adds BEFORE the backpack clamp (023) — the clamp
+    // always sees the final number, no double-clamp bug.
+    const adds: Record<string, Decimal> = {};
     for (const ore of content.oreTypes) {
       const add = (result.yields[ore.id] ?? ZERO).mul(yieldMul);
-      if (add.gt(ZERO)) {
-        inventory[ore.id] = (inventory[ore.id] ?? ZERO).add(add);
-      }
+      if (add.gt(ZERO)) adds[ore.id] = add;
     }
+    const inventory = depositUpToCapacity(cur.mine.inventory, adds, cur.mine.backpackCapacity);
     cur = {
       ...cur,
       rng: result.rng,
@@ -91,11 +98,12 @@ export function tickMiner(
         sites: { ...cur.mine.sites, [siteDef.id]: result.nextSite },
       },
     };
+    taken += 1;
   }
 
   return {
     state: cur,
-    miner: { ...miner, lastSwingMs: miner.lastSwingMs + swingCount * intervalMs },
+    miner: { ...miner, lastSwingMs: miner.lastSwingMs + taken * intervalMs },
   };
 }
 
@@ -110,6 +118,11 @@ export function offlineCatchUpMiner(
   nowMs: number,
   content: MiningContent,
 ): { state: MiningState; miner: OwnedMinerState } {
+  // Full backpack blocks offline catch-up too (023): lastSwingMs stays put,
+  // so the moment the player sells, the next tick earns the backlog (capped).
+  if (backpackHeadroom(state.mine.backpackCapacity, state.mine.inventory).lte(ZERO)) {
+    return { state, miner };
+  }
   const tier = content.autoMiners.find((t) => t.id === miner.tierId);
   if (!tier || !miner.assignedShaftId) return { state, miner };
 
@@ -150,7 +163,9 @@ export function offlineCatchUpMiner(
   const yieldMul = effectiveYieldMultiplier(miner, tier);
   const avgYield = pickaxe.yieldMin.add(pickaxe.yieldMax).div(2);
 
-  const inventory: Record<string, Decimal> = { ...state.mine.inventory };
+  // Offline catch-up routes through the same backpack clamp (023) — bounded
+  // by remaining headroom, excess cut.
+  const adds: Record<string, Decimal> = {};
   for (const [oreId, mix] of Object.entries(nodeType.regenMix)) {
     const ore = content.oreTypes.find((o) => o.id === oreId);
     if (!ore) continue;
@@ -158,8 +173,9 @@ export function offlineCatchUpMiner(
     const midpoint = (mix.startMin.toNumber() + mix.startMax.toNumber()) / 2;
     const weight = d(midpoint / totalWeight);
     const total = avgYield.mul(d(completedBreaks)).mul(yieldMul).mul(weight);
-    inventory[oreId] = (inventory[oreId] ?? ZERO).add(total);
+    if (total.gt(ZERO)) adds[oreId] = total;
   }
+  const inventory = depositUpToCapacity(state.mine.inventory, adds, state.mine.backpackCapacity);
 
   return {
     state: { ...state, mine: { ...state.mine, inventory } },

@@ -12,6 +12,8 @@ export interface FloatItem {
 
 export interface SwingButtonProps {
   depleted: boolean;
+  /** Backpack has zero headroom — mining is blocked until ore is sold (023). */
+  full?: boolean;
   floats: FloatItem[];
   floatKey: number;
   onSwing: () => void;
@@ -23,6 +25,7 @@ export interface SwingButtonProps {
 
 export function SwingButton({
   depleted,
+  full,
   floats,
   floatKey,
   onSwing,
@@ -51,11 +54,12 @@ export function SwingButton({
       <button
         type="button"
         className="mine-swing"
+        disabled={depleted || full}
         onClick={() => {
           setSwings((n) => n + 1);
           onSwing();
         }}
-        aria-label={depleted ? "Depleted" : "Mine"}
+        aria-label={depleted ? "Depleted" : full ? "Backpack full" : "Mine"}
       >
         <span key={swings} className={`mine-swing__icon${swings > 0 ? " swinging" : ""}`} aria-hidden="true">
           <svg width="34" height="34" viewBox="0 0 24 24" fill="none">
@@ -63,8 +67,13 @@ export function SwingButton({
             <path d="M11 6 17 21" stroke="#06140d" strokeWidth="2.6" strokeLinecap="round"/>
           </svg>
         </span>
-        <span className="mine-swing__label">{depleted ? "Depleted" : "Mine"}</span>
+        <span className={`mine-swing__label${full && !depleted ? " mine-swing__label--small" : ""}`}>
+          {depleted ? "Depleted" : full ? "Backpack Full" : "Mine"}
+        </span>
       </button>
+      {full && !depleted && (
+        <p className="ops-hint mine-swing__hint" role="status">Backpack is full — sell ore to free space.</p>
+      )}
     </div>
   );
 }
