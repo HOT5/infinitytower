@@ -47,9 +47,11 @@ export function ShopScreen() {
                       {formatInt(pick.yieldMin)}–{formatInt(pick.yieldMax)} ore/hit
                     </span>
                   </div>
-                  {pick.upgradeCost && !isEquipped && (
-                    <span className="shop-row__price">{formatInt(pick.upgradeCost)} cr</span>
-                  )}
+                  {/* Always rendered (empty when N/A) so the fixed price column
+                      keeps buy buttons aligned on equipped rows. */}
+                  <span className="shop-row__price">
+                    {pick.upgradeCost && !isEquipped ? `${formatInt(pick.upgradeCost)} cr` : ""}
+                  </span>
                   {isEquipped ? (
                     <span className="shop-row__buy shop-row__buy--owned">Equipped</span>
                   ) : isLocked ? (

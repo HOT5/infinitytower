@@ -1017,7 +1017,9 @@ body:has(
 /* Operations column rows */
 .ops-row {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+  /* Fixed value column: auto sized to content, so value x jittered between
+     rows with different digit counts. */
+  grid-template-columns: 32px minmax(0, 1fr) 64px;
   align-items: center;
   gap: 9px;
 }
@@ -1049,6 +1051,10 @@ body:has(
   font-family: var(--excali);
   font-size: 14px;
   color: var(--em);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-variant-numeric: var(--num-features);
 }
 
@@ -1841,7 +1847,9 @@ body:has(
 .shop-row {
   position: relative;
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) auto auto;
+  /* Fixed price/buy columns: content-sized (auto) columns made price x jitter
+     between rows and shifted buy buttons on rows without a price. */
+  grid-template-columns: 38px minmax(0, 1fr) 88px 80px;
   align-items: center;
   gap: 10px;
   padding: 9px 11px;
@@ -1902,6 +1910,9 @@ body:has(
   font-size: 14px;
   color: var(--gold);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
   font-variant-numeric: var(--num-features);
 }
 
@@ -1915,6 +1926,9 @@ body:has(
   cursor: pointer;
   transition: filter 0.15s, background 0.15s;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
   flex-shrink: 0;
 }
 
@@ -2012,7 +2026,9 @@ body:has(
 .mkt-row {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 2fr) 1.2fr 0.5fr 1.1fr auto;
+  /* Last column fixed: an auto sell-button column grew with the payout text
+     ("Sell · +N cr"), shifting price/trend/est columns between rows. */
+  grid-template-columns: minmax(0, 2fr) minmax(84px, 1.2fr) minmax(20px, 0.5fr) minmax(88px, 1.1fr) 152px;
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
@@ -2051,6 +2067,7 @@ body:has(
   font-family: var(--excali);
   font-size: 14px;
   color: var(--txt);
+  white-space: nowrap;
   font-variant-numeric: var(--num-features);
 }
 
@@ -2074,6 +2091,9 @@ body:has(
   font-size: 13px;
   color: var(--gold);
   text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-variant-numeric: var(--num-features);
 }
 
@@ -2089,6 +2109,8 @@ body:has(
   background: linear-gradient(135deg, var(--gold), var(--ember));
   transition: filter 0.15s;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mkt-row__sell:hover {
