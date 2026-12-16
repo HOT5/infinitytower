@@ -1,10 +1,18 @@
+import { useState } from "react";
 import { formatInt } from "../../lib/format";
 import type { Decimal } from "../../lib/decimal";
+import { OreIcon } from "./OreIcon";
+import { ORE_COLORS } from "./oreColors";
+
+export interface FloatItem {
+  oreId: string;
+  name: string;
+  value: Decimal;
+}
 
 export interface SwingButtonProps {
   depleted: boolean;
-  lastYield: Decimal | null;
-  lastChannelName: string | null;
+  floats: FloatItem[];
   floatKey: number;
   onSwing: () => void;
   hitsLanded: number;
@@ -15,25 +23,41 @@ export interface SwingButtonProps {
 
 export function SwingButton({
   depleted,
-  lastYield,
-  lastChannelName,
+  floats,
   floatKey,
   onSwing,
 }: SwingButtonProps) {
+  // Remounting the icon span restarts the CSS swing keyframe per click.
+  const [swings, setSwings] = useState(0);
   return (
     <div className="mine-swing-wrap">
-      {lastYield && lastYield.gt(0) && lastChannelName && (
-        <span className="float-pop" key={floatKey} aria-hidden="true">
-          +{formatInt(lastYield)} {lastChannelName.toUpperCase()}
+      {floats.map((f, i) => (
+        <span
+          key={`${floatKey}:${f.oreId}`}
+          className="float-pop"
+          aria-hidden="true"
+          style={{
+            left: `calc(50% + ${(i - (floats.length - 1) / 2) * 180}px)`,
+            top: `${-52 - (i % 2) * 16}px`,
+          }}
+        >
+          <OreIcon oreId={f.oreId} size={30} />
+          <span className="float-pop__num" style={{ color: ORE_COLORS[f.oreId][0] }}>
+            +{formatInt(f.value)}
+          </span>{" "}
+          <span>{f.name.toUpperCase()}</span>
         </span>
-      )}
+      ))}
       <button
         type="button"
         className="mine-swing"
-        onClick={onSwing}
+        onClick={() => {
+          setSwings((n) => n + 1);
+          onSwing();
+        }}
         aria-label={depleted ? "Depleted" : "Mine"}
       >
-        <span className="mine-swing__icon" aria-hidden="true">
+        <span key={swings} className={`mine-swing__icon${swings > 0 ? " swinging" : ""}`} aria-hidden="true">
           <svg width="34" height="34" viewBox="0 0 24 24" fill="none">
             <path d="M3 7c5-3.4 13-3.4 18 0" stroke="#06140d" strokeWidth="2.6" strokeLinecap="round"/>
             <path d="M11 6 17 21" stroke="#06140d" strokeWidth="2.6" strokeLinecap="round"/>

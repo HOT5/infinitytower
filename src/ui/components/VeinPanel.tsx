@@ -1,8 +1,8 @@
 import { formatInt } from "../../lib/format";
-import type { NodeTypeDef, OreType } from "../../content/mining";
-import type { Decimal } from "../../lib/decimal";
+import { DENSITY_LABELS, HARDNESS_LABELS, type NodeTypeDef, type OreType } from "../../content/mining";
+import { ZERO, type Decimal } from "../../lib/decimal";
 import { OreIcon } from "./OreIcon";
-import { getOreBg } from "./oreColors";
+import { oreRarity, rarClass } from "./rarity";
 
 export interface VeinPanelProps {
   remaining: Record<string, Decimal>;
@@ -51,6 +51,7 @@ export function VeinPanel({
     }));
 
   const pct = hitsRequired > 0 ? Math.min((hitsLanded / hitsRequired) * 100, 100) : 0;
+  const veinTotal = rows.reduce((acc, row) => acc.add(row.remaining ?? ZERO), ZERO);
 
   return (
     <section className="mine-vein" aria-label="Vein">
@@ -60,6 +61,10 @@ export function VeinPanel({
         <p className="mine-vein__shaft">
           {shaftName} · {richnessTier}
           {regenCount > 0 && ` · resurveyed ×${regenCount}`}
+        </p>
+        <p className="mine-vein__total">
+          <b>{formatInt(veinTotal)}</b>
+          <span>ore in vein</span>
         </p>
 
         {hitsRequired > 0 && blockOreName && (
@@ -94,21 +99,30 @@ export function VeinPanel({
 
       {/* Right: ore channels with 3D icon boxes */}
       <div className="mine-vein__right" aria-label="Ore channels">
-        {rows.map((ore) => (
-          <div key={ore.id} className={`vein-channel${ore.eligible ? "" : " vein-channel--blocked"}`}>
-            <span
-              className="vein-channel__ico"
-              style={{ background: getOreBg(ore.id) }}
+        {rows.map((ore) => {
+          const full = oreTypes.find((o) => o.id === ore.id);
+          return (
+            <div
+              key={ore.id}
+              className={`vein-channel ${rarClass(full ? oreRarity(full) : "common")}${ore.eligible ? "" : " vein-channel--blocked"}`}
+              tabIndex={0}
             >
-              <OreIcon oreId={ore.id} size={16} />
-            </span>
-            <div className="vein-channel__info">
-              <span className="vein-channel__name">{ore.displayName}</span>
-              <small className="vein-channel__sub">{ore.eligible ? "Eligible" : "Blocked"}</small>
+              <OreIcon oreId={ore.id} size={46} />
+              <div className="vein-channel__info">
+                <span className="vein-channel__name">{ore.displayName}</span>
+                <small className="vein-channel__sub">{ore.eligible ? "Eligible" : "Blocked"}</small>
+              </div>
+              <span className="vein-channel__remaining">{formatInt(ore.remaining)}</span>
+              <span className="tip tip--below" role="tooltip">
+                <span className="tip__title">{ore.displayName}</span>
+                <span className="tip__row"><span>Hardness</span><b>{HARDNESS_LABELS[ore.hardnessTier] ?? ore.hardnessTier}</b></span>
+                <span className="tip__row"><span>Density</span><b>{DENSITY_LABELS[ore.densityTier] ?? ore.densityTier}</b></span>
+                <span className="tip__row"><span>Remaining</span><b>{formatInt(ore.remaining)}</b></span>
+                <span className="tip__row"><span>Status</span><b>{ore.eligible ? "Eligible" : `Blocked by ${blockOreName ?? "vein"}`}</b></span>
+              </span>
             </div>
-            <span className="vein-channel__remaining">{formatInt(ore.remaining)}</span>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );
