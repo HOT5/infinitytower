@@ -4,7 +4,7 @@ import { content } from "../../content";
 import { Decimal, ZERO } from "../../lib/decimal";
 import { selectActiveMineOreRows, selectRefreshQuote, selectShaftSelectorItems, store } from "../../state/store";
 import { OpsColumn } from "../components/OpsColumn";
-import { SwingButton } from "../components/SwingButton";
+import { SwingButton, type FloatItem } from "../components/SwingButton";
 import { VeinPanel } from "../components/VeinPanel";
 import { formatInt } from "../../lib/format";
 
@@ -19,8 +19,7 @@ function sumDecimalMap(map: Record<string, Decimal>): Decimal {
 }
 
 interface YieldFloat {
-  value: Decimal | null;
-  channelName: string | null;
+  items: FloatItem[];
   key: number;
 }
 
@@ -45,20 +44,15 @@ export function MineScreen() {
   const equippedPickaxe = content.pickaxes.find((p) => p.id === state.mine.equippedPickaxeId);
 
   const prevInvRef = useRef<Record<string, Decimal>>(state.mine.inventory);
-  const floatRef = useRef<YieldFloat>({ value: null, channelName: null, key: 0 });
-  let pickedOre: { id: string; displayName: string } | null = null;
-  let pickedDelta: Decimal = ZERO;
+  const floatRef = useRef<YieldFloat>({ items: [], key: 0 });
+  const gained: FloatItem[] = [];
   for (const ore of content.oreTypes) {
     const before = prevInvRef.current[ore.id] ?? ZERO;
     const now = state.mine.inventory[ore.id] ?? ZERO;
-    if (now.gt(before)) {
-      pickedOre = ore;
-      pickedDelta = now.sub(before);
-      break;
-    }
+    if (now.gt(before)) gained.push({ oreId: ore.id, name: ore.displayName, value: now.sub(before) });
   }
-  if (pickedOre) {
-    floatRef.current = { value: pickedDelta, channelName: pickedOre.displayName, key: floatRef.current.key + 1 };
+  if (gained.length > 0) {
+    floatRef.current = { items: gained, key: floatRef.current.key + 1 };
   }
   prevInvRef.current = state.mine.inventory;
 
@@ -111,8 +105,7 @@ export function MineScreen() {
       <div className="mine-screen__bottom">
         <SwingButton
           depleted={remainingTotal.lte(0)}
-          lastYield={floatRef.current.value}
-          lastChannelName={floatRef.current.channelName}
+          floats={floatRef.current.items}
           floatKey={floatRef.current.key}
           onSwing={() => store.dispatch({ type: "swing" })}
           hitsLanded={hitsLanded}

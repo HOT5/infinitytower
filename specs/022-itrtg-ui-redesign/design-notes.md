@@ -199,3 +199,7 @@ Owner saw the R2 icons and chose the «Глубина» background direction. Fi
 ## 11. Revision R4 (owner rollback on PR #28) — backgrounds untouched
 
 Owner rejected the §10 darkened surfaces («фон должен оставаться таким, как и был»). §10 is reverted in full: no depth recipe, no vignette, no card/panel shadows, hover rules back to `var(--surf2)`; panel/card/row backgrounds are byte-identical to the pre-variant-C state. Of variant C only the icon treatment survives: larger icons, no tile/frame container, floating with `filter: drop-shadow(0 4px 6px rgba(0,0,0,.6))`. Screenshots re-captured; backgrounds now match the previous branch version exactly.
+
+## 12. Revision R5 (owner feedback) — composite float receipt
+
+The swing receipt was plain handwritten text (`+12 TIN`). It is now a composite per ore gained in a swing: the ore's 22px floating illustration + `+N` in the ore's accent colour (`ORE_COLORS[id][0]`) + the ore name in muted ink, all inside the existing `.float-pop` float-up animation (reduced-motion still hides it). Several ores in one swing render several `.float-pop` elements fanned out horizontally (96px steps, alternating 16px vertical offset) so they never collide. The CI smoke contract (`textContent` matching `+\d+ NAME`) is preserved by keeping the name in the text.

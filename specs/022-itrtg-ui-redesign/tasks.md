@@ -95,3 +95,4 @@ description: "Task list for 022 ITRTG-Style UI Redesign"
 - [x] T024 R2 (owner feedback round 1): recognizable per-ore motifs (§9) + larger icons + tile variants A/B explored; superseded by owner's variant C decision.
 - [x] T025 R3 (owner variant C «Глубина», §10): tiles removed, floating icons at 20–56px, darkened depth surfaces, drop shadows; gates green; after-screenshots re-captured.
 - [x] T026 R4 (owner rollback): revert §10 depth surfaces entirely, keep only icon treatment; backgrounds diff-verified identical to pre-C state; screenshots re-captured.
+- [x] T027 R5 (owner feedback): float receipt becomes per-ore composite (icon + accent +N + name), fanned offsets for multi-ore swings; gates green.

@@ -1,11 +1,18 @@
 import { useState } from "react";
 import { formatInt } from "../../lib/format";
 import type { Decimal } from "../../lib/decimal";
+import { OreIcon } from "./OreIcon";
+import { ORE_COLORS } from "./oreColors";
+
+export interface FloatItem {
+  oreId: string;
+  name: string;
+  value: Decimal;
+}
 
 export interface SwingButtonProps {
   depleted: boolean;
-  lastYield: Decimal | null;
-  lastChannelName: string | null;
+  floats: FloatItem[];
   floatKey: number;
   onSwing: () => void;
   hitsLanded: number;
@@ -16,8 +23,7 @@ export interface SwingButtonProps {
 
 export function SwingButton({
   depleted,
-  lastYield,
-  lastChannelName,
+  floats,
   floatKey,
   onSwing,
 }: SwingButtonProps) {
@@ -25,11 +31,23 @@ export function SwingButton({
   const [swings, setSwings] = useState(0);
   return (
     <div className="mine-swing-wrap">
-      {lastYield && lastYield.gt(0) && lastChannelName && (
-        <span className="float-pop" key={floatKey} aria-hidden="true">
-          +{formatInt(lastYield)} {lastChannelName.toUpperCase()}
+      {floats.map((f, i) => (
+        <span
+          key={`${floatKey}:${f.oreId}`}
+          className="float-pop"
+          aria-hidden="true"
+          style={{
+            left: `calc(50% + ${(i - (floats.length - 1) / 2) * 96}px)`,
+            top: `${-8 - (i % 2) * 16}px`,
+          }}
+        >
+          <OreIcon oreId={f.oreId} size={22} />
+          <span className="float-pop__num" style={{ color: ORE_COLORS[f.oreId][0] }}>
+            +{formatInt(f.value)}
+          </span>{" "}
+          <span>{f.name.toUpperCase()}</span>
         </span>
-      )}
+      ))}
       <button
         type="button"
         className="mine-swing"

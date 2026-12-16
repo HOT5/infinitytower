@@ -53,3 +53,9 @@
 - [x] All §10 depth-surface changes reverted; backgrounds/panels/cards identical to pre-variant-C branch state (diff-verified: only icon-treatment hunks remain in styles.css)
 - [x] Variant C kept only as icon treatment: bigger floating icons with drop-shadow, no containers
 - [x] After-screenshots re-captured against restored backgrounds; gates green
+
+## Revision R5 — composite float receipt (PR #28)
+
+- [x] Float receipt shows ore illustration + accent-coloured +N + name; multiple ores fan out without overlapping
+- [x] Existing float-pop animation and prefers-reduced-motion hide retained; CI text contract preserved
+- [x] typecheck/lint/build green; mine screenshot re-captured

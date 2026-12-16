@@ -1152,15 +1152,22 @@ body {
   position: absolute;
   left: 50%;
   top: -8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-family: var(--excali);
   font-size: 18px;
   font-weight: 400;
-  color: var(--lime);
+  color: var(--ink-soft);
   font-variant-numeric: var(--num-features);
   pointer-events: none;
   white-space: nowrap;
   z-index: 5;
   animation: float-pop var(--motion-float) ease-out forwards;
+}
+
+.float-pop__num {
+  font-weight: 600;
 }
 
 @media (prefers-reduced-motion: reduce) {
