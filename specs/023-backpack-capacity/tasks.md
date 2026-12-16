@@ -28,8 +28,8 @@ Single project: `src/`, `tests/` at repository root (web app, four-layer archite
 
 **Purpose**: Branch + feature-pointer hygiene before any code.
 
-- [ ] T001 Confirm working on branch `HOT5/speckit-backpack-inventory` (already created by speckit.git.create-branch)
-- [ ] T002 [P] Update `.specify/feature.json` → `{ "feature_directory": "specs/023-backpack-capacity" }`
+- [x] T001 Confirm working on branch `HOT5/speckit-backpack-inventory` (already created by speckit.git.create-branch)
+- [x] T002 [P] Update `.specify/feature.json` → `{ "feature_directory": "specs/023-backpack-capacity" }`
 
 ---
 
@@ -37,15 +37,15 @@ Single project: `src/`, `tests/` at repository root (web app, four-layer archite
 
 **Purpose**: Content data, state field, resolver context widen, migration, derived helpers. **⚠️ CRITICAL**: no user-story work until this phase is complete.
 
-- [ ] T003 [P] Add `backpackStarterCapacity: Decimal` to `MiningTuning` and an authored starter value in `src/content/mining.ts`
-- [ ] T004 [P] Add `BackpackUpgradeDef` interface (`id`, `displayName`, `capacityDelta`, `baseCost`, `costGrowth`, `maxLevel`) + `MiningContent.backpackUpgrades: BackpackUpgradeDef[]` in `src/content/mining.ts`, mirroring `AutoMinerUpgradeDef`
-- [ ] T005 [US5] Add content-load validation in `src/content/mining.ts`: assert top pickaxe `yieldMax` ≤ max achievable capacity (FR-011)
-- [ ] T006 [P] Add `backpackCapacity: Decimal` to `MineState` in `src/engine/model.ts`; seed from `backpackStarterCapacity`
+- [x] T003 [P] Add `backpackStarterCapacity: Decimal` to `MiningTuning` and an authored starter value in `src/content/mining.ts`
+- [x] T004 [P] Add `BackpackUpgradeDef` interface (`id`, `displayName`, `capacityDelta`, `baseCost`, `costGrowth`, `maxLevel`) + `MiningContent.backpackUpgrades: BackpackUpgradeDef[]` in `src/content/mining.ts`, mirroring `AutoMinerUpgradeDef`
+- [x] T005 [US5] Add content-load validation in `src/content/mining.ts`: assert top pickaxe `yieldMax` ≤ max achievable capacity (FR-011)
+- [x] T006 [P] Add `backpackCapacity: Decimal` to `MineState` in `src/engine/model.ts`; seed from `backpackStarterCapacity`
 - [x] ~~T007~~ **CANCELLED (owner decision)** — no `ExtractionContext` widen and no resolver stages: the clamp lives at the deposit sites, so the resolver stays untouched. Replaced by T010's shared `depositUpToCapacity` helper.
-- [ ] T008 [US5] Bump `CURRENT_SAVE_VERSION` 11 → 12 and add `backpackCapacity: string` to `SerializedMineState` in `src/engine/save/schema.ts`
-- [ ] T009 [US5] Implement `migrateV11toV12` and register `11: migrateV11toV12` in `src/engine/save/migrate.ts` (per `contracts/save-migration.md`); tolerate missing/malformed capacity with fallback + `console.warn`, never throw
-- [ ] T010 [P] Add pure helpers `backpackUsed` + `depositUpToCapacity(inventory, adds, capacity)` in `src/engine/mining/backpack.ts` (data-model.md §5, revised): `depositUpToCapacity` allocates headroom across channels in insertion order of `adds` (callers build `adds` in authored `oreTypes` order → deterministic), cuts the excess, returns a new inventory record
-- [ ] T011 [P] Add `buyBackpackUpgrade` to the `Action` union + reducer in `src/state/store.ts`; deduct credits, raise capacity, reject when insufficient/maxed (FR-007…FR-010)
+- [x] T008 [US5] Bump `CURRENT_SAVE_VERSION` 11 → 12 and add `backpackCapacity: string` to `SerializedMineState` in `src/engine/save/schema.ts`
+- [x] T009 [US5] Implement `migrateV11toV12` and register `11: migrateV11toV12` in `src/engine/save/migrate.ts` (per `contracts/save-migration.md`); tolerate missing/malformed capacity with fallback + `console.warn`, never throw
+- [x] T010 [P] Add pure helpers `backpackUsed` + `depositUpToCapacity(inventory, adds, capacity)` in `src/engine/mining/backpack.ts` (data-model.md §5, revised): `depositUpToCapacity` allocates headroom across channels in insertion order of `adds` (callers build `adds` in authored `oreTypes` order → deterministic), cuts the excess, returns a new inventory record
+- [x] T011 [P] Add `buyBackpackUpgrade` to the `Action` union + reducer in `src/state/store.ts`; deduct credits, raise capacity, reject when insufficient/maxed (FR-007…FR-010)
 
 **Checkpoint**: Foundation ready — capacity field, content, migration, and derived helpers in place. User-story work can begin.
 
@@ -59,15 +59,15 @@ Single project: `src/`, `tests/` at repository root (web app, four-layer archite
 
 ### Tests for User Story 1 (CI only) ⚠️
 
-- [ ] T012 [P] [US1] Unit test: `depositUpToCapacity` at zero headroom ⇒ adds nothing (SC-001) in `tests/unit/mining/backpack.test.ts`
-- [ ] T013 [P] [US1] Unit test: headroom < total adds ⇒ deposits exactly headroom, excess cut, input record not mutated (SC-002)
-- [ ] T014 [P] [US1] Unit test: multi-channel adds fill channels in insertion order until headroom exhausted (determinism)
+- [x] T012 [P] [US1] Unit test: `depositUpToCapacity` at zero headroom ⇒ adds nothing (SC-001) in `tests/unit/mining/backpack.test.ts`
+- [x] T013 [P] [US1] Unit test: headroom < total adds ⇒ deposits exactly headroom, excess cut, input record not mutated (SC-002)
+- [x] T014 [P] [US1] Unit test: multi-channel adds fill channels in insertion order until headroom exhausted (determinism)
 
 ### Implementation for User Story 1
 
 - [x] ~~T015/T016/T017~~ **CANCELLED (owner decision)** — no `backpackGate`/`backpackClamp` resolver stages; the resolver is untouched.
 - [x] T018a [US1] **NEW (PR #30 review)** — zero-headroom block upstream of resolve: `reduceSwing` guard returns same state; `tickMiner` breaks before resolve with a `taken` counter so `lastSwingMs` advances only for swings taken; `offlineCatchUpMiner` early-returns unchanged when full
-- [ ] T018 [US1] Route `store.ts::reduceSwing`'s inventory fold through `depositUpToCapacity` (and the autominer call paths T033/T034)
+- [x] T018 [US1] Route `store.ts::reduceSwing`'s inventory fold through `depositUpToCapacity` (and the autominer call paths T033/T034)
 
 **Checkpoint**: US1 functional and independently testable. Deposits stop at capacity; selling resumes them.
 
@@ -81,13 +81,13 @@ Single project: `src/`, `tests/` at repository root (web app, four-layer archite
 
 ### Tests for User Story 2 (CI only) ⚠️
 
-- [ ] T019 [P] [US2] Unit test: purchase raises capacity, deducts credits; insufficient credits ⇒ no change (SC-004)
-- [ ] T020 [P] [US2] Unit test: max-level upgrade rejected; geometric cost growth verified
+- [x] T019 [P] [US2] Unit test: purchase raises capacity, deducts credits; insufficient credits ⇒ no change (SC-004)
+- [x] T020 [P] [US2] Unit test: max-level upgrade rejected; geometric cost growth verified
 
 ### Implementation for User Story 2
 
-- [ ] T021 [US2] Wire `buyBackpackUpgrade` reducer (from T011) to the economy: cost = `baseCost × costGrowth^level`, deduct via Decimal, reject atomically (FR-009/FR-010)
-- [ ] T022 [P] [US2] Persist upgraded capacity through save v12 round-trip (export/import lossless, FR-026)
+- [x] T021 [US2] Wire `buyBackpackUpgrade` reducer (from T011) to the economy: cost = `baseCost × costGrowth^level`, deduct via Decimal, reject atomically (FR-009/FR-010)
+- [x] T022 [P] [US2] Persist upgraded capacity through save v12 round-trip (export/import lossless, FR-026)
 
 **Checkpoint**: US1 + US2 functional.
 
@@ -108,9 +108,9 @@ Single project: `src/`, `tests/` at repository root (web app, four-layer archite
 
 ### Implementation for User Story 3
 
-- [ ] T025 [P] [US3] Add capacity meter + fill indicator to `src/ui/components/Inventory.tsx` (used/capacity via `formatInt`, non-colour-only indicator)
-- [ ] T026 [US3] Add full/near-full/over call-to-action rows in `src/ui/components/Inventory.tsx` pointing at `018` sell (FR-013)
-- [ ] T027 [P] [US3] Pass `used`/`capacity` from `src/ui/screens/InventoryScreen.tsx` into `Inventory` (FR-014: render + dispatch only)
+- [x] T025 [P] [US3] Add capacity meter + fill indicator to `src/ui/components/Inventory.tsx` (used/capacity via `formatInt`, non-colour-only indicator)
+- [x] T026 [US3] Add full/near-full/over call-to-action rows in `src/ui/components/Inventory.tsx` pointing at `018` sell (FR-013)
+- [x] T027 [P] [US3] Pass `used`/`capacity` from `src/ui/screens/InventoryScreen.tsx` into `Inventory` (FR-014: render + dispatch only)
 - [x] T028 [US3] **REVIVED (PR #30 review)** — Mine screen blocked state: `SwingButton` gains `full` prop → disabled + `Backpack Full` label + status hint, mirroring the existing "Depleted" disabled treatment
 - [x] T029a [US3] **REVISED (PR #30 review)** — backpack upgrade entry lives in `Inventory.tsx` meter row as a compact inline control (name + level + `shop-row__buy` pill), not a full-width `item-card shop-row` card (owner: "выглядит очень плохо")
 
@@ -126,14 +126,14 @@ Single project: `src/`, `tests/` at repository root (web app, four-layer archite
 
 ### Tests for User Story 4 (CI only) ⚠️
 
-- [ ] T030 [P] [US4] Unit test: full backpack ⇒ auto-miner tick deposits zero, vein not consumed (SC-005)
+- [x] T030 [P] [US4] Unit test: full backpack ⇒ auto-miner tick deposits zero, vein not consumed (SC-005)
 - [ ] T031 [P] [US4] Unit test: yield-bonus multiplier active ⇒ boosted yield clamped to headroom, never past capacity (FR-017, SC-005)
 - [ ] T032 [P] [US4] Unit test: 8-hour offline catch-up bounded by remaining headroom (FR-018, SC-006)
 
 ### Implementation for User Story 4
 
-- [ ] T033 [US4] Fix the post-resolution leak in `src/engine/autoMiner.ts::tickMiner`: apply `effectiveYieldMultiplier` to the builds `adds` record **before** handing it to `depositUpToCapacity`, so the clamp sees the final boosted number (FR-017, research §R4.1 — deposit-side, no resolver context move needed)
-- [ ] T034 [US4] Bound `offlineCatchUpMiner` in `src/engine/autoMiner.ts` by remaining headroom via `depositUpToCapacity` (FR-018, research §R4.2)
+- [x] T033 [US4] Fix the post-resolution leak in `src/engine/autoMiner.ts::tickMiner`: apply `effectiveYieldMultiplier` to the builds `adds` record **before** handing it to `depositUpToCapacity`, so the clamp sees the final boosted number (FR-017, research §R4.1 — deposit-side, no resolver context move needed)
+- [x] T034 [US4] Bound `offlineCatchUpMiner` in `src/engine/autoMiner.ts` by remaining headroom via `depositUpToCapacity` (FR-018, research §R4.2)
 - [x] T035 [US4] **REVISED (PR #30 review)** — full backpack pauses ticks: veins/RNG untouched; `lastSwingMs` advances only for taken swings (auto-resume); offline catch-up at full leaves `lastSwingMs` put so the backlog survives (FR-019)
 
 **Checkpoint**: US1–US4 functional. Feature is shippable.
@@ -148,14 +148,14 @@ Single project: `src/`, `tests/` at repository root (web app, four-layer archite
 
 ### Tests for User Story 5 (CI only) ⚠️
 
-- [ ] T036 [P] [US5] Migration test: v11 fixture without `backpackCapacity` → v12 with starter default, zero field loss (SC-007)
-- [ ] T037 [P] [US5] Migration test: v1 fixture still reaches valid v12 via `discardAndSeed` chain (SC-008)
-- [ ] T038 [P] [US5] Migration test: v12 with malformed/missing capacity → fallback + warning, no throw; future-version → fresh start, no throw (FR-024)
-- [ ] T039 [P] [US5] Migration test: legacy inventory above starter capacity preserved over-capacity, not truncated (FR-025)
+- [x] T036 [P] [US5] Migration test: v11 fixture without `backpackCapacity` → v12 with starter default, zero field loss (SC-007)
+- [x] T037 [P] [US5] Migration test: v1 fixture still reaches valid v12 via `discardAndSeed` chain (SC-008)
+- [x] T038 [P] [US5] Migration test: v12 with malformed/missing capacity → fallback + warning, no throw; future-version → fresh start, no throw (FR-024)
+- [x] T039 [P] [US5] Migration test: legacy inventory above starter capacity preserved over-capacity, not truncated (FR-025)
 
 ### Implementation for User Story 5
 
-- [ ] T040 [US5] Verify `loadGame()` path never throws for any malformed save (Constitution V) — covers all fixtures above
+- [x] T040 [US5] Verify `loadGame()` path never throws for any malformed save (Constitution V) — covers all fixtures above
 
 **Checkpoint**: All user stories functional and independently verified.
 
@@ -165,11 +165,11 @@ Single project: `src/`, `tests/` at repository root (web app, four-layer archite
 
 - [ ] T041 [P] Hammering test: swings + ticks + yield bonuses + offline catch-up against a tiny capacity never push total inventory above capacity (SC-009)
 - [ ] T042 [P] Run `/frontend-design` gate confirmation for all UI changes (Constitution XII) — verify Charcoal Forge tokens respected
-- [ ] T043 [P] Run `/ponytail-debt` and resolve all `ponytail:` comments introduced during implementation
-- [ ] T044 [P] Update Feature Ledger `.specify/memory/roadmap.md` (Current State header, ledger row, Decision Log entry)
+- [x] T043 [P] Run `/ponytail-debt` and resolve all `ponytail:` comments introduced during implementation
+- [x] T044 [P] Update Feature Ledger `.specify/memory/roadmap.md` (Current State header, ledger row, Decision Log entry)
 - [ ] T045 [P] Update claude-mem via `memory_add` MCP tool (decisions/patterns/gotchas — NON-NEGOTIABLE post-story)
-- [ ] T046 [P] Verify combat-regex smoke gate still passes (SC-010); no forbidden vocabulary leaked into UI
-- [ ] T047 Confirm typecheck + lint green (CI); do NOT run tests locally
+- [x] T046 [P] Verify combat-regex smoke gate still passes (SC-010); no forbidden vocabulary leaked into UI
+- [x] T047 Confirm typecheck + lint green (CI); do NOT run tests locally
 
 ---
 
