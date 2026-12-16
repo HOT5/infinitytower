@@ -13,6 +13,6 @@ describe("shaft selector summary", () => {
     render(<MineScreen />);
     expect(screen.getByText(/Surface · copper, tin/i)).toBeInTheDocument();
     expect(screen.getByText(/Earn 10 cr to unlock/i)).toBeInTheDocument();
-    expect(screen.getByText(/Equip a steel pickaxe to unlock/i)).toBeInTheDocument();
+    expect(screen.getByText(/Own a steel pickaxe to unlock/i)).toBeInTheDocument();
   });
 });

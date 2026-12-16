@@ -12,6 +12,9 @@ export function EquipmentScreen() {
   const pick = content.pickaxes.find((p) => p.id === state.mine.equippedPickaxeId);
   const nextPick = pick ? content.pickaxes.find((p) => p.prereqTierId === pick.id) : undefined;
   const canAfford = nextPick && nextPick.upgradeCost ? state.mine.credits.gte(nextPick.upgradeCost) : false;
+  // Ever-owned set (owner decision 2026-12-16): unlocks and equipability key
+  // off ownership, not the equipped pickaxe. Equipped always counts as owned.
+  const ownedIds = new Set([...(state.mine.ownedPickaxeIds ?? []), state.mine.equippedPickaxeId]);
 
   if (!pick) {
     return (
@@ -94,7 +97,7 @@ export function EquipmentScreen() {
         <div className="panel-face__body">
           <div className="eq-ladder__grid">
             {content.pickaxes.map((p) => {
-              const owned = p.tier <= pick.tier;
+              const owned = ownedIds.has(p.id);
               const equipped = p.id === pick.id;
               return (
                 <div
@@ -114,6 +117,16 @@ export function EquipmentScreen() {
                   <span className="eq-ladder-card__meta">
                     {formatInt(p.yieldMin)}–{formatInt(p.yieldMax)} ore · H{p.maxHardnessTier} D{p.maxDensityTier}
                   </span>
+                  {owned && !equipped && (
+                    <button
+                      type="button"
+                      className="sketch-btn eq-ladder-card__equip"
+                      onClick={() => store.dispatch({ type: "equipPickaxe", pickaxeId: p.id })}
+                      aria-label={`Equip ${p.displayName}`}
+                    >
+                      Equip
+                    </button>
+                  )}
                   <span className="tip" role="tooltip">
                     <span className="tip__title">{p.displayName}</span>
                     <span className="tip__row"><span>Yield</span><b>{formatInt(p.yieldMin)}–{formatInt(p.yieldMax)} ore</b></span>

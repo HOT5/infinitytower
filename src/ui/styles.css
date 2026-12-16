@@ -1654,6 +1654,23 @@ body:has(
   height: 14px;
 }
 
+/* Equip button on owned-but-unequipped ladder cards */
+.eq-ladder-card__equip {
+  margin-top: auto;
+  align-self: flex-start;
+  padding: 4px 12px;
+  font-size: 11px;
+}
+
+/* Equip button in the legacy ToolPanel rows (matches the equipped-tag scale) */
+.mine-tools__equip {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
 /* Automation */
 .eq-automation {
   min-height: 0;
