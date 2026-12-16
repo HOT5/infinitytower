@@ -10,6 +10,7 @@ import type { Decimal } from "../lib/decimal";
 import type { MiningContent, AutoMinerTier } from "../content/mining";
 import type { MiningState, OwnedMinerState } from "./model";
 import { resolve, type MiningAction } from "./mining/resolver";
+import { depositUpToCapacity } from "./mining/backpack";
 
 const MAX_LIVE_SWINGS = 10;
 const OFFLINE_CAP_MS = 8 * 3600 * 1000;
@@ -75,13 +76,14 @@ export function tickMiner(
       mineId: miner.assignedShaftId,
     };
     const result = resolve(action, siteState, patchedContent, cur.rng);
-    const inventory: Record<string, Decimal> = { ...cur.mine.inventory };
+    // yieldMul applied to adds BEFORE the backpack clamp (023) — the clamp
+    // always sees the final number, no double-clamp bug.
+    const adds: Record<string, Decimal> = {};
     for (const ore of content.oreTypes) {
       const add = (result.yields[ore.id] ?? ZERO).mul(yieldMul);
-      if (add.gt(ZERO)) {
-        inventory[ore.id] = (inventory[ore.id] ?? ZERO).add(add);
-      }
+      if (add.gt(ZERO)) adds[ore.id] = add;
     }
+    const inventory = depositUpToCapacity(cur.mine.inventory, adds, cur.mine.backpackCapacity);
     cur = {
       ...cur,
       rng: result.rng,
@@ -150,7 +152,9 @@ export function offlineCatchUpMiner(
   const yieldMul = effectiveYieldMultiplier(miner, tier);
   const avgYield = pickaxe.yieldMin.add(pickaxe.yieldMax).div(2);
 
-  const inventory: Record<string, Decimal> = { ...state.mine.inventory };
+  // Offline catch-up routes through the same backpack clamp (023) — bounded
+  // by remaining headroom, excess cut.
+  const adds: Record<string, Decimal> = {};
   for (const [oreId, mix] of Object.entries(nodeType.regenMix)) {
     const ore = content.oreTypes.find((o) => o.id === oreId);
     if (!ore) continue;
@@ -158,8 +162,9 @@ export function offlineCatchUpMiner(
     const midpoint = (mix.startMin.toNumber() + mix.startMax.toNumber()) / 2;
     const weight = d(midpoint / totalWeight);
     const total = avgYield.mul(d(completedBreaks)).mul(yieldMul).mul(weight);
-    inventory[oreId] = (inventory[oreId] ?? ZERO).add(total);
+    if (total.gt(ZERO)) adds[oreId] = total;
   }
+  const inventory = depositUpToCapacity(state.mine.inventory, adds, state.mine.backpackCapacity);
 
   return {
     state: { ...state, mine: { ...state.mine, inventory } },

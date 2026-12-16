@@ -5,19 +5,81 @@ import { ZERO } from "../../lib/decimal";
 import { OreIcon } from "./OreIcon";
 import { oreRarity, rarClass } from "./rarity";
 
+/** One purchasable backpack-capacity upgrade row (023). */
+export interface BackpackUpgradeView {
+  id: string;
+  displayName: string;
+  level: number;
+  maxLevel: number;
+  cost: Decimal;
+  affordable: boolean;
+}
+
 export interface InventoryProps {
   inventory: Record<string, Decimal>;
   oreTypes: OreType[];
   prices?: Record<string, Decimal>;
+  /** Total ore carried (023). */
+  used?: Decimal;
+  /** Backpack capacity (023). */
+  capacity?: Decimal;
+  upgradeViews?: BackpackUpgradeView[];
+  onBuyUpgrade?: (upgradeId: string) => void;
 }
 
-export function Inventory({ inventory, oreTypes, prices }: InventoryProps) {
+export function Inventory({
+  inventory,
+  oreTypes,
+  prices,
+  used,
+  capacity,
+  upgradeViews,
+  onBuyUpgrade,
+}: InventoryProps) {
   const stash = oreTypes.filter((ore) => (inventory[ore.id] ?? ZERO).gt(0));
   const undiscovered = oreTypes.filter((ore) => (inventory[ore.id] ?? ZERO).lte(0));
+  const hasMeter = used !== undefined && capacity !== undefined && capacity.gt(ZERO);
+  const fillPct = hasMeter ? Math.min(100, (used!.toNumber() / capacity!.toNumber()) * 100) : 0;
+  const isFull = hasMeter && used!.gte(capacity!);
 
   return (
     <section className="inv-screen" aria-label="Inventory">
       <h2 className="inv-screen__title">Inventory · {stash.length} ore type{stash.length !== 1 ? "s" : ""}</h2>
+
+      {hasMeter && (
+        <section className="panel-face inv-undiscovered-strip" aria-label="Backpack capacity">
+          <div className="panel-face__body">
+            <p className="inv-undiscovered__hint">
+              Carried {formatInt(used!)} / {formatInt(capacity!)}
+              {isFull && " — backpack full, sell ore to free space"}
+            </p>
+            <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fillPct)} aria-label="Backpack fill">
+              <span className="bar-fill" style={{ width: `${fillPct}%` }} />
+            </div>
+            {upgradeViews && upgradeViews.length > 0 && onBuyUpgrade && upgradeViews.map((u) => (
+              <div key={u.id} className={`item-card shop-row`}>
+                <div className="shop-row__info">
+                  <span className="shop-row__name">{u.displayName}</span>
+                  <span className="shop-row__desc">level {u.level} / {u.maxLevel}</span>
+                </div>
+                {u.level >= u.maxLevel ? (
+                  <span className="shop-row__buy shop-row__buy--owned">Maxed</span>
+                ) : (
+                  <button
+                    type="button"
+                    className={`shop-row__buy ${u.affordable ? "shop-row__buy--ok" : "shop-row__buy--no"}`}
+                    onClick={() => onBuyUpgrade(u.id)}
+                    disabled={!u.affordable}
+                    aria-label={`Buy ${u.displayName} level ${u.level + 1} for ${formatInt(u.cost)} credits`}
+                  >
+                    {formatInt(u.cost)} cr
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {stash.length === 0 && undiscovered.length === 0 ? (
         <p className="inv-empty-hint">Nothing mined yet — head to the Mine.</p>

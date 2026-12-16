@@ -20,12 +20,12 @@
  * throwing on malformed input, which the caller treats as "start fresh"
  * (never a silent wipe of a *valid* save).
  */
-import { Decimal, d } from "../../lib/decimal";
+import { Decimal, d, ZERO } from "../../lib/decimal";
 import { miningContent } from "../../content/mining";
 import type { MarketState, MineState, MiningState, OwnedMinerState, RngState, SiteState } from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 11;
+export const CURRENT_SAVE_VERSION = 12;
 
 export interface SerializedRngState {
   seed: string;
@@ -63,6 +63,10 @@ export interface SerializedMineState {
   lastRefreshCostByMine?: Record<string, string>;
   /** v11: owned auto miner instances (replaces scalar autoMinerTierId). */
   ownedMiners: SerializedOwnedMinerState[];
+  /** v12: backpack carry capacity (Decimal → string). Absent in pre-v12 saves —
+   *  deserialize falls back to the authored starter default with a warning
+   *  (never throws; Constitution V). */
+  backpackCapacity: string;
 }
 
 export interface SerializedMarketState {
@@ -228,7 +232,26 @@ function deserializeMine(raw: unknown): MineState {
       "mine.lastRefreshCostByMine",
     ),
     ownedMiners,
+    backpackCapacity: parseBackpackCapacity(mine.backpackCapacity),
   };
+}
+
+/** v12 capacity parse: absent/malformed/non-positive → authored starter default
+ *  with a console warning. Never throws (Constitution V — old saves survive). */
+function parseBackpackCapacity(raw: unknown): Decimal {
+  const starter = miningContent.tuning.backpackStarterCapacity;
+  if (raw === undefined) {
+    console.warn(`save: mine.backpackCapacity missing; using starter default "${starter}"`);
+    return starter;
+  }
+  try {
+    const value = parseDecimal(raw, "mine.backpackCapacity");
+    if (value.gt(ZERO)) return value;
+  } catch {
+    // fall through to default
+  }
+  console.warn(`save: mine.backpackCapacity invalid ("${String(raw)}"); using starter default "${starter}"`);
+  return starter;
 }
 
 function deserializeMarket(raw: unknown): MarketState {
@@ -271,6 +294,7 @@ export function serialize(state: MiningState): SerializedState {
       credits: state.mine.credits.toString(),
       lastRefreshCostByMine: serializeDecimalMap(state.mine.lastRefreshCostByMine ?? {}),
       ownedMiners: state.mine.ownedMiners.map((m) => ({ ...m })),
+      backpackCapacity: state.mine.backpackCapacity.toString(),
     },
     market: {
       prices: serializeDecimalMap(state.market.prices),

@@ -108,6 +108,9 @@ export interface MineState {
   lastRefreshCostByMine?: Record<string, Decimal>;
   /** Owned auto miner instances (021 — one per purchased tier). */
   ownedMiners: OwnedMinerState[];
+  /** Backpack carry capacity (023). Deposits clamp to headroom; excess is cut.
+   *  Raised only by `buyBackpackUpgrade`; never decreased. */
+  backpackCapacity: Decimal;
 }
 
 /** The top-level v6 game state (saved verbatim via `src/engine/save/schema.ts`). */

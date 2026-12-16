@@ -27,9 +27,10 @@
  * pure (Constitution IV).
  */
 import { content } from "../content";
-import { buyUpgrade, computeRefreshCost, sellAll, sellOre } from "../engine/economy";
+import { buyBackpackUpgrade, buyUpgrade, computeRefreshCost, sellAll, sellOre } from "../engine/economy";
 import { settleMarket } from "../engine/market";
 import { resolve, type MiningAction } from "../engine/mining/resolver";
+import { depositUpToCapacity } from "../engine/mining/backpack";
 import type { MiningState, SiteState } from "../engine/model";
 import type { Decimal } from "../lib/decimal";
 import { ZERO } from "../lib/decimal";
@@ -50,6 +51,7 @@ export type Action =
   | { type: "sellAll" }
   | { type: "sellOre"; oreId: string }
   | { type: "buyUpgrade" }
+  | { type: "buyBackpackUpgrade"; upgradeId: string }
   | { type: "refreshMine" }
   | { type: "setActiveShaft"; shaftId: string }
   | { type: "settleMarket"; nowMs: number }
@@ -218,9 +220,8 @@ export function selectShaftSelectorItems(state: MiningState): ShaftSelectorItem[
 
 /**
  * Pure swing reducer — calls resolver and folds per-channel yields into
- * inventory. v6: every authored ore channel gets its `result.yields[c]`
- * added to `state.mine.inventory[c]` (the resolver guarantees every authored
- * key is present in `yields` via `Object.fromEntries(...oreTypes...)`).
+ * inventory via the backpack clamp (023): excess over headroom is CUT, the
+ * swing still resolves (vein/RNG advance), nothing is blocked.
  */
 function reduceSwing(state: MiningState): MiningState {
   const siteId = activeSiteId(state);
@@ -233,12 +234,14 @@ function reduceSwing(state: MiningState): MiningState {
     mineId: state.mine.activeShaftId ?? state.mine.activeMineId,
   };
   const result = resolve(action, site, content, state.rng);
-  const inventory: Record<string, Decimal> = { ...state.mine.inventory };
-  for (const ore of content.oreTypes) {
-    const prev = inventory[ore.id] ?? ZERO;
-    const add = result.yields[ore.id] ?? ZERO;
-    inventory[ore.id] = prev.add(add);
-  }
+  // Build adds in authored oreTypes order → deterministic headroom allocation.
+  const adds: Record<string, Decimal> = {};
+  for (const ore of content.oreTypes) adds[ore.id] = result.yields[ore.id] ?? ZERO;
+  const inventory = depositUpToCapacity(
+    state.mine.inventory,
+    adds,
+    state.mine.backpackCapacity,
+  );
   const sites: Record<string, SiteState> = {
     ...state.mine.sites,
     [siteId]: result.nextSite,
@@ -272,6 +275,8 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
     }
     case "buyUpgrade":
       return evaluateShaftUnlocks(buyUpgrade(state, content));
+    case "buyBackpackUpgrade":
+      return buyBackpackUpgrade(state, content, action.upgradeId);
     case "refreshMine": {
       const mineId = state.mine.activeMineId;
       const quote = selectRefreshQuote(state, mineId);

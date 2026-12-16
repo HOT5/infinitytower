@@ -127,6 +127,55 @@ export function buyUpgrade(state: MiningState, content: MiningContent): MiningSt
   };
 }
 
+/** Derive the purchased backpack-upgrade level from capacity alone (023).
+ *  Exact because capacity only ever changes by whole `capacityDelta` steps:
+ *  level = floor((capacity − starter) / delta). */
+export function backpackUpgradeLevel(
+  state: MiningState,
+  content: MiningContent,
+  upgradeId: string,
+): number {
+  const def = content.backpackUpgrades.find((u) => u.id === upgradeId);
+  if (!def) return 0;
+  const gained = state.mine.backpackCapacity.sub(content.tuning.backpackStarterCapacity);
+  return Math.max(0, Math.floor(gained.div(def.capacityDelta).toNumber()));
+}
+
+/** Price of the NEXT level for `upgradeId` (level `L` costs baseCost × costGrowth^L). */
+export function backpackUpgradeCost(content: MiningContent, upgradeId: string, level: number): Decimal {
+  const def = content.backpackUpgrades.find((u) => u.id === upgradeId);
+  if (!def) return ZERO;
+  return def.baseCost.mul(Math.pow(def.costGrowth, level));
+}
+
+/**
+ * buyBackpackUpgrade: spend credits to raise `mine.backpackCapacity` by
+ * `capacityDelta` (023). Reject paths (return state unchanged, SAME REFERENCE):
+ *  - unknown upgradeId → no-op
+ *  - level already at maxLevel → no-op
+ *  - insufficient credits → no-op (exact-cost purchase succeeds)
+ */
+export function buyBackpackUpgrade(
+  state: MiningState,
+  content: MiningContent,
+  upgradeId: string,
+): MiningState {
+  const def = content.backpackUpgrades.find((u) => u.id === upgradeId);
+  if (!def) return state;
+  const level = backpackUpgradeLevel(state, content, upgradeId);
+  if (level >= def.maxLevel) return state;
+  const cost = backpackUpgradeCost(content, upgradeId, level);
+  if (state.mine.credits.lt(cost)) return state;
+  return {
+    ...state,
+    mine: {
+      ...state.mine,
+      credits: state.mine.credits.sub(cost),
+      backpackCapacity: state.mine.backpackCapacity.add(def.capacityDelta),
+    },
+  };
+}
+
 export function computeMineStockValue(content: MiningContent, mineId: string): Decimal {
   const mine = content.mines.find((m) => m.id === mineId);
   if (!mine) return ZERO;

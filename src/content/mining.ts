@@ -32,6 +32,8 @@ export interface MiningTuning {
   starterMineId: string;
   /** Multiplier: hits to break a block = ore.densityTier × hitsPerDensityTier (020). */
   hitsPerDensityTier: number;
+  /** Backpack carry capacity for a fresh player (023). Must be > 0. */
+  backpackStarterCapacity: Decimal;
 }
 
 /**
@@ -160,6 +162,20 @@ export interface AutoMinerTier {
   upgrades: AutoMinerUpgradeDef[];
 }
 
+/** One purchasable backpack-capacity upgrade (023). Mirrors `AutoMinerUpgradeDef`. */
+export interface BackpackUpgradeDef {
+  id: string;
+  displayName: string;
+  /** Capacity added to `MineState.backpackCapacity` per level. Must be > 0. */
+  capacityDelta: Decimal;
+  /** Credits for the first level. */
+  baseCost: Decimal;
+  /** Geometric cost multiplier: cost(L) = baseCost × costGrowth^L. Must be > 1. */
+  costGrowth: number;
+  /** Ceiling; purchase rejected beyond. */
+  maxLevel: number;
+}
+
 /** The whole authoring surface for v6 mining content. */
 export interface MiningContent {
   tuning: MiningTuning;
@@ -169,6 +185,8 @@ export interface MiningContent {
   pickaxes: PickaxeTier[];
   marketTuning: MarketTuning;
   autoMiners: AutoMinerTier[];
+  /** Backpack capacity upgrades (023), ordered by ascending cost. */
+  backpackUpgrades: BackpackUpgradeDef[];
 }
 
 // ============================================================================
@@ -190,6 +208,8 @@ export const miningContent: MiningContent = {
     starterPickaxeId: "rusty",
     starterMineId: "abandoned-mine",
     hitsPerDensityTier: 3,
+    // 023: ~60–80 rusty swings to fill (vein ≈ 125 ore, avg yield 1.5).
+    backpackStarterCapacity: d(100),
   },
   oreTypes: [
     { id: "copper",    displayName: "Copper",    sellPriceMin: d(0.5), sellPriceMax: d(1),   hardnessTier: 1, densityTier: 1, earliestPickaxeTier: 1 },
@@ -411,6 +431,11 @@ export const miningContent: MiningContent = {
       ],
     },
   ],
+  backpackUpgrades: [
+    // 023: max capacity = 100 + 20×150 = 3100 — comfortably above the quantum
+    // pickaxe yieldMax (80), so the player can never be stuck full-and-unmineable (FR-011).
+    { id: "backpack-capacity", displayName: "Backpack Capacity", capacityDelta: d(150), baseCost: d(75), costGrowth: 2.5, maxLevel: 20 },
+  ],
 };
 
 // ============================================================================
@@ -530,6 +555,28 @@ export function validateMiningContent(content: MiningContent): string[] {
   // hitsPerDensityTier tuning sanity
   if (!Number.isInteger(content.tuning.hitsPerDensityTier) || content.tuning.hitsPerDensityTier < 1) {
     problems.push(`tuning.hitsPerDensityTier must be an integer >= 1`);
+  }
+  // (16) backpack (023): starter capacity > 0; upgrade fields sane
+  if (content.tuning.backpackStarterCapacity.lte(0)) {
+    problems.push(`tuning.backpackStarterCapacity must be > 0`);
+  }
+  for (const upg of content.backpackUpgrades) {
+    if (upg.capacityDelta.lte(0)) problems.push(`backpackUpgrades[${upg.id}].capacityDelta must be > 0`);
+    if (upg.baseCost.lte(0)) problems.push(`backpackUpgrades[${upg.id}].baseCost must be > 0`);
+    if (upg.costGrowth <= 1) problems.push(`backpackUpgrades[${upg.id}].costGrowth must be > 1`);
+    if (upg.maxLevel < 1) problems.push(`backpackUpgrades[${upg.id}].maxLevel must be >= 1`);
+  }
+  // (17) FR-011: top pickaxe yieldMax ≤ max achievable capacity — otherwise the
+  //      player can fill the backpack and never bank another ore.
+  const topYieldMax = content.pickaxes.reduce((m, p) => (p.yieldMax.gt(m) ? p.yieldMax : m), d(0));
+  const maxCapacity = content.backpackUpgrades.reduce(
+    (cap, u) => cap.add(u.capacityDelta.mul(u.maxLevel)),
+    content.tuning.backpackStarterCapacity,
+  );
+  if (topYieldMax.gt(maxCapacity)) {
+    problems.push(
+      `top pickaxe yieldMax ${topYieldMax} exceeds max achievable backpack capacity ${maxCapacity} (FR-011)`,
+    );
   }
   // (6) tier chain is linear: exactly one starter (prereq undefined), the rest
   //     form a single chain via prereqTierId, no cycles, no orphans.
