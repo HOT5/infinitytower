@@ -18,11 +18,14 @@ import { HARDNESS_LABELS, DENSITY_LABELS, type PickaxeTier } from "../../content
 export interface ToolPanelProps {
   pickaxes: PickaxeTier[];
   equippedPickaxeId: string;
+  /** Pickaxe ids the player has ever owned; owned rows get an Equip button. */
+  ownedPickaxeIds?: string[];
   credits: Decimal;
   title?: string;
   /** When true: no sketch-card wrapper, no title/summary — just the list. */
   bare?: boolean;
   onBuy: () => void;
+  onEquip: (pickaxeId: string) => void;
 }
 
 function deltaLine(equipped: PickaxeTier, next: PickaxeTier): string | null {
@@ -41,7 +44,7 @@ function deltaLine(equipped: PickaxeTier, next: PickaxeTier): string | null {
   return `Δ ${parts.join(" · ")}`;
 }
 
-export function ToolPanel({ pickaxes, equippedPickaxeId, credits, onBuy, title = "Equipment", bare = false }: ToolPanelProps) {
+export function ToolPanel({ pickaxes, equippedPickaxeId, ownedPickaxeIds, credits, onBuy, onEquip, title = "Equipment", bare = false }: ToolPanelProps) {
   const equipped = pickaxes.find((t) => t.id === equippedPickaxeId);
   const nextTier = pickaxes.find((t) => t.prereqTierId === equippedPickaxeId);
 
@@ -58,9 +61,12 @@ export function ToolPanel({ pickaxes, equippedPickaxeId, credits, onBuy, title =
       <ul className="mine-tools__list">
         {pickaxes.map((tier) => {
           const tierEquipped = tier.id === equippedPickaxeId;
+          // Owned (ever-owned) rows offer Equip; the buy flow stays for the
+          // next tier only when it is not owned yet.
+          const tierOwned = tierEquipped || (ownedPickaxeIds ?? []).includes(tier.id);
           const isNextUp =
             !tierEquipped && tier.prereqTierId === equippedPickaxeId && tier.upgradeCost !== undefined;
-          const locked = !tierEquipped && !isNextUp;
+          const locked = !tierEquipped && !tierOwned && !isNextUp;
           const buyable = isNextUp && credits.gte(tier.upgradeCost!);
           const itemClass =
             "mine-tools__item" +
@@ -93,6 +99,15 @@ export function ToolPanel({ pickaxes, equippedPickaxeId, credits, onBuy, title =
               </div>
               {tierEquipped ? (
                 <span className="mine-tools__equipped-tag">Equipped</span>
+              ) : tierOwned ? (
+                <button
+                  type="button"
+                  className="sketch-btn mine-tools__equip"
+                  onClick={() => onEquip(tier.id)}
+                  aria-label={`Equip ${tier.displayName}`}
+                >
+                  Equip
+                </button>
               ) : locked ? (
                 <span className="mine-tools__lock" aria-label="Locked">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

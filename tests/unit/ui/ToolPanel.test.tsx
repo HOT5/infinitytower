@@ -20,7 +20,7 @@ const pickaxes: PickaxeTier[] = [
 describe("ToolPanel polish (019)", () => {
   it("renders rank badge on every row, exactly one delta line, lock on the chain-locked row, and a --progress var on the disabled next-up button", () => {
     const { container } = render(
-      <ToolPanel pickaxes={pickaxes} equippedPickaxeId="a" credits={d(60)} onBuy={() => undefined} />,
+      <ToolPanel pickaxes={pickaxes} equippedPickaxeId="a" credits={d(60)} onBuy={() => undefined} onEquip={() => undefined} />,
     );
 
     // FR-001 — every row has a rank badge with aria-label="Tier {n}"
@@ -46,5 +46,33 @@ describe("ToolPanel polish (019)", () => {
     expect(buyB).not.toBeNull();
     expect(buyB!.disabled).toBe(true);
     expect(buyB!.style.getPropertyValue("--progress")).toBe("0.600");
+  });
+
+  it("owned-but-unequipped rows get an Equip button that reports the pickaxe id", () => {
+    const equipped: string[] = [];
+    const { container } = render(
+      <ToolPanel
+        pickaxes={pickaxes}
+        equippedPickaxeId="a"
+        ownedPickaxeIds={["a", "c"]}
+        credits={d(60)}
+        onBuy={() => undefined}
+        onEquip={(id) => equipped.push(id)}
+      />,
+    );
+
+    // C is owned (though not next-up) → Equip, not lock, not Buy.
+    const equipC = container.querySelector('[aria-label="Equip C"]') as HTMLButtonElement | null;
+    expect(equipC).not.toBeNull();
+    expect(container.querySelector('[aria-label="Locked"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Buy C"]')).toBeNull();
+    equipC!.click();
+    expect(equipped).toEqual(["c"]);
+
+    // B is next-up but NOT owned → Buy flow unchanged.
+    expect(container.querySelector('[aria-label="Buy B"]')).not.toBeNull();
+    // The equipped row still shows its state tag, no Equip button for it.
+    expect(container.textContent).toContain("Equipped");
+    expect(container.querySelector('[aria-label="Equip A"]')).toBeNull();
   });
 });

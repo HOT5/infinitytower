@@ -51,6 +51,7 @@ export type Action =
   | { type: "sellAll" }
   | { type: "sellOre"; oreId: string }
   | { type: "buyUpgrade" }
+  | { type: "equipPickaxe"; pickaxeId: string }
   | { type: "buyBackpackUpgrade"; upgradeId: string }
   | { type: "refreshMine" }
   | { type: "setActiveShaft"; shaftId: string }
@@ -100,12 +101,23 @@ function siteNodeTypeId(state: MiningState, siteId: string): string {
   return def.nodeTypeId;
 }
 
+/**
+ * Pickaxe ids the player has EVER OWNED (owner decision 2026-12-16): shaft
+ * unlocks key off this set, not the equipped pickaxe. The equipped id is
+ * always counted even if a hand-edited save lists it nowhere else.
+ */
+function ownedPickaxeIdSet(state: MiningState): Set<string> {
+  const owned = new Set(state.mine.ownedPickaxeIds ?? [state.mine.equippedPickaxeId]);
+  owned.add(state.mine.equippedPickaxeId);
+  return owned;
+}
+
 function isUnlockSatisfied(state: MiningState, shaftId: string): boolean {
   const shaft = content.mines.find((m) => m.id === shaftId);
   const rule = shaft?.unlockRule;
   if (!rule) return true;
   if (rule.kind === "credits-earned") return state.mine.credits.gte(rule.threshold);
-  if (rule.kind === "pickaxe-tier") return state.mine.equippedPickaxeId === rule.threshold;
+  if (rule.kind === "pickaxe-tier") return ownedPickaxeIdSet(state).has(rule.threshold);
   const extracted = Object.values(state.mine.inventory).reduce((a, x) => a.add(x), ZERO);
   return extracted.gte(rule.threshold);
 }
@@ -277,6 +289,18 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
     }
     case "buyUpgrade":
       return evaluateShaftUnlocks(buyUpgrade(state, content));
+    case "equipPickaxe": {
+      // Free switch between already-owned pickaxes. Unlocks never re-evaluate:
+      // they key off ownership (which equip does not change), and mining
+      // thresholds + the auto-miner keep reading equippedPickaxeId.
+      if (!content.pickaxes.some((p) => p.id === action.pickaxeId)) return state;
+      if (!ownedPickaxeIdSet(state).has(action.pickaxeId)) return state;
+      if (state.mine.equippedPickaxeId === action.pickaxeId) return state;
+      return {
+        ...state,
+        mine: { ...state.mine, equippedPickaxeId: action.pickaxeId },
+      };
+    }
     case "buyBackpackUpgrade":
       return buyBackpackUpgrade(state, content, action.upgradeId);
     case "refreshMine": {
