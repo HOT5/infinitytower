@@ -622,6 +622,41 @@ body {
   transform: translate(-50%, 0);
 }
 
+/* Row-1 ladder tips flip below their card: pointing up would clip against
+   the top of the 1280x720 scene. Mirrors .eq-ladder__grid's 4 columns. */
+.eq-ladder__grid > .item-card:nth-child(-n + 4) .tip {
+  bottom: auto;
+  top: calc(100% + 8px);
+  transform: translate(-50%, -4px);
+}
+
+/* One tip at a time: while any tip-row is hovered, focus-revealed tips on
+   the other (non-hovered) rows stay hidden. */
+body:has(
+    .item-card:hover,
+    .mkt-row:hover,
+    .vein-channel:hover,
+    .shop-row:hover,
+    .eq-miner-card:hover
+  )
+  :is(.item-card, .mkt-row, .vein-channel, .shop-row, .eq-miner-card):focus-within:not(:hover) .tip {
+  opacity: 0;
+}
+
+/* The hovered/focused row must paint above its siblings: the hover-lift
+   transform makes the card a stacking context, which would otherwise trap
+   its z-40 tip beneath later sibling rows. */
+.item-card:hover,
+.item-card:focus-within,
+.mkt-row:hover,
+.mkt-row:focus-within,
+.vein-channel:hover,
+.vein-channel:focus-within,
+.eq-miner-card:hover,
+.eq-miner-card:focus-within {
+  z-index: 40;
+}
+
 /* Thin progress bars */
 .bar {
   height: 6px;
@@ -1513,6 +1548,11 @@ body {
 
 .eq-ladder-card--locked {
   border-style: dashed;
+}
+
+/* Dim locked-card content per child: group opacity on the card would
+   flatten the tooltip inside it to the same translucency. */
+.eq-ladder-card--locked > :not(.tip) {
   opacity: 0.55;
 }
 

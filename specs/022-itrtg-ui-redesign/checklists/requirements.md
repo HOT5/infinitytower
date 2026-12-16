@@ -71,3 +71,11 @@
 - [x] --motion-float 0.45s; keyframes hold opacity to 55% then collapse (flight stays readable)
 - [x] Fast-click burst verified: one float set at a time, fully faded well under 800ms
 - [x] Gates typecheck/lint/build green; CI watched on the pushed commit
+
+## Revision R8 — Equipment tooltip fixes (PR #28)
+
+- [x] Locked-card tip opaque (group opacity moved to non-tip children)
+- [x] Row-1 tips flip below card; no tip box outside the 1280×720 scene (measured y ≥ 0)
+- [x] Hovered/focused row z-index 40 so the tip paints above sibling rows
+- [x] Single tip: hover suppresses focus-revealed tips on other rows (shared :has guard)
+- [x] Before/after Equipment hover screenshots captured; gates typecheck/lint/build green

@@ -216,3 +216,14 @@ Owner picked the larger, airier treatment for the R5 composite:
 ## 14. Revision R7 (owner feedback) — float disappears faster
 
 Owner: «it should disaper faster». `--motion-float` cut from 0.7s to **0.45s**, and the `float-pop` keyframes compressed so the flight still reads: opacity holds at 1 until the 55% stop (pill already at ~80% of its 56px climb), then collapses to 0 over the final 45% (~0.2s). The duplicated `ease-out` in the animation shorthand (the variable already carries it) was removed. Fast-burst check (8–12 clicks at ~60–120ms): `.float-pop` count never exceeds the current swing's ore count (React remounts the set per swing key), pill fully faded 800ms after the last click — no visual accumulation.
+
+## 15. Revision R8 (owner feedback) — Equipment hover tooltips
+
+Owner screenshot showed four defects; root causes in code and fixes:
+
+1. **Translucent tip on locked cards.** `.eq-ladder-card--locked` carried `opacity: 0.55` as a group property, flattening the tooltip inside it to the same alpha. Fixed: opacity moved off the card onto `.eq-ladder-card--locked > :not(.tip)`, so content dims but the tip stays opaque.
+2. **Tip clipped at scene top.** Row-1 ladder tips point up past the 1280×720 scene edge (measured box y = −25). Fixed: first-row tips flip below their card (`.eq-ladder__grid > .item-card:nth-child(-n + 4) .tip`, mirroring the grid's 4 columns) — opaque plate overlapping row-2 cards is the agreed trade-off.
+3. **Tip buried under sibling cards.** The hover-lift `transform` on a card makes it a stacking context, trapping its z-40 tip beneath later sibling rows (elementFromPoint probe showed the Quantum card on top). Fixed: hovered/focused tip rows get `z-index: 40`.
+4. **Two tips at once.** `.tip` reveals on both `:hover` and `:focus-within`, so a focused card plus a hovered card showed both. Fixed with one shared guard: while any tip-row is hovered, `body:has(…)` suppresses focus-revealed tips on other, non-hovered rows (all tip-row types, not just Equipment).
+
+Before/after pairs in `screenshots/`: `before-eq-{double,row1,locked}.png` / `after-eq-*.png`.
