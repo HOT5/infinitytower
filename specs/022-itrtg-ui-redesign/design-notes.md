@@ -227,3 +227,7 @@ Owner screenshot showed four defects; root causes in code and fixes:
 4. **Two tips at once.** `.tip` reveals on both `:hover` and `:focus-within`, so a focused card plus a hovered card showed both. Fixed with one shared guard: while any tip-row is hovered, `body:has(…)` suppresses focus-revealed tips on other, non-hovered rows (all tip-row types, not just Equipment).
 
 Before/after pairs in `screenshots/`: `before-eq-{double,row1,locked}.png` / `after-eq-*.png`.
+
+## 16. Revision R9 (owner feedback) — tooltip stuck open after click
+
+Owner: after clicking a tile the tooltip stayed open — `:focus-within` held the reveal after mouseup. Fix in `styles.css` only: every tip-row reveal switched from `:focus-within` to `:focus-visible`, so mouse click/focus no longer reveals (a mouse click never matches `:focus-visible`), while keyboard Tab navigation keeps it. The R8 single-tip guard and the sibling z-index bump were switched to `:focus-visible` to match. Verified with a Playwright probe: old CSS (injected for the before shot) keeps opacity 1 after click + mouse-away; new CSS drops to 0; Tab-focused card still reveals (opacity 1, focus ring visible). The 5-second stick-on-hover behaviour the owner is still considering was NOT implemented.

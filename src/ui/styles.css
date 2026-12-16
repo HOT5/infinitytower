@@ -558,7 +558,7 @@ body {
   box-shadow: 0 0 16px -8px var(--rar);
 }
 
-/* Tooltip: CSS-only, revealed on hover AND keyboard focus. */
+/* Tooltip: CSS-only, revealed on hover AND keyboard-only focus (:focus-visible). */
 .tip {
   position: absolute;
   z-index: 40;
@@ -607,17 +607,18 @@ body {
   font-variant-numeric: var(--num-features);
 }
 
+/* Hover or keyboard-only focus (:focus-visible — mouse click/focus must NOT
+   keep the tip open, or it stays stuck after mouseup). */
 .item-card:hover .tip,
 .item-card:focus-visible .tip,
-.item-card:focus-within .tip,
 .shop-row:hover .tip,
-.shop-row:focus-within .tip,
+.shop-row:focus-visible .tip,
 .mkt-row:hover .tip,
-.mkt-row:focus-within .tip,
+.mkt-row:focus-visible .tip,
 .vein-channel:hover .tip,
-.vein-channel:focus-within .tip,
+.vein-channel:focus-visible .tip,
 .eq-miner-card:hover .tip,
-.eq-miner-card:focus-within .tip {
+.eq-miner-card:focus-visible .tip {
   opacity: 1;
   transform: translate(-50%, 0);
 }
@@ -639,7 +640,7 @@ body:has(
     .shop-row:hover,
     .eq-miner-card:hover
   )
-  :is(.item-card, .mkt-row, .vein-channel, .shop-row, .eq-miner-card):focus-within:not(:hover) .tip {
+  :is(.item-card, .mkt-row, .vein-channel, .shop-row, .eq-miner-card):focus-visible:not(:hover) .tip {
   opacity: 0;
 }
 
@@ -647,13 +648,13 @@ body:has(
    transform makes the card a stacking context, which would otherwise trap
    its z-40 tip beneath later sibling rows. */
 .item-card:hover,
-.item-card:focus-within,
+.item-card:focus-visible,
 .mkt-row:hover,
-.mkt-row:focus-within,
+.mkt-row:focus-visible,
 .vein-channel:hover,
-.vein-channel:focus-within,
+.vein-channel:focus-visible,
 .eq-miner-card:hover,
-.eq-miner-card:focus-within {
+.eq-miner-card:focus-visible {
   z-index: 40;
 }
 

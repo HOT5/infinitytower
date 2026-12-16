@@ -99,3 +99,4 @@ description: "Task list for 022 ITRTG-Style UI Redesign"
 - [x] T028 R6 (owner variant «Крупнее и с воздухом»): bigger composite float in a dark pill, raised clear of the button; gates green; mine screenshot re-captured.
 - [x] T029 R7 (owner «faster»): float-pop 0.45s with compressed curve; burst-accumulation checked; gates green.
 - [x] T030 R8 (owner feedback): Equipment hover tooltips — opaque locked-card tip, row-1 flip, sibling z-bump, single-tip guard; before/after shots; gates green.
+- [x] T031 R9 (owner feedback): tooltip reveal switched to :focus-visible (no :focus-within stick after click); keyboard nav preserved; probe + screenshots; gates green.

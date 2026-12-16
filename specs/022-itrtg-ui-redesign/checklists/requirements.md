@@ -79,3 +79,10 @@
 - [x] Hovered/focused row z-index 40 so the tip paints above sibling rows
 - [x] Single tip: hover suppresses focus-revealed tips on other rows (shared :has guard)
 - [x] Before/after Equipment hover screenshots captured; gates typecheck/lint/build green
+
+## Revision R9 — tooltip not stuck after click (PR #28)
+
+- [x] Tip reveal bound to :hover + :focus-visible only; mouse click/focus does not reveal
+- [x] Click then mouse-away → tip opacity 0 (probe-verified; old CSS reproduced stick at 1)
+- [x] Keyboard Tab still reveals tip with focus ring (accessibility intact)
+- [x] Before/after screenshots (before-eq-click / after-eq-click / after-eq-keyboard); gates green
