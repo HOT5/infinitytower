@@ -12,11 +12,11 @@ import { createRng } from "../../../src/engine/rng";
 import type { ExtractionContext } from "../../../src/engine/mining/extractable";
 import type { SiteState } from "../../../src/engine/model";
 
-const nodeType = miningContent.nodeTypes.find((n) => n.id === "ore-vein")!;
+const nodeType = miningContent.nodeTypes.find((n) => n.id === "copper-vein")!;
 const rusty = miningContent.pickaxes.find((p) => p.id === "rusty")!;     // hitsPerSwing=1
 const iron = miningContent.pickaxes.find((p) => p.id === "iron")!;       // hitsPerSwing=2
-const copper = miningContent.oreTypes.find((o) => o.id === "copper")!;   // densityTier=1
-const tin = miningContent.oreTypes.find((o) => o.id === "tin")!;         // densityTier=2
+const copper = miningContent.oreTypes.find((o) => o.id === "copper")!;   // densityTier=2
+const pyrite = miningContent.oreTypes.find((o) => o.id === "pyrite")!;   // densityTier=3
 const oreIds = miningContent.oreTypes.map((o) => o.id);
 
 function site(remaining: Record<string, Decimal>, blockProgress: SiteState["blockProgress"] = null): SiteState {
@@ -61,7 +61,7 @@ describe("hitExtract — block state machine", () => {
     const c = ctx(copperOnly(d(100)));
     const before = c.rng.counter;
     const out = hitExtract(c, miningContent);
-    // no break yet (threshold=3 with rusty hitsPerSwing=1)
+    // no break yet (threshold=6 for D2 copper with rusty hitsPerSwing=1)
     expect(out.extractable.site.blockProgress).not.toBeNull();
     expect(out.extractable.site.blockProgress!.hitsLanded).toBe(rusty.hitsPerSwing);
     expect(out.rng.counter).toBe(before + 1); // +1 for pickChannel
@@ -80,7 +80,7 @@ describe("hitExtract — block state machine", () => {
   });
 
   it("hitsLanded >= threshold → block breaks, yield in [yieldMin, yieldMax], blockProgress=null", () => {
-    // Copper densityTier=1, threshold=1×3=3. Rusty hitsPerSwing=1, so pre-set hitsLanded=2.
+    // Copper densityTier=2, threshold=2×3=6. Rusty hitsPerSwing=1, so pre-set hitsLanded=5.
     const threshold = copper.densityTier * miningContent.tuning.hitsPerDensityTier; // 3
     const c = ctx(copperOnly(d(100)), rusty, "hitextract-break");
     const withBlock = {
@@ -117,28 +117,34 @@ describe("hitExtract — block state machine", () => {
     expect(yielded.lte(tiny)).toBe(true);
   });
 
-  it("Iron pickaxe (hitsPerSwing=2) breaks Copper in 2 swings from null", () => {
-    // Swing 1: 0+2=2 < 3 → no break
+  it("Iron pickaxe (hitsPerSwing=2) breaks Copper (D2, threshold 6) in 3 swings from null", () => {
+    // Swing 1: 0+2=2 < 6 → no break
     const c1 = ctx(copperOnly(d(100)), iron, "hitextract-iron-1");
     const out1 = hitExtract(c1, miningContent);
     expect(out1.extractable.site.blockProgress!.hitsLanded).toBe(2);
     expect(Object.values(out1.yields).every((y) => y.eq(0))).toBe(true);
 
-    // Swing 2: 2+2=4 ≥ 3 → break
+    // Swing 2: 2+2=4 < 6 → no break
     const c2 = { ...c1, extractable: { ...c1.extractable, site: out1.extractable.site }, rng: out1.rng };
     const out2 = hitExtract(c2, miningContent);
-    expect(out2.extractable.site.blockProgress).toBeNull();
-    const total2 = Object.values(out2.yields).reduce((a, x) => a.add(x), ZERO);
-    expect(total2.gte(iron.yieldMin)).toBe(true);
-    expect(total2.lte(iron.yieldMax)).toBe(true);
+    expect(out2.extractable.site.blockProgress!.hitsLanded).toBe(4);
+    expect(Object.values(out2.yields).every((y) => y.eq(0))).toBe(true);
+
+    // Swing 3: 4+2=6 ≥ 6 → break
+    const c3 = { ...c2, extractable: { ...c2.extractable, site: out2.extractable.site }, rng: out2.rng };
+    const out3 = hitExtract(c3, miningContent);
+    expect(out3.extractable.site.blockProgress).toBeNull();
+    const total3 = Object.values(out3.yields).reduce((a, x) => a.add(x), ZERO);
+    expect(total3.gte(iron.yieldMin)).toBe(true);
+    expect(total3.lte(iron.yieldMax)).toBe(true);
   });
 
-  it("Tin (densityTier=2, threshold=6) takes 6 Rusty swings to break", () => {
+  it("Pyrite (densityTier=3, threshold=9) takes 9 Rusty swings to break", () => {
     const r: Record<string, Decimal> = {};
     for (const id of oreIds) r[id] = ZERO;
-    r["tin"] = d(100);
-    const threshold = tin.densityTier * miningContent.tuning.hitsPerDensityTier; // 6
-    expect(threshold).toBe(6);
+    r["pyrite"] = d(100);
+    const threshold = pyrite.densityTier * miningContent.tuning.hitsPerDensityTier; // 9
+    expect(threshold).toBe(9);
 
     let c = ctx(site(r, null), rusty, "hitextract-tin");
     for (let sw = 0; sw < threshold - 1; sw++) {

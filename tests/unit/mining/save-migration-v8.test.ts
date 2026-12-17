@@ -10,11 +10,11 @@ describe("v7 to v8 migration", () => {
       state: {
         rng: { seed: "s", counter: 1 },
         mine: {
-          activeMineId: "fractured-depths",
-          activeShaftId: "fractured-depths",
-          unlockedShaftIds: ["abandoned-mine", "fractured-depths"],
+          activeMineId: "magnetite",
+          activeShaftId: "magnetite",
+          unlockedShaftIds: ["copper", "magnetite"],
           equippedPickaxeId: "steel",
-          inventory: { copper: "0", tin: "0", "iron-ore": "0" },
+          inventory: { copper: "0", cassiterite: "0", iron: "0" },
           sites: {},
           credits: "99",
         },

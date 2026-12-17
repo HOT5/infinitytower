@@ -10,9 +10,14 @@
       "registered_commands": {
         "copilot": [
           "speckit.agent-context.update"
+        ],
+        "claude": [
+          "speckit.agent-context.update"
         ]
       },
-      "registered_skills": [],
+      "registered_skills": [
+        "speckit-agent-context-update"
+      ],
       "installed_at": "2026-06-14T00:02:05.305948+00:00"
     },
     "obsidian-mind": {
@@ -39,9 +44,16 @@
       "registered_commands": {
         "copilot": [
           "speckit.git.create-branch"
+        ],
+        "claude": [
+          "speckit.git.create-branch",
+          "speckit.git.commit-push"
         ]
       },
-      "registered_skills": [],
+      "registered_skills": [
+        "speckit-git-create-branch",
+        "speckit-git-commit-push"
+      ],
       "installed_at": "2026-06-15T00:00:00.000000+00:00"
     }
   }

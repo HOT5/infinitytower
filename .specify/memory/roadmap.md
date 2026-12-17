@@ -21,12 +21,6 @@ research, automation).
 abandoned mine → industrial mining operation → orbital lift + asteroid claims
 → interstellar prospector → galactic mining empire.
 
-**Status of pre-pivot work**: combat/tower/RPG features (F-001…F-042) are
-**parked as legacy** — code is not deleted yet, but it is no longer part of
-the active design. A `v4 → v5` save migration will park combat state and seed
-the starter mine; that migration is owned by the upcoming `012-mining-pivot`
-spec, not by this roadmap edit.
-
 ---
 
 ## 1. Status Legend
@@ -45,9 +39,10 @@ spec, not by this roadmap edit.
 
 > The pivot has landed. `012-mining-pivot` shipped the Tier 0 mining MVP and
 > physically removed every combat module from disk (Phase 2 hard reset). The
-> game is now exclusively a mining loop. Saves at versions 1–4 (pre-pivot)
-> load gracefully into a fresh v5 starter mine; v5 is the only forward
-> schema.
+> game is now exclusively a mining loop. Saves walk the forward chain
+> v1 → v15 to the current schema (`026-gtnh-vein-rework`); v1–v4 collapse to
+> a fresh starter mine, and malformed/unknown saves start fresh with a
+> console warning — `loadGame` never throws to the UI.
 
 **Active design (shipped — `012-mining-pivot`, Constitution v2.0.0)**:
 - Core loop: click pickaxe → swing on a vein → extract ore (bounded yield via
@@ -67,15 +62,23 @@ SkillsScreen), and tests (~28 files) were physically deleted by Phase 2 of
 envelope + autosave, viewport scaffolding, whiteboard CSS theme — survives
 unchanged.
 
-**Deposit generation (025)**: every fresh / regen / paid-Resurvey deposit is
-drawn from the shaft's authored weighted `VeinDef[]` set through one pure
+**Deposit generation (025 → 026)**: every fresh / regen / paid-Resurvey deposit is
+drawn from the shaft's authored `VeinDef[]` set through one pure
 helper (`src/engine/mining/veins.ts` — `selectVein` / `rollDeposit` /
 `expectedDeposit` / `veinMaterialIds`); GTNH 2.9.3 slot semantics (primary
 always present, secondary/in-between shares, sporadic rare finds at
 `rareFreq`), deterministic seeded draws, values traceable to
 `docs/gtnh-2.9.3-ore-reference.md` + its adaptation rules.
 
-**Test surface**: 36 test files on disk (autoMiner engine / hitExtract stage / resolver / extract stage / economy / migration v9–v14 / vein model / backpack / RNG / format / viewport / UI panels / smoke + combat-regex gate); CI is the counting authority — no local test runs per owner policy.
+**Content universe (026)**: 17 single-vein shafts (one GTNH §1 vein row per
+shaft, spawnWeight 1) on a credits-earned unlock ladder, with a diamond
+pickaxe gating the redstone finale; 49 bulk ore channels (keyed yields,
+rarity-banded prices) widen market/inventory/UI additively. Save v14→v15
+replaces sites wholesale and remaps the 4 legacy ore ids (value-preserving
+credits conversion via a frozen midpoint table), preserving all other
+progress 1:1.
+
+**Test surface**: 37 test files on disk (autoMiner engine / hitExtract stage / resolver / extract stage / economy / migration v7–v15 / vein model / backpack / RNG / format / viewport / UI panels / smoke + combat-regex gate); CI is the counting authority — no local test runs per owner policy.
 
 ---
 
@@ -94,6 +97,7 @@ effect handler** — never a resolver rewrite (Principle XI).
 | M-002 | Abandoned mine: 1 depleted ore vein | ✅ Implemented | `012-mining-pivot`. One mine, one site, one node type (`ore-vein`), one resource channel (`ore`). Vein starts at 150 and depletes monotonically; depleted vein produces 0 yields (FR-015 no-op). |
 | M-003 | Ore inventory + sell-for-credits | ✅ Implemented | `012-mining-pivot`. `sellAll(state, content)` converts ore → credits at `tuning.sellPrice` (MVP: 1:1). |
 | M-004 | Tool upgrades (pickaxe tiers) | ✅ Implemented | `012-mining-pivot`. Linear chain Rusty → Iron (10 cr, 3–5/swing) → Steel (30 cr, 8–12/swing). `buyUpgrade(state, content)` derives the next tier from the equipped one; geometric cost-ratio invariant in [2, 3] enforced at content load. |
+| M-004.1 | Tool rework: starter wood pickaxe, craft from mined materials, durability/speed/modifier | 💡 | Owner brainstorm 2026-12-17 (after M-017.2): start with a wood pickaxe for the 4 starter veins (LigniteCoal / Coal / Copper / CopperTin — T1); next tiers **crafted from mined materials** (replacing/augmenting credit purchase); tool stats durability / speed / modifier limit how many uses a tool gets. Separate feature + spec, sequenced **after** the vein rework (026). |
 | M-005 | Save v4 → v5 migration (park combat, seed mine) | ✅ Implemented | `012-mining-pivot`. Chain-collapse: v1/v2/v3/v4 all collapse to one `discardAndSeed` step (legacy combat fields intentionally discarded — spec-sanctioned per quickstart Gate 6); `migrate()` walker preserved for the future v5→v6 step. |
 | M-006 | Seeded extraction RNG (yield spread) | ✅ Implemented | `012-mining-pivot`. Existing `src/engine/rng.ts` mulberry32 PRNG threaded through `MiningState.rng`; each swing draws exactly one int in `[yieldMin, yieldMax]` then clamps to the vein remainder. Byte-identical replay confirmed. Rare-finds slot deferred to Tier 1 as additive `KeyedYield` channels. |
 
@@ -109,6 +113,7 @@ effect handler** — never a resolver rewrite (Principle XI).
 | M-016 | Stats & graphs panel (ore/min, depletion curves) | 💡 | |
 | M-017 | Vein auto-regeneration on depletion | ✅ Implemented | `013-ore-veins-market`. New `ensureRegen` stage prepended to the swing pipeline draws a fresh per-channel mix from `regenMix` bounds; `regenCount` persisted + UI badge. Atomic regen+extract in one swing. |
 | M-017.1 | GTNH-style weighted ore deposit generation | 🚧 Implemented (branch `025-gtnh-ore-deposits`; PR pending owner approval) | `025-gtnh-ore-deposits`. `NodeTypeDef.regenMix` replaced by authored `veins: VeinDef[]` — 3–4 weighted veins per shaft with GTNH 2.9.3 slot categories (primary / secondary / in-between / sporadic at `rareFreq ≤ 25`). One pure helper `src/engine/mining/veins.ts` (`selectVein`, `rollDeposit`, `expectedDeposit`, `veinMaterialIds`) feeds every deposit call site (fresh seeding, `ensureRegen`, paid Resurvey, mine stock value, robot fill rates, ore rows) — resolver fold + `actionStages` untouched (Principle XI). Per-shaft material union === pre-025 regenMix keys → zero UI change (FR-011). Save v13→v14 re-seeds deposits preserving all progress 1:1. Source pinned in `docs/gtnh-2.9.3-ore-reference.md` (upstream commit 98f5fee) + adaptation rules (FR-010). |
+| M-017.2 | Full GTNH vein rework — GTNH-faithful vein set + bulk ore channels | ✅ Implemented (branch `026-gtnh-vein-rework`) | Owner decisions 2026-12-17: (1) regenerate veins exactly like GTNH 2.9.3 — the full base Overworld vein set (17 veins, `docs/gtnh-2.9.3-ore-reference.md` §1) with GTNH slot semantics (primary/secondary/in-between/sporadic); **no role split** authored on veins — economy vs. progression emerges from the existing pickaxe-tier gates (hardness/density), not a role field. (2) **Option A confirmed**: add bulk sell-only ore channels (coal, lignite, rock salt, oil sand — ~4–6 new ores) so GTNH bulk materials get real channels; additive keyed channels widen market/inventory/UI the way 013/018 did. (3) Not every GTNH material becomes a game ore — only those fitting the game's channels; the rest are dropped or remapped to the nearest ore. Tool progression (starter wood pickaxe → craft from mined materials → durability/speed/modifier) is a **separate future feature** (M-004.1). Research base: §1 vein table + `docs/gtnh-ore-veins-tool-requirements.csv` + `docs/gtnh-research/gtnh-ores-and-alloys.html`. Shipped in feature **026**: 17 single-vein shafts (one GTNH §1 row each, spawnWeight 1) on a credits-earned unlock ladder with the diamond pickaxe gating the redstone finale; 49 bulk ore channels with rarity-banded prices widening market/inventory/UI additively; save v14→v15 replaces sites wholesale and remaps the 4 legacy ore ids value-preservingly. Resolver / `actionStages` / store untouched (FR-007 zero-diff). |
 | M-018 | Periodic dynamic market (re-prices per real-time tick) | ✅ Implemented | `013-ore-veins-market`. Pure `settleMarket(state, content, nowMs)` is O(C) in `oreTypes` (reseed trick — O(1) in elapsed ticks); 30-min cadence; rAF countdown in MarketPanel dispatches `settleMarket` on cross-zero. |
 | M-019 | Per-ore sell button (individual resource selling) | ✅ Implemented | `018-individual-resource-sell`. New pure `sellOre(state, content, oreId)` in `economy.ts` (mirrors `sellAll` scoped to one channel); `{ type: "sellOre"; oreId }` action with settle-then-sell ordering in store. Each `mkt-card` with stock renders a `Sell · +{gain} cr` button; disabled when stock is 0. No save migration (read/writes existing `inventory`/`credits` fields only). |
 | M-019.1 | Equipment screen polish (rank, delta, words, progress, lock) | ✅ Implemented | `019-equipment-ui-polish`. UI-only: tier-rank badge per row, Δ line on the next-up row, `HARDNESS_LABELS`/`DENSITY_LABELS` maps in `mining.ts` replace `H/D` codes (subscript-kept for traceability), CSS `::after` cost-progress rule under disabled Buy via `--progress` var, locked rows get dashed border + lock glyph. Engine/store/save schema untouched (FR-013). +1 test (`tests/unit/ui/ToolPanel.test.tsx`). |
@@ -156,50 +161,6 @@ effect handler** — never a resolver rewrite (Principle XI).
 > II), and at most one new pure stage in the resolver. Numbers grow through
 > Decimal (III). Prestige layers reset lower tiers for a higher-order currency
 > that grants permanent multipliers, compounding across runs.
-
----
-
-### 🗄️ Legacy (pre-pivot, removed) — combat/tower RPG
-
-These features built the pre-2026-06-21 game. They were **removed from the
-codebase** by Phase 2 of `012-mining-pivot` (physical deletion, not parking).
-The kept-verbatim engine plumbing (`Decimal`, seeded RNG, save envelope +
-autosave, viewport scaffolding, whiteboard CSS theme) is reused by the
-mining pipeline; the resolver *shape* (one pure resolve over ordered stages)
-is the template for `src/engine/mining/resolver.ts`.
-
-#### Core systems
-| ID | Feature | Status | Spec | Notes |
-|----|---------|--------|------|-------|
-| F-001 | Click-to-earn Essence (active currency) | 🗄️ Frozen + 🗑️ Deleted | 001 | Replaced by ore extraction. Source removed in 012 Phase 2. |
-| F-002 | Passive Tower Floors (generators / CPS) | 🗄️ Frozen + 🗑️ Deleted | 001 | Replaced by automation tier (M-014). Source removed in 012 Phase 2. |
-| F-003 | Skill tree (passive multipliers) | 🗄️ Frozen + 🗑️ Deleted | 001 | Replaced by research tree (M-013). Source removed in 012 Phase 2. |
-| F-004 | Number formatting + Decimal wrapper | ✅ Reused | 001 | `src/lib/{decimal,format}.ts` unchanged (Constitution III). |
-| F-005 | Local-first save/load + autosave | ✅ Reused | 001 | `src/engine/save/{schema,storage,migrate}.ts` survived; rewritten for v5 shape but envelope + chain-walker + autosave cadence preserved. |
-| F-006 | Deterministic tick engine | ✅ Reused (pattern) | 001 | The pure-pipeline pattern is reused by `resolve(action, site, content, rng)`; the original `tick(state, dt, content)` module is gone — MVP has no idle accumulation (a `tick` action stub holds the seam open for Tier 1 automation per research §R8). |
-| F-007 | Whiteboard UI theme (Excalidraw-style) | ✅ Reused | 002 | `src/ui/styles.css` kept verbatim; mining selectors appended in a clearly-labeled `/* ===== Mining (012) ===== */` block at the end (extend, never delete). |
-
-#### UI / presentation
-| ID | Feature | Status | Spec | Notes |
-|----|---------|--------|------|-------|
-| F-008 | RPG character UI (panel/combat/tower map) | 🗄️ Frozen + 🗑️ Deleted | 003 | Replaced by `MineScreen` + `VeinPanel` / `SwingButton` / `Inventory` / `ToolPanel`. Source removed in 012 Phase 2. |
-
-#### RPG progression (frozen)
-| ID | Feature | Status | Spec | Notes |
-|----|---------|--------|------|-------|
-| F-030 | Player attributes → derived stats | 🗄️ Frozen + 🗑️ Deleted | 003 | No combat → no combat stats. Source removed in 012 Phase 2. |
-| F-031 | Leveling + attribute allocation | 🗄️ Frozen + 🗑️ Deleted | 003 | Replaced by tool tiers (M-004) + research (M-013). Source removed in 012 Phase 2. |
-| F-032 | Active combat (Punch + counterattack) | 🗄️ Frozen + 🗑️ Deleted | 003 | **Removed by pivot — no combat.** Source removed in 012 Phase 2. |
-| F-033 | Floors → Zones → Enemies (data-driven) | 🗄️ Frozen + 🗑️ Deleted | 003 | Replaced by Mines → Sites → Nodes. Source removed in 012 Phase 2. |
-| F-034 | Sequential unlock + navigation | 🗄️ Frozen + 🗑️ Deleted | 003 | Conceptually returns as research-gated nodes in M-013. Source removed in 012 Phase 2. |
-| F-035 | Spirit Stones (renamed Essence loot) | 🗄️ Frozen + 🗑️ Deleted | 003 | Replaced by ore/credits. Source removed in 012 Phase 2. |
-| F-036 | Save v1→v2 migration | ✅ Reused | 003 | Migration walker pattern preserved; the v1→v2 step itself collapsed into the shared `discardAndSeed` chain-collapse step that brings every legacy save to v5 (M-005). |
-| F-037 | Idle auto-attack | 🗄️ Frozen + 🗑️ Deleted | — | Cancelled by the pivot (no combat). Tick seam in `src/state/store.ts` repurposed for Tier 1 automation (M-014). |
-| F-038 | Dynamic enemy system | 🗄️ Frozen + 🗑️ Deleted | 005 | Pattern (seeded-RNG content generation) carries forward to Tier 3 prospecting (M-031). Source removed in 012 Phase 2. |
-| F-039 | Seeded deterministic RNG | ✅ Reused | 005 | `src/engine/rng.ts` unchanged; threaded through every `MiningState` and every `resolve` call (Constitution IV). |
-| F-040 | Save v2→v3 migration | ✅ Reused | 005 | Migration walker pattern preserved; the v2→v3 step itself collapsed into `discardAndSeed` (M-005). |
-| F-041 | Composable combat resolver | 🗄️ Frozen + 🗑️ Deleted | 009 | Resolver *shape* (ordered pure stages over immutable context) is the template for `src/engine/mining/resolver.ts`; the combat-specific implementation is gone. Source removed in 012 Phase 2. |
-| F-042 | Skill token allocation & stat mastery | 🗄️ Frozen + 🗑️ Deleted | 010 | Token-curve math pattern reusable for research/upgrade pricing (M-004 already adopts a geometric ladder); the combat-specific implementation is gone. Source removed in 012 Phase 2. |
 
 ---
 
@@ -272,3 +233,4 @@ is the template for `src/engine/mining/resolver.ts`.
 | 2026-12-17 | Dev-only admin panel in Settings (owner request; lightweight path — no spec, lives on its own branch `HOT5/feat-admin-panel` based on `origin/main` (rebased onto `origin/main` fb5ddca 2026-12-17 — robot backpack merged to main via PR #33)) | Hidden grant console for the owner, gated by a **double trust boundary** (`src/lib/admin.ts`): build-time `import.meta.env.DEV` AND runtime localhost hostname (`localhost`/`127.0.0.1`/`[::1]`). Verified in the production bundle: the panel UI is fully tree-shaken (0 admin strings in dist) and the reducer case folds to `case"adminGrant":return e` (unconditional no-op). One new store action `adminGrant` (discriminated `AdminGrant` union: credits, ore, pickaxe ownership, robot instances, robot upgrade levels, backpack-upgrade levels, unlock-all-shafts) via pure `reduceAdminGrant` — mirrors the purchase reducers' same-reference reject paths minus credit costs; grants deliberately bypass costs AND the backpack capacity clamp (dev tool); pickaxe grants re-run `evaluateShaftUnlocks` so tier-gated shafts open immediately. **No save-schema change (still v13** — mutates existing fields only). Grantables covered: credits, all 15 ore types, 7 pickaxe tiers, backpack capacity upgrade, 4 robot tiers + their 4 upgrades each, all 4 shafts. UI: `AdminPanel.tsx` inside the Settings menu (between Import save and Reset progress); Charcoal Forge tokens only (inset well, danger "DEV ONLY" eyebrow, dense label-left/buttons-right rows, `.sketch-btn`-derived small grant buttons); `/frontend-design` gate cleared before edits (Principle XII). typecheck/lint/build green; tests untouched (CI-only); no PR (owner approval pending). |
 | 2026-12-17 | Admin panel moved to a dedicated screen (owner request, `HOT5/feat-admin-panel`) | Owner feedback: the settings-card well was too cramped for a tool that will grow. UI-only: deleted `components/AdminPanel.tsx`; new `screens/AdminScreen.tsx` — a full tool screen opened by a localhost-only "Admin panel" item in the Settings menu (same `ADMIN_ENABLED` double gate: build-time DEV flag + runtime localhost/127.0.0.1/[::1] hostname). Header strip (Excalifont title + dashed danger "DEV ONLY" stamp + ← Back to the originating screen) over a 3-column CSS multi-column flow of reused `.panel-face` section cards: Currency / Ores (15) / Equipment (7 pickaxes) / Backpack / Robots (+ nested upgrade rows) / Shafts. Comfortable 13px rows with hover wash, live value readouts (credits, per-ore amounts, Lv x/max, locked-shaft count, Equipped/Owned tags), normal-size sketch buttons (gold `--primary` for one-shot Grants). Extensibility = one more `<AdminSection>` JSX block — no framework. Trust boundary re-verified in the production bundle: 0 admin UI strings in JS, `adminGrant` folds to `case"adminGrant":return e`; inert `.admin-*` CSS selectors remain (Vite does not tree-shake unused class rules — they match nothing off-localhost). Grant plumbing unchanged: existing `adminGrant` action / pure `reduceAdminGrant`; no engine, content, store, or save-schema change (still v13). Note: exported `NavScreen` union left untouched — the admin screen widens only App's local state type (`NavScreen | "admin"`), because legacy dead-code `Sidebar.tsx` switches exhaustively on `NavScreen`. `/frontend-design` gate cleared before edits (Principle XII). typecheck/lint/build green; tests untouched (CI-only); no PR (owner approval pending). |
 | 2026-12-17 | GTNH-style ore deposit generation implemented (`025-gtnh-ore-deposits`) | Shipped on branch `025-gtnh-ore-deposits` (commit + push only — PR pending owner approval; tests CI-only per policy). Decisions: (1) `NodeTypeDef.regenMix` **replaced** by authored `veins: VeinDef[]` — 3–4 weighted veins per shaft with GTNH 2.9.3 slot semantics (primary always present; secondary/in-between shares; sporadic gated by `rareFreq ≤ 25` per SC-002). One pure helper `src/engine/mining/veins.ts` (`selectVein` cumulative-weight pick · `rollDeposit` per-material draws · `expectedDeposit` weight-normalized midpoints, 0 draws · `veinMaterialIds` union) feeds ALL deposit call sites — fresh seeding, `ensureRegen`, paid Resurvey, mine stock value, robot fill rates, UI ore rows; resolver fold + `actionStages` untouched (Principle XI). (2) Every authored value traces to `docs/gtnh-2.9.3-ore-reference.md` (GTNH 2.9.3, upstream commit 98f5fee, extracted 2026-12-17) or its 6 standing adaptation rules; per-vein derivation notes appended to §5 (FR-010 — 5/5 spot-check traceable). (3) Per-shaft material union === pre-025 regenMix keys → UI ore rows + shaft richness identical; zero UI files changed (FR-011 — `/frontend-design` gate not triggered). (4) `spawnWeight`/`rareFreq` are native numbers (bounded tuning ratios — precedent `costGrowth`/`hitsPerSwing`); every band/quantity is Decimal (Principle III). (5) RNG draw protocol pinned by contract: selectVein 1 draw; always-present material 1; sporadic miss 1 / hit 2 — miss leaves the key ABSENT. (6) Save v13→v14 (`migrateV13toV14`): re-seeds transient deposits threading the save's own RNG, resets `blockProgress` (targeted ore may not exist in the new vein set), preserves `regenCount` + credits/inventory/upgrades/unlocks/miners/backpack/market 1:1; unknown site ids kept verbatim; malformed sites → graceful reset + warn; never throws (Constitution V). `/ponytail-debt`: 0 markers introduced (3 pre-existing, out of scope). typecheck/lint/build green; tests CI-only per owner policy. |
+| 2026-12-17 | Legacy combat/tower section removed from the ledger (owner) | The game will **never return to the pre-pivot combat format**. The `🗄️ Legacy (pre-pivot, removed)` section (F-001…F-042 tables) and the stale "parked as legacy" note in §0 are deleted from this roadmap — the history lives in git, not in the living document. Future specs must not resurrect combat/tower/RPG content. |

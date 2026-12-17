@@ -1,7 +1,8 @@
 /**
  * Save migration v8→v9 tests — spec 020 T008.
  * Covers: migrateV8toV9 adds blockProgress:null to all sites, version bump,
- * CURRENT_SAVE_VERSION is 9, loadGame on a v8 envelope produces a valid state.
+ * loadGame on a v8 envelope walks the full chain to CURRENT_SAVE_VERSION and
+ * produces a valid state.
  */
 import { describe, expect, it, beforeEach } from "vitest";
 import { miningContent } from "../../../src/content/mining";
@@ -169,12 +170,6 @@ describe("migrateV10toV11", () => {
     const mine = (out.state as { mine: Record<string, unknown> }).mine;
     expect((mine.credits as string)).toBe("100");
     expect((mine.inventory as Record<string, string>).copper).toBe("5");
-  });
-});
-
-describe("CURRENT_SAVE_VERSION", () => {
-  it("is 13", () => {
-    expect(CURRENT_SAVE_VERSION).toBe(13);
   });
 });
 

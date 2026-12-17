@@ -113,8 +113,8 @@ describe("App smoke — mining shell", () => {
 
   it("shows deeper shafts as locked in selector on fresh save", () => {
     render(<App />);
-    expect(screen.getByRole("button", { name: /Iron Hollow/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /Molten Chasm/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Mica Vein/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Redstone Vein/i })).toBeDisabled();
   });
 
   it("allows manual switching when a shaft is unlocked", () => {
@@ -124,14 +124,14 @@ describe("App smoke — mining shell", () => {
       savedAt: number;
       state: { mine: { unlockedShaftIds: string[]; activeShaftId: string; activeMineId: string } };
     };
-    env.state.mine.unlockedShaftIds = ["abandoned-mine", "fractured-depths"];
-    env.state.mine.activeShaftId = "abandoned-mine";
-    env.state.mine.activeMineId = "abandoned-mine";
+    env.state.mine.unlockedShaftIds = ["copper", "mica"];
+    env.state.mine.activeShaftId = "copper";
+    env.state.mine.activeMineId = "copper";
     store.importSave(btoa(unescape(encodeURIComponent(JSON.stringify(env)))));
     const { container } = render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Iron Hollow/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Mica Vein/i }));
     // Active shaft gets the --active modifier class
-    expect(container.querySelector(".shaft-selector__item--active")?.textContent).toMatch(/Iron Hollow/i);
+    expect(container.querySelector(".shaft-selector__item--active")?.textContent).toMatch(/Mica Vein/i);
   });
 });
 
@@ -145,7 +145,7 @@ describe("App smoke — swing loop", () => {
 
     const screenArea = container.querySelector(".screen-area")!;
     const mineBtn = within(screenArea as HTMLElement).getByRole("button", { name: "Mine" });
-    // Worst case: Tin (densityTier=2, threshold=6) with Rusty (hitsPerSwing=1) → 6 swings.
+    // Worst case: chalcopyrite/copper (D2, threshold=6) with Rusty (hitsPerSwing=1) → 6 swings.
     // 6 swings guarantee at least 1 block break regardless of which ore is picked.
     for (let i = 0; i < 6; i++) fireEvent.click(mineBtn);
 
@@ -159,7 +159,7 @@ describe("App smoke — swing loop", () => {
     const { container } = render(<App />);
     const screenArea = container.querySelector(".screen-area")!;
     const mineBtn = within(screenArea as HTMLElement).getByRole("button", { name: "Mine" });
-    // 6 Rusty swings guarantee a break for any ore (worst case: Tin threshold=6, hitsPerSwing=1).
+    // 6 Rusty swings guarantee a break for any ore (worst case: D2 threshold=6, hitsPerSwing=1).
     for (let i = 0; i < 6; i++) fireEvent.click(mineBtn);
     const popText = container.querySelector(".float-pop")?.textContent?.trim() ?? "";
     expect(popText).toMatch(/^\+\d+\s+[A-Z][A-Z\s-]+$/);

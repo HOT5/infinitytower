@@ -21,11 +21,21 @@
  * The fixed-price helper deliberately overrides whatever
  * createInitialMiningState's synthetic-tick seed produced so the
  * test arithmetic is hand-checkable.
+ *
+ * 026 adds scenario V7 (bulk-channel end-to-end on the Coal shaft —
+ * mine → inventory → backpack count → sellOre + sellAll → robot fill).
  */
 import { describe, expect, it } from "vitest";
 import { Decimal, d, ZERO } from "../../../src/lib/decimal";
 import { miningContent } from "../../../src/content/mining";
-import { sellAll } from "../../../src/engine/economy";
+import { sellAll, sellOre } from "../../../src/engine/economy";
+import { assignMinerShaft, sellMinerOre, tickMiner } from "../../../src/engine/autoMiner";
+import { resolve, type MiningAction } from "../../../src/engine/mining/resolver";
+import {
+  backpackHeadroom,
+  backpackUsed,
+  depositUpToCapacity,
+} from "../../../src/engine/mining/backpack";
 import { createInitialMiningState } from "../../../src/engine/state";
 import type { MiningState } from "../../../src/engine/model";
 
@@ -63,8 +73,8 @@ describe("sellAll — multi-channel sum across every authored channel", () => {
   });
 
   it("sparse inventory still clears EVERY authored channel (post-sell invariant)", () => {
-    // Only iron-ore has positive balance; copper + tin start at zero. After
-    // sellAll EVERY channel (including the already-zero ones) MUST be d(0).
+    // Only oreIds[2] has a positive balance; the other channels start at zero.
+    // After sellAll EVERY channel (including the already-zero ones) MUST be d(0).
     const state = stateWith(
       { [oreIds[2]]: d(7) },
       { [oreIds[0]]: d(1), [oreIds[1]]: d(2), [oreIds[2]]: d(5) },
@@ -139,5 +149,138 @@ describe("sellAll — market slice is untouched (settlement is the store's job)"
     );
     const next = sellAll(state, miningContent);
     expect(next.market).toBe(state.market);
+  });
+});
+
+/**
+ * 026 V7 — bulk-channel end-to-end (SC-008, FR-012): the Coal shaft proves
+ * the full chain on the 49-channel GTNH universe — swing → inventory →
+ * backpack capacity count → sellOre + sellAll → robot fill contribution.
+ * Coal is the bulk channel: always-present primary slot (band 108–132),
+ * minable with the STARTER rusty pickaxe (H2/D2 ≤ 2/2).
+ */
+describe("026 V7 — bulk channel end-to-end: Coal", () => {
+  const coalMine = miningContent.mines.find((m) => m.id === "coal")!;
+
+  /** N swings on the Coal shaft, mirroring the store's reduceSwing
+   *  (headroom guard → resolve → clamped deposit). Engine-level, no store. */
+  function mineCoalSwings(start: MiningState, n: number): MiningState {
+    const siteId = coalMine.sites[0].id;
+    const swing: MiningAction = {
+      kind: "swing",
+      equippedPickaxeId: "rusty",
+      siteNodeTypeId: coalMine.sites[0].nodeTypeId,
+      mineId: "coal",
+    };
+    let state = start;
+    for (let i = 0; i < n; i++) {
+      expect(
+        backpackHeadroom(state.mine.backpackCapacity, state.mine.inventory).gt(ZERO),
+      ).toBe(true);
+      const result = resolve(swing, state.mine.sites[siteId], miningContent, state.rng);
+      state = {
+        ...state,
+        rng: result.rng,
+        mine: {
+          ...state.mine,
+          sites: { ...state.mine.sites, [siteId]: result.nextSite },
+          inventory: depositUpToCapacity(
+            state.mine.inventory,
+            result.yields,
+            state.mine.backpackCapacity,
+          ),
+        },
+      };
+    }
+    return state;
+  }
+
+  it("mining Coal fills the backpack within capacity", () => {
+    const state = mineCoalSwings(createInitialMiningState(miningContent, NOW), 60);
+    const used = backpackUsed(state.mine.inventory);
+    expect(used.gt(ZERO)).toBe(true);
+    expect(used.lte(state.mine.backpackCapacity)).toBe(true);
+    // Coal is the shaft's primary — it MUST be the carried bulk channel.
+    expect(state.mine.inventory["coal"].gt(ZERO)).toBe(true);
+    expect(state.mine.inventory["coal"].lte(used)).toBe(true);
+  });
+
+  it("sellOre settles Coal exactly at the current price; sellAll clears every channel", () => {
+    const mined = mineCoalSwings(createInitialMiningState(miningContent, NOW), 60);
+    const coalAmount = mined.mine.inventory["coal"];
+    const price = mined.market.prices["coal"];
+    expect(price.gt(ZERO)).toBe(true);
+
+    const sold = sellOre(mined, miningContent, "coal");
+    expect(
+      sold.mine.credits.eq(mined.mine.credits.add(coalAmount.mul(price))),
+    ).toBe(true);
+    expect(sold.mine.inventory["coal"].eq(ZERO)).toBe(true);
+    // Single-channel sale leaves every other channel untouched.
+    for (const ore of miningContent.oreTypes) {
+      if (ore.id === "coal") continue;
+      expect(sold.mine.inventory[ore.id].eq(mined.mine.inventory[ore.id])).toBe(true);
+    }
+
+    const all = sellAll(sold, miningContent);
+    // Post-sell invariant: EVERY authored channel is d(0). (If the haul was
+    // coal-only, sellAll no-ops by reference — gte below still holds.)
+    for (const ore of miningContent.oreTypes) {
+      expect(all.mine.inventory[ore.id].eq(ZERO)).toBe(true);
+    }
+    expect(all.mine.credits.gte(sold.mine.credits)).toBe(true);
+  });
+
+  it("robot fill contributes to the Coal shaft and sells independently of the player backpack", () => {
+    let state = createInitialMiningState(miningContent, NOW);
+    // Own a Crawler Drone (rusty pickaxe → can break Coal H2/D2) and assign
+    // it to the Coal shaft through the real unlock gate.
+    state = {
+      ...state,
+      mine: {
+        ...state.mine,
+        unlockedShaftIds: [...state.mine.unlockedShaftIds, "coal"],
+        ownedMiners: [
+          {
+            tierId: "crawler",
+            assignedShaftId: null,
+            upgradeLevels: {},
+            lastSwingMs: NOW,
+            inventory: {},
+          },
+        ],
+      },
+    };
+    state = assignMinerShaft(state, miningContent, "crawler", "coal");
+    expect(state.mine.ownedMiners[0].assignedShaftId).toBe("coal");
+
+    // One 60 s tick: continuous fill at rate × elapsed (no RNG — robots
+    // never draw vein RNG, 024 semantics).
+    const { miner } = tickMiner(state, state.mine.ownedMiners[0], NOW + 60_000, miningContent);
+    expect(miner.inventory["coal"]).toBeDefined();
+    expect(miner.inventory["coal"].gt(ZERO)).toBe(true);
+    expect(backpackUsed(miner.inventory).lte(d(50))).toBe(true); // crawler base capacity
+
+    const withRobot: MiningState = {
+      ...state,
+      mine: { ...state.mine, ownedMiners: [miner] },
+    };
+    // Independent expected-gain recomputation (not via minerBackpackValue).
+    let expectedGain = ZERO;
+    for (const ore of miningContent.oreTypes) {
+      const bal = miner.inventory[ore.id];
+      if (bal) {
+        expectedGain = expectedGain.add(
+          bal.mul(withRobot.market.prices[ore.id] ?? ZERO),
+        );
+      }
+    }
+    expect(expectedGain.gt(ZERO)).toBe(true);
+
+    const sold = sellMinerOre(withRobot, miningContent, "crawler");
+    expect(sold.mine.credits.eq(withRobot.mine.credits.add(expectedGain))).toBe(true);
+    expect(Object.keys(sold.mine.ownedMiners[0].inventory)).toHaveLength(0);
+    // FR-006: the robot sale never touches the player backpack (same reference).
+    expect(sold.mine.inventory).toBe(withRobot.mine.inventory);
   });
 });

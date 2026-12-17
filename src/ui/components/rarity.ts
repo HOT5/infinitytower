@@ -33,22 +33,23 @@ export function rarityOfTier(tier: number): RarityId {
 
 /**
  * Ore rarity derives from the authored sell-price rank, NOT the pickaxe
- * tier (owner decision, design-notes.md Revision R10). Tier-based mapping
- * left a gap: no ore sits at pickaxe tier 2, so "uncommon" never rendered.
+ * tier (owner decision, design-notes.md Revision R10). 026 (design-notes
+ * D4): bounds retuned to the GTNH price bands — they are a bijection onto
+ * the authored priceMin values {0.5, 1, 2, 6, 40, 80}, so every rarity
+ * step renders at least one ore.
  *
- * ponytail: plain threshold table; tuning source is sellPriceMin in
- * src/content/mining.ts — retune these bounds if prices shift so no
- * rarity step goes empty. Upgrade path: derive from content if prices
- * become player-facing data.
+ * Plain threshold table (deliberate, design-notes D4): tuning source is
+ * sellPriceMin in src/content/mining.ts — retune these bounds if prices
+ * shift so no rarity step goes empty.
  */
 export function oreRarity(ore: OreType): RarityId {
   const price = ore.sellPriceMin.toNumber();
-  if (price < 5) return "common"; // Copper 0.5, Tin 1, Iron 3
-  if (price < 10) return "uncommon"; // Silver 5, Gold 7
-  if (price < 25) return "rare"; // Titanium 10
-  if (price < 40) return "epic"; // Platinum 25
-  if (price < 85) return "legendary"; // Obsidian 40, Uranium 60
-  return "mythic"; // Palladium 85 and up
+  if (price < 1) return "common"; // 0.5: Lignite, Coal, Chalcopyrite
+  if (price < 2) return "uncommon"; // 1: the 39 mid-tier GTNH materials
+  if (price < 6) return "rare"; // 2: Cinnabar, Sulfur, Opal
+  if (price < 40) return "epic"; // 6: Vanadium Magnetite, Ruby
+  if (price < 80) return "legendary"; // 40: Redstone
+  return "mythic"; // 80: Gold
 }
 
 export function pickaxeRarity(tier: number): RarityId {

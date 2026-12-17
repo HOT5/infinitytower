@@ -10,15 +10,20 @@
  *   3. determinism: same envelope → byte-identical output (SC-003)
  *   4. unknown site id → old map kept verbatim, no throw
  *   5. malformed site → graceful reset + warning, no throw (Constitution V)
- *   6. idempotence: `migrate` on a v14 envelope is a no-op
+ *   6. idempotence: `migrate` on the current version is a no-op
  *
- * Pure schema layer only (`migrate()`); `loadGame` end-to-end semantics for
+ * 026 note: the v14→v15 step (GTNH vein rework) replaces ALL sites wholesale,
+ * so the step-level 025 contract assertions call `migrateV13toV14` DIRECTLY —
+ * the `migrate()` walker now chains v13→v14→v15 and the v15 step would
+ * otherwise mask them. The walker-level tests (idempotence) keep `migrate()`.
+ *
+ * Pure schema layer only (`migrate*()`); `loadGame` end-to-end semantics for
  * legacy collapses live in migrate.v4tov5.test.ts.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { miningContent } from "../../../src/content/mining";
 import { d } from "../../../src/lib/decimal";
-import { migrate } from "../../../src/engine/save/migrate";
+import { migrate, migrateV13toV14 } from "../../../src/engine/save/migrate";
 import { CURRENT_SAVE_VERSION } from "../../../src/engine/save/schema";
 import { selectVein, rollDeposit } from "../../../src/engine/mining/veins";
 import type { RngState } from "../../../src/engine/model";
@@ -30,8 +35,8 @@ const FX_COUNTER = 7;
 
 const oreIds = miningContent.oreTypes.map((o) => o.id);
 
-/** Known site ids used by the fixture (one per node-type family). */
-const KNOWN_SITES = ["depleted-ore-vein", "fractured-vein", "astral-vein"] as const;
+/** Known site ids used by the fixture (authored sites in the current content). */
+const KNOWN_SITES = ["copper-site", "magnetite-site", "gold-site"] as const;
 const GHOST_SITE = "legacy-ghost-vein";
 
 function nodeTypeForSite(siteId: string): NodeTypeDef | undefined {
@@ -43,6 +48,36 @@ function nodeTypeForSite(siteId: string): NodeTypeDef | undefined {
   }
   return undefined;
 }
+
+/** Typed view of the raw v14 envelope (the step returns RawEnvelope). */
+type MigratedV14 = {
+  version: number;
+  savedAt: number;
+  state: {
+    rng: { seed: string; counter: number };
+    mine: {
+      credits: string;
+      inventory: Record<string, string>;
+      equippedPickaxeId: string;
+      ownedPickaxeIds: string[];
+      activeMineId: string;
+      activeShaftId: string;
+      unlockedShaftIds: string[];
+      ownedMiners: unknown[];
+      backpackCapacity: string;
+      lastRefreshCostByMine: Record<string, string>;
+      sites: Record<
+        string,
+        { remaining: Record<string, string>; regenCount: number; blockProgress: unknown }
+      >;
+    };
+    market: unknown;
+    lastTick: number;
+  };
+};
+
+const step = (env: Parameters<typeof migrateV13toV14>[0]): MigratedV14 =>
+  migrateV13toV14(env) as unknown as MigratedV14;
 
 /** v13 fixture — full serialized shape as emitted by `migrateV12toV13`. */
 function v13Envelope() {
@@ -56,19 +91,19 @@ function v13Envelope() {
         activeShaftId: miningContent.tuning.starterMineId,
         unlockedShaftIds: [miningContent.tuning.starterMineId],
         sites: {
-          "depleted-ore-vein": {
+          "copper-site": {
             // Pre-025 regenMix-style map (may carry channels no vein yields).
             remaining: Object.fromEntries(oreIds.map((id) => [id, id === "copper" ? "120" : "0"])),
             regenCount: 3,
             blockProgress: { oreId: "copper", hitsLanded: 2 },
           },
-          "fractured-vein": {
-            remaining: Object.fromEntries(oreIds.map((id) => [id, id === "iron-ore" ? "88" : "0"])),
+          "magnetite-site": {
+            remaining: Object.fromEntries(oreIds.map((id) => [id, id === "iron" ? "88" : "0"])),
             regenCount: 0,
             blockProgress: null,
           },
-          "astral-vein": {
-            remaining: Object.fromEntries(oreIds.map((id) => [id, id === "iridium" ? "44" : "0"])),
+          "gold-site": {
+            remaining: Object.fromEntries(oreIds.map((id) => [id, id === "gold" ? "44" : "0"])),
             regenCount: 7,
             blockProgress: { oreId: "gold", hitsLanded: 1 },
           },
@@ -104,9 +139,9 @@ function v13Envelope() {
 describe("migrateV13toV14 (contracts/save-migration.md §5)", () => {
   it("preserves credits / inventory / upgrades / unlocks / miners / backpack / market 1:1", () => {
     const fx = v13Envelope();
-    const migrated = migrate(fx);
+    const migrated = step(fx);
 
-    expect(migrated.version).toBe(CURRENT_SAVE_VERSION);
+    expect(migrated.version).toBe(14);
     expect(migrated.savedAt).toBe(SAVED_AT);
     const m = migrated.state.mine;
     expect(m.credits).toBe(fx.state.mine.credits);
@@ -124,7 +159,7 @@ describe("migrateV13toV14 (contracts/save-migration.md §5)", () => {
   });
 
   it("re-seeds every known site through the vein model, preserving regenCount, clearing blockProgress", () => {
-    const migrated = migrate(v13Envelope());
+    const migrated = step(v13Envelope());
 
     for (const siteId of KNOWN_SITES) {
       const nodeType = nodeTypeForSite(siteId)!;
@@ -149,14 +184,14 @@ describe("migrateV13toV14 (contracts/save-migration.md §5)", () => {
     }
 
     // regenCount is a lifetime counter — preserved 1:1.
-    expect(migrated.state.mine.sites["depleted-ore-vein"].regenCount).toBe(3);
-    expect(migrated.state.mine.sites["fractured-vein"].regenCount).toBe(0);
-    expect(migrated.state.mine.sites["astral-vein"].regenCount).toBe(7);
+    expect(migrated.state.mine.sites["copper-site"].regenCount).toBe(3);
+    expect(migrated.state.mine.sites["magnetite-site"].regenCount).toBe(0);
+    expect(migrated.state.mine.sites["gold-site"].regenCount).toBe(7);
   });
 
   it("threads the save's own RNG: seed preserved, counter advanced by the re-seed draws", () => {
     const fx = v13Envelope();
-    const migrated = migrate(fx);
+    const migrated = step(fx);
 
     // Replay the contract draw protocol (vein-generation.md §4) over the same
     // site order to predict the exact counter advance; ghost site draws none.
@@ -172,32 +207,35 @@ describe("migrateV13toV14 (contracts/save-migration.md §5)", () => {
   });
 
   it("is deterministic: same envelope → byte-identical output (SC-003)", () => {
-    const a = migrate(v13Envelope());
-    const b = migrate(v13Envelope());
+    const a = step(v13Envelope());
+    const b = step(v13Envelope());
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
 
   it("keeps an unknown site's old map verbatim without throwing", () => {
     const fx = v13Envelope();
     const ghost = fx.state.mine.sites[GHOST_SITE];
-    const migrated = migrate(fx);
+    const migrated = step(fx);
     expect(migrated.state.mine.sites[GHOST_SITE]).toEqual(ghost);
   });
 
   it("resets a malformed site gracefully with a warning (never throws)", () => {
     const fx = v13Envelope();
-    (fx.state.mine.sites as Record<string, unknown>)["fractured-vein"] = 42;
-    expect(() => migrate(fx)).not.toThrow();
-    const migrated = migrate(fx);
-    expect(migrated.state.mine.sites["fractured-vein"]).toEqual({
+    (fx.state.mine.sites as Record<string, unknown>)["magnetite-site"] = 42;
+    expect(() => migrateV13toV14(fx)).not.toThrow();
+    const migrated = step(fx);
+    expect(migrated.state.mine.sites["magnetite-site"]).toEqual({
       remaining: {},
       regenCount: 0,
       blockProgress: null,
     });
   });
+});
 
-  it("is idempotent at v14: migrate on a v14 envelope is a no-op", () => {
+describe("migrate walker — v13 chains through v15 (026)", () => {
+  it("is idempotent at the current version: migrate on the walked output is a no-op", () => {
     const once = migrate(v13Envelope());
+    expect(once.version).toBe(CURRENT_SAVE_VERSION);
     const twice = migrate({
       version: once.version,
       savedAt: once.savedAt,
@@ -219,8 +257,8 @@ describe("loadGame boundary (Constitution V — never throws to the UI)", () => 
 
   it("warns (not throws) on a malformed known site inside a v13 save", () => {
     const fx = v13Envelope();
-    (fx.state.mine.sites as Record<string, unknown>)["depleted-ore-vein"] = "not an object";
-    expect(() => migrate(fx)).not.toThrow();
+    (fx.state.mine.sites as Record<string, unknown>)["copper-site"] = "not an object";
+    expect(() => migrateV13toV14(fx)).not.toThrow();
     expect(console.warn).toHaveBeenCalled();
   });
 });

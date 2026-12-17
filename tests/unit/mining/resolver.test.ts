@@ -6,8 +6,9 @@
  *    of an extract swing has a positive value, every other channel is d(0).
  *  - `site.remaining` is a Record over channels; depleted = Σremaining ≤ 0.
  *  - RNG advances by +2 per non-depleted swing (channel pick + yield roll).
- *  - 025: the starter shaft's TOTAL deposit is drawn from the authored vein
- *    set (`expectedDeposit` midpoints ≈ 134 ore); regenMix is gone.
+ *  - 025/026: the starter shaft's TOTAL deposit is drawn from the authored
+ *    single vein (Copper: chalcopyrite 65–90, iron 26–38, pyrite 13–21,
+ *    copper sporadic 20% × 6–12 ⇒ midpoints ≈ 128 ore); regenMix is gone.
  *
  * Covers:
  *  - bounded yield in [yieldMin, yieldMax] on the picked channel across swings
@@ -28,8 +29,8 @@ import { createInitialMiningState } from "../../../src/engine/state";
 const SWING: MiningAction = {
   kind: "swing",
   equippedPickaxeId: "rusty",
-  siteNodeTypeId: "ore-vein",
-  mineId: "abandoned-mine",
+  siteNodeTypeId: "copper-vein",
+  mineId: "copper",
 };
 
 const rusty = miningContent.pickaxes.find((p) => p.id === "rusty")!;
@@ -57,7 +58,8 @@ describe("resolve(swing) — v6 channel-aware", () => {
     let state = createInitialMiningState(miningContent, 1700000000000);
     const siteId = miningContent.mines[0].sites[0].id;
     let breakCount = 0;
-    // 60 swings — Copper (densityTier=1, threshold=3) with Rusty → ~20 breaks expected.
+    // 60 swings — Copper vein (chalcopyrite/copper H2/D2 ≤ rusty 2/2;
+    // threshold = hitsPerDensityTier 3 × D2 = 6 hits) → ~10 breaks expected.
     for (let i = 0; i < 60; i++) {
       const result = resolve(SWING, state.mine.sites[siteId], miningContent, state.rng);
       const total = totalYield(result.yields);
@@ -110,7 +112,7 @@ describe("resolve(swing) — v6 channel-aware", () => {
     let state = createInitialMiningState(miningContent, 1700000000000);
     const siteId = miningContent.mines[0].sites[0].id;
     let totalExtracted = ZERO;
-    // 100 swings: Copper (threshold=3 with Rusty) → ~33 breaks, ~50 ore expected.
+    // 100 swings: Copper vein (threshold 6 with Rusty on H2/D2) → ~16 breaks expected.
     for (let i = 0; i < 100; i++) {
       const result = resolve(SWING, state.mine.sites[siteId], miningContent, state.rng);
       totalExtracted = totalExtracted.add(totalYield(result.yields));
@@ -129,7 +131,7 @@ describe("resolve(swing) — v6 channel-aware", () => {
     // ensureRegen fired: regenCount bumped, vein refilled
     expect(result.nextSite.regenCount).toBe(1);
     expect(totalRemaining(result.nextSite).gt(0)).toBe(true);
-    // hitExtract picked a block but no break yet (threshold > 1 for Copper+Rusty)
+    // hitExtract picked a block but no break yet (chalcopyrite D2 needs 6 hits)
     expect(Object.values(result.yields).every((x) => x.eq(0))).toBe(true);
   });
 
@@ -168,22 +170,22 @@ describe("resolve(swing) — v6 channel-aware", () => {
     expect(state.version).toBe(CURRENT_SAVE_VERSION);
   });
 
-  it("pickaxe that cannot mine any material of the shaft's veins → no eligible channels (025 / US3 scenario 3)", () => {
-    // astral-rift is a paid shaft (percent-of-value → allowAutoRegen=false) and
-    // EVERY astral vein material exceeds rusty's hardness/density tier 2, so
-    // eligibleOreIds = ∅ no matter which vein the deposit came from.
-    const astralNodeType = miningContent.nodeTypes.find((n) => n.id === "astral-ore-vein")!;
+  it("pickaxe that cannot mine any material of the shaft's veins → no eligible channels (026 / US3 scenario 3)", () => {
+    // redstone is a paid shaft (percent-of-value → allowAutoRegen=false) and
+    // EVERY redstone vein material (redstone H6, ruby H4, cinnabar H3) exceeds
+    // rusty's hardness/density tier 2, so eligibleOreIds = ∅.
+    const redstoneNodeType = miningContent.nodeTypes.find((n) => n.id === "redstone-vein")!;
     const remaining: Record<string, Decimal> = {};
     for (const id of oreIds) remaining[id] = ZERO;
-    remaining.iridium = d(50);
+    remaining.redstone = d(50);
     const site: SiteState = { remaining, regenCount: 0, blockProgress: null };
     const rng = createRng("test-no-eligible");
     const result = resolve(
       {
         kind: "swing",
         equippedPickaxeId: "rusty",
-        siteNodeTypeId: "astral-ore-vein",
-        mineId: "astral-rift",
+        siteNodeTypeId: "redstone-vein",
+        mineId: "redstone",
       },
       site,
       miningContent,
@@ -194,8 +196,8 @@ describe("resolve(swing) — v6 channel-aware", () => {
     expect(result.rng.counter).toBe(rng.counter);
     expect(Object.values(result.yields).every((y) => y.eq(0))).toBe(true);
     expect(result.nextSite).toEqual(site);
-    // Every material of every astral vein is reported as missing-threshold.
-    const astralIds = [...new Set(veinMaterialIds(astralNodeType.veins))];
-    expect(Object.keys(result.missingThresholds).sort()).toEqual(astralIds.sort());
+    // Every material of the redstone vein is reported as missing-threshold.
+    const redstoneIds = [...new Set(veinMaterialIds(redstoneNodeType.veins))];
+    expect(Object.keys(result.missingThresholds).sort()).toEqual(redstoneIds.sort());
   });
 });

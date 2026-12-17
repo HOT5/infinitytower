@@ -123,20 +123,26 @@ describe("migrate (pure, schema layer)", () => {
       );
 
       // RNG must be re-seeded deterministically from savedAt (Constitution IV).
-      // 025: counter is advanced by `createInitialMiningState`'s per-site
-      // `rollFreshRemaining` draws — now the vein protocol (selectVein 1 draw
-      // + rollDeposit per-material draws, sporadic hits roll-dependent).
-      // Replay the same protocol in the same content order as the seeder.
+      // The collapse chain draws the vein protocol (selectVein + rollDeposit,
+      // sporadic hits roll-dependent) THREE times over all authored sites:
+      //   A. `createInitialMiningState` inside `discardAndSeed` (fresh seed),
+      //   B. `migrateV13toV14` re-seeding known sites (025 contract),
+      //   C. `migrateV14toV15` wholesale site replacement (026 contract).
+      // Replay the same protocol in the same content order, threading the
+      // rng through all three passes (bump the loop bound when the chain
+      // grows another site-touching step).
       expect(migrated.state.rng.seed).toBe(`mine-${SAVED_AT}`);
       let replay: RngState = { seed: `mine-${SAVED_AT}`, counter: 0 };
-      for (const mine of miningContent.mines) {
-        for (const siteDef of mine.sites) {
-          const nodeType = miningContent.nodeTypes.find(
-            (n) => n.id === siteDef.nodeTypeId,
-          );
-          if (!nodeType) continue;
-          const sel = selectVein(nodeType.veins, replay);
-          replay = rollDeposit(sel.vein, sel.rng).rng;
+      for (let p = 0; p < 3; p++) {
+        for (const mine of miningContent.mines) {
+          for (const siteDef of mine.sites) {
+            const nodeType = miningContent.nodeTypes.find(
+              (n) => n.id === siteDef.nodeTypeId,
+            );
+            if (!nodeType) continue;
+            const sel = selectVein(nodeType.veins, replay);
+            replay = rollDeposit(sel.vein, sel.rng).rng;
+          }
         }
       }
       expect(migrated.state.rng.counter).toBe(replay.counter);

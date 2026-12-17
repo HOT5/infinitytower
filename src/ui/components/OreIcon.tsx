@@ -1,12 +1,10 @@
-import { ORE_COLORS } from "./oreColors";
+import { FALLBACK_COLORS, ORE_COLORS } from "./oreColors";
 
 /**
  * Per-ore illustrated icons: a shared charcoal rock chunk with a metal
  * motif in the ore's characteristic colour (nuggets, veins, facets,
  * crystal spikes, glow cracks...). ViewBox 0 0 24 24.
  */
-
-const FALLBACK_COLORS: [string, string, string] = ["#cbd5e1", "#94a3b8", "#64748b"];
 
 /** Rock tones: body, light facet, shade facet. */
 const ROCK = ["#39414f", "#4d5668", "#272d3a"] as const;

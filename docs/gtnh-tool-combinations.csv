@@ -1,0 +1,45 @@
+tool_type,material_id,material_display_name,harvest_level,mining_speed,max_durability,notes
+GT Saw,Wood,Wood,0,2.0,1600,baseQuality=0
+GT Saw,Stone,Stone,1,4.0,3200,baseQuality=0
+GT Saw,Iron,Iron,2,6.0,25600,baseQuality=0
+GT Saw,Steel,Steel,3,6.0,51200,baseQuality=0
+GT Saw,Diamond,Diamond,4,8.0,128000,baseQuality=0
+GT Saw,Neutronium,Neutronium,6,24.0,65536000,baseQuality=0
+GT Saw,Manyullyn,Manyullyn,5,25.0,204800,baseQuality=0
+GT Saw,Titanium,Titanium,3,7.0,160000,baseQuality=0
+GT Saw,TungstenSteel,Tungstensteel,4,8.0,256000,baseQuality=0
+GT Saw,HSSS,HSS-S,8,32.0,1024000,baseQuality=0
+GT Saw,Infinity,Infinity,17,256.0,262144000,baseQuality=0
+GT HV Drill,Wood,Wood,1,18.0,6400,baseQuality=1; speed×9
+GT HV Drill,Stone,Stone,2,36.0,12800,baseQuality=1; speed×9
+GT HV Drill,Iron,Iron,3,54.0,102400,baseQuality=1; speed×9
+GT HV Drill,Steel,Steel,4,54.0,204800,baseQuality=1; speed×9
+GT HV Drill,Diamond,Diamond,5,72.0,512000,baseQuality=1; speed×9
+GT HV Drill,Neutronium,Neutronium,7,216.0,262144000,baseQuality=1; speed×9
+GT HV Drill,Manyullyn,Manyullyn,6,225.0,819200,baseQuality=1; speed×9
+GT HV Drill,Titanium,Titanium,4,63.0,640000,baseQuality=1; speed×9
+GT HV Drill,TungstenSteel,Tungstensteel,5,72.0,1024000,baseQuality=1; speed×9
+GT HV Drill,HSSS,HSS-S,9,288.0,4096000,baseQuality=1; speed×9
+GT HV Drill,Infinity,Infinity,18,2304.0,1048576000,baseQuality=1; speed×9
+GT Chainsaw HV,Wood,Wood,1,8.0,6400,baseQuality=1; speed×4
+GT Chainsaw HV,Stone,Stone,2,16.0,12800,baseQuality=1; speed×4
+GT Chainsaw HV,Iron,Iron,3,24.0,102400,baseQuality=1; speed×4
+GT Chainsaw HV,Steel,Steel,4,24.0,204800,baseQuality=1; speed×4
+GT Chainsaw HV,Diamond,Diamond,5,32.0,512000,baseQuality=1; speed×4
+GT Chainsaw HV,Neutronium,Neutronium,7,96.0,262144000,baseQuality=1; speed×4
+GT Chainsaw HV,Manyullyn,Manyullyn,6,100.0,819200,baseQuality=1; speed×4
+GT Chainsaw HV,Titanium,Titanium,4,28.0,640000,baseQuality=1; speed×4
+GT Chainsaw HV,TungstenSteel,Tungstensteel,5,32.0,1024000,baseQuality=1; speed×4
+GT Chainsaw HV,HSSS,HSS-S,9,128.0,4096000,baseQuality=1; speed×4
+GT Chainsaw HV,Infinity,Infinity,18,1024.0,1048576000,baseQuality=1; speed×4
+GT Wrench HV,Wood,Wood,1,8.0,6400,baseQuality=1; speed×4; canBlock=true
+GT Wrench HV,Stone,Stone,2,16.0,12800,baseQuality=1; speed×4; canBlock=true
+GT Wrench HV,Iron,Iron,3,24.0,102400,baseQuality=1; speed×4; canBlock=true
+GT Wrench HV,Steel,Steel,4,24.0,204800,baseQuality=1; speed×4; canBlock=true
+GT Wrench HV,Diamond,Diamond,5,32.0,512000,baseQuality=1; speed×4; canBlock=true
+GT Wrench HV,Neutronium,Neutronium,7,96.0,262144000,baseQuality=1; speed×4; canBlock=true
+GT Wrench HV,Manyullyn,Manyullyn,6,100.0,819200,baseQuality=1; speed×4; canBlock=true
+GT Wrench HV,Titanium,Titanium,4,28.0,640000,baseQuality=1; speed×4; canBlock=true
+GT Wrench HV,TungstenSteel,Tungstensteel,5,32.0,1024000,baseQuality=1; speed×4; canBlock=true
+GT Wrench HV,HSSS,HSS-S,9,128.0,4096000,baseQuality=1; speed×4; canBlock=true
+GT Wrench HV,Infinity,Infinity,18,1024.0,1048576000,baseQuality=1; speed×4; canBlock=true

@@ -6,8 +6,8 @@ import { reduceAction } from "../../../src/state/store";
 
 describe("refresh economy policies", () => {
   it("keeps mine 1 refresh free and mine 2+ refresh in 25-30% authored band", () => {
-    const mine1 = computeRefreshCost(miningContent, "abandoned-mine");
-    const mine2 = computeRefreshCost(miningContent, "fractured-depths");
+    const mine1 = computeRefreshCost(miningContent, "copper");
+    const mine2 = computeRefreshCost(miningContent, "magnetite");
     expect(mine1.eq(0)).toBe(true);
     expect(mine2.gt(0)).toBe(true);
   });

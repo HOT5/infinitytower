@@ -909,13 +909,15 @@ body:has(
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  /* 026 design-notes D1: 17 shafts in a scrolling 232px column — tighter
+     rhythm so the ladder stays scannable at the fixed 720px viewport. */
+  gap: 6px;
 }
 
 .shaft-selector__item {
   width: 100%;
   text-align: left;
-  padding: 11px 13px;
+  padding: 8px 12px;
   border-radius: 8px;
   background: var(--panel);
   border: 1px solid var(--edge);
@@ -959,11 +961,20 @@ body:has(
   font-family: var(--excali);
   font-size: 15px;
   color: #f3efe2;
+  /* 026 D1: GTNH vein names + "Richness · dominant ores" meta can exceed
+     the 232px column width — single-line ellipsis clamp; the vein panel
+     shows the complete profile. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .shaft-selector__meta {
   font-size: 11px;
   color: var(--mut);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Vein panel */

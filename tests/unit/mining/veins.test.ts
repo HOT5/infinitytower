@@ -1,11 +1,10 @@
 /**
- * Vein-model tests (025-gtnh-ore-deposits US1/US3).
+ * Vein-model tests (025-gtnh-ore-deposits US1/US3; widened by
+ * 026-gtnh-vein-rework).
  *
  * Binding contract: contracts/vein-generation.md §1–§5 (draw protocol, slot
- * semantics, validators) + data-model.md §1. CI-only per owner policy — the
- * expected local state is a red import until `src/engine/mining/veins.ts`
- * lands; NEVER run Vitest locally (tests are verified by the CI run after
- * push).
+ * semantics, validators) + data-model.md §1. CI-only per owner policy —
+ * NEVER run Vitest locally (tests are verified by the CI run after push).
  *
  * Covers:
  *  - SC-001 vein shares within ±10 pp of authored spawn weights (synthetic +
@@ -16,6 +15,9 @@
  *  - contract §4 exact RNG draw counts + `rng.counter` deltas
  *  - validator negative cases (spec edge cases: zero-weight vein, empty vein
  *    set — quickstart Gate 1)
+ *  - 026 scenarios V1 (49-channel universe validates clean), V2 (17 shafts
+ *    1:1 with the CSV roster, single-vein node types, materials ⊆ channels),
+ *    V3 (seeded deposit draws per shaft)
  */
 import { describe, expect, it } from "vitest";
 import { d, ZERO } from "../../../src/lib/decimal";
@@ -333,21 +335,28 @@ describe("content validators — vein invariants (data-model §5, spec edge case
   it("rejects duplicate vein ids within a node type", () => {
     const problems = validateMiningContent(
       clone((c) => {
-        c.nodeTypes[0].veins[1].id = c.nodeTypes[0].veins[0].id;
+        // 026: every node type hosts exactly ONE authored vein, so the
+        // duplicate is synthesized (same id twice).
+        const vein = c.nodeTypes[0].veins[0];
+        c.nodeTypes[0].veins.push({ ...vein, materials: [...vein.materials] });
       }),
     );
-    expect(problems.length).toBeGreaterThan(0);
+    expect(problems.some((p) => p.includes("duplicate id"))).toBe(true);
   });
 
-  it("authored content passes validation (Gate 1 precondition)", () => {
+  it("authored content passes validation — V1: 49-channel GTNH universe (quickstart V1, FR-003/FR-006)", () => {
     expect(validateMiningContent(miningContent)).toEqual([]);
+    expect(miningContent.oreTypes).toHaveLength(49);
   });
 });
 
 describe("US3 — vein variety within shafts (SC-001, T024)", () => {
-  it("every shaft hosts at least 2 vein types", () => {
+  it("every shaft hosts exactly one vein (026 research R2 — each vein IS its own shaft)", () => {
+    // 025's "authored ≥ 2 veins per shaft" constraint is SUPERSEDED: the
+    // single-vein node type is now the authored norm (one vein per CSV row).
     for (const nodeType of miningContent.nodeTypes) {
-      expect(nodeType.veins.length).toBeGreaterThanOrEqual(2);
+      expect(nodeType.veins).toHaveLength(1);
+      expect(nodeType.veins[0].spawnWeight).toBeGreaterThan(0);
     }
   });
 
@@ -374,8 +383,8 @@ describe("US3 — vein variety within shafts (SC-001, T024)", () => {
 
   it("paid Resurvey follows the vein model with unchanged percent-of-value semantics (FR-007)", () => {
     const fresh = createInitialMiningState(miningContent, 1_700_000_000_000);
-    const state = refreshMineRuntimeState(fresh, miningContent, "fractured-depths");
-    const mine = miningContent.mines.find((m) => m.id === "fractured-depths")!;
+    const state = refreshMineRuntimeState(fresh, miningContent, "magnetite");
+    const mine = miningContent.mines.find((m) => m.id === "magnetite")!;
     const siteId = mine.sites[0].id;
     const refreshed = state.mine.sites[siteId];
     // Fresh vein-model deposit: keys ⊆ the node type's vein material union,
@@ -391,5 +400,113 @@ describe("US3 — vein variety within shafts (SC-001, T024)", () => {
     expect(refreshed.blockProgress).toBeNull();
     // Percent-of-value quote stays > 0 (refresh-cost semantics unchanged).
     expect(union.length).toBeGreaterThan(0);
+  });
+});
+
+describe("026 GTNH vein rework — V2/V3 (data-model §2, quickstart)", () => {
+  // docs/gtnh-ore-veins-tool-requirements.csv — 17 rows, verbatim vein names.
+  const CSV_ROSTER = [
+    "LigniteCoal",
+    "Coal",
+    "Magnetite",
+    "Gold",
+    "Iron",
+    "Copper",
+    "Salts",
+    "Redstone",
+    "Soapstone",
+    "OilSand",
+    "CopperTin",
+    "MineralSand",
+    "GarnetTin",
+    "KaoliniteZeolite",
+    "Mica",
+    "Dolomite",
+    "Europa",
+  ];
+
+  it("V2: 17 shafts 1:1 with the CSV roster; single-vein node types; materials ⊆ 49 channels", () => {
+    expect(miningContent.mines).toHaveLength(17);
+    expect(miningContent.nodeTypes).toHaveLength(17);
+    const oreIds = new Set(miningContent.oreTypes.map((o) => o.id));
+    for (const mine of miningContent.mines) {
+      expect(mine.sites).toHaveLength(1);
+      const nodeType = miningContent.nodeTypes.find(
+        (n) => n.id === mine.sites[0].nodeTypeId,
+      );
+      expect(nodeType).toBeDefined();
+      const vein = nodeType!.veins[0];
+      expect(vein).toBeDefined();
+      expect(vein.materials.some((m) => m.slot === "primary")).toBe(true);
+      for (const mat of vein.materials) {
+        expect(oreIds.has(mat.oreId)).toBe(true);
+      }
+    }
+    // 1:1 roster match (order-independent): every CSV row covered exactly once.
+    const veinNames = miningContent.nodeTypes.flatMap((n) =>
+      n.veins.map((v) => v.displayName),
+    );
+    expect(veinNames.slice().sort()).toEqual(CSV_ROSTER.slice().sort());
+  });
+
+  it("V3: seeded draws per shaft — always-present 100%, sporadic ≤ rareFreq/100 + tol, deterministic", () => {
+    // N=500 rolls per shaft with a fixed seed: the engine is deterministic,
+    // so these bounds hold identically in CI. The sporadic ceiling is the
+    // authored rareFreq (percent roll) + 3σ sampling tolerance (σ≈2 pp at
+    // p=0.25, N=500) — a flat 25% ceiling would be flaky for rareFreq-25
+    // veins (Coal/Lignite), whose true rate IS 25%.
+    const N = 500;
+    for (const mine of miningContent.mines) {
+      const nodeType = miningContent.nodeTypes.find(
+        (n) => n.id === mine.sites[0].nodeTypeId,
+      )!;
+      const vein = nodeType.veins[0];
+      const always = vein.materials.filter((m) => m.slot !== "sporadic");
+      const sporadic = vein.materials.filter((m) => m.slot === "sporadic");
+      let rng = createRng(`v3-${mine.id}`);
+      const sporadicHits = new Map<string, number>(
+        sporadic.map((m) => [m.oreId, 0]),
+      );
+      for (let i = 0; i < N; i++) {
+        const { remaining, rng: next } = rollDeposit(vein, rng);
+        rng = next;
+        for (const m of always) {
+          expect(
+            remaining[m.oreId],
+            `${mine.id}: always-present ${m.oreId} missing on roll ${i}`,
+          ).toBeDefined();
+          expect(remaining[m.oreId].gte(m.startMin)).toBe(true);
+          expect(remaining[m.oreId].lte(m.startMax)).toBe(true);
+        }
+        for (const s of sporadic) {
+          if (remaining[s.oreId] !== undefined) {
+            sporadicHits.set(s.oreId, (sporadicHits.get(s.oreId) ?? 0) + 1);
+          }
+        }
+      }
+      for (const s of sporadic) {
+        const rate = (sporadicHits.get(s.oreId) ?? 0) / N;
+        const ceiling = (s.rareFreq ?? 0) / 100 + 0.05;
+        expect(rate, `${mine.id}: sporadic ${s.oreId} over frequency`).toBeLessThanOrEqual(ceiling);
+        expect(rate, `${mine.id}: sporadic ${s.oreId} never appears`).toBeGreaterThan(0);
+      }
+      // Determinism: same seed → identical compositions (SC-003).
+      const runOnce = () => {
+        let r = createRng(`v3det-${mine.id}`);
+        const snaps: string[] = [];
+        for (let i = 0; i < 20; i++) {
+          const { remaining, rng: nx } = rollDeposit(vein, r);
+          snaps.push(
+            Object.keys(remaining)
+              .sort()
+              .map((k) => `${k}=${remaining[k].toString()}`)
+              .join(","),
+          );
+          r = nx;
+        }
+        return snaps.join(";");
+      };
+      expect(runOnce()).toBe(runOnce());
+    }
   });
 });

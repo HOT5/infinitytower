@@ -38,7 +38,8 @@ import type { MarketState, MiningState } from "../../../src/engine/model";
 const SAVED_AT = 1_700_000_000_000;
 const TICK = miningContent.marketTuning.tickIntervalMs;
 const oreIds = miningContent.oreTypes.map((o) => o.id);
-const firstOreId = oreIds[0]; // "copper" in MVP
+const firstOreId = oreIds[0]; // oreTypes[0] (026: Lignite)
+const starterSiteId = miningContent.mines[0].sites[0].id; // authored starter site
 
 /** Build a non-trivial v5 envelope — every preserved field is distinguishable. */
 function v5Envelope(savedAt: number, overrides: Partial<{
@@ -248,9 +249,9 @@ describe("v6 round-trip — byte-identical (§8)", () => {
         },
         sites: {
           ...state.mine.sites,
-          "depleted-ore-vein": {
+          [starterSiteId]: {
             remaining: {
-              ...state.mine.sites["depleted-ore-vein"].remaining,
+              ...state.mine.sites[starterSiteId].remaining,
               [oreIds[1]]: d(20),
             },
             regenCount: 3,
@@ -277,8 +278,8 @@ describe("v6 round-trip — byte-identical (§8)", () => {
     for (const id of oreIds) {
       expect(reloaded.mine.inventory[id].toString()).toBe(mid.mine.inventory[id].toString());
     }
-    const reloadedSite = reloaded.mine.sites["depleted-ore-vein"];
-    const midSite = mid.mine.sites["depleted-ore-vein"];
+    const reloadedSite = reloaded.mine.sites[starterSiteId];
+    const midSite = mid.mine.sites[starterSiteId];
     expect(reloadedSite.regenCount).toBe(midSite.regenCount);
     for (const id of Object.keys(midSite.remaining)) {
       expect(reloadedSite.remaining[id].toString()).toBe(midSite.remaining[id].toString());
@@ -335,7 +336,7 @@ describe("malformed-channel deserialize → throws (caller treats as 'start fres
           },
         },
         equippedPickaxeId: "rusty",
-        // Missing tin + iron-ore keys.
+        // Missing every channel key except the first.
         inventory: { [firstOreId]: "0" },
         credits: "0",
         ownedMiners: [],

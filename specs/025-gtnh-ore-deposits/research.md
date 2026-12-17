@@ -182,8 +182,8 @@ carbothermic, blast-furnace specials); (4) alloys (Alloy Smelter 21, Mixer
    `src/main/java/gregtech/api/enums/OreMixes.java` (vein definitions:
    materials, weights, slots, dimensions, Y-ranges), `SmallOres.java`
    (55 small ores), `MaterialsInit.java` (ore→product mapping for smelting).
-2. *Backup (available locally)*: `%TEMP%\gtnh-research-backup\gtnh-ores-and-alloys.html`
-   — verified present 2026-12-17 (332 KB); embedded `DATA` JSON carries
+2. *Backup (in-repo since 2026-12-17, owner decision)*: `docs/gtnh-research/gtnh-ores-and-alloys.html`
+   (was `%TEMP%\gtnh-research-backup\`; verified present 2026-12-17, 332 KB); embedded `DATA` JSON carries
    `veins` (269 vein-name → material-list entries; repetition approximates
    material weight), `produces` (178 alloy/smelting recipes), `uses` (133).
    Russian annotations ("мелкая руда" = small ore) mark the 55 small-ore
@@ -203,8 +203,10 @@ Authoring it from the verified local backup + upstream cross-check keeps the
 extraction offline-capable and reviewable.
 
 **Alternatives considered**:
-- *Embed the research HTML page in the repo* — rejected by FR-009 (plain
-  Markdown + data tables, not an HTML dump).
+- *Embed the research HTML page in the repo* — originally rejected by FR-009;
+  owner reversed this 2026-12-17 (the HTML is working source data for future
+  smelting/alloy work); now lives in `docs/gtnh-research/`, Markdown stays
+  the source of truth.
 - *Doc inside `specs/025-gtnh-ore-deposits/`* — rejected: feature folders
   archive with the feature; the reference must survive independently
   (spec: "must survive independently of any chat or research page").
