@@ -21,9 +21,9 @@
  * assignMinerShaft.
  *
  * Rate sanity for the fixtures below (crawler on the starter shaft): rusty
- * avg yield 1.5, copper+tin eligible, weighted block window ≈ 42.6 s of
- * swings → total rate ≈ 3.52e-5 ore/ms ≈ 2.1 ore/min → capacity 50 fills in
- * ≈ 24 min. Assertions are structural (saturation via clamp, monotonic
+ * avg yield 1.5, copper+tin+iron-ore eligible, weighted block window ≈ 45.3 s
+ * of swings → total rate ≈ 3.31e-5 ore/ms ≈ 2.0 ore/min → capacity 50 fills in
+ * ≈ 25 min. Assertions are structural (saturation via clamp, monotonic
  * growth, reference equality) — never exact fractional amounts.
  */
 import { describe, expect, it } from "vitest";
