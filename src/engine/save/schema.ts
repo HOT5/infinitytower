@@ -9,9 +9,9 @@
  * completeness invariant is asserted on deserialize: every authored
  * `content.oreTypes[*].id` MUST be a key in `inventory` AND in
  * `market.prices` (a missing key throws → fresh state via the load
- * boundary). `site.remaining` is keyed per the node type's `regenMix`
- * (a subset of authored ore ids), so this stricter check is only on
- * `inventory` and `market.prices`.
+ * boundary). `site.remaining` is keyed per the site's vein materials (025;
+ * a subset of authored ore ids — originally keyed per `regenMix`), so this
+ * stricter check is only on `inventory` and `market.prices`.
  *
  * The load pipeline is version-aware: `validateEnvelope` does only minimal
  * structural checks (so a v1–v5 save survives to `migrate`), `migrate`
@@ -25,7 +25,7 @@ import { miningContent } from "../../content/mining";
 import type { MarketState, MineState, MiningState, OwnedMinerState, RngState, SiteState } from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 13;
+export const CURRENT_SAVE_VERSION = 14;
 
 export interface SerializedRngState {
   seed: string;

@@ -23,6 +23,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { miningContent } from "../../../src/content/mining";
 import { migrate } from "../../../src/engine/save/migrate";
 import { loadGame } from "../../../src/engine/save/storage";
+import { rollDeposit, selectVein } from "../../../src/engine/mining/veins";
+import type { RngState } from "../../../src/engine/model";
 import {
   CURRENT_SAVE_VERSION,
   SAVE_KEY,
@@ -121,19 +123,23 @@ describe("migrate (pure, schema layer)", () => {
       );
 
       // RNG must be re-seeded deterministically from savedAt (Constitution IV).
-      // v6: counter is advanced by `createInitialMiningState`'s per-channel
-      // `rollFreshRemaining` draws (one rollDecimal per regenMix channel per
-      // site). For the MVP starter mine (1 site × 3 ore-vein channels): +3.
+      // 025: counter is advanced by `createInitialMiningState`'s per-site
+      // `rollFreshRemaining` draws — now the vein protocol (selectVein 1 draw
+      // + rollDeposit per-material draws, sporadic hits roll-dependent).
+      // Replay the same protocol in the same content order as the seeder.
       expect(migrated.state.rng.seed).toBe(`mine-${SAVED_AT}`);
-      const expectedDraws = miningContent.mines
-        .flatMap((m) => m.sites)
-        .reduce((total, siteDef) => {
+      let replay: RngState = { seed: `mine-${SAVED_AT}`, counter: 0 };
+      for (const mine of miningContent.mines) {
+        for (const siteDef of mine.sites) {
           const nodeType = miningContent.nodeTypes.find(
             (n) => n.id === siteDef.nodeTypeId,
           );
-          return total + Object.keys(nodeType?.regenMix ?? {}).length;
-        }, 0);
-      expect(migrated.state.rng.counter).toBe(expectedDraws);
+          if (!nodeType) continue;
+          const sel = selectVein(nodeType.veins, replay);
+          replay = rollDeposit(sel.vein, sel.rng).rng;
+        }
+      }
+      expect(migrated.state.rng.counter).toBe(replay.counter);
 
       // v6: market exists with prices for EVERY authored channel.
       expect(migrated.state.market).toBeTruthy();

@@ -20,7 +20,7 @@ export interface Extractable {
   /** Mutable per-site state; resolver returns a new copy with `remaining`
    *  decremented on the picked channel (v6 — `remaining` is keyed per oreId). */
   site: SiteState;
-  /** Authored node-type metadata; `ensureRegen` reads `regenMix` from here. */
+  /** Authored node-type metadata; `ensureRegen` reads the vein set from here. */
   nodeType: NodeTypeDef;
   /** Equipped tool tier. Read-only inside stages. */
   pickaxe: PickaxeTier;

@@ -29,6 +29,7 @@ import { ZERO } from "../../lib/decimal";
 import type { KeyedYield, RngState, SiteState } from "../model";
 import type { MiningContent, NodeTypeDef, PickaxeTier } from "../../content/mining";
 import type { EffectStage, ExtractionContext, Extractable } from "./extractable";
+import { veinMaterialIds } from "./veins";
 import { ensureRegen } from "./stages/ensure-regen";
 import { hitExtract } from "./stages/hitExtract";
 
@@ -79,7 +80,9 @@ function buildExtractable(
   if (!pickaxe) throw new Error(`Unknown equippedPickaxeId "${equippedPickaxeId}"`);
   const mine = content.mines.find((m) => m.id === mineId);
   const allowAutoRegen = !mine || mine.refreshPolicy === "free-unlimited";
-  const allowedInMine = new Set(Object.keys(nodeType.regenMix));
+  // 025: the node type's channel universe is the union of its veins' material
+  // ids (was: regenMix keys). The fold and actionStages registry are untouched.
+  const allowedInMine = new Set(veinMaterialIds(nodeType.veins));
   const eligibleOreIds = content.oreTypes
     .filter(
       (ore) =>
@@ -120,9 +123,11 @@ export function resolve(
     ctx = stage(ctx, content);
   }
 
+  // 025: "in this mine" = material of one of the node type's veins.
+  const mineMaterialIds = new Set(veinMaterialIds(ctx.extractable.nodeType.veins));
   const missingThresholds = Object.fromEntries(
     content.oreTypes
-      .filter((ore) => ctx.extractable.nodeType.regenMix[ore.id])
+      .filter((ore) => mineMaterialIds.has(ore.id))
       .filter(
         (ore) =>
           ctx.extractable.pickaxe.maxHardnessTier < ore.hardnessTier ||

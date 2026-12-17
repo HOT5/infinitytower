@@ -5,21 +5,21 @@
  * a swing on a depleted vein regenerates first, then `extract` runs on the
  * fresh mix in the same atomic resolver fold (spec US2.1 atomicity).
  *
- * Behavior (binding — contracts/mining-resolver.md §3.1):
+ * Behavior (binding — contracts/mining-resolver.md §3.1, updated by 025):
  *  - `Σ remaining > 0` → return ctx unchanged, RNG NOT advanced (short-circuit).
- *  - `Σ remaining = 0` → for each `Object.entries(regenMix)` in authored order
- *    draw `rollDecimal(rng, startMin, startMax)` threading rng; replace
- *    `site.remaining` with the keyed map; bump `site.regenCount` by 1.
+ *  - `Σ remaining = 0` → draw a fresh deposit through the shared vein helper
+ *    (`selectVein` + `rollDeposit`, contracts/vein-generation.md §1–§2);
+ *    replace `site.remaining` with the keyed map; bump `site.regenCount` by 1.
  *
- * RNG draws on regen: exactly `C` (one per regenMix entry). Combined with the
- * extract stage's `+2`, a regen swing advances the counter by `C + 2` (= 5
- * for the MVP's 3-channel vein).
+ * RNG draws on regen: 1 (vein pick) + per-material draws per contract §4
+ * (always-present 1 each; sporadic 1 on miss, 2 on hit) — roll-dependent,
+ * unlike the pre-025 fixed `C`. Combined with the extract stage's draws, a
+ * regen swing advances the counter accordingly.
  *
  * Pure: no Math.random, no Date.now, no module state.
  */
 import { ZERO } from "../../../lib/decimal";
-import type { Decimal } from "../../../lib/decimal";
-import { rollDecimal } from "../../rng";
+import { rollDeposit, selectVein } from "../veins";
 import type { EffectStage } from "../extractable";
 
 export const ensureRegen: EffectStage = (ctx) => {
@@ -32,19 +32,14 @@ export const ensureRegen: EffectStage = (ctx) => {
   if (eligibleTotal.gt(0)) return ctx; // short-circuit; RNG preserved
   if (!ctx.extractable.allowAutoRegen) return ctx; // paid mine — player must use Resurvey
 
-  let rng = ctx.rng;
-  const fresh: Record<string, Decimal> = {};
-  for (const [oreId, bounds] of Object.entries(nodeType.regenMix)) {
-    const draw = rollDecimal(rng, bounds.startMin, bounds.startMax);
-    fresh[oreId] = draw.value;
-    rng = draw.rng;
-  }
+  const selected = selectVein(nodeType.veins, ctx.rng);
+  const rolled = rollDeposit(selected.vein, selected.rng);
   return {
     ...ctx,
     extractable: {
       ...ctx.extractable,
-      site: { ...site, remaining: fresh, regenCount: site.regenCount + 1 },
+      site: { ...site, remaining: rolled.remaining, regenCount: site.regenCount + 1 },
     },
-    rng,
+    rng: rolled.rng,
   };
 };

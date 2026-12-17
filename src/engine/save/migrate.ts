@@ -16,9 +16,11 @@
  * walker steps; v5 walks one step; v6 walks zero. A future v7 hop adds
  * one `MIGRATIONS[6]` entry.
  */
-import { miningContent } from "../../content/mining";
+import { miningContent, type NodeTypeDef } from "../../content/mining";
 import { d } from "../../lib/decimal";
 import { createRng, rollDecimal } from "../rng";
+import type { RngState } from "../model";
+import { rollDeposit, selectVein } from "../mining/veins";
 import { createInitialMiningState } from "../state";
 import {
   CURRENT_SAVE_VERSION,
@@ -364,6 +366,86 @@ export function migrateV12toV13(env: RawEnvelope): RawEnvelope {
 }
 
 /**
+ * v13 → v14: re-seed every site's transient deposit through the 025 vein
+ * model (contracts/save-migration.md — binding algorithm §2). The
+ * serialized `SiteState` shape is UNCHANGED; the bump exists because the
+ * content model behind `remaining` changed (a v13 map may carry ghost
+ * channels no authored vein yields). Threads the save's own seeded RNG
+ * (deterministic per save), resets `blockProgress` (the targeted ore may not
+ * exist in the new vein set), PRESERVES `regenCount` (lifetime counter).
+ * Unknown site ids keep their old map verbatim (dead state); malformed site
+ * values reset gracefully with a warning. Everything else — credits,
+ * inventory, upgrades, unlocks, miners, backpack, market — preserved 1:1.
+ * Never throws on malformed site input (Constitution V).
+ */
+export function migrateV13toV14(env: RawEnvelope): RawEnvelope {
+  if (env.version !== 13) {
+    throw new Error(`migrateV13toV14 called with version ${env.version}`);
+  }
+  const state = env.state as {
+    rng?: { seed?: unknown; counter?: unknown };
+    mine?: { sites?: Record<string, unknown> };
+  };
+  const rawRng = state.rng;
+  let rng: RngState = {
+    seed: typeof rawRng?.seed === "string" ? rawRng.seed : "",
+    counter:
+      typeof rawRng?.counter === "number" && Number.isInteger(rawRng.counter) && rawRng.counter >= 0
+        ? rawRng.counter
+        : 0,
+  };
+  const sites = (state.mine?.sites ?? {}) as Record<string, unknown>;
+  const patched: Record<string, unknown> = {};
+  for (const [siteId, siteVal] of Object.entries(sites)) {
+    // Resolve the site's node type across authored mines (contract §2.3a).
+    let nodeType: NodeTypeDef | undefined;
+    for (const mine of miningContent.mines) {
+      const siteDef = mine.sites.find((s) => s.id === siteId);
+      if (siteDef) {
+        nodeType = miningContent.nodeTypes.find((n) => n.id === siteDef.nodeTypeId);
+        break;
+      }
+    }
+    if (!nodeType) {
+      // Deleted content — keep the old map verbatim (dead state, §2.3c).
+      patched[siteId] = siteVal;
+      continue;
+    }
+    if (typeof siteVal !== "object" || siteVal === null || Array.isArray(siteVal)) {
+      // Malformed site — graceful reset, never throw (§2.3d).
+      console.warn(`migrateV13toV14: mine.sites.${siteId} malformed; resetting the site`);
+      patched[siteId] = { remaining: {}, regenCount: 0, blockProgress: null };
+      continue;
+    }
+    // Re-seed: fresh vein-model draw (selectVein + rollDeposit), rng threaded.
+    const selected = selectVein(nodeType.veins, rng);
+    const rolled = rollDeposit(selected.vein, selected.rng);
+    rng = rolled.rng;
+    const remaining: Record<string, string> = {};
+    for (const [oreId, value] of Object.entries(rolled.remaining)) {
+      remaining[oreId] = value.toString();
+    }
+    patched[siteId] = {
+      ...(siteVal as Record<string, unknown>),
+      remaining,
+      blockProgress: null,
+    };
+  }
+  return {
+    version: 14,
+    savedAt: env.savedAt,
+    state: {
+      ...(env.state as Record<string, unknown>),
+      rng,
+      mine: {
+        ...((env.state as { mine?: Record<string, unknown> }).mine ?? {}),
+        sites: patched,
+      },
+    },
+  };
+}
+
+/**
  * Ordered migration steps keyed by the version they upgrade FROM. Each
  * step takes the envelope one version forward; the walker exits when
  * `version === CURRENT_SAVE_VERSION`.
@@ -381,6 +463,7 @@ const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
   10: migrateV10toV11,
   11: migrateV11toV12,
   12: migrateV12toV13,
+  13: migrateV13toV14,
 };
 
 /**

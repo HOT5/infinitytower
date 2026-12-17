@@ -25,6 +25,7 @@ import { ZERO, d } from "../lib/decimal";
 import type { Decimal } from "../lib/decimal";
 import type { MiningState } from "./model";
 import type { MiningContent, PickaxeTier } from "../content/mining";
+import { expectedDeposit } from "./mining/veins";
 
 /**
  * sellAll: convert every authored ore channel into credits at the CURRENT
@@ -183,10 +184,12 @@ export function computeMineStockValue(content: MiningContent, mineId: string): D
   for (const site of mine.sites) {
     const nodeType = content.nodeTypes.find((n) => n.id === site.nodeTypeId);
     if (!nodeType) continue;
-    for (const [oreId, bounds] of Object.entries(nodeType.regenMix)) {
+    // 025: expected vein-model composition (spawn-weight × presence ×
+    // midpoint, contract vein-generation.md §3) replaces flat regenMix
+    // midpoints. Percent-of-value refresh semantics unchanged (FR-007).
+    for (const [oreId, qty] of Object.entries(expectedDeposit(nodeType.veins))) {
       const ore = content.oreTypes.find((o) => o.id === oreId);
       if (!ore) continue;
-      const qty = bounds.startMin.add(bounds.startMax).div(2);
       const price = ore.sellPriceMin.add(ore.sellPriceMax).div(2);
       total = total.add(qty.mul(price));
     }

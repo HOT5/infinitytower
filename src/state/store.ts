@@ -38,6 +38,7 @@ import {
 import { settleMarket } from "../engine/market";
 import { resolve, type MiningAction } from "../engine/mining/resolver";
 import { backpackHeadroom, depositUpToCapacity } from "../engine/mining/backpack";
+import { veinMaterialIds } from "../engine/mining/veins";
 import type { MiningState, SiteState } from "../engine/model";
 import { ADMIN_ENABLED } from "../lib/admin";
 import type { Decimal } from "../lib/decimal";
@@ -200,8 +201,11 @@ export function selectActiveMineOreRows(state: MiningState): MineOreRow[] {
   const nodeType = mine ? content.nodeTypes.find((n) => n.id === mine.sites[0].nodeTypeId) : undefined;
   const pickaxe = content.pickaxes.find((p) => p.id === state.mine.equippedPickaxeId);
   if (!mine || !site || !nodeType || !pickaxe) return [];
+  // 025: the row universe is the union of the shaft's vein material ids (was:
+  // regenMix keys). Output shape + UI components unchanged (FR-011).
+  const veinOreIds = new Set(veinMaterialIds(nodeType.veins));
   return content.oreTypes
-    .filter((ore) => nodeType.regenMix[ore.id])
+    .filter((ore) => veinOreIds.has(ore.id))
     .map((ore) => ({
       id: ore.id,
       displayName: ore.displayName,
