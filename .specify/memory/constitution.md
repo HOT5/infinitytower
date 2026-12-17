@@ -19,6 +19,21 @@
   - Templates: plan-template.md — no Obsidian refs, no changes required ✅
   - Templates: spec-template.md — no Obsidian refs, no changes required ✅
   - Templates: tasks-template.md — no Obsidian refs, no changes required ✅
+
+  Sync Impact Report (2026-12-17):
+  - Version: 2.1.0 -> 3.0.0 (MAJOR: Principle VIII retired — claude-mem is
+    no longer used in this project; owner decision)
+  - Retired: VIII. Project Knowledge Lives in claude-mem -> RETIRED. The
+    `memory_add` capture requirement and its cadence rules are removed.
+    Durable knowledge lives in the Feature Ledger
+    (.specify/memory/roadmap.md) and in the feature's spec/plan/tasks. The
+    principle number is kept so existing references stay valid.
+  - Updated: "Never lazy about" list — "claude-mem capture (VIII)" item removed.
+  - Updated: Development Workflow quality gate #5 (claude-mem) removed;
+    following gates renumbered.
+  - Propagated: root CLAUDE.md (gates list, workflow steps, key files) and
+    historical spec compliance rows / task items referencing claude-mem
+    cleaned; templates had no claude-mem refs — no changes required ✅
 -->
 
 <!--
@@ -119,24 +134,13 @@ required. The MVP is single-player and offline-capable; no account, no network, 
 tracking is required to play. Monetization (if ever added) requires its own spec
 and an amendment review against this principle.
 
-### VIII. Project Knowledge Lives in claude-mem (NON-NEGOTIABLE)
-All durable project knowledge — decisions and their rationale, recurring patterns,
-gotchas, and the running status of every feature and user story — MUST be captured
-in **claude-mem** via the `memory_add` MCP tool. claude-mem is the single source of
-truth for "what was decided and why" and "what actually shipped." Specs, plans, and
-tasks continue to live in `specs/`, but their outcomes and learnings MUST be
-reflected as claude-mem memories.
-
-Capture cadence:
-- After **each completed user story**, claude-mem MUST be updated: add memories for
-  story completion, and any decisions/patterns/gotchas discovered during the work.
-  Tag memories with relevant categories (`decision`, `pattern`, `gotcha`) so they
-  surface in future searches.
-- At the `plan` lifecycle stage, add a memory recording the feature's architectural
-  decisions and key design choices before implementation begins.
-- At the `implement` lifecycle stage, add a memory recording what shipped, any
-  surprises, and lessons learned.
-- A feature is not "done" until its learnings are in claude-mem.
+### VIII. Project Knowledge Capture — RETIRED (claude-mem is not used)
+As of 2026-12-17 (owner decision), **claude-mem is no longer used** in this
+project. The `memory_add` capture requirement and its cadence rules are removed.
+Durable decisions, patterns, and gotchas are recorded in the Feature Ledger
+(`.specify/memory/roadmap.md`) and in the feature's spec/plan/tasks — no
+external KB capture is required. The principle number is kept so existing
+references (compliance tables, workflow docs) stay valid.
 
 ### IX. Model-Tiered Agent Delegation
 Agentic development work MUST be routed to the **cheapest model capable of doing it
@@ -206,7 +210,7 @@ Never lazy about (these are NOT simplified away): input validation at trust boun
 error handling that prevents data loss or save corruption, security, accessibility, the
 calibration real hardware/clocks/sensors need, and **anything this constitution already
 mandates** — Decimal precision (III), determinism & seeded RNG (IV), bounded random
-rewards (IV), save migrations (V), and claude-mem capture (VIII). Lazy code without its check
+rewards (IV), save migrations (V). Lazy code without its check
 is unfinished: non-trivial logic (a branch, loop, parser, or money/security/economy path)
 leaves behind the smallest runnable check that fails if the logic breaks, consistent with
 the engine's unit-test mandate (IV). Trivial one-liners need no test — YAGNI applies to
@@ -342,18 +346,16 @@ recorded before a single line of component code is written.
   3. Economy/migration logic has tests; save load/upgrade verified.
   4. The Feature Ledger (`.specify/memory/roadmap.md`) is updated to reflect new
      current state.
-  5. claude-mem is updated — memories for decisions, patterns, and gotchas discovered
-     during this feature have been added via `memory_add` (see Principle VIII).
-  6. Implementation was done with the **ponytail skill engaged** (Principle X): the
+  5. Implementation was done with the **ponytail skill engaged** (Principle X): the
      ladder was applied, deliberate shortcuts carry `ponytail:` comments naming their
      ceiling and upgrade path, and each piece of non-trivial logic has its one runnable
      check. Code produced without the ponytail skill active MUST be reverted or
      re-derived under it.
-  7. **`/ponytail-debt` run and resolved** (Principle X): after implementation the
+  6. **`/ponytail-debt` run and resolved** (Principle X): after implementation the
      `/ponytail-debt` skill was run over all changed code; every `ponytail:` comment
      introduced was either resolved and removed, or promoted to a tracked TODO if the
      simplification is genuinely deferred to a future spec.
-  8. **Frontend-design skill gate cleared** (Principle XII): any task touching the
+  7. **Frontend-design skill gate cleared** (Principle XII): any task touching the
      visual/interactive surface (React components, CSS, layout, interaction) was
      preceded by invoking `/frontend-design`; no UI code was written before the gate
      ran. (Applicable only to changes with a UI surface; data/engine-only changes skip

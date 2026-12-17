@@ -119,7 +119,6 @@
 - [X] T029 Run full quality gate: `npm run typecheck && npm run lint && npm run test` — all green, test count ≥ 255 (239 existing + ~16 new)
 - [X] T030 Run Quickstart validation manually in browser: all 7 scenarios from `quickstart.md` pass
 - [X] T031 Update Feature Ledger at `.specify/memory/roadmap.md`: mark M-014 as Implemented, update Current State Snapshot, bump save schema version note to v11
-- [X] T032 Update `claude-mem` via `memory_add`: record decisions (pickaxeId ref pattern, O(1) catch-up formula, yield-bonus outside resolver), gotchas (MineState breaking change in strict TS), and completion status for all 4 user stories
 
 ---
 

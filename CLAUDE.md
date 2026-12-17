@@ -16,7 +16,7 @@ npm run preview      # Preview production build
 
 Run a single test file: `npx vitest run tests/unit/resolver.test.ts`
 
-All quality gates must be green before merging: **typecheck**, **lint**, **test**, spec acceptance scenarios, Feature Ledger updated, claude-mem updated, ponytail-debt cleared, and (for UI changes) frontend-design gate cleared.
+All quality gates must be green before merging: **typecheck**, **lint**, **test**, spec acceptance scenarios, Feature Ledger updated, ponytail-debt cleared, and (for UI changes) frontend-design gate cleared.
 
 ## What This Game Is
 
@@ -83,7 +83,6 @@ before specify → create branch (mandatory: speckit.git.create-branch)
 after implement → commit + push (mandatory: speckit.git.commit-push)
                 → /ponytail-debt (mandatory)
                 → update Feature Ledger (.specify/memory/roadmap.md)
-                → update claude-mem (memory_add for decisions/patterns/gotchas)
 ```
 
 For any UI/UX or frontend design decision, invoke `/frontend-design` before implementation (Principle XII).
@@ -103,6 +102,5 @@ Active spec: see `.github/copilot-instructions.md` for current plan pointer and 
 
 - `.specify/memory/constitution.md` — 12 governing principles (read before any architectural change)
 - `.specify/memory/roadmap.md` — Feature Ledger; current state + decision log; update after every story
-- **claude-mem** — project KB via `memory_add` MCP tool: decisions, patterns, gotchas (NON-NEGOTIABLE: update after completing any user story)
 - `src/content/mining.ts` — all authored game content
 - `src/engine/mining/resolver.ts` — the one pure extraction resolver

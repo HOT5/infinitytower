@@ -39,7 +39,6 @@ Replaces the instant-yield mining model with a **hit-based ore-breaking mechanic
 | V. Save Versioning | ✅ | v8 → v9; `migrateV8toV9` preserves all player data |
 | VI. Independently Shippable | ✅ | P1 (engine) ships and is playable before P2 (UI) begins |
 | VII. Player-Respecting | ✅ | Hit progress persists across save/reload |
-| VIII. claude-mem | ⏳ | Update after each completed user story |
 | IX. Model-Tiered Delegation | ✅ | Mechanical tasks (typecheck, test runs) at Haiku |
 | X. Ponytail Minimalism | ✅ | Reuses `pickChannel` from `extract.ts`; threshold derived from existing `densityTier`; no new deps; `/ponytail-debt` after implementation |
 | XI. Composable Extraction | ✅ | New mechanic = new stage. `actionStages.swing = [ensureRegen, hitExtract]`. Resolver function unchanged |

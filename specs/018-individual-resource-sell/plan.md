@@ -40,7 +40,6 @@ Add per-ore sell buttons to the Market screen. The player can sell their entire 
 | IV. Deterministic Engine | ✅ PASS | `sellOre` is pure — no `Math.random()`, no `Date.now()`; settle step lives in store dispatch per `sellAll` pattern |
 | V. Save Versioning | ✅ PASS | No `MiningState` shape change; no migration needed |
 | VI. Composable Resolver | ✅ PASS | Resolver untouched; economy-layer only |
-| VIII. claude-mem | ⏳ POST | Update after implementation via `memory_add` |
 | IX. Save Compatibility | ✅ PASS | No state changes |
 | X. Ponytail Minimalism | ✅ PASS | `sellOre` is ~10 lines mirroring `sellAll`; no abstraction added |
 | XI. Composable Extraction Resolver | ✅ PASS | No resolver changes |

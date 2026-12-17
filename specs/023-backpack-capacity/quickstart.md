@@ -56,4 +56,4 @@ npm run dev
 
 ## 5. Feature Ledger
 
-After the story ships, update `.specify/memory/roadmap.md` (Current State header, ledger row, Decision Log) and claude-mem via `memory_add`. Do **not** push or open a PR without the owner's command.
+After the story ships, update `.specify/memory/roadmap.md` (Current State header, ledger row, Decision Log). Do **not** push or open a PR without the owner's command.

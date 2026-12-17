@@ -167,7 +167,6 @@ Single project: `src/`, `tests/` at repository root (web app, four-layer archite
 - [ ] T042 [P] Run `/frontend-design` gate confirmation for all UI changes (Constitution XII) — verify Charcoal Forge tokens respected
 - [x] T043 [P] Run `/ponytail-debt` and resolve all `ponytail:` comments introduced during implementation
 - [x] T044 [P] Update Feature Ledger `.specify/memory/roadmap.md` (Current State header, ledger row, Decision Log entry)
-- [ ] T045 [P] Update claude-mem via `memory_add` MCP tool (decisions/patterns/gotchas — NON-NEGOTIABLE post-story)
 - [x] T046 [P] Verify combat-regex smoke gate still passes (SC-010); no forbidden vocabulary leaked into UI
 - [x] T047 Confirm typecheck + lint green (CI); do NOT run tests locally
 

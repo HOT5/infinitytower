@@ -39,7 +39,6 @@ Replace the "Emerald Glass" theme with the "Charcoal Forge" dark panel aesthetic
 | V | Save Versioning | ✅ | No save schema change. |
 | VI | Independently-Shippable Slices | ✅ | 7 user stories; P1 stories (density, rarity, undiscovered) ship the MVP. |
 | VII | Player-Respecting Design | ✅ | Denser, more legible, more feedback. No dark patterns; tooltips are enrichment, primary stats stay on card faces. |
-| VIII | claude-mem | ✅ | Decision/pattern memory added post-implement (workflow step). |
 | IX | Model-Tiered Delegation | ✅ | Single worker executes; no delegation needed. |
 | X | Ponytail (NON-NEGOTIABLE) | ✅ | CSS-only tooltips (no portal lib); rarity = one pure mapping module; icons = inline SVG paths; dead-CSS deletion over new overrides. `ponytail:` comments introduced where a ceiling exists; resolved by `/ponytail-debt` post-implementation. |
 | XI | Composable Extraction | ✅ | No resolver/stage/extraction code; no combat vocabulary (smoke regex gate respected). |

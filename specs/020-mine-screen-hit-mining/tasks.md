@@ -73,7 +73,6 @@
 
 - [x] T014 Run `/ponytail-debt` over all changed files — no new `ponytail:` comments introduced in spec 020 P1
 - [x] T015 [P] Update `.specify/memory/roadmap.md` Feature Ledger: spec 020 P1 shipped; save version v9; 239 tests green
-- [x] T016 [P] Update claude-mem (file-based memory): decisions, patterns, gotchas recorded in `memory/project_hit_mining_020.md`
 
 ---
 

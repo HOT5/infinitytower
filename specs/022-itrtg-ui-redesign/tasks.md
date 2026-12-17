@@ -75,7 +75,7 @@ description: "Task list for 022 ITRTG-Style UI Redesign"
 
 - [ ] T018 Run `npm run typecheck && npm run lint && npm run build` — all green. Fix fallout. Grep the contract file (§1) against the diff: every asserted selector/text present. Grep new copy against the combat regex.
 - [ ] T019 Re-run the screenshot script (same seed steps) → `after-*.png` into `specs/022-itrtg-ui-redesign/screenshots/`. Review pairs: SC-001 density, SC-002 rarity/tooltips (hover one card in a scripted hover capture if cheap), SC-003 compact undiscovered, SC-006 reduced-motion (emulate via Playwright `reducedMotion: 'reduce'`, one capture).
-- [ ] T020 Update `.specify/memory/roadmap.md` (Feature Ledger: new row + current-state + decision log entry) and `.specify/feature.json` (pointer to 022). claude-mem `memory_add` per workflow (decision: Charcoal Forge tokens; pattern: rarity.ts derivation; gotcha: CI-only tests → contract file).
+- [ ] T020 Update `.specify/memory/roadmap.md` (Feature Ledger: new row + current-state + decision log entry) and `.specify/feature.json` (pointer to 022).
 - [ ] T021 `/ponytail-debt` — resolve `ponytail:` comments introduced in T001/T017 (keep the comment only if the ceiling note is still load-bearing).
 - [ ] T022 Commit (screenshots included), push branch, `gh pr create` against `main`: description with spec path, per-screen change list, acceptance-scenario → evidence mapping, before/after screenshots (repo-relative paths). Do NOT merge/approve. Report PR URL.
 

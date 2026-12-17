@@ -43,7 +43,6 @@ Redesign the auto-miner system to produce **ores** via the existing `resolve()` 
 | V. Save Compatibility | PASS | v10→v11 migration preserves any owned miner; `loadGame` never throws; forward-only |
 | VI. Incremental Slices | PASS | P1 (ore output) ships independently; P2 (shaft assignment) adds to it; P3/P4 layer on top |
 | VII. Player-Respecting | PASS | Offline catch-up is conservative (slight undercount); 8h cap prevents blowup |
-| VIII. claude-mem | PASS | Update claude-mem after each completed user story (non-negotiable gate) |
 | IX. Model-Tiered Agents | PASS | Orchestrator owns plan/review; Sonnet handles implementation; Haiku runs tests/lint |
 | X. Ponytail Minimalism | PASS | Ponytail active throughout; yield-bonus applied outside resolver (simpler, labeled ponytail:); offline O(1) formula labeled ponytail:; /ponytail-debt run after implementation |
 | XI. Composable Extraction | PASS | Auto-miner swings reuse `resolve()` unchanged; no resolver edit; `pickaxeId` reference reuses existing PickaxeTier schema; `autoMiner.ts` is a consumer of the pipeline, not a change to it |

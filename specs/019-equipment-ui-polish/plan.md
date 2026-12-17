@@ -43,7 +43,6 @@ All 12 principles evaluated; UI-only change, narrow surface.
 | V | Save Compatibility | ✅ | No save schema change. |
 | VI | Independently-Shippable Slices | ✅ | 5 user stories, P1×2 / P2×2 / P3×1; each row-feature lands independently. |
 | VII | Player-Respecting Design | ✅ | Pure polish; reduces ambiguity (locked vs unaffordable). No dark pattern. |
-| VIII | claude-mem | ✅ | Plan-stage and implement-stage memories will be added (workflow step). |
 | IX | Model-Tiered Delegation | ✅ | Opus orchestrates; Sonnet implements; Haiku for `npm` runs. |
 | X | Ponytail (NON-NEGOTIABLE) | ✅ | Ladder applied in design-notes (CSS `::after` over a chart lib; literal `Record` over a builder; one badge SVG, no icon font). One `ponytail:` comment introduced (label map ceiling = tier 8), resolved by `/ponytail-debt` post-implementation. |
 | XI | Composable Extraction | ✅ | No resolver, stage, or extraction code touched. |
