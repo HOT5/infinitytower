@@ -2,7 +2,7 @@ import { useState } from "react";
 import { formatInt } from "../../lib/format";
 import type { Decimal } from "../../lib/decimal";
 import { OreIcon } from "./OreIcon";
-import { ORE_COLORS } from "./oreColors";
+import { FALLBACK_COLORS, ORE_COLORS } from "./oreColors";
 
 export interface FloatItem {
   oreId: string;
@@ -45,7 +45,7 @@ export function SwingButton({
           }}
         >
           <OreIcon oreId={f.oreId} size={30} />
-          <span className="float-pop__num" style={{ color: ORE_COLORS[f.oreId][0] }}>
+          <span className="float-pop__num" style={{ color: (ORE_COLORS[f.oreId] ?? FALLBACK_COLORS)[0] }}>
             +{formatInt(f.value)}
           </span>{" "}
           <span>{f.name.toUpperCase()}</span>

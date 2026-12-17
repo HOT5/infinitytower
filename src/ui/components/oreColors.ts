@@ -1,3 +1,7 @@
+/** Neutral rock-grey accent for ore ids not in ORE_COLORS (026 widened the
+ *  ore universe to 49 channels; D5 curates accents for the common ones only). */
+export const FALLBACK_COLORS: [string, string, string] = ["#cbd5e1", "#94a3b8", "#64748b"];
+
 export const ORE_COLORS: Record<string, [string, string, string]> = {
   // 026 (design-notes D5): accents for the GTNH channels that render most
   // (starter-shaft + bulk channels). Legacy fantasy entries stay — dead

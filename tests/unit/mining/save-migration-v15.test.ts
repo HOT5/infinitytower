@@ -247,7 +247,10 @@ describe("migrateV14toV15 — unlock re-derivation (§2.6)", () => {
   it("poor retained state unlocks only the starter shaft", () => {
     const out = migrate(
       envelope({
-        mine: { credits: "0", inventory: {}, ownedPickaxeIds: ["rusty"], equippedPickaxeId: "rusty" },
+        // ownedMiners: [] drops the default envelope robot — its voidstone "1"
+        // value-preserves to +600 credits (§2.4/§2.5), which would unlock
+        // milestone shafts this fixture means to test in isolation.
+        mine: { credits: "0", inventory: {}, ownedPickaxeIds: ["rusty"], equippedPickaxeId: "rusty", ownedMiners: [] },
       }),
     );
     const mine = out.state.mine as unknown as MigratedMine;
@@ -258,7 +261,9 @@ describe("migrateV14toV15 — unlock re-derivation (§2.6)", () => {
   it("mid retained state unlocks exactly the shafts whose milestones are met, in authored order", () => {
     const out = migrate(
       envelope({
-        mine: { credits: "100", inventory: {}, ownedPickaxeIds: ["rusty", "iron"], equippedPickaxeId: "iron" },
+        // ownedMiners: [] — isolate the retained-credits milestone math from
+        // the default robot's +600 value-preserved gain (see poor fixture).
+        mine: { credits: "100", inventory: {}, ownedPickaxeIds: ["rusty", "iron"], equippedPickaxeId: "iron", ownedMiners: [] },
       }),
     );
     const mine = out.state.mine as unknown as MigratedMine;
@@ -304,7 +309,10 @@ describe("migrateV14toV15 — failure policy (Constitution V: never throws)", ()
       expect(() => {
         out = migrate(
           envelope({
-            mine: { inventory: "not-an-object", credits: "abc" },
+            // ownedMiners: [] — the degradation assertions pin the credits
+            // field to zero; the default robot's voidstone would legitimately
+            // value-preserve to +600 (contract §2.4/§2.5, covered by test 1).
+            mine: { inventory: "not-an-object", credits: "abc", ownedMiners: [] },
             market: { prices: 42 },
             sites: { "garbage-site": 42 },
           }),
@@ -317,7 +325,7 @@ describe("migrateV14toV15 — failure policy (Constitution V: never throws)", ()
       for (const ore of miningContent.oreTypes) {
         expect(mine.inventory[ore.id]).toBe("0");
       }
-      // Malformed credits → zero; no gains (inventory empty).
+      // Malformed credits → zero; no gains (inventory AND robots empty).
       expect(mine.credits).toBe("0");
       // Malformed market → reseeded from content bounds.
       const market = (out.state as unknown as { market: { prices: Record<string, string> } }).market;

@@ -571,6 +571,14 @@ export function migrateV14toV15(env: RawEnvelope): RawEnvelope {
         valueGain = valueGain.add(amount.mul(d(midpoint)));
         continue;
       }
+      // Authored v15 channel id that is not a legacy key (e.g. lignite —
+      // written by the v5→v6 lift under the 026 content set): pass through
+      // 1:1. Dropping it would lose real player ore on the live save chain
+      // (Constitution V — no data loss).
+      if (miningContent.oreTypes.some((o) => o.id === legacyId)) {
+        out[legacyId] = (out[legacyId] ?? ZERO).add(amount);
+        continue;
+      }
       console.warn(`migrateV14toV15: ${field}.${legacyId} has no v15 counterpart; dropping`);
     }
     return out;
