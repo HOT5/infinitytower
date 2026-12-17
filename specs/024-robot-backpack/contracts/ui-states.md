@@ -1,7 +1,7 @@
 # Contract: UI States (Robot Backpack)
 
 **Spec**: `specs/024-robot-backpack/spec.md` · **Date**: 2026-12-17
-**Binding for**: `src/ui/components/AutoMinerCard.tsx` (Equipment screen → Automation section)
+**Binding for**: `src/ui/components/AutoMinerCard.tsx` (Equipment screen → Automation section) · `src/ui/components/Inventory.tsx` + `src/ui/screens/InventoryScreen.tsx` (Inventory screen → Robot backpacks section, owner request 2026-12-17)
 
 > **Constitution XII gate**: any change to the visual/interactive surface must clear `/frontend-design` **before** implementation begins. The Charcoal Forge token set from `022-itrtg-ui-redesign` is the binding visual system. This contract specifies *states and data*, not pixels — the gate owns the pixels.
 
@@ -62,3 +62,20 @@ The existing `.tip` block may gain a backpack row (carried/capacity). Copy only 
 | Render robot full | fill reads capacity/capacity, hint `Sell to resume` visible |
 | Click Sell | dispatches `sellMiner` with the card's `minerTierId` |
 | Combat-regex smoke gate | passes |
+
+---
+
+## 8. Inventory screen — Robot backpacks (owner request 2026-12-17)
+
+The owner wants to see, on the Inventory screen, both sides of the economy: **my inventory** (existing player panel, unchanged) and **my robots' inventories** — what each owned robot holds.
+
+### Placement & data
+
+- A `Robot backpacks` section (`.eyebrow` label, the established section-label pattern) renders **between the player's ore grid and the undiscovered-ores footer strip** — reading order: mine → robot hauls → discovery hint.
+- Hidden entirely when no robots are owned (the Equipment screen is where robots are built; no nag line).
+- Per owned robot, one `.panel-face` strip (the same strip language as the capacity meter and undiscovered strip):
+  - Head row: robot tier `displayName` (`.inv-capacity__name`) + `carried {used} / {capacity}` via `formatInt`; suffixes — `— full, sell to resume mining` when `used ≥ capacity` (the visible FR-005 consequence, pointing at the Sell loop on Equipment) or `— idle, assign a shaft on Equipment` when unassigned.
+  - `.bar`/`.bar-fill` progressbar (`role="progressbar"`, 0–100 pct, `aria-label` `{name} backpack fill`).
+  - Carried channels as chips (`OreIcon` 28px + name + `formatInt(amount)`, authored `oreTypes` order); empty backpack → `Backpack empty — it fills as the robot mines.`
+- Derived values only (FR-014): `InventoryScreen` builds `RobotBackpackView[]` via `backpackUsed` + `effectiveBackpackCapacity` (engine helpers); the `Inventory` component computes nothing but percentages and formatting. No new store actions, no engine changes, no save-schema change.
+- Read-only: selling stays on the Equipment card (one Sell per robot); the inventory view has no buttons.

@@ -1409,6 +1409,43 @@ body:has(
   font-variant-numeric: var(--num-features);
 }
 
+/* Robot backpacks section (024 owner request): one strip per owned robot,
+   same panel-face/.bar language as the capacity strip — tokens only. */
+.inv-robots {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.inv-robot__empty {
+  margin: 8px 0 0;
+}
+
+.inv-robot__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.inv-robot__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 12px;
+  color: var(--mut);
+  white-space: nowrap;
+}
+
+.inv-robot__chip b {
+  color: #f3efe2;
+  font-variant-numeric: var(--num-features);
+}
+
 .inv-undiscovered__tiles {
   display: flex;
   flex-wrap: wrap;

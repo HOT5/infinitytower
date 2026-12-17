@@ -152,6 +152,17 @@ Single project: `src/`, `tests/` at repository root (web app, four-layer archite
 
 ---
 
+## Phase 9: Owner Request 2026-12-17 — Inventory Shows Robots' Backpacks
+
+**Goal**: owner wants to see, in the inventory, both "my inventory" and "my robots' inventories". UI-only; contract `contracts/ui-states.md` §8.
+
+- [x] T039 Run `/frontend-design` gate BEFORE the UI edit (Constitution XII; reuse the Inventory screen's strip/bar/chip language, Charcoal Forge tokens)
+- [x] T040 [P] Add `RobotBackpackView` + `Robot backpacks` section to `src/ui/components/Inventory.tsx` (one `.panel-face` strip per owned robot: name, carried/capacity, fill bar, ore chips, full/idle hints) + view-model wiring in `src/ui/screens/InventoryScreen.tsx` (engine helpers `backpackUsed`/`effectiveBackpackCapacity` only) + `.inv-robots`/`.inv-robot__*` styles in `src/ui/styles.css`
+- [x] T041 Update `contracts/ui-states.md` (§8) + Feature Ledger row and Decision Log in `.specify/memory/roadmap.md`
+- [x] T042 Confirm typecheck + lint + build green; commit + push branch only — **no PR**; tests untouched (CI-only)
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
