@@ -41,12 +41,19 @@ function renderFurnace() {
   return container;
 }
 
+// Dispatches must run inside act() — the screen reads the store through
+// useSyncExternalStore, and a bare dispatch outside act never flushes the
+// re-render (same idiom as MarketPanel.test.tsx).
 function grantOre(oreId: string, amount: number) {
-  store.dispatch({ type: "adminGrant", grant: { kind: "ore", oreId, amount } });
+  act(() => {
+    store.dispatch({ type: "adminGrant", grant: { kind: "ore", oreId, amount } });
+  });
 }
 
 function grantCredits(amount: number) {
-  store.dispatch({ type: "adminGrant", grant: { kind: "credits", amount } });
+  act(() => {
+    store.dispatch({ type: "adminGrant", grant: { kind: "credits", amount } });
+  });
 }
 
 describe("FurnaceScreen", () => {
@@ -102,7 +109,9 @@ describe("FurnaceScreen", () => {
     expect(screen.getByRole("button", { name: "Sell all bars" })).toBeDisabled();
 
     // Granting bars enables it and shows the payout.
-    store.dispatch({ type: "adminGrant", grant: { kind: "bars", barId: "copper-bars", amount: 2 } });
+    act(() => {
+      store.dispatch({ type: "adminGrant", grant: { kind: "bars", barId: "copper-bars", amount: 2 } });
+    });
     const sell = screen.getByRole("button", { name: "Sell all bars" });
     expect(sell).toBeEnabled();
     const copperBars = content.bars.find((b) => b.id === "copper-bars")!;

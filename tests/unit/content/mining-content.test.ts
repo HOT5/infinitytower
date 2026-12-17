@@ -230,7 +230,7 @@ describe("mining content — 029 smelting validator invariants (data-model §4)"
     problems = validateMiningContent(
       mutateLevels((ls) => {
         ls[1].upgradeCost = d(500);
-        ls[2].upgradeCost = d(500); // not ascending (equal)
+        ls[2].upgradeCost = d(100); // descending below the previous rung
       }),
     );
     expect(problems.some((p) => p.includes("must ascend"))).toBe(true);

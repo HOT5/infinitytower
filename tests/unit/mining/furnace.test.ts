@@ -43,6 +43,16 @@ function withCopper(amount: number): MiningState {
   };
 }
 
+/** Fresh starter state with the given per-ore stock (029 recipes span ores). */
+function withOres(amounts: Record<string, number>): MiningState {
+  const base = createInitialMiningState(miningContent, T0);
+  const inventory = { ...base.mine.inventory };
+  for (const [oreId, amount] of Object.entries(amounts)) {
+    inventory[oreId] = d(amount);
+  }
+  return { ...base, mine: { ...base.mine, inventory } };
+}
+
 /** Queue `n` copper batches at the given level (credits fund the upgrades). */
 function queuedState(level: number, n: number): MiningState {
   let state = withCopper(20 * n + 50);
@@ -199,7 +209,7 @@ describe("settleFurnace — completion + starting (US1 sc.2, SC-001)", () => {
 
   it("completion credits in queue order and pending batches then start head-first", () => {
     // Level 2 (capacity 3): queue three DIFFERENT recipes, complete the head.
-    let state = withCopper(200);
+    let state = withOres({ copper: 200, iron: 200, ruby: 200 });
     state = { ...state, mine: { ...state.mine, credits: d(100_000) } };
     state = upgradeFurnace(state, miningContent); // → level 1
     state = upgradeFurnace(state, miningContent); // → level 2
@@ -222,7 +232,7 @@ describe("offline catch-up — ONE bounded pass (US1 sc.4, SC-002)", () => {
   it("three batches queued, clock jumped past ALL durations: one settle credits all, none lost or duplicated", () => {
     // Queue 3 batches with pending startMs (as if queued seconds before a long
     // offline window); durationMs frozen at queue time per R6.
-    let state = withCopper(200);
+    let state = withOres({ copper: 200, iron: 200, ruby: 200 });
     state = { ...state, mine: { ...state.mine, credits: d(100_000) } };
     state = upgradeFurnace(state, miningContent);
     state = upgradeFurnace(state, miningContent); // level 2, capacity 3
@@ -243,7 +253,7 @@ describe("offline catch-up — ONE bounded pass (US1 sc.4, SC-002)", () => {
   });
 
   it("partial offline window: completed batch credited, still-running batch kept", () => {
-    let state = withCopper(200);
+    let state = withOres({ copper: 200, iron: 200, ruby: 200 });
     state = { ...state, mine: { ...state.mine, credits: d(100_000) } };
     state = upgradeFurnace(state, miningContent);
     state = upgradeFurnace(state, miningContent);
