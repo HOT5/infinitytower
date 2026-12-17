@@ -13,8 +13,10 @@ describe("resolver thresholds", () => {
       miningContent,
       state.rng,
     );
+    // Iron is now tier-1 (rusty-mineable); silver (H4/D3) stays above rusty (H2/D2).
     expect(Object.keys(result.missingThresholds).length).toBeGreaterThan(0);
-    expect(result.yields["iron-ore"].eq(0)).toBe(true);
+    expect(result.missingThresholds.silver).toBeDefined();
+    expect(result.yields.silver.eq(0)).toBe(true);
   });
 });
 
