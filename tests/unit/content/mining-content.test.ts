@@ -16,6 +16,8 @@ import { d } from "../../../src/lib/decimal";
 import {
   miningContent,
   validateMiningContent,
+  type BarDef,
+  type FurnaceLevelDef,
   type MiningContent,
   type PickaxeTier,
 } from "../../../src/content/mining";
@@ -123,5 +125,130 @@ describe("mining content — 028 FR-012 validator invariants", () => {
     });
     expect(problems.some((p) => p.includes("wornThresholdFraction"))).toBe(true);
     expect(problems.some((p) => p.includes("wornHitsFactor"))).toBe(true);
+  });
+});
+
+describe("mining content — 029 smelting validator invariants (data-model §4)", () => {
+  const oreById = new Map(miningContent.oreTypes.map((o) => [o.id, o]));
+
+  it("authored bars: unique kebab ids, sellPrice > 0", () => {
+    expect(miningContent.bars.length).toBeGreaterThanOrEqual(1);
+    const ids = new Set(miningContent.bars.map((b) => b.id));
+    expect(ids.size).toBe(miningContent.bars.length);
+    for (const bar of miningContent.bars) {
+      expect(bar.id, `bar id ${bar.id}`).toMatch(/^[a-z][a-z0-9-]*$/);
+      expect(bar.sellPrice.gt(0), `${bar.id}.sellPrice`).toBe(true);
+    }
+  });
+
+  it("authored recipes: known refs, qty > 0, finite duration, SC-003 margin at ore band MAX", () => {
+    const barIds = new Set(miningContent.bars.map((b) => b.id));
+    expect(miningContent.smeltRecipes.length).toBeGreaterThanOrEqual(1);
+    for (const recipe of miningContent.smeltRecipes) {
+      expect(oreById.has(recipe.inputOreId), `${recipe.id}.inputOreId`).toBe(true);
+      expect(barIds.has(recipe.outputBarId), `${recipe.id}.outputBarId`).toBe(true);
+      expect(recipe.inputQty.gt(0), `${recipe.id}.inputQty`).toBe(true);
+      expect(recipe.outputQty.gt(0), `${recipe.id}.outputQty`).toBe(true);
+      expect(Number.isFinite(recipe.durationMs) && recipe.durationMs > 0, `${recipe.id}.durationMs`).toBe(true);
+      // SC-003: bar value at output qty strictly above input ore value at band max.
+      const bar = miningContent.bars.find((b) => b.id === recipe.outputBarId)!;
+      const ore = oreById.get(recipe.inputOreId)!;
+      expect(
+        bar.sellPrice.mul(recipe.outputQty).gt(recipe.inputQty.mul(ore.sellPriceMax)),
+        `${recipe.id} SC-003 margin`,
+      ).toBe(true);
+    }
+  });
+
+  it("authored furnace levels: first cost 0, later > 0 ascending, capacity int ≥ 1, speed ∈ (0, 1]", () => {
+    expect(miningContent.furnaceLevels.length).toBeGreaterThanOrEqual(1);
+    for (const [i, rung] of miningContent.furnaceLevels.entries()) {
+      expect(rung.upgradeCost.gte(0), `${rung.id}.upgradeCost`).toBe(true);
+      if (i === 0) {
+        expect(rung.upgradeCost.eq(0), `${rung.id} first-rung cost`).toBe(true);
+      } else {
+        expect(rung.upgradeCost.gt(0), `${rung.id} cost`).toBe(true);
+        expect(rung.upgradeCost.gt(miningContent.furnaceLevels[i - 1].upgradeCost), `${rung.id} ascending`).toBe(true);
+      }
+      expect(Number.isInteger(rung.queueCapacity) && rung.queueCapacity >= 1, `${rung.id}.queueCapacity`).toBe(true);
+      expect(rung.speedFactor.gt(0) && rung.speedFactor.lte(1), `${rung.id}.speedFactor`).toBe(true);
+    }
+  });
+
+  it("the validator rejects corrupted smelting copies on every 029 branch", () => {
+    // (1) bar sellPrice ≤ 0.
+    let problems = validateMiningContent({
+      ...miningContent,
+      bars: miningContent.bars.map((b) => ({ ...b, sellPrice: b.id === "copper-bars" ? d(0) : b.sellPrice })),
+    });
+    expect(problems.some((p) => p.includes("copper-bars") && p.includes("sellPrice"))).toBe(true);
+
+    // (2) recipe referencing an unknown bar.
+    problems = validateMiningContent({
+      ...miningContent,
+      smeltRecipes: miningContent.smeltRecipes.map((r) =>
+        r.id === "smelt-copper" ? { ...r, outputBarId: "ghost-bars" } : { ...r },
+      ),
+    });
+    expect(problems.some((p) => p.includes('outputBarId "ghost-bars"'))).toBe(true);
+
+    // (3) recipe qty ≤ 0.
+    problems = validateMiningContent({
+      ...miningContent,
+      smeltRecipes: miningContent.smeltRecipes.map((r) =>
+        r.id === "smelt-copper" ? { ...r, inputQty: d(0) } : { ...r },
+      ),
+    });
+    expect(problems.some((p) => p.includes("smelt-copper") && p.includes("inputQty"))).toBe(true);
+
+    // (4) SC-003 margin violation — bar priced at 1 cr vs 10 copper (max 2 cr each).
+    problems = validateMiningContent({
+      ...miningContent,
+      bars: miningContent.bars.map((b) => ({ ...b, sellPrice: b.id === "copper-bars" ? d(1) : b.sellPrice })),
+    });
+    expect(problems.some((p) => p.includes("smelt-copper") && p.includes("SC-003"))).toBe(true);
+
+    // (5) furnace ladder violations: first rung paid, later rung flat, bad speed.
+    problems = validateMiningContent({
+      ...miningContent,
+      furnaceLevels: miningContent.furnaceLevels.map((l) => ({ ...l })) as FurnaceLevelDef[],
+    });
+    expect(problems).toEqual([]); // control: unmutated ladder is clean
+
+    const mutateLevels = (mutate: (levels: FurnaceLevelDef[]) => void): MiningContent => {
+      const levels: FurnaceLevelDef[] = miningContent.furnaceLevels.map((l) => ({ ...l }));
+      mutate(levels);
+      return { ...miningContent, furnaceLevels: levels };
+    };
+    problems = validateMiningContent(
+      mutateLevels((ls) => {
+        ls[0].upgradeCost = d(10);
+      }),
+    );
+    expect(problems.some((p) => p.includes("furnaceLevels[0].upgradeCost must be 0"))).toBe(true);
+
+    problems = validateMiningContent(
+      mutateLevels((ls) => {
+        ls[1].upgradeCost = d(500);
+        ls[2].upgradeCost = d(500); // not ascending (equal)
+      }),
+    );
+    expect(problems.some((p) => p.includes("must ascend"))).toBe(true);
+
+    problems = validateMiningContent(
+      mutateLevels((ls) => {
+        ls[0].speedFactor = d(1.5);
+        ls[0].queueCapacity = 0;
+      }),
+    );
+    expect(problems.some((p) => p.includes("speedFactor must be in (0, 1]"))).toBe(true);
+    expect(problems.some((p) => p.includes("queueCapacity must be an integer"))).toBe(true);
+
+    // (6) bar with a non-kebab id.
+    problems = validateMiningContent({
+      ...miningContent,
+      bars: miningContent.bars.map((b) => ({ ...b, id: b.id === "copper-bars" ? "CopperBars" : b.id })) as BarDef[],
+    });
+    expect(problems.some((p) => p.includes("must be lowercase kebab"))).toBe(true);
   });
 });
