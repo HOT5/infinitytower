@@ -6,9 +6,11 @@ import { formatInt } from "../lib/format";
 import { fitScale, loadUISize, resolveUISizePreset, saveUISize, UI_SIZE_PRESETS } from "../lib/viewport";
 import type { UISizePresetId } from "../lib/viewport";
 import { store } from "../state/store";
+import { ADMIN_ENABLED } from "../lib/admin";
 import { CoinIcon } from "./components/icons";
 import { OreIcon } from "./components/OreIcon";
 import { fetchCloudSave } from "../lib/cloudSave";
+import { AdminScreen } from "./screens/AdminScreen";
 import { EquipmentScreen } from "./screens/EquipmentScreen";
 import { InventoryScreen } from "./screens/InventoryScreen";
 import { MarketScreen } from "./screens/MarketScreen";
@@ -34,7 +36,11 @@ type GameDialog =
 export function App() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [activeScreen, setActiveScreen] = useState<NavScreen>("mine");
+  // "admin" is a dev-only screen (src/lib/admin.ts gate): never a nav pill,
+  // opened from the Settings entry. Local widening keeps the exported
+  // NavScreen union (and legacy Sidebar.tsx's exhaustive switch) untouched.
+  const [activeScreen, setActiveScreen] = useState<NavScreen | "admin">("mine");
+  const [adminReturnTo, setAdminReturnTo] = useState<NavScreen>("mine");
   const [uiSize, setUiSize] = useState<UISizePresetId>(loadUISize);
   const [dialog, setDialog] = useState<GameDialog>(null);
   const [tgId, setTgId] = useState<number | null>(null);
@@ -128,6 +134,12 @@ export function App() {
     });
   };
 
+  const openAdmin = () => {
+    setAdminReturnTo(activeScreen === "admin" ? "mine" : activeScreen);
+    setActiveScreen("admin");
+    setSettingsOpen(false);
+  };
+
   const handleExport = () => setDialog({ kind: "export", code: store.exportSave() });
   const handleImport = () => setDialog({ kind: "import" });
   const handleImportLoad = () => {
@@ -218,6 +230,7 @@ export function App() {
             {activeScreen === "equipment" && <EquipmentScreen />}
             {activeScreen === "shop"      && <ShopScreen />}
             {activeScreen === "market"    && <MarketScreen />}
+            {activeScreen === "admin"     && ADMIN_ENABLED && <AdminScreen onBack={() => setActiveScreen(adminReturnTo)} />}
           </div>
 
           <div
@@ -257,6 +270,15 @@ export function App() {
               )}
               <button type="button" className="settings-menu__item sketch-btn" onClick={handleExport}>Export save</button>
               <button type="button" className="settings-menu__item sketch-btn" onClick={handleImport}>Import save</button>
+              {ADMIN_ENABLED && (
+                <button
+                  type="button"
+                  className="settings-menu__item sketch-btn"
+                  onClick={openAdmin}
+                >
+                  Admin panel
+                </button>
+              )}
               <button type="button" className="settings-menu__item settings-menu__item--danger sketch-btn" onClick={handleReset}>Reset progress</button>
               <button type="button" className="settings-menu__close sketch-ghost" onClick={() => { setSettingsOpen(false); gearRef.current?.focus(); }}>Close</button>
             </div>

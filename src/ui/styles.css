@@ -432,6 +432,136 @@ body {
   text-align: center;
 }
 
+/* ============================================================
+   Admin screen — dev-only grant console (src/lib/admin.ts gate).
+   Dedicated tool screen: header strip + multi-column flow of
+   .panel-face section cards. Charcoal Forge tokens only.
+   ============================================================ */
+.admin-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.admin-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 2px 12px;
+  flex-shrink: 0;
+}
+
+.admin-title {
+  font-family: var(--excali);
+  font-size: 19px;
+  color: #f3efe2;
+  letter-spacing: 0.03em;
+  margin: 0;
+}
+
+/* Signature: the danger stamp — a dashed chip. Encodes the one true
+   fact about this screen: it is never player-facing. */
+.admin-stamp {
+  color: var(--accent-danger);
+  border: 1px dashed rgba(242, 125, 114, 0.45);
+  border-radius: 6px;
+  padding: 3px 7px;
+}
+
+.admin-back {
+  margin-left: auto;
+  padding: 6px 12px;
+}
+
+/* Multi-column card flow: tall cards (ores ×15) pack naturally
+   instead of stretching grid rows; the screen scrolls when needed. */
+.admin-flow {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  columns: 3;
+  column-gap: 14px;
+  padding: 2px 4px 2px 2px;
+}
+
+.admin-card {
+  break-inside: avoid;
+  margin-bottom: 14px;
+}
+
+.admin-card__meta {
+  font-size: 11px;
+  color: var(--mut2);
+  font-variant-numeric: var(--num-features);
+}
+
+.admin-card__body {
+  gap: 2px;
+  padding: 6px 8px;
+}
+
+.admin-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 3px 6px;
+  border-radius: 7px;
+}
+
+.admin-row:hover {
+  background: var(--surf);
+}
+
+/* Robot-upgrade rows sit indented under their robot's name row. */
+.admin-row--sub {
+  padding-left: 22px;
+}
+
+.admin-row__label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--txt);
+}
+
+.admin-row__label > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-row__label svg {
+  flex-shrink: 0;
+}
+
+.admin-row__value {
+  font-size: 11px;
+  color: var(--mut2);
+  font-variant-numeric: var(--num-features);
+  white-space: nowrap;
+}
+
+.admin-row__value--gold {
+  color: var(--gold);
+}
+
+.admin-row__buttons {
+  display: flex;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.admin-grant-btn {
+  padding: 5px 10px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+
 .save-code-area {
   width: 100%;
   background: #0d1017;

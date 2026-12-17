@@ -27,13 +27,21 @@
  * pure (Constitution IV).
  */
 import { content } from "../content";
-import { buyBackpackUpgrade, buyUpgrade, computeRefreshCost, sellAll, sellOre } from "../engine/economy";
+import {
+  backpackUpgradeLevel,
+  buyBackpackUpgrade,
+  buyUpgrade,
+  computeRefreshCost,
+  sellAll,
+  sellOre,
+} from "../engine/economy";
 import { settleMarket } from "../engine/market";
 import { resolve, type MiningAction } from "../engine/mining/resolver";
 import { backpackHeadroom, depositUpToCapacity } from "../engine/mining/backpack";
 import type { MiningState, SiteState } from "../engine/model";
+import { ADMIN_ENABLED } from "../lib/admin";
 import type { Decimal } from "../lib/decimal";
-import { ZERO } from "../lib/decimal";
+import { ZERO, d } from "../lib/decimal";
 import { assignMinerShaft, buyMinerUpgrade, sellMinerOre, tickMiner } from "../engine/autoMiner";
 import { createInitialMiningState, refreshMineRuntimeState } from "../engine/state";
 import {
@@ -61,7 +69,25 @@ export type Action =
   | { type: "buyMinerUpgrade"; minerTierId: string; upgradeId: string }
   | { type: "assignMinerShaft"; minerTierId: string; shaftId: string | null }
   | { type: "sellMiner"; minerTierId: string }
+  | { type: "adminGrant"; grant: AdminGrant }
   | { type: "reset" };
+
+/**
+ * Dev-only grant intents (owner request — Settings admin panel; gated by
+ * src/lib/admin.ts). Every kind mutates existing state fields only — no
+ * save-schema change. Amounts are native numbers (bounded click
+ * counts, R9); the reducer converts them to Decimal immediately (Principle III).
+ * Grants intentionally bypass purchase costs AND the backpack capacity clamp
+ * (a dev tool must be able to hand out anything in one click).
+ */
+export type AdminGrant =
+  | { kind: "credits"; amount: number }
+  | { kind: "ore"; oreId: string; amount: number }
+  | { kind: "pickaxe"; pickaxeId: string }
+  | { kind: "miner"; minerTierId: string }
+  | { kind: "minerUpgrade"; minerTierId: string; upgradeId: string; amount: number }
+  | { kind: "backpackUpgrade"; upgradeId: string; amount: number }
+  | { kind: "unlockShafts" };
 
 type Listener = () => void;
 
@@ -269,6 +295,90 @@ function reduceSwing(state: MiningState): MiningState {
 }
 
 /**
+ * Pure admin-grant reducer (dev-only; the store dispatch drops `adminGrant`
+ * entirely unless ADMIN_ENABLED). Mirrors the purchase reducers' reject
+ * paths (same-reference no-ops on unknown ids / already-owned / max level)
+ * minus the credit costs. No RNG, no clock, no vein — pure state edits.
+ */
+function reduceAdminGrant(state: MiningState, grant: AdminGrant): MiningState {
+  switch (grant.kind) {
+    case "credits":
+      return { ...state, mine: { ...state.mine, credits: state.mine.credits.add(d(grant.amount)) } };
+    case "ore": {
+      if (!content.oreTypes.some((o) => o.id === grant.oreId)) return state;
+      return {
+        ...state,
+        mine: {
+          ...state.mine,
+          inventory: {
+            ...state.mine.inventory,
+            [grant.oreId]: (state.mine.inventory[grant.oreId] ?? ZERO).add(d(grant.amount)),
+          },
+        },
+      };
+    }
+    case "pickaxe": {
+      if (!content.pickaxes.some((p) => p.id === grant.pickaxeId)) return state;
+      if (ownedPickaxeIdSet(state).has(grant.pickaxeId)) return state;
+      const owned = [...(state.mine.ownedPickaxeIds ?? [state.mine.equippedPickaxeId]), grant.pickaxeId];
+      // Ownership drives shaft unlock rules — re-evaluate so granting a
+      // pickaxe-tier unlock opens its shaft immediately.
+      return evaluateShaftUnlocks({ ...state, mine: { ...state.mine, ownedPickaxeIds: owned } });
+    }
+    case "miner": {
+      const tier = content.autoMiners.find((t) => t.id === grant.minerTierId);
+      if (!tier || state.mine.ownedMiners.some((m) => m.tierId === grant.minerTierId)) return state;
+      return {
+        ...state,
+        mine: {
+          ...state.mine,
+          ownedMiners: [
+            ...state.mine.ownedMiners,
+            // Same instance shape `buyAutoMiner` seeds: empty robot backpack
+            // (024 FR-013), idle shaft.
+            { tierId: tier.id, assignedShaftId: null, upgradeLevels: {}, lastSwingMs: state.lastTick, inventory: {} },
+          ],
+        },
+      };
+    }
+    case "minerUpgrade": {
+      const minerIdx = state.mine.ownedMiners.findIndex((m) => m.tierId === grant.minerTierId);
+      if (minerIdx < 0) return state;
+      const miner = state.mine.ownedMiners[minerIdx];
+      const upgrade = content.autoMiners
+        .find((t) => t.id === grant.minerTierId)
+        ?.upgrades.find((u) => u.id === grant.upgradeId);
+      if (!upgrade) return state;
+      const current = miner.upgradeLevels[upgrade.id] ?? 0;
+      const level = Math.min(current + grant.amount, upgrade.maxLevel);
+      if (level === current) return state;
+      const ownedMiners = [...state.mine.ownedMiners];
+      ownedMiners[minerIdx] = { ...miner, upgradeLevels: { ...miner.upgradeLevels, [upgrade.id]: level } };
+      return { ...state, mine: { ...state.mine, ownedMiners } };
+    }
+    case "backpackUpgrade": {
+      const def = content.backpackUpgrades.find((u) => u.id === grant.upgradeId);
+      if (!def) return state;
+      const level = backpackUpgradeLevel(state, content, grant.upgradeId);
+      if (level >= def.maxLevel) return state;
+      const added = Math.min(grant.amount, def.maxLevel - level);
+      return {
+        ...state,
+        mine: {
+          ...state.mine,
+          backpackCapacity: state.mine.backpackCapacity.add(def.capacityDelta.mul(d(added))),
+        },
+      };
+    }
+    case "unlockShafts": {
+      const unlockedShaftIds = content.mines.map((m) => m.id);
+      if (unlockedShaftIds.join("|") === (state.mine.unlockedShaftIds ?? []).join("|")) return state;
+      return { ...state, mine: { ...state.mine, unlockedShaftIds } };
+    }
+  }
+}
+
+/**
  * Dispatch reducer. v6 wires:
  *   - `sellAll`        → settle first, then economy.sellAll (BINDING ordering)
  *   - `settleMarket`   → catch up the periodic-market price grid (UI heartbeat)
@@ -386,6 +496,11 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       const settled = settleMarket(state, content, Date.now());
       return evaluateShaftUnlocks(sellMinerOre(settled, content, action.minerTierId));
     }
+    case "adminGrant":
+      // Double gate: the UI never renders the panel off-localhost/off-dev
+      // (src/lib/admin.ts), and any stray dispatch is dropped here.
+      if (!ADMIN_ENABLED) return state;
+      return reduceAdminGrant(state, action.grant);
     default:
       return state;
   }
