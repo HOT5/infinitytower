@@ -138,9 +138,15 @@ export interface MarketTuning {
 export interface AutoMinerUpgradeDef {
   id: string;
   displayName: string;
-  upgradeType: "swing-speed" | "hits-per-swing" | "yield-bonus";
-  /** Effect per level — fractional for "swing-speed" (e.g. 0.15 = 15% interval reduction), integer hits for "hits-per-swing" (e.g. 1 = +1 hit/swing/level). */
+  /** 024: "backpack" rows carry their effect in `capacityPerLevel` (Decimal);
+   *  `effectPerLevel` is unread for this type (authored 0). */
+  upgradeType: "swing-speed" | "hits-per-swing" | "yield-bonus" | "backpack";
+  /** Effect per level — fractional for "swing-speed" (e.g. 0.15 = 15% interval reduction), integer hits for "hits-per-swing" (e.g. 1 = +1 hit/swing/level). Ignored for "backpack". */
   effectPerLevel: number;
+  /** 024: backpack capacity added per level. REQUIRED and > 0 iff
+   *  `upgradeType === "backpack"` (load-time validated). Decimal per
+   *  Constitution III — capacity is a gameplay quantity. */
+  capacityPerLevel?: Decimal;
   baseCost: Decimal;
   /** Geometric cost multiplier: cost(L) = baseCost × costGrowth^L. Must be > 1. */
   costGrowth: number;
@@ -153,6 +159,10 @@ export interface AutoMinerTier {
   displayName: string;
   /** Base time between auto-swings in ms (before speed upgrades). */
   swingIntervalMs: number;
+  /** 024: base robot backpack capacity. Effective capacity = this value +
+   *  Σ purchased backpack-upgrade levels × capacityPerLevel (derived, never
+   *  stored — see specs/024-robot-backpack/research.md §R2). */
+  baseBackpackCapacity: Decimal;
   /** References a PickaxeTier.id — used as the miner's tool in resolve(). */
   pickaxeId: string;
   /** Cost to purchase this tier. */
@@ -397,37 +407,46 @@ export const miningContent: MiningContent = {
     {
       id: "crawler", displayName: "Crawler Drone", swingIntervalMs: 10_000, pickaxeId: "rusty",
       cost: d(50),
+      // 024: fills in ≈ 33 swings ≈ 5.5 min at 10s/swing (research §R8).
+      baseBackpackCapacity: d(50),
       upgrades: [
         { id: "swing-speed", displayName: "Faster Drill",   upgradeType: "swing-speed",   effectPerLevel: 0.15, baseCost: d(25),    costGrowth: 2.5, maxLevel: 5 },
         { id: "yield-bonus", displayName: "Power Strike",   upgradeType: "hits-per-swing", effectPerLevel: 1,    baseCost: d(50),    costGrowth: 2.5, maxLevel: 3 },
         { id: "ore-yield",   displayName: "Deep Scoop",     upgradeType: "yield-bonus",    effectPerLevel: 0.20, baseCost: d(75),    costGrowth: 2.5, maxLevel: 3 },
+        { id: "backpack",    displayName: "Backpack",       upgradeType: "backpack",       effectPerLevel: 0,    capacityPerLevel: d(25), baseCost: d(40),    costGrowth: 2.5, maxLevel: 10 },
       ],
     },
     {
       id: "mining-bot", displayName: "Mining Bot", swingIntervalMs: 6_000, pickaxeId: "iron",
       cost: d(500), prereqTierId: "crawler",
+      baseBackpackCapacity: d(150),
       upgrades: [
         { id: "swing-speed", displayName: "Faster Drill",   upgradeType: "swing-speed",   effectPerLevel: 0.15, baseCost: d(150),   costGrowth: 2.5, maxLevel: 5 },
         { id: "yield-bonus", displayName: "Power Strike",   upgradeType: "hits-per-swing", effectPerLevel: 1,    baseCost: d(300),   costGrowth: 2.5, maxLevel: 3 },
         { id: "ore-yield",   displayName: "Deep Scoop",     upgradeType: "yield-bonus",    effectPerLevel: 0.20, baseCost: d(450),   costGrowth: 2.5, maxLevel: 3 },
+        { id: "backpack",    displayName: "Backpack",       upgradeType: "backpack",       effectPerLevel: 0,    capacityPerLevel: d(75), baseCost: d(250),   costGrowth: 2.5, maxLevel: 10 },
       ],
     },
     {
       id: "industrial", displayName: "Industrial Rig", swingIntervalMs: 3_000, pickaxeId: "steel",
       cost: d(6000), prereqTierId: "mining-bot",
+      baseBackpackCapacity: d(400),
       upgrades: [
         { id: "swing-speed", displayName: "Faster Drill",   upgradeType: "swing-speed",   effectPerLevel: 0.15, baseCost: d(2000),  costGrowth: 2.5, maxLevel: 5 },
         { id: "yield-bonus", displayName: "Power Strike",   upgradeType: "hits-per-swing", effectPerLevel: 1,    baseCost: d(4000),  costGrowth: 2.5, maxLevel: 3 },
         { id: "ore-yield",   displayName: "Deep Scoop",     upgradeType: "yield-bonus",    effectPerLevel: 0.25, baseCost: d(6000),  costGrowth: 2.5, maxLevel: 3 },
+        { id: "backpack",    displayName: "Backpack",       upgradeType: "backpack",       effectPerLevel: 0,    capacityPerLevel: d(200), baseCost: d(3000), costGrowth: 2.5, maxLevel: 10 },
       ],
     },
     {
       id: "quantum", displayName: "Quantum Array", swingIntervalMs: 1_500, pickaxeId: "quantum",
       cost: d(100_000), prereqTierId: "industrial",
+      baseBackpackCapacity: d(1_000),
       upgrades: [
         { id: "swing-speed", displayName: "Faster Drill",   upgradeType: "swing-speed",   effectPerLevel: 0.20, baseCost: d(30_000), costGrowth: 3, maxLevel: 5 },
         { id: "yield-bonus", displayName: "Power Strike",   upgradeType: "hits-per-swing", effectPerLevel: 2,    baseCost: d(60_000), costGrowth: 3, maxLevel: 3 },
         { id: "ore-yield",   displayName: "Deep Scoop",     upgradeType: "yield-bonus",    effectPerLevel: 0.30, baseCost: d(90_000), costGrowth: 3, maxLevel: 3 },
+        { id: "backpack",    displayName: "Backpack",       upgradeType: "backpack",       effectPerLevel: 0,    capacityPerLevel: d(500), baseCost: d(45_000), costGrowth: 3, maxLevel: 10 },
       ],
     },
   ],
@@ -678,9 +697,14 @@ export function validateMiningContent(content: MiningContent): string[] {
     if (tier.prereqTierId && !autoMinerIds.has(tier.prereqTierId)) {
       problems.push(`autoMiners[${tier.id}].prereqTierId "${tier.prereqTierId}" not in autoMiners`);
     }
+    // 024: robot backpack capacity sane; backpack upgrades carry a Decimal gain.
+    if (tier.baseBackpackCapacity.lte(0)) problems.push(`autoMiners[${tier.id}].baseBackpackCapacity must be > 0`);
     for (const upg of tier.upgrades) {
       if (upg.costGrowth <= 1) problems.push(`autoMiners[${tier.id}].upgrades[${upg.id}].costGrowth must be > 1`);
       if (upg.maxLevel < 1) problems.push(`autoMiners[${tier.id}].upgrades[${upg.id}].maxLevel must be >= 1`);
+      if (upg.upgradeType === "backpack" && (!upg.capacityPerLevel || upg.capacityPerLevel.lte(0))) {
+        problems.push(`autoMiners[${tier.id}].upgrades[${upg.id}].capacityPerLevel must be present and > 0 for upgradeType "backpack"`);
+      }
     }
   }
 

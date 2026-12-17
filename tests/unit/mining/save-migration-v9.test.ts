@@ -173,8 +173,8 @@ describe("migrateV10toV11", () => {
 });
 
 describe("CURRENT_SAVE_VERSION", () => {
-  it("is 12", () => {
-    expect(CURRENT_SAVE_VERSION).toBe(12);
+  it("is 13", () => {
+    expect(CURRENT_SAVE_VERSION).toBe(13);
   });
 });
 

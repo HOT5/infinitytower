@@ -3,7 +3,9 @@ import { content } from "../../content";
 import { store } from "../../state/store";
 import { backpackUpgradeCost, backpackUpgradeLevel } from "../../engine/economy";
 import { backpackUsed } from "../../engine/mining/backpack";
-import type { BackpackUpgradeView } from "../components/Inventory";
+import { effectiveBackpackCapacity } from "../../engine/autoMiner";
+import { ZERO } from "../../lib/decimal";
+import type { BackpackUpgradeView, RobotBackpackView } from "../components/Inventory";
 import { Inventory } from "../components/Inventory";
 
 export function InventoryScreen() {
@@ -21,6 +23,29 @@ export function InventoryScreen() {
     };
   });
 
+  // Each owned robot's backpack (024 owner request): derived via engine helpers only.
+  const robotViews: RobotBackpackView[] = state.mine.ownedMiners.flatMap((miner) => {
+    const tier = content.autoMiners.find((t) => t.id === miner.tierId);
+    if (!tier) return [];
+    const carried = content.oreTypes
+      .map((ore) => ({
+        oreId: ore.id,
+        displayName: ore.displayName,
+        amount: miner.inventory[ore.id] ?? ZERO,
+      }))
+      .filter((c) => c.amount.gt(0));
+    return [
+      {
+        tierId: miner.tierId,
+        displayName: tier.displayName,
+        used: backpackUsed(miner.inventory),
+        capacity: effectiveBackpackCapacity(miner, tier),
+        assigned: miner.assignedShaftId !== null,
+        carried,
+      },
+    ];
+  });
+
   return (
     <Inventory
       inventory={state.mine.inventory}
@@ -30,6 +55,7 @@ export function InventoryScreen() {
       capacity={state.mine.backpackCapacity}
       upgradeViews={upgradeViews}
       onBuyUpgrade={(id) => store.dispatch({ type: "buyBackpackUpgrade", upgradeId: id })}
+      robotViews={robotViews}
     />
   );
 }

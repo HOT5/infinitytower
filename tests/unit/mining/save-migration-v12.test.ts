@@ -2,7 +2,7 @@
  * Save migration v11→v12 tests (023).
  * Covers: migrateV11toV12 adds mine.backpackCapacity (starter default when
  * absent, preserved when valid), version bump, field preservation, wrong-version
- * guard, CURRENT_SAVE_VERSION is 12, and loadGame end-to-end on a v11 envelope.
+ * guard, CURRENT_SAVE_VERSION is 13, and loadGame end-to-end on a v11 envelope.
  */
 import { describe, expect, it, beforeEach } from "vitest";
 import { miningContent } from "../../../src/content/mining";
@@ -29,8 +29,8 @@ function v11Envelope(): RawEnvelope {
 }
 
 describe("CURRENT_SAVE_VERSION", () => {
-  it("is 12", () => {
-    expect(CURRENT_SAVE_VERSION).toBe(12);
+  it("is 13", () => {
+    expect(CURRENT_SAVE_VERSION).toBe(13);
   });
 });
 
@@ -78,13 +78,13 @@ describe("migrateV11toV12", () => {
   });
 });
 
-describe("migrate chain — v11 arrives at v12", () => {
-  it("walks zero extra steps past migrateV11toV12", () => {
+describe("migrate chain — v11 arrives at v13", () => {
+  it("v11 walks the full chain to CURRENT_SAVE_VERSION", () => {
     const out = migrate(v11Envelope());
     expect(out.version).toBe(CURRENT_SAVE_VERSION);
   });
 
-  it("v1 chain-collapses all the way to v12", () => {
+  it("v1 chain-collapses all the way to v13", () => {
     const v1: RawEnvelope = { version: 1, savedAt: NOW, state: {} };
     const out = migrate(v1);
     expect(out.version).toBe(CURRENT_SAVE_VERSION);
@@ -93,7 +93,7 @@ describe("migrate chain — v11 arrives at v12", () => {
   });
 });
 
-describe("loadGame — v11 → v12 end-to-end", () => {
+describe("loadGame — v11 → v13 end-to-end", () => {
   beforeEach(() => localStorage.clear());
 
   it("loads a v11 envelope without capacity and lands on the starter default", () => {

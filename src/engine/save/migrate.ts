@@ -335,6 +335,34 @@ export function migrateV11toV12(env: RawEnvelope): RawEnvelope {
   };
 }
 
+/** v12 → v13: seed every owned miner's robot backpack (024). Forward-only,
+ *  lossless — a valid pre-existing inventory map is preserved; anything else
+ *  defaults to `{}` (empty backpack). Older chain steps (v10→v11) emit miners
+ *  without `inventory`; this step completes them. */
+export function migrateV12toV13(env: RawEnvelope): RawEnvelope {
+  if (env.version !== 12) throw new Error(`migrateV12toV13 called with version ${env.version}`);
+  const mine = ((env.state as { mine?: Record<string, unknown> }).mine ?? {}) as Record<string, unknown>;
+  const ownedMiners = Array.isArray(mine.ownedMiners) ? mine.ownedMiners : [];
+  const patched = ownedMiners.map((m) => {
+    const rec = (typeof m === "object" && m !== null && !Array.isArray(m)
+      ? m
+      : {}) as Record<string, unknown>;
+    const inventory =
+      typeof rec.inventory === "object" && rec.inventory !== null && !Array.isArray(rec.inventory)
+        ? rec.inventory
+        : {};
+    return { ...rec, inventory };
+  });
+  return {
+    version: 13,
+    savedAt: env.savedAt,
+    state: {
+      ...(env.state as Record<string, unknown>),
+      mine: { ...mine, ownedMiners: patched },
+    },
+  };
+}
+
 /**
  * Ordered migration steps keyed by the version they upgrade FROM. Each
  * step takes the envelope one version forward; the walker exits when
@@ -352,6 +380,7 @@ const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
   9: migrateV9toV10,
   10: migrateV10toV11,
   11: migrateV11toV12,
+  12: migrateV12toV13,
 };
 
 /**

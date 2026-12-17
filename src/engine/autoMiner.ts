@@ -1,18 +1,24 @@
 /**
- * Auto miner engine (021 — ore-producing redesign).
+ * Auto miner engine (021 — ore-producing redesign; 024 — robot backpack).
  *
  * Pure functions only — no Math.random(), no Date.now() (Constitution IV).
- * Live swings call the shared resolve() pipeline; offline catch-up is O(1)
- * via average-yield formula (ponytail: underestimates spread, see §5.4).
+ *
+ * Fill model (owner override 2026-12-17): a robot fills its backpack by
+ * CONTINUOUS accumulation proportional to its tier's mining rate —
+ * rate × elapsedMs through ONE shared core (`advanceRobotMiner`) that both
+ * the live tick and the offline catch-up route through. No discrete swing
+ * chunks, no one-shot backlog dumps: blocked/unassigned time idle-advances
+ * the clock instead of banking backlog, so resumption is gradual. Robot
+ * mining spends no vein and consumes no RNG — the rate is derived from the
+ * shaft's node profile (regenMix × pickaxe), mirroring the 021 offline
+ * catch-up's long-standing average-yield semantics.
  */
 import { d, ZERO } from "../lib/decimal";
 import type { Decimal } from "../lib/decimal";
-import type { MiningContent, AutoMinerTier } from "../content/mining";
+import type { MiningContent, AutoMinerTier, NodeTypeDef, PickaxeTier } from "../content/mining";
 import type { MiningState, OwnedMinerState } from "./model";
-import { resolve, type MiningAction } from "./mining/resolver";
 import { backpackHeadroom, depositUpToCapacity } from "./mining/backpack";
 
-const MAX_LIVE_SWINGS = 10;
 const OFFLINE_CAP_MS = 8 * 3600 * 1000;
 
 export function effectiveSwingIntervalMs(miner: OwnedMinerState, tier: AutoMinerTier): number {
@@ -37,80 +43,158 @@ export function effectiveExtraHits(miner: OwnedMinerState, tier: AutoMinerTier):
   return Math.round(upg.effectPerLevel * level);
 }
 
-/** Online tick: fires up to MAX_LIVE_SWINGS resolver calls for one miner. */
+/**
+ * 024: effective robot backpack capacity = tier base + Σ purchased
+ * backpack-upgrade levels × capacityPerLevel. Derived, never stored
+ * (research §R2) — a second source of truth would desync on purchase.
+ */
+export function effectiveBackpackCapacity(miner: OwnedMinerState, tier: AutoMinerTier): Decimal {
+  const upg = tier.upgrades.find((u) => u.upgradeType === "backpack");
+  if (!upg || !upg.capacityPerLevel) return tier.baseBackpackCapacity;
+  const level = miner.upgradeLevels[upg.id] ?? 0;
+  return tier.baseBackpackCapacity.add(upg.capacityPerLevel.mul(d(level)));
+}
+
+/**
+ * Per-channel fill rate (ore per ms) for a robot working a shaft — the
+ * continuous accumulation rate the owner asked for: proportional to the
+ * tier's mining rate, no discrete swing chunks. Built in authored
+ * `oreTypes` order (deterministic headroom allocation, same convention as
+ * the player-side deposit).
+ *
+ * Derivation mirrors the original 021 offline formula — average yield ×
+ * regenMix-weighted channel share ÷ time-per-completed-block — so the ore
+ * earned per elapsed time is unchanged; only the pacing becomes continuous
+ * instead of chunked-and-floored. Returns {} when the pickaxe cannot break
+ * any channel of the node.
+ */
+function robotFillRates(
+  miner: OwnedMinerState,
+  tier: AutoMinerTier,
+  nodeType: NodeTypeDef,
+  pickaxe: PickaxeTier,
+  content: MiningContent,
+): Record<string, Decimal> {
+  const intervalMs = effectiveSwingIntervalMs(miner, tier);
+  const effectiveHPS = pickaxe.hitsPerSwing + effectiveExtraHits(miner, tier);
+  if (effectiveHPS <= 0) return {};
+
+  const hitsPerDensityTier = content.tuning.hitsPerDensityTier;
+  let totalWeight = 0;
+  let weightedHits = 0;
+  const midpoints: Record<string, number> = {};
+  for (const ore of content.oreTypes) {
+    const mix = nodeType.regenMix[ore.id];
+    if (!mix) continue;
+    if (pickaxe.maxHardnessTier < ore.hardnessTier || pickaxe.maxDensityTier < ore.densityTier) continue;
+    const mid = mix.startMin.add(mix.startMax).div(2).toNumber();
+    midpoints[ore.id] = mid;
+    totalWeight += mid;
+    weightedHits += mid * (ore.densityTier * hitsPerDensityTier);
+  }
+  if (totalWeight <= 0) return {};
+
+  const swingsPerBreak = weightedHits / totalWeight / effectiveHPS;
+  if (swingsPerBreak <= 0) return {};
+  const windowMs = swingsPerBreak * intervalMs; // ms per completed block
+
+  const avgYield = pickaxe.yieldMin.add(pickaxe.yieldMax).div(2);
+  const yieldMul = effectiveYieldMultiplier(miner, tier);
+  const rates: Record<string, Decimal> = {};
+  for (const ore of content.oreTypes) {
+    const mid = midpoints[ore.id];
+    if (mid === undefined) continue;
+    const rate = avgYield.mul(yieldMul).mul(d(mid / totalWeight)).div(d(windowMs));
+    if (rate.gt(ZERO)) rates[ore.id] = rate;
+  }
+  return rates;
+}
+
+/**
+ * The shared fill core — the ONE path both the live tick and the offline
+ * catch-up route through (root fix for the "backpack fills instantly"
+ * report: no discrete-swing chunks and no one-shot backlog credit remain
+ * anywhere).
+ *
+ * Semantics:
+ *  - The backpack accumulates `rate × elapsedMs` continuously.
+ *  - Only workable time is credited. A full backpack (blocked, FR-005), an
+ *    unassigned robot, or an unworkable node IDLE-ADVANCES the clock —
+ *    blocked time is never banked as backlog and dumped in one lump when
+ *    space frees (the old lastSwingMs-put semantics did exactly that).
+ *  - When the backpack fills mid-window, only the time until full is
+ *    credited (headroom ÷ totalRate, ceilinged to whole ms so the clock
+ *    stays integral); the deposit still routes through the shared
+ *    `depositUpToCapacity` clamp — excess cut, belt-and-braces.
+ *
+ * Touches no vein, no RNG, no player backpack (FR-006). Unknown tier →
+ * same-reference no-op.
+ */
+function advanceRobotMiner(
+  miner: OwnedMinerState,
+  elapsedMs: number,
+  content: MiningContent,
+): OwnedMinerState {
+  const tier = content.autoMiners.find((t) => t.id === miner.tierId);
+  if (!tier) return miner;
+  // Idle: the clock advances, nothing is produced (the robot is not mining).
+  const idle = (): OwnedMinerState => ({ ...miner, lastSwingMs: miner.lastSwingMs + elapsedMs });
+
+  if (!miner.assignedShaftId) return idle();
+  const mineDef = content.mines.find((m) => m.id === miner.assignedShaftId);
+  if (!mineDef || mineDef.sites.length === 0) return idle();
+  const siteDef = mineDef.sites[0];
+  const nodeType = content.nodeTypes.find((n) => n.id === siteDef.nodeTypeId);
+  if (!nodeType) return idle();
+  const pickaxe = content.pickaxes.find((p) => p.id === tier.pickaxeId);
+  if (!pickaxe) return idle();
+
+  const rates = robotFillRates(miner, tier, nodeType, pickaxe, content);
+  let totalRate = ZERO;
+  for (const rate of Object.values(rates)) totalRate = totalRate.add(rate);
+  if (totalRate.lte(ZERO)) return idle(); // pickaxe cannot break any channel here
+
+  const capacity = effectiveBackpackCapacity(miner, tier);
+  const headroom = backpackHeadroom(capacity, miner.inventory);
+  if (headroom.lte(ZERO)) return idle(); // full → blocked: no production, clock idles
+
+  const fullMs = headroom.div(totalRate).toNumber();
+  const creditedMs = fullMs >= elapsedMs ? elapsedMs : Math.ceil(fullMs);
+  const adds: Record<string, Decimal> = {};
+  for (const [oreId, rate] of Object.entries(rates)) {
+    const add = rate.mul(d(creditedMs));
+    if (add.gt(ZERO)) adds[oreId] = add;
+  }
+  return {
+    ...miner,
+    inventory: depositUpToCapacity(miner.inventory, adds, capacity),
+    lastSwingMs: miner.lastSwingMs + creditedMs,
+  };
+}
+
+/**
+ * Online tick — continuous fill over the time elapsed since the previous
+ * tick (rAF cadence): the backpack accumulates rate × elapsed smoothly.
+ * Returns the input `state` reference unchanged — robot mining no longer
+ * resolves swings, so vein, RNG, and the player backpack are untouched
+ * (FR-006). Clock regression / zero elapsed → same references.
+ */
 export function tickMiner(
   state: MiningState,
   miner: OwnedMinerState,
   nowMs: number,
   content: MiningContent,
 ): { state: MiningState; miner: OwnedMinerState } {
-  const tier = content.autoMiners.find((t) => t.id === miner.tierId);
-  if (!tier || !miner.assignedShaftId) return { state, miner };
-
-  const mineDef = content.mines.find((m) => m.id === miner.assignedShaftId);
-  if (!mineDef || mineDef.sites.length === 0) return { state, miner };
-
-  const siteDef = mineDef.sites[0];
-  const intervalMs = effectiveSwingIntervalMs(miner, tier);
-  const swingCount = Math.min(
-    Math.floor((nowMs - miner.lastSwingMs) / intervalMs),
-    MAX_LIVE_SWINGS,
-  );
-  if (swingCount <= 0) return { state, miner };
-
-  const extraHits = effectiveExtraHits(miner, tier);
-  const yieldMul = effectiveYieldMultiplier(miner, tier);
-  // ponytail: patch pickaxe inline — avoids a new param on resolve(); replace if miner gets own hitsPerSwing field
-  const patchedContent = extraHits > 0
-    ? { ...content, pickaxes: content.pickaxes.map((p) => p.id === tier.pickaxeId ? { ...p, hitsPerSwing: p.hitsPerSwing + extraHits } : p) }
-    : content;
-  let cur = state;
-  // A full backpack BLOCKS the tick (023): no vein spent, no RNG consumed,
-  // and lastSwingMs only advances by the swings actually taken — so the miner
-  // auto-resumes on the next tick once the player sells and frees space.
-  let taken = 0;
-
-  for (let i = 0; i < swingCount; i++) {
-    const siteState = cur.mine.sites[siteDef.id];
-    if (!siteState) break;
-    if (backpackHeadroom(cur.mine.backpackCapacity, cur.mine.inventory).lte(ZERO)) break;
-    const action: MiningAction = {
-      kind: "swing",
-      equippedPickaxeId: tier.pickaxeId,
-      siteNodeTypeId: siteDef.nodeTypeId,
-      mineId: miner.assignedShaftId,
-    };
-    const result = resolve(action, siteState, patchedContent, cur.rng);
-    // yieldMul applied to adds BEFORE the backpack clamp (023) — the clamp
-    // always sees the final number, no double-clamp bug.
-    const adds: Record<string, Decimal> = {};
-    for (const ore of content.oreTypes) {
-      const add = (result.yields[ore.id] ?? ZERO).mul(yieldMul);
-      if (add.gt(ZERO)) adds[ore.id] = add;
-    }
-    const inventory = depositUpToCapacity(cur.mine.inventory, adds, cur.mine.backpackCapacity);
-    cur = {
-      ...cur,
-      rng: result.rng,
-      mine: {
-        ...cur.mine,
-        inventory,
-        sites: { ...cur.mine.sites, [siteDef.id]: result.nextSite },
-      },
-    };
-    taken += 1;
-  }
-
-  return {
-    state: cur,
-    miner: { ...miner, lastSwingMs: miner.lastSwingMs + taken * intervalMs },
-  };
+  if (nowMs <= miner.lastSwingMs) return { state, miner };
+  return { state, miner: advanceRobotMiner(miner, nowMs - miner.lastSwingMs, content) };
 }
 
 /**
- * Offline catch-up: O(1) formula, 8 h cap.
- * ponytail: uses average yield (not seeded RNG) — deterministic but underestimates spread;
- * upgrade to bounded resolve() loop if yield accuracy matters for prestige layers.
+ * Offline catch-up — the SAME shared fill core as the live tick, with
+ * elapsed capped at 8 h. Production per elapsed time is identical to what
+ * the live path would accumulate (one rate formula, no fork); absences
+ * longer than the fill time saturate the backpack, excess cut (023
+ * cut-excess semantics).
  */
 export function offlineCatchUpMiner(
   state: MiningState,
@@ -118,73 +202,62 @@ export function offlineCatchUpMiner(
   nowMs: number,
   content: MiningContent,
 ): { state: MiningState; miner: OwnedMinerState } {
-  // Full backpack blocks offline catch-up too (023): lastSwingMs stays put,
-  // so the moment the player sells, the next tick earns the backlog (capped).
-  if (backpackHeadroom(state.mine.backpackCapacity, state.mine.inventory).lte(ZERO)) {
-    return { state, miner };
-  }
-  const tier = content.autoMiners.find((t) => t.id === miner.tierId);
-  if (!tier || !miner.assignedShaftId) return { state, miner };
-
-  const mineDef = content.mines.find((m) => m.id === miner.assignedShaftId);
-  if (!mineDef || mineDef.sites.length === 0) return { state, miner };
-
-  const siteDef = mineDef.sites[0];
-  const nodeType = content.nodeTypes.find((n) => n.id === siteDef.nodeTypeId);
-  if (!nodeType) return { state, miner };
-
-  const pickaxe = content.pickaxes.find((p) => p.id === tier.pickaxeId);
-  if (!pickaxe) return { state, miner };
-
+  if (nowMs <= miner.lastSwingMs) return { state, miner };
   const elapsed = Math.min(nowMs - miner.lastSwingMs, OFFLINE_CAP_MS);
-  const intervalMs = effectiveSwingIntervalMs(miner, tier);
-  const hitsPerDensityTier = content.tuning.hitsPerDensityTier;
-  const extraHits = effectiveExtraHits(miner, tier);
-  const effectiveHPS = pickaxe.hitsPerSwing + extraHits;
+  return { state, miner: advanceRobotMiner(miner, elapsed, content) };
+}
 
-  // Weighted average hits-threshold across reachable ore channels.
-  let totalWeight = 0;
-  let weightedHits = 0;
-  for (const [oreId, mix] of Object.entries(nodeType.regenMix)) {
-    const ore = content.oreTypes.find((o) => o.id === oreId);
-    if (!ore) continue;
-    if (pickaxe.maxHardnessTier < ore.hardnessTier || pickaxe.maxDensityTier < ore.densityTier) continue;
-    const midpoint = (mix.startMin.toNumber() + mix.startMax.toNumber()) / 2;
-    totalWeight += midpoint;
-    weightedHits += midpoint * (ore.densityTier * hitsPerDensityTier);
+/**
+ * Expected credits from selling a robot's backpack at CURRENT market
+ * prices — the Sell-button preview in `AutoMinerCard` and the exact math
+ * behind `sellMinerOre`. Same pricing path as `economy.sellAll`/`sellOre`
+ * (`state.market.prices`, settled by the store before dispatch). Pure,
+ * clock-free; ZERO for an unknown miner.
+ */
+export function minerBackpackValue(
+  state: MiningState,
+  content: MiningContent,
+  minerTierId: string,
+): Decimal {
+  const miner = state.mine.ownedMiners.find((m) => m.tierId === minerTierId);
+  if (!miner) return ZERO;
+  let value = ZERO;
+  for (const ore of content.oreTypes) {
+    const balance = miner.inventory[ore.id];
+    if (!balance) continue;
+    value = value.add(balance.mul(state.market.prices[ore.id] ?? ZERO));
   }
-  if (totalWeight <= 0) return { state, miner };
+  return value;
+}
 
-  const avgHitsThreshold = weightedHits / totalWeight;
-  const swingsPerBreak = avgHitsThreshold / effectiveHPS;
-  const completedBreaks = Math.floor(elapsed / intervalMs / swingsPerBreak);
-  if (completedBreaks <= 0) return { state, miner };
-
-  const yieldMul = effectiveYieldMultiplier(miner, tier);
-  const avgYield = pickaxe.yieldMin.add(pickaxe.yieldMax).div(2);
-
-  // Offline catch-up routes through the same backpack clamp (023) — bounded
-  // by remaining headroom, excess cut.
-  const adds: Record<string, Decimal> = {};
-  for (const [oreId, mix] of Object.entries(nodeType.regenMix)) {
-    const ore = content.oreTypes.find((o) => o.id === oreId);
-    if (!ore) continue;
-    if (pickaxe.maxHardnessTier < ore.hardnessTier || pickaxe.maxDensityTier < ore.densityTier) continue;
-    const midpoint = (mix.startMin.toNumber() + mix.startMax.toNumber()) / 2;
-    const weight = d(midpoint / totalWeight);
-    const total = avgYield.mul(d(completedBreaks)).mul(yieldMul).mul(weight);
-    if (total.gt(ZERO)) adds[oreId] = total;
-  }
-  const inventory = depositUpToCapacity(state.mine.inventory, adds, state.mine.backpackCapacity);
-
+/**
+ * 024 owner override (2026-12-17) — REPLACES the manual Collect: SELL a
+ * robot's carried ore. Converts the whole backpack into credits at the
+ * current market prices and empties the robot backpack. The player
+ * backpack is never involved (no headroom clamp, no ore transfer).
+ *
+ * No-op by reference when the miner is unknown or nothing is sellable
+ * (empty backpack; pathological all-zero prices). The store settles the
+ * market BEFORE dispatching (settle-then-sell BINDING ordering, mirrors
+ * `sellAll`/`sellOre`). Pure: no clock, no RNG (Constitution IV).
+ */
+export function sellMinerOre(
+  state: MiningState,
+  content: MiningContent,
+  minerTierId: string,
+): MiningState {
+  const minerIdx = state.mine.ownedMiners.findIndex((m) => m.tierId === minerTierId);
+  if (minerIdx < 0) return state;
+  const gain = minerBackpackValue(state, content, minerTierId);
+  if (gain.lte(ZERO)) return state;
+  const ownedMiners = [...state.mine.ownedMiners];
+  ownedMiners[minerIdx] = { ...ownedMiners[minerIdx], inventory: {} };
   return {
-    state: { ...state, mine: { ...state.mine, inventory } },
-    miner: {
-      ...miner,
-      lastSwingMs: Math.min(
-        miner.lastSwingMs + completedBreaks * intervalMs * swingsPerBreak,
-        nowMs,
-      ),
+    ...state,
+    mine: {
+      ...state.mine,
+      credits: state.mine.credits.add(gain),
+      ownedMiners,
     },
   };
 }

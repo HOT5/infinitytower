@@ -15,6 +15,24 @@ export interface BackpackUpgradeView {
   affordable: boolean;
 }
 
+/** One carried ore channel on a robot backpack. */
+export interface RobotCarriedView {
+  oreId: string;
+  displayName: string;
+  amount: Decimal;
+}
+
+/** One owned robot's backpack contents (024 — owner request: show "my robots' inventories"). */
+export interface RobotBackpackView {
+  tierId: string;
+  displayName: string;
+  used: Decimal;
+  capacity: Decimal;
+  /** False → the robot is idle (no shaft assigned); explains an empty backpack. */
+  assigned: boolean;
+  carried: RobotCarriedView[];
+}
+
 export interface InventoryProps {
   inventory: Record<string, Decimal>;
   oreTypes: OreType[];
@@ -25,6 +43,8 @@ export interface InventoryProps {
   capacity?: Decimal;
   upgradeViews?: BackpackUpgradeView[];
   onBuyUpgrade?: (upgradeId: string) => void;
+  /** Owned robots' backpacks (024). Omitted/empty → section hidden. */
+  robotViews?: RobotBackpackView[];
 }
 
 export function Inventory({
@@ -35,6 +55,7 @@ export function Inventory({
   capacity,
   upgradeViews,
   onBuyUpgrade,
+  robotViews,
 }: InventoryProps) {
   const stash = oreTypes.filter((ore) => (inventory[ore.id] ?? ZERO).gt(0));
   const undiscovered = oreTypes.filter((ore) => (inventory[ore.id] ?? ZERO).lte(0));
@@ -126,6 +147,57 @@ export function Inventory({
             );
           })}
         </div>
+      )}
+
+      {robotViews && robotViews.length > 0 && (
+        <section className="inv-robots" aria-label="Robot backpacks">
+          <span className="eyebrow">Robot backpacks</span>
+          {robotViews.map((r) => {
+            const fillPct = r.capacity.gt(ZERO)
+              ? Math.min(100, (r.used.toNumber() / r.capacity.toNumber()) * 100)
+              : 0;
+            const isFull = r.used.gte(r.capacity);
+            return (
+              <section key={r.tierId} className="panel-face inv-robot" aria-label={`${r.displayName} backpack`}>
+                <div className="panel-face__body">
+                  <div className="inv-capacity__row">
+                    <p className="inv-undiscovered__hint">
+                      <span className="inv-capacity__name">{r.displayName}</span>
+                      {` — carried ${formatInt(r.used)} / ${formatInt(r.capacity)}`}
+                      {isFull && " — full, sell to resume mining"}
+                      {!r.assigned && " — idle, assign a shaft on Equipment"}
+                    </p>
+                  </div>
+                  <div
+                    className="bar"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(fillPct)}
+                    aria-label={`${r.displayName} backpack fill`}
+                  >
+                    <span className="bar-fill" style={{ width: `${fillPct}%` }} />
+                  </div>
+                  {r.carried.length === 0 ? (
+                    <p className="inv-undiscovered__hint inv-robot__empty">
+                      Backpack empty — it fills as the robot mines.
+                    </p>
+                  ) : (
+                    <div className="inv-robot__chips">
+                      {r.carried.map((c) => (
+                        <span key={c.oreId} className="inv-robot__chip">
+                          <OreIcon oreId={c.oreId} size={28} />
+                          <span>{c.displayName}</span>
+                          <b>{formatInt(c.amount)}</b>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+        </section>
       )}
 
       {undiscovered.length > 0 && (
