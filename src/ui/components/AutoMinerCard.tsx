@@ -3,7 +3,13 @@ import { d } from "../../lib/decimal";
 import { formatInt } from "../../lib/format";
 import type { AutoMinerTier } from "../../content/mining";
 import type { MiningState, OwnedMinerState } from "../../engine/model";
-import { effectiveSwingIntervalMs, effectiveExtraHits, effectiveYieldMultiplier } from "../../engine/autoMiner";
+import {
+  effectiveSwingIntervalMs,
+  effectiveExtraHits,
+  effectiveYieldMultiplier,
+  effectiveBackpackCapacity,
+} from "../../engine/autoMiner";
+import { backpackHeadroom, backpackUsed } from "../../engine/mining/backpack";
 import { store } from "../../state/store";
 import { content } from "../../content";
 import { minerRarity, rarClass } from "./rarity";
@@ -18,6 +24,19 @@ export function AutoMinerCard({ miner, tier, state }: Props) {
   const intervalMs = effectiveSwingIntervalMs(miner, tier);
   const extraHits = effectiveExtraHits(miner, tier);
   const yieldMul = effectiveYieldMultiplier(miner, tier);
+  // 024: robot backpack — derived via engine helpers only (FR-014: no
+  // gameplay math in components; contracts/ui-states.md §1).
+  const carried = backpackUsed(miner.inventory);
+  const capacity = effectiveBackpackCapacity(miner, tier);
+  const playerHeadroom = backpackHeadroom(state.mine.backpackCapacity, state.mine.inventory);
+  const fillPct = Math.min(100, (carried.toNumber() / capacity.toNumber()) * 100);
+  const isFull = carried.gte(capacity);
+  const canCollect = carried.gt(0) && playerHeadroom.gt(0);
+  const collectHint = carried.lte(0)
+    ? "Robot backpack is empty"
+    : playerHeadroom.lte(0)
+      ? "Your backpack is full — sell ore to make room"
+      : `Collect ${tier.displayName}'s ore into your backpack`;
   const unlockedShafts = content.mines.filter((m) => state.mine.unlockedShaftIds.includes(m.id));
   const ladderIdx = content.autoMiners.findIndex((t) => t.id === tier.id);
 
@@ -30,6 +49,35 @@ export function AutoMinerCard({ miner, tier, state }: Props) {
           {extraHits > 0 && ` · +${extraHits} hits/swing`}
           {yieldMul.gt(d(1)) && ` · ×${yieldMul.toFixed(2)} yield`}
         </span>
+
+        <div className="eq-miner-pack">
+          <span className="eq-miner-pack__readout">
+            Backpack {formatInt(carried)} / {formatInt(capacity)}
+          </span>
+          <button
+            type="button"
+            className="sketch-btn eq-miner-pack__collect"
+            disabled={!canCollect}
+            title={collectHint}
+            aria-label={collectHint}
+            onClick={() => store.dispatch({ type: "collectMiner", minerTierId: tier.id })}
+          >
+            Collect
+          </button>
+        </div>
+        <div
+          className="bar"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={capacity.toNumber()}
+          aria-valuenow={carried.toNumber()}
+          aria-label={`${tier.displayName} backpack ${isFull ? "full" : `${formatInt(carried)} of ${formatInt(capacity)}`}`}
+        >
+          <span className="bar-fill" style={{ width: `${fillPct}%` }} />
+        </div>
+        {isFull && (
+          <span className="eq-miner-pack__hint">Backpack full — robot paused. Collect to resume.</span>
+        )}
 
         <label className="eq-slot-label" htmlFor={`miner-shaft-${tier.id}`}>
           Assigned Shaft
@@ -89,6 +137,7 @@ export function AutoMinerCard({ miner, tier, state }: Props) {
         <span className="tip__row"><span>Swing</span><b>every {(intervalMs / 1000).toFixed(1)}s</b></span>
         <span className="tip__row"><span>Hits / swing</span><b>+{extraHits}</b></span>
         <span className="tip__row"><span>Yield</span><b>×{yieldMul.toFixed(2)}</b></span>
+        <span className="tip__row"><span>Backpack</span><b>{formatInt(carried)} / {formatInt(capacity)}</b></span>
         <span className="tip__row"><span>Upgrades</span><b>{tier.upgrades.length}</b></span>
       </span>
     </div>

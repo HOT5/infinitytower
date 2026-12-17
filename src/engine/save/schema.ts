@@ -25,7 +25,7 @@ import { miningContent } from "../../content/mining";
 import type { MarketState, MineState, MiningState, OwnedMinerState, RngState, SiteState } from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 12;
+export const CURRENT_SAVE_VERSION = 13;
 
 export interface SerializedRngState {
   seed: string;
@@ -41,12 +41,17 @@ export interface SerializedSiteState {
   blockProgress?: { oreId: string; hitsLanded: number } | null;
 }
 
-/** v11: serialized form of OwnedMinerState. */
+/** v11: serialized form of OwnedMinerState. v13: gains `inventory` (robot backpack). */
 export interface SerializedOwnedMinerState {
   tierId: string;
   assignedShaftId: string | null;
   upgradeLevels: Record<string, number>;
   lastSwingMs: number;
+  /** v13 (024): per-ore-type carried amounts (Decimal → string). Absent in
+   *  pre-v13 saves — `migrateV12toV13` seeds `{}`; deserialize defaults to
+   *  `{}` on missing/malformed input with a console.warn, never throws
+   *  (Constitution V, FR-012). */
+  inventory?: Record<string, string>;
 }
 
 export interface SerializedMineState {
@@ -199,11 +204,26 @@ function deserializeOwnedMiner(raw: unknown, idx: number): OwnedMinerState {
       upgradeLevels[k] = asInt(v, `mine.ownedMiners[${idx}].upgradeLevels.${k}`);
     }
   }
+  // v13 (024): robot backpack. Missing → `{}` (the migration seeds it; only
+  // hand-edited saves hit this path); malformed → `{}` + warning. Never
+  // throws — a bad backpack must not wipe the rest of the save (FR-012).
+  let inventory: Record<string, Decimal> = {};
+  if (m.inventory !== undefined && m.inventory !== null) {
+    try {
+      inventory = deserializeDecimalMap(m.inventory, `mine.ownedMiners[${idx}].inventory`);
+    } catch {
+      inventory = {};
+      console.warn(
+        `save: mine.ownedMiners[${idx}].inventory malformed; defaulting to an empty robot backpack`,
+      );
+    }
+  }
   return {
     tierId: asString(m.tierId, `mine.ownedMiners[${idx}].tierId`),
     assignedShaftId: typeof m.assignedShaftId === "string" ? m.assignedShaftId : null,
     upgradeLevels,
     lastSwingMs: asInt(m.lastSwingMs, `mine.ownedMiners[${idx}].lastSwingMs`),
+    inventory,
   };
 }
 
@@ -293,7 +313,15 @@ export function serialize(state: MiningState): SerializedState {
       inventory: serializeDecimalMap(state.mine.inventory),
       credits: state.mine.credits.toString(),
       lastRefreshCostByMine: serializeDecimalMap(state.mine.lastRefreshCostByMine ?? {}),
-      ownedMiners: state.mine.ownedMiners.map((m) => ({ ...m })),
+      // v13 (024): mapped explicitly — the old `{ ...m }` spread would leak
+      // Decimal objects into JSON instead of lossless strings (research §R6).
+      ownedMiners: state.mine.ownedMiners.map((m) => ({
+        tierId: m.tierId,
+        assignedShaftId: m.assignedShaftId,
+        upgradeLevels: m.upgradeLevels,
+        lastSwingMs: m.lastSwingMs,
+        inventory: serializeDecimalMap(m.inventory),
+      })),
       backpackCapacity: state.mine.backpackCapacity.toString(),
     },
     market: {

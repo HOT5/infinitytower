@@ -82,6 +82,11 @@ export interface OwnedMinerState {
   upgradeLevels: Record<string, number>;
   /** Epoch ms of the last swing this miner fired. Native number (R9 — time anchor). */
   lastSwingMs: number;
+  /** 024: robot backpack — per-ore-type carried amounts, keyed per
+   *  `OreType.id` (subset; absent key = zero). Separate from the player
+   *  backpack (`MineState.inventory`, FR-006): fills while the robot mines,
+   *  drains via `collectMinerOre`. Seeded `{}` on purchase and migration. */
+  inventory: Record<string, Decimal>;
 }
 
 /** Player-side mine state — inventory, credits, equipped tool, per-site remaining. */

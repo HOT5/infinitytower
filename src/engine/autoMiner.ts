@@ -10,7 +10,7 @@ import type { Decimal } from "../lib/decimal";
 import type { MiningContent, AutoMinerTier } from "../content/mining";
 import type { MiningState, OwnedMinerState } from "./model";
 import { resolve, type MiningAction } from "./mining/resolver";
-import { backpackHeadroom, depositUpToCapacity } from "./mining/backpack";
+import { backpackHeadroom, backpackUsed, depositUpToCapacity } from "./mining/backpack";
 
 const MAX_LIVE_SWINGS = 10;
 const OFFLINE_CAP_MS = 8 * 3600 * 1000;
@@ -35,6 +35,18 @@ export function effectiveExtraHits(miner: OwnedMinerState, tier: AutoMinerTier):
   if (!upg) return 0;
   const level = miner.upgradeLevels[upg.id] ?? 0;
   return Math.round(upg.effectPerLevel * level);
+}
+
+/**
+ * 024: effective robot backpack capacity = tier base + Σ purchased
+ * backpack-upgrade levels × capacityPerLevel. Derived, never stored
+ * (research §R2) — a second source of truth would desync on purchase.
+ */
+export function effectiveBackpackCapacity(miner: OwnedMinerState, tier: AutoMinerTier): Decimal {
+  const upg = tier.upgrades.find((u) => u.upgradeType === "backpack");
+  if (!upg || !upg.capacityPerLevel) return tier.baseBackpackCapacity;
+  const level = miner.upgradeLevels[upg.id] ?? 0;
+  return tier.baseBackpackCapacity.add(upg.capacityPerLevel.mul(d(level)));
 }
 
 /** Online tick: fires up to MAX_LIVE_SWINGS resolver calls for one miner. */
@@ -65,15 +77,20 @@ export function tickMiner(
     ? { ...content, pickaxes: content.pickaxes.map((p) => p.id === tier.pickaxeId ? { ...p, hitsPerSwing: p.hitsPerSwing + extraHits } : p) }
     : content;
   let cur = state;
-  // A full backpack BLOCKS the tick (023): no vein spent, no RNG consumed,
-  // and lastSwingMs only advances by the swings actually taken — so the miner
-  // auto-resumes on the next tick once the player sells and frees space.
+  // 024: the robot fills ITS OWN backpack (miner.inventory) — the player
+  // backpack is never touched by robot mining (FR-006). A full robot
+  // backpack BLOCKS the tick (mirrors 023's player-backpack gate): no swing
+  // resolves, no vein spent, no RNG consumed, and lastSwingMs only advances
+  // by the swings actually taken — so the robot auto-resumes on the next
+  // tick once the player Collects and frees space.
+  const minerCapacity = effectiveBackpackCapacity(miner, tier);
+  let minerInventory = miner.inventory;
   let taken = 0;
 
   for (let i = 0; i < swingCount; i++) {
     const siteState = cur.mine.sites[siteDef.id];
     if (!siteState) break;
-    if (backpackHeadroom(cur.mine.backpackCapacity, cur.mine.inventory).lte(ZERO)) break;
+    if (backpackHeadroom(minerCapacity, minerInventory).lte(ZERO)) break;
     const action: MiningAction = {
       kind: "swing",
       equippedPickaxeId: tier.pickaxeId,
@@ -81,20 +98,19 @@ export function tickMiner(
       mineId: miner.assignedShaftId,
     };
     const result = resolve(action, siteState, patchedContent, cur.rng);
-    // yieldMul applied to adds BEFORE the backpack clamp (023) — the clamp
-    // always sees the final number, no double-clamp bug.
+    // yieldMul applied to adds BEFORE the backpack clamp (023 invariant) —
+    // the clamp always sees the final number, no double-clamp bug.
     const adds: Record<string, Decimal> = {};
     for (const ore of content.oreTypes) {
       const add = (result.yields[ore.id] ?? ZERO).mul(yieldMul);
       if (add.gt(ZERO)) adds[ore.id] = add;
     }
-    const inventory = depositUpToCapacity(cur.mine.inventory, adds, cur.mine.backpackCapacity);
+    minerInventory = depositUpToCapacity(minerInventory, adds, minerCapacity);
     cur = {
       ...cur,
       rng: result.rng,
       mine: {
         ...cur.mine,
-        inventory,
         sites: { ...cur.mine.sites, [siteDef.id]: result.nextSite },
       },
     };
@@ -103,7 +119,11 @@ export function tickMiner(
 
   return {
     state: cur,
-    miner: { ...miner, lastSwingMs: miner.lastSwingMs + taken * intervalMs },
+    miner: {
+      ...miner,
+      inventory: minerInventory,
+      lastSwingMs: miner.lastSwingMs + taken * intervalMs,
+    },
   };
 }
 
@@ -118,13 +138,17 @@ export function offlineCatchUpMiner(
   nowMs: number,
   content: MiningContent,
 ): { state: MiningState; miner: OwnedMinerState } {
-  // Full backpack blocks offline catch-up too (023): lastSwingMs stays put,
-  // so the moment the player sells, the next tick earns the backlog (capped).
-  if (backpackHeadroom(state.mine.backpackCapacity, state.mine.inventory).lte(ZERO)) {
-    return { state, miner };
-  }
   const tier = content.autoMiners.find((t) => t.id === miner.tierId);
   if (!tier || !miner.assignedShaftId) return { state, miner };
+
+  // 024: a FULL ROBOT backpack blocks offline catch-up too (mirrors 023's
+  // player-backpack gate): lastSwingMs stays put, so the moment the player
+  // Collects, the next catch-up earns the backlog (capped). The player
+  // backpack is never touched by robot mining (FR-006).
+  const minerCapacity = effectiveBackpackCapacity(miner, tier);
+  if (backpackHeadroom(minerCapacity, miner.inventory).lte(ZERO)) {
+    return { state, miner };
+  }
 
   const mineDef = content.mines.find((m) => m.id === miner.assignedShaftId);
   if (!mineDef || mineDef.sites.length === 0) return { state, miner };
@@ -163,8 +187,8 @@ export function offlineCatchUpMiner(
   const yieldMul = effectiveYieldMultiplier(miner, tier);
   const avgYield = pickaxe.yieldMin.add(pickaxe.yieldMax).div(2);
 
-  // Offline catch-up routes through the same backpack clamp (023) — bounded
-  // by remaining headroom, excess cut.
+  // Offline catch-up routes through the same backpack clamp (023) — into the
+  // ROBOT backpack (024), bounded by its remaining headroom, excess cut.
   const adds: Record<string, Decimal> = {};
   for (const [oreId, mix] of Object.entries(nodeType.regenMix)) {
     const ore = content.oreTypes.find((o) => o.id === oreId);
@@ -175,18 +199,64 @@ export function offlineCatchUpMiner(
     const total = avgYield.mul(d(completedBreaks)).mul(yieldMul).mul(weight);
     if (total.gt(ZERO)) adds[oreId] = total;
   }
-  const inventory = depositUpToCapacity(state.mine.inventory, adds, state.mine.backpackCapacity);
+  const inventory = depositUpToCapacity(miner.inventory, adds, minerCapacity);
 
   return {
-    state: { ...state, mine: { ...state.mine, inventory } },
+    state,
     miner: {
       ...miner,
+      inventory,
       lastSwingMs: Math.min(
         miner.lastSwingMs + completedBreaks * intervalMs * swingsPerBreak,
         nowMs,
       ),
     },
   };
+}
+
+/**
+ * 024: manual Collect — transfer a robot's carried ore into the player
+ * backpack, clamped by the player's remaining headroom (the shared
+ * `depositUpToCapacity` helper). The untransferable remainder stays in the
+ * robot backpack; total ore across both backpacks is conserved exactly
+ * (SC-002): per channel, playerGain + robotRemainder == pre-collect sum.
+ *
+ * No-op by reference (FR-008) when the robot backpack is empty, the player
+ * headroom is zero, the miner is not owned, or the tier definition is
+ * missing. Pure: no clock, no RNG (Constitution IV).
+ */
+export function collectMinerOre(
+  state: MiningState,
+  content: MiningContent,
+  minerTierId: string,
+): MiningState {
+  const minerIdx = state.mine.ownedMiners.findIndex((m) => m.tierId === minerTierId);
+  if (minerIdx < 0) return state;
+  const miner = state.mine.ownedMiners[minerIdx];
+  const tier = content.autoMiners.find((t) => t.id === minerTierId);
+  if (!tier) return state; // edge case: unknown tier definition → no-op, no crash
+  if (backpackUsed(miner.inventory).lte(ZERO)) return state;
+  if (backpackHeadroom(state.mine.backpackCapacity, state.mine.inventory).lte(ZERO)) return state;
+
+  // Player side: the robot load deposited into the player backpack, clamped
+  // to headroom (insertion order = robot-inventory key order → deterministic).
+  const playerInv = depositUpToCapacity(
+    state.mine.inventory,
+    miner.inventory,
+    state.mine.backpackCapacity,
+  );
+  // Robot side: per-channel remainder = carried − transferred, where
+  // transferred = the player-inventory delta (depositUpToCapacity only adds,
+  // so the delta is within [0, carried] per channel).
+  const robotInv: Record<string, Decimal> = { ...miner.inventory };
+  for (const [oreId, carried] of Object.entries(miner.inventory)) {
+    const before = state.mine.inventory[oreId] ?? ZERO;
+    const after = playerInv[oreId] ?? ZERO;
+    robotInv[oreId] = carried.sub(after.sub(before));
+  }
+  const ownedMiners = [...state.mine.ownedMiners];
+  ownedMiners[minerIdx] = { ...miner, inventory: robotInv };
+  return { ...state, mine: { ...state.mine, inventory: playerInv, ownedMiners } };
 }
 
 /** Purchase an upgrade on an owned miner. No-op if at max level or insufficient credits. */
