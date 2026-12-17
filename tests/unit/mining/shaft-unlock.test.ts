@@ -86,7 +86,7 @@ describe("shaft unlocks", () => {
       ...rich,
       mine: {
         ...rich.mine,
-        ownedPickaxeIds: [...(rich.mine.ownedPickaxeIds ?? ["rusty"]), "diamond"],
+        ownedPickaxeIds: [...(rich.mine.ownedPickaxeIds ?? ["wood"]), "diamond"],
       },
     });
     expect(withDiamond.mine.unlockedShaftIds).toEqual(AUTHORED_ORDER);

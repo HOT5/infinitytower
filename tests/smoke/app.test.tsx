@@ -145,7 +145,7 @@ describe("App smoke — swing loop", () => {
 
     const screenArea = container.querySelector(".screen-area")!;
     const mineBtn = within(screenArea as HTMLElement).getByRole("button", { name: "Mine" });
-    // Worst case: chalcopyrite/copper (D2, threshold=6) with Rusty (hitsPerSwing=1) → 6 swings.
+    // Worst case: chalcopyrite/copper (D2, threshold=6) with Wood (hitsPerSwing=1) → 6 swings.
     // 6 swings guarantee at least 1 block break regardless of which ore is picked.
     for (let i = 0; i < 6; i++) fireEvent.click(mineBtn);
 
@@ -159,7 +159,7 @@ describe("App smoke — swing loop", () => {
     const { container } = render(<App />);
     const screenArea = container.querySelector(".screen-area")!;
     const mineBtn = within(screenArea as HTMLElement).getByRole("button", { name: "Mine" });
-    // 6 Rusty swings guarantee a break for any ore (worst case: D2 threshold=6, hitsPerSwing=1).
+    // 6 Wood swings guarantee a break for any ore (worst case: D2 threshold=6, hitsPerSwing=1).
     for (let i = 0; i < 6; i++) fireEvent.click(mineBtn);
     const popText = container.querySelector(".float-pop")?.textContent?.trim() ?? "";
     expect(popText).toMatch(/^\+\d+\s+[A-Z][A-Z\s-]+$/);
@@ -181,8 +181,8 @@ describe("App smoke — hard-reset combat regex gate", () => {
   });
 });
 
-describe("App smoke — sell + buy round-trip", () => {
-  it("swing N → Sell All → Buy Iron → next swing lands in iron's 3–5 range (FR-008..FR-013)", () => {
+describe("App smoke — sell + craft round-trip (028)", () => {
+  it("swing N → Sell All → craft + equip Iron from materials → next swing lands in iron's 3–5 range", () => {
     const { container } = render(<App />);
     const screenArea = container.querySelector(".screen-area")!;
     const swing = within(screenArea as HTMLElement).getByRole("button", { name: "Mine" });
@@ -207,25 +207,42 @@ describe("App smoke — sell + buy round-trip", () => {
     expect(totalInventoryFromStore()).toBe(0);
     expect(store.getState().mine.credits.toString()).toBe(expectedCredits.toString());
 
-    // Navigate to Shop → Buy Iron
-    fireEvent.click(screen.getByRole("button", { name: "Shop" }));
-    const buyIron = screen.getByRole("button", { name: "Buy Iron Pickaxe" });
-    expect(buyIron).not.toBeDisabled();
-    const creditsBeforeBuy = Number(store.getState().mine.credits.toString());
-    fireEvent.click(buyIron);
+    // 028: crafting replaces credit purchase (SC-002) — iron needs
+    // chalcopyrite×30 + coal×15, and coal lives in another shaft. Seed the
+    // recipe materials through the save-manipulation pattern (above), then
+    // craft in Equipment.
+    const raw = decodeURIComponent(escape(atob(store.exportSave())));
+    const env = JSON.parse(raw) as {
+      version: number;
+      savedAt: number;
+      state: { mine: { inventory: Record<string, string> } };
+    };
+    env.state.mine.inventory["chalcopyrite"] = "30";
+    env.state.mine.inventory["coal"] = "15";
+    store.importSave(btoa(unescape(encodeURIComponent(JSON.stringify(env)))));
 
-    expect(screen.queryByRole("button", { name: "Buy Iron Pickaxe" })).toBeNull();
-    expect(screen.getAllByText("Equipped").length).toBe(1);
-    expect(Number(store.getState().mine.credits.toString())).toBe(creditsBeforeBuy - 15);
+    fireEvent.click(screen.getByRole("button", { name: "Equipment" }));
+    const craftIron = screen.getByRole("button", { name: "Craft" });
+    expect(craftIron).not.toBeDisabled();
+    fireEvent.click(craftIron);
 
-    // Navigate back to Mine → verify first block break with Iron is in [3,5].
-    // Loop until first break: Iron (hitsPerSwing=2) always breaks within 3 swings on any ore.
+    // Crafted but NOT auto-equipped (contracts/tool-economy.md §1): owned
+    // grows, equipped stays the wood starter; credits untouched by crafting.
+    expect(store.getState().mine.ownedPickaxeIds).toContain("iron");
+    expect(store.getState().mine.equippedPickaxeId).toBe(content.tuning.starterPickaxeId);
+
+    // Equip iron from the ladder, then verify the first break yield ∈ [3,5].
+    fireEvent.click(screen.getByRole("button", { name: "Equip Iron Pickaxe" }));
+    expect(store.getState().mine.equippedPickaxeId).toBe("iron");
+
+    // Navigate back to Mine → loop until first break: Iron (hitsPerSwing=2)
+    // always breaks within 3 swings on any ore.
     fireEvent.click(screen.getByRole("button", { name: "Mine" }));
-    const swingAfterBuy = within(container.querySelector(".screen-area") as HTMLElement).getByRole("button", { name: "Mine" });
+    const swingAfterCraft = within(container.querySelector(".screen-area") as HTMLElement).getByRole("button", { name: "Mine" });
     let firstBreakYield = -1;
     let prevOre = totalInventoryFromStore();
     for (let sw = 0; sw < 10; sw++) {
-      fireEvent.click(swingAfterBuy);
+      fireEvent.click(swingAfterCraft);
       const curOre = totalInventoryFromStore();
       if (curOre > prevOre) { firstBreakYield = curOre - prevOre; break; }
       prevOre = curOre;
@@ -234,13 +251,15 @@ describe("App smoke — sell + buy round-trip", () => {
     expect(firstBreakYield).toBeLessThanOrEqual(5);    // Iron yieldMax
   });
 
-  it("Sell All is disabled when ore is 0 and Buy Iron is disabled when credits < cost", () => {
+  it("Sell All is disabled when ore is 0 and Craft is disabled without materials", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Market" }));
     expect(screen.getByRole("button", { name: "Sell all ore" })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Shop" }));
-    expect(screen.getByRole("button", { name: "Buy Iron Pickaxe" })).toBeDisabled();
+    // 028: the next-tier action is Craft (no credit purchase anywhere) and
+    // it stays disabled while the live stock is short of the recipe.
+    fireEvent.click(screen.getByRole("button", { name: "Equipment" }));
+    expect(screen.getByRole("button", { name: "Craft" })).toBeDisabled();
   });
 });
 

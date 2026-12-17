@@ -24,6 +24,11 @@ export interface Extractable {
   nodeType: NodeTypeDef;
   /** Equipped tool tier. Read-only inside stages. */
   pickaxe: PickaxeTier;
+  /** 028: hits this swing actually lands — `pickaxe.hitsPerSwing` at healthy
+   *  durability, `× tuning.wornHitsFactor` inside the worn band (resolver
+   *  computes it purely; contracts/tool-economy.md §4). Native number: the
+   *  factor is a bounded tuning ratio (research R6). */
+  effectiveHitsPerSwing: number;
   /** Ore ids mineable by the equipped pickaxe thresholds. */
   eligibleOreIds: string[];
   /** false for percent-of-value mines — ensureRegen skips auto-regen, forcing a paid Resurvey. */

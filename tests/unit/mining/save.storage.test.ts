@@ -30,7 +30,7 @@ function buildSavedV6(savedAt: number): MiningState {
       activeShaftId: "copper",
       unlockedShaftIds: ["copper"],
       sites: { "copper-site": { remaining, regenCount: 0, blockProgress: null } },
-      equippedPickaxeId: "rusty",
+      equippedPickaxeId: "wood",
       inventory,
       credits: ZERO,
       ownedMiners: [],

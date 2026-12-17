@@ -20,7 +20,7 @@ import type { ExtractionContext } from "../../../src/engine/mining/extractable";
 import type { SiteState } from "../../../src/engine/model";
 
 const nodeType = miningContent.nodeTypes.find((n) => n.id === "copper-vein")!;
-const pickaxe = miningContent.pickaxes.find((p) => p.id === "rusty")!;
+const pickaxe = miningContent.pickaxes.find((p) => p.id === "wood")!;
 const oreIds = miningContent.oreTypes.map((o) => o.id);
 const nodeOreIds = veinMaterialIds(nodeType.veins);
 const shaftMaterials = nodeType.veins.flatMap((v) => v.materials);
@@ -56,7 +56,7 @@ function withRemaining(oreId: string, amount: Decimal): SiteState {
 function ctx(site: SiteState, seed: string): ExtractionContext {
   const yields: Record<string, Decimal> = {};
   for (const id of oreIds) yields[id] = ZERO;
-  return { extractable: { site, nodeType, pickaxe, eligibleOreIds: oreIds, allowAutoRegen: true }, yields, rng: createRng(seed) };
+  return { extractable: { site, nodeType, pickaxe, effectiveHitsPerSwing: pickaxe.hitsPerSwing, eligibleOreIds: oreIds, allowAutoRegen: true }, yields, rng: createRng(seed) };
 }
 
 describe("ensureRegen — US2 (vein model)", () => {

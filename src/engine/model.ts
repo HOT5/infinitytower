@@ -106,10 +106,15 @@ export interface MineState {
   unlockedShaftIds: string[];
   /** Per-site mutable state keyed by `SiteDef.id`. v6: one entry. */
   sites: Record<string, SiteState>;
-  /** Equipped pickaxe tier id (matches `PickaxeTier.id`). v6 starter: "rusty". */
+  /** Equipped pickaxe tier id (matches `PickaxeTier.id`). 028 starter: "wood". */
   equippedPickaxeId: string;
   /** Purchased pickaxes (starter always included). */
   ownedPickaxeIds?: string[];
+  /** 028: Durability per owned pickaxe id. Absent key = FULL durability
+   *  (graceful default; Constitution V). Decremented by `wearPerSwing` on
+   *  player swings only; restored to `durabilityMax` by repair. Invariants
+   *  (data-model §2): keys ⊆ owned ∪ {equipped}; values ∈ [0, durabilityMax]. */
+  pickaxeDurability?: Record<string, Decimal>;
   /** Resource inventory — KEYED per `OreType.id`; every authored channel
    *  has an entry. v6: { copper, tin, "iron-ore" }. */
   inventory: Record<string, Decimal>;

@@ -25,7 +25,7 @@ describe("v7 to v8 migration", () => {
     const out = migrateV7toV8(env);
     const mine = (out.state as { mine: { ownedPickaxeIds: string[]; lastRefreshCostByMine: Record<string, string> } }).mine;
     expect(out.version).toBe(8);
-    expect(mine.ownedPickaxeIds).toContain("rusty");
+    expect(mine.ownedPickaxeIds).toContain("wood");
     expect(mine.ownedPickaxeIds).toContain("steel");
     expect(Object.keys(mine.lastRefreshCostByMine).length).toBeGreaterThanOrEqual(4);
   });

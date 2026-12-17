@@ -6,12 +6,16 @@ import { formatInt } from "../../lib/format";
 import { AutoMinerCard } from "../components/AutoMinerCard";
 import { LockIcon, MinerIcon } from "../components/icons";
 import { pickaxeRarity, rarClass } from "../components/rarity";
+import { DurabilityReadout, MaterialsRow } from "../components/ToolBits";
+import { coversCost } from "../components/toolChecks";
 
 export function EquipmentScreen() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const pick = content.pickaxes.find((p) => p.id === state.mine.equippedPickaxeId);
   const nextPick = pick ? content.pickaxes.find((p) => p.prereqTierId === pick.id) : undefined;
-  const canAfford = nextPick && nextPick.upgradeCost ? state.mine.credits.gte(nextPick.upgradeCost) : false;
+  // 028 (SC-002): crafting replaces credit purchase — Craft is enabled iff
+  // the live stock covers the recipe (prereq is the equipped tier = owned).
+  const canCraft = nextPick?.recipe ? coversCost(nextPick.recipe, state.mine.inventory) : false;
   // Ever-owned set (owner decision 2026-12-16): unlocks and equipability key
   // off ownership, not the equipped pickaxe. Equipped always counts as owned.
   const ownedIds = new Set([...(state.mine.ownedPickaxeIds ?? []), state.mine.equippedPickaxeId]);
@@ -44,12 +48,30 @@ export function EquipmentScreen() {
             <span className="eq-card__stat-value">{DENSITY_LABELS[pick.maxDensityTier] ?? `D${pick.maxDensityTier}`}</span>
           </div>
         </div>
+        {/* 028 FR-008: durability readout + repair on the equipped tool */}
+        <div className="eq-hero__dur">
+          <DurabilityReadout
+            tier={pick}
+            current={state.mine.pickaxeDurability?.[pick.id] ?? pick.durabilityMax}
+          />
+          {(state.mine.pickaxeDurability?.[pick.id] ?? pick.durabilityMax).lt(pick.durabilityMax) && (
+            <button
+              type="button"
+              className="sketch-btn eq-hero__repair"
+              onClick={() => store.dispatch({ type: "repairPickaxe", tierId: pick.id })}
+              disabled={!coversCost(pick.repairCost, state.mine.inventory)}
+              aria-label={`Repair ${pick.displayName}`}
+            >
+              Repair
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Next upgrade card */}
+      {/* Next tier card */}
       {nextPick ? (
         <div className="eq-upgrade-preview">
-          <p className="eq-slot-label">Next Upgrade</p>
+          <p className="eq-slot-label">Next Tier</p>
           <span className="eq-card__name">{nextPick.displayName}</span>
           <div className="eq-card__stats">
             <div className="eq-card__stat">
@@ -65,26 +87,38 @@ export function EquipmentScreen() {
               <span className="eq-card__stat-value">{DENSITY_LABELS[nextPick.maxDensityTier] ?? `D${nextPick.maxDensityTier}`}</span>
             </div>
             <div className="eq-card__stat eq-card__stat--plain">
-              <span className="eq-card__stat-label">Cost</span>
-              <span className="eq-card__stat-value">{formatInt(nextPick.upgradeCost!)} cr</span>
+              <span className="eq-card__stat-label">Materials</span>
+              <MaterialsRow entries={nextPick.recipe ?? []} inventory={state.mine.inventory} />
             </div>
           </div>
-          <button
-            type="button"
-            className={`sketch-btn${canAfford ? " sketch-btn--primary" : ""}`}
-            onClick={() => store.dispatch({ type: "buyUpgrade" })}
-            disabled={!canAfford}
-          >
-            {canAfford
-              ? `Buy & equip · ${formatInt(nextPick.upgradeCost!)} cr`
-              : `Need ${formatInt(nextPick.upgradeCost!.sub(state.mine.credits))} more cr`}
-          </button>
+          {ownedIds.has(nextPick.id) ? (
+            <span className="eq-craft-owned">Owned — equip it from the ladder below.</span>
+          ) : (
+            <>
+              <button
+                type="button"
+                className={`sketch-btn${canCraft ? " sketch-btn--primary" : ""}`}
+                onClick={() => store.dispatch({ type: "craftPickaxe", tierId: nextPick.id })}
+                disabled={!canCraft}
+              >
+                Craft
+              </button>
+              {!canCraft && (
+                <MaterialsRow
+                  entries={nextPick.recipe ?? []}
+                  inventory={state.mine.inventory}
+                  shortOnly
+                  className="eq-craft-missing"
+                />
+              )}
+            </>
+          )}
         </div>
       ) : (
         <div className="eq-upgrade-preview eq-upgrade-preview--maxed">
           <p className="eq-slot-label">Upgrades</p>
           <span className="eq-card__name eq-card__name--maxed">Max tier</span>
-          <p className="eq-empty">All pickaxe upgrades owned.</p>
+          <p className="eq-empty">Every pickaxe tier crafted.</p>
         </div>
       )}
 
@@ -117,6 +151,25 @@ export function EquipmentScreen() {
                   <span className="eq-ladder-card__meta">
                     {formatInt(p.yieldMin)}–{formatInt(p.yieldMax)} ore · H{p.maxHardnessTier} D{p.maxDensityTier}
                   </span>
+                  {owned && (
+                    <div className="eq-ladder-card__dur">
+                      <DurabilityReadout
+                        tier={p}
+                        current={state.mine.pickaxeDurability?.[p.id] ?? p.durabilityMax}
+                      />
+                    </div>
+                  )}
+                  {owned && (state.mine.pickaxeDurability?.[p.id] ?? p.durabilityMax).lt(p.durabilityMax) && (
+                    <button
+                      type="button"
+                      className="sketch-btn eq-ladder-card__equip eq-ladder-card__repair"
+                      onClick={() => store.dispatch({ type: "repairPickaxe", tierId: p.id })}
+                      disabled={!coversCost(p.repairCost, state.mine.inventory)}
+                      aria-label={`Repair ${p.displayName}`}
+                    >
+                      Repair
+                    </button>
+                  )}
                   {owned && !equipped && (
                     <button
                       type="button"

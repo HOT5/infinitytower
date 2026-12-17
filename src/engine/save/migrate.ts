@@ -729,6 +729,80 @@ export function migrateV14toV15(env: RawEnvelope): RawEnvelope {
 }
 
 /**
+ * v15 → v16 (028 tool rework): the `rusty` tier is REMOVED and replaced by
+ * `wood` (same tier-1 stats); tools gain durability. Binding algorithm:
+ * contracts/save-migration-v16.md §2 — rusty → wood remap of owned+equipped
+ * (deduped, authored-ladder order), durability seeded FULL for every final
+ * owned id, everything else rides the spreads 1:1. Never throws on malformed
+ * input (Constitution V); the version guard's throw is the walker's existing
+ * "start fresh" boundary.
+ */
+export function migrateV15toV16(env: RawEnvelope): RawEnvelope {
+  if (env.version !== 15) {
+    throw new Error(`migrateV15toV16 called with version ${env.version}`);
+  }
+  const mine = ((env.state as { mine?: Record<string, unknown> }).mine ?? {}) as Record<string, unknown>;
+
+  // §2.1 (1) — collect owned ids: every string in ownedPickaxeIds (non-strings
+  // dropped silently) PLUS equippedPickaxeId when it is a string (v7→v8
+  // precedent: equipped always counts as owned).
+  const rawIds = new Set<string>();
+  if (Array.isArray(mine.ownedPickaxeIds)) {
+    for (const x of mine.ownedPickaxeIds as unknown[]) {
+      if (typeof x === "string") rawIds.add(x);
+    }
+  }
+  if (typeof mine.equippedPickaxeId === "string") rawIds.add(mine.equippedPickaxeId);
+
+  // §2.1 (2) — rusty → wood remap, deduped.
+  const remapped = new Set<string>();
+  for (const id of rawIds) remapped.add(id === "rusty" ? "wood" : id);
+
+  // §2.1 (4) — equipped: remap rusty → wood; a result that is not an authored
+  // pickaxe id falls back to the starter with a warn (malformed equipped must
+  // not brick the save). Equipped is always owned, so seed it into the set.
+  const rawEquipped =
+    typeof mine.equippedPickaxeId === "string" ? mine.equippedPickaxeId : undefined;
+  let equippedPickaxeId = rawEquipped === "rusty" ? "wood" : rawEquipped ?? "";
+  if (!miningContent.pickaxes.some((p) => p.id === equippedPickaxeId)) {
+    console.warn(
+      "migrateV15toV16: mine.equippedPickaxeId malformed; falling back to the starter pickaxe",
+    );
+    equippedPickaxeId = miningContent.tuning.starterPickaxeId;
+  }
+  remapped.add(equippedPickaxeId);
+
+  // §2.1 (3) — authored-ladder order; ghost ids cannot survive the filter
+  // (v7→v8 precedent).
+  const ownedPickaxeIds = miningContent.pickaxes
+    .map((p) => p.id)
+    .filter((id) => remapped.has(id));
+
+  // §2.2 — seed FULL durability for every final owned id (serialized string).
+  const pickaxeDurability: Record<string, string> = {};
+  for (const id of ownedPickaxeIds) {
+    const tier = miningContent.pickaxes.find((p) => p.id === id);
+    if (tier) pickaxeDurability[id] = tier.durabilityMax.toString();
+  }
+
+  // §2.3 — everything else (credits, inventory, sites, unlocks, miners,
+  // backpack, rng, market, lastTick) rides the spreads 1:1.
+  return {
+    version: 16,
+    savedAt: env.savedAt,
+    state: {
+      ...(env.state as Record<string, unknown>),
+      mine: {
+        ...mine,
+        equippedPickaxeId,
+        ownedPickaxeIds,
+        pickaxeDurability,
+      },
+    },
+  };
+}
+
+/**
  * Ordered migration steps keyed by the version they upgrade FROM. Each
  * step takes the envelope one version forward; the walker exits when
  * `version === CURRENT_SAVE_VERSION`.
@@ -748,6 +822,7 @@ const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
   12: migrateV12toV13,
   13: migrateV13toV14,
   14: migrateV14toV15,
+  15: migrateV15toV16,
 };
 
 /**

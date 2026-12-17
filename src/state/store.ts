@@ -10,7 +10,8 @@
  * Action union (FR-001/008/009/011/030):
  *   - `swing`        — extract from the active site via the pure resolver
  *   - `sellAll`      — settle market first, then convert all ore at current prices
- *   - `buyUpgrade`   — spend credits to switch equipped pickaxe one tier up
+ *   - `craftPickaxe` — 028: consume recipe materials, append the tier to owned
+ *   - `repairPickaxe`— 028: flat repair cost restores the tier's durability
  *   - `settleMarket` — UI heartbeat (rAF cross-zero) catches the price grid up
  *   - `tick`         — reserved for Tier 1 automation; currently no-op
  *   - `reset`        — clear save + re-seed a fresh starter mine
@@ -30,13 +31,15 @@ import { content } from "../content";
 import {
   backpackUpgradeLevel,
   buyBackpackUpgrade,
-  buyUpgrade,
   computeRefreshCost,
+  craftPickaxe,
+  repairPickaxe,
   sellAll,
   sellOre,
 } from "../engine/economy";
 import { settleMarket } from "../engine/market";
 import { resolve, type MiningAction } from "../engine/mining/resolver";
+import { applyWear } from "../engine/mining/toolWear";
 import { backpackHeadroom, depositUpToCapacity } from "../engine/mining/backpack";
 import { veinMaterialIds } from "../engine/mining/veins";
 import type { MiningState, SiteState } from "../engine/model";
@@ -59,7 +62,8 @@ export type Action =
   | { type: "swing" }
   | { type: "sellAll" }
   | { type: "sellOre"; oreId: string }
-  | { type: "buyUpgrade" }
+  | { type: "craftPickaxe"; tierId: string }
+  | { type: "repairPickaxe"; tierId: string }
   | { type: "equipPickaxe"; pickaxeId: string }
   | { type: "buyBackpackUpgrade"; upgradeId: string }
   | { type: "refreshMine" }
@@ -277,6 +281,8 @@ function reduceSwing(state: MiningState): MiningState {
     equippedPickaxeId: state.mine.equippedPickaxeId,
     siteNodeTypeId: siteNodeTypeId(state, siteId),
     mineId: state.mine.activeShaftId ?? state.mine.activeMineId,
+    // 028: the equipped tool's live durability (undefined = full hits).
+    toolDurability: state.mine.pickaxeDurability?.[state.mine.equippedPickaxeId],
   };
   const result = resolve(action, site, content, state.rng);
   // Build adds in authored oreTypes order → deterministic headroom allocation.
@@ -291,11 +297,14 @@ function reduceSwing(state: MiningState): MiningState {
     ...state.mine.sites,
     [siteId]: result.nextSite,
   };
-  return evaluateShaftUnlocks({
+  const next = evaluateShaftUnlocks({
     ...state,
     rng: result.rng,
     mine: { ...state.mine, inventory, sites },
   });
+  // 028: wear the EQUIPPED tool after resolve (FR-010 — player swings only;
+  // a backpack-blocked swing already returned above and never reaches here).
+  return applyWear(next, content);
 }
 
 /**
@@ -322,12 +331,24 @@ function reduceAdminGrant(state: MiningState, grant: AdminGrant): MiningState {
       };
     }
     case "pickaxe": {
-      if (!content.pickaxes.some((p) => p.id === grant.pickaxeId)) return state;
+      const tier = content.pickaxes.find((p) => p.id === grant.pickaxeId);
+      if (!tier) return state;
       if (ownedPickaxeIdSet(state).has(grant.pickaxeId)) return state;
       const owned = [...(state.mine.ownedPickaxeIds ?? [state.mine.equippedPickaxeId]), grant.pickaxeId];
       // Ownership drives shaft unlock rules — re-evaluate so granting a
       // pickaxe-tier unlock opens its shaft immediately.
-      return evaluateShaftUnlocks({ ...state, mine: { ...state.mine, ownedPickaxeIds: owned } });
+      return evaluateShaftUnlocks({
+        ...state,
+        mine: {
+          ...state.mine,
+          ownedPickaxeIds: owned,
+          // 028: granted tools start at FULL durability.
+          pickaxeDurability: {
+            ...state.mine.pickaxeDurability,
+            [grant.pickaxeId]: tier.durabilityMax,
+          },
+        },
+      });
     }
     case "miner": {
       const tier = content.autoMiners.find((t) => t.id === grant.minerTierId);
@@ -402,8 +423,12 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       const settled = settleMarket(state, content, Date.now());
       return evaluateShaftUnlocks(sellOre(settled, content, action.oreId));
     }
-    case "buyUpgrade":
-      return evaluateShaftUnlocks(buyUpgrade(state, content));
+    case "craftPickaxe":
+      // Ownership drives shaft unlock rules — re-evaluate so crafting a
+      // pickaxe-tier unlock opens its shaft immediately.
+      return evaluateShaftUnlocks(craftPickaxe(state, content, action.tierId));
+    case "repairPickaxe":
+      return repairPickaxe(state, content, action.tierId);
     case "equipPickaxe": {
       // Free switch between already-owned pickaxes. Unlocks never re-evaluate:
       // they key off ownership (which equip does not change), and mining
