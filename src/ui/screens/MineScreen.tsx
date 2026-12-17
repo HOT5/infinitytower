@@ -75,7 +75,7 @@ export function MineScreen() {
                   <span className="shaft-selector__meta">
                     {shaft.locked
                       ? shaft.unlockHint ?? "Locked"
-                      : `${shaft.richnessTier} · ${shaft.dominantOreIds.join(", ")}`}
+                      : `${shaft.richnessTier} · ${shaft.dominantOreIds.map((id) => content.oreTypes.find((o) => o.id === id)?.displayName ?? id).join(", ")}`}
                   </span>
                 </button>
               </li>
