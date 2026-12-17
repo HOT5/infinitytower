@@ -83,7 +83,7 @@ Single-project repo root: `src/`, `tests/`, `.specify/`, `specs/`.
 - [X] T010 [P] Update the Feature Ledger `.specify/memory/roadmap.md`: append a short feature-027 entry (shipped state + current-state note; research R7, quality gate #4 — no claude-mem, Principle VIII is retired in Constitution v3.0.0).
 - [X] T011 Run `/ponytail-debt` over all files changed by this feature; resolve and remove every introduced `ponytail:` comment or promote it to a tracked TODO (quality gate #6, Principle X).
 - [X] T012 Verify the scope gates: `git diff --stat` shows changes ONLY under `src/ui/components/OreIcon.tsx`, `src/ui/components/oreColors.ts`, `tests/unit/ui/OreIcon.test.tsx` (+ the ledger entry) — zero engine/save-schema/migration/market/content changes, no new dependencies (FR-007/SC-005); `npm run typecheck` and `npm run lint` green locally (quality gate #2, local half — tests are CI-only). SC-006 (blind 5/5 identification) is a human review step at PR time, not CI. Depends on T003–T011.
-- [ ] T013 Commit on `027-unique-ore-icons` (the mandatory after-implement hook `speckit.git.commit-push` commits/pushes), then watch CI: GitHub Actions must run `tests/unit/ui/OreIcon.test.tsx` green (SC-005; quality gate #2 CI half). **PR only after asking the owner; merge only on an explicit owner request.** Depends on T012.
+- [X] T013 Commit on `027-unique-ore-icons` (the mandatory after-implement hook `speckit.git.commit-push` commits/pushes), then watch CI: GitHub Actions must run `tests/unit/ui/OreIcon.test.tsx` green (SC-005; quality gate #2 CI half). **PR only after asking the owner; merge only on an explicit owner request.** Depends on T012.
 
 ---
 
