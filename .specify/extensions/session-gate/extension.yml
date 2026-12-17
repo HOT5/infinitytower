@@ -1,0 +1,41 @@
+schema_version: "1.0"
+
+extension:
+  id: session-gate
+  name: "Parallel Session Gate"
+  version: "1.0.0"
+  description: "Before each Spec Kit step, verify no other Orca chat or worker is working; stand down otherwise. Reaps sessions idle 5+ minutes without progress."
+  author: local
+  license: MIT
+
+requires:
+  speckit_version: ">=0.2.0"
+
+provides:
+  commands:
+    - name: speckit.session-gate.check
+      file: commands/speckit.session-gate.check.md
+      description: "Check no parallel Orca session is working before starting a step"
+
+hooks:
+  before_specify:
+    command: speckit.session-gate.check
+    optional: false
+    description: "Gate: refuse to start the specify step while another chat or worker is working"
+  before_plan:
+    command: speckit.session-gate.check
+    optional: false
+    description: "Gate: refuse to start the plan step while another chat or worker is working"
+  before_tasks:
+    command: speckit.session-gate.check
+    optional: false
+    description: "Gate: refuse to start the tasks step while another chat or worker is working"
+  before_implement:
+    command: speckit.session-gate.check
+    optional: false
+    description: "Gate: refuse to start the implement step while another chat or worker is working"
+
+tags:
+  - gate
+  - sessions
+  - process

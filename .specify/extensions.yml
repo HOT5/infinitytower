@@ -1,11 +1,21 @@
 installed:
 - agent-context
-- obsidian-mind
 - git
+- obsidian-mind
+- session-gate
 settings:
   auto_execute_hooks: true
 hooks:
   before_specify:
+  - extension: session-gate
+    command: speckit.session-gate.check
+    enabled: true
+    optional: false
+    priority: 10
+    prompt: Execute speckit.session-gate.check?
+    description: 'Gate: refuse to start the specify step while another chat or worker
+      is working'
+    condition: null
   - extension: git
     command: speckit.git.create-branch
     enabled: true
@@ -56,5 +66,36 @@ hooks:
     forced: true
     priority: 100
     prompt: null
-    description: Always commit all changes and push the feature branch to its remote (forced auto-run after implement, no confirmation)
+    description: Always commit all changes and push the feature branch to its remote
+      (forced auto-run after implement, no confirmation)
+    condition: null
+  before_plan:
+  - extension: session-gate
+    command: speckit.session-gate.check
+    enabled: true
+    optional: false
+    priority: 10
+    prompt: Execute speckit.session-gate.check?
+    description: 'Gate: refuse to start the plan step while another chat or worker
+      is working'
+    condition: null
+  before_tasks:
+  - extension: session-gate
+    command: speckit.session-gate.check
+    enabled: true
+    optional: false
+    priority: 10
+    prompt: Execute speckit.session-gate.check?
+    description: 'Gate: refuse to start the tasks step while another chat or worker
+      is working'
+    condition: null
+  before_implement:
+  - extension: session-gate
+    command: speckit.session-gate.check
+    enabled: true
+    optional: false
+    priority: 10
+    prompt: Execute speckit.session-gate.check?
+    description: 'Gate: refuse to start the implement step while another chat or worker
+      is working'
     condition: null

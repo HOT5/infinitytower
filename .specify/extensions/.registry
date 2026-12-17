@@ -55,6 +55,20 @@
         "speckit-git-commit-push"
       ],
       "installed_at": "2026-06-15T00:00:00.000000+00:00"
+    },
+    "session-gate": {
+      "version": "1.0.0",
+      "source": "local",
+      "manifest_hash": "sha256:116434630ece2940c67bbceabb51055bed60b84f48022b7635ae4b8259d12c58",
+      "enabled": true,
+      "priority": 10,
+      "registered_commands": {
+        "claude": [
+          "speckit.session-gate.check"
+        ]
+      },
+      "registered_skills": [],
+      "installed_at": "2026-12-17T22:40:02.210611+00:00"
     }
   }
 }
