@@ -20,10 +20,11 @@
  * yield multiplier, offline 8h cap, buyMinerUpgrade (generic purchase path),
  * assignMinerShaft.
  *
- * Rate sanity for the fixtures below (crawler on the starter shaft): rusty
- * avg yield 1.5, copper+tin+iron-ore eligible, weighted block window ≈ 45.3 s
- * of swings → total rate ≈ 3.31e-5 ore/ms ≈ 2.0 ore/min → capacity 50 fills in
- * ≈ 25 min. Assertions are structural (saturation via clamp, monotonic
+ * Rate sanity for the fixtures below (crawler on the starter Copper shaft):
+ * rusty avg yield 1.5; chalcopyrite + copper eligible (H2/D2 ≤ rusty 2/2;
+ * iron/pyrite gated at H3); both D2 → weighted block window 6 × 10 s = 60 s
+ * → total rate 1.5/60 s = 2.5e-5 ore/ms = 1.5 ore/min → capacity 50 fills in
+ * ≈ 33 min. Assertions are structural (saturation via clamp, monotonic
  * growth, reference equality) — never exact fractional amounts.
  */
 import { describe, expect, it } from "vitest";
@@ -217,7 +218,7 @@ describe("tickMiner", () => {
     const capacity = effectiveBackpackCapacity(miner, crawlerTier);
     let full = false;
     for (let i = 0; i < 40 && !full; i++) {
-      now += 2 * ONE_MINUTE; // 2 min per tick ≈ 4.2 ore — fills 50 in ≈ 12 ticks
+      now += 2 * ONE_MINUTE; // 2 min per tick ≈ 3 ore — fills 50 in ≈ 17 ticks
       const r = tickMiner(state, miner, now, miningContent);
       state = r.state;
       miner = r.miner;
@@ -254,7 +255,7 @@ describe("tickMiner", () => {
     expect(result.miner.assignedShaftId).toBe(miner.assignedShaftId); // still assigned
     const used = backpackUsed(result.miner.inventory);
     expect(used.gt(ZERO)).toBe(true); // production resumed
-    expect(used.lt(effectiveBackpackCapacity(miner, crawlerTier))).toBe(true); // gradual — one interval ≈ 0.35 ore, not a lump
+    expect(used.lt(effectiveBackpackCapacity(miner, crawlerTier))).toBe(true); // gradual — one interval ≈ 0.25 ore, not a lump
     expect(result.miner.lastSwingMs).toBe(NOW + crawlerTier.swingIntervalMs);
   });
 
@@ -299,7 +300,7 @@ describe("offlineCatchUpMiner", () => {
     const miner = crawlerMiner();
     const result = offlineCatchUpMiner(state, miner, NOW + ONE_HOUR, miningContent);
     const capacity = effectiveBackpackCapacity(miner, crawlerTier);
-    // 1h ≈ 126 ore ≫ capacity 50 → saturates at exactly capacity (clamp).
+    // 1h ≈ 90 ore ≫ capacity 50 → saturates at exactly capacity (clamp).
     expect(backpackUsed(result.miner.inventory).toString()).toBe(capacity.toString());
     expect(result.state).toBe(state); // robot mining never touches state (no vein/RNG)
     for (const ore of miningContent.oreTypes) {
@@ -314,7 +315,7 @@ describe("offlineCatchUpMiner", () => {
     const result = offlineCatchUpMiner(state, miner, NOW + ONE_MINUTE, miningContent);
     const used = backpackUsed(result.miner.inventory);
     expect(used.gt(ZERO)).toBe(true);
-    expect(used.lt(capacity)).toBe(true); // 1 min ≈ 2.1 ore ≪ 50
+    expect(used.lt(capacity)).toBe(true); // 1 min ≈ 1.5 ore ≪ 50
     expect(result.miner.lastSwingMs).toBe(NOW + ONE_MINUTE);
   });
 
@@ -362,10 +363,10 @@ describe("offlineCatchUpMiner", () => {
 
 describe("sellMinerOre", () => {
   it("converts the whole backpack to credits at current prices; empties it; player backpack untouched", () => {
-    const state = stateWithRobot({ copper: d(30), tin: d(10) });
+    const state = stateWithRobot({ copper: d(30), cassiterite: d(10) });
     const priceCopper = state.market.prices.copper;
-    const priceTin = state.market.prices.tin;
-    const expectedGain = d(30).mul(priceCopper).add(d(10).mul(priceTin));
+    const priceCassiterite = state.market.prices.cassiterite;
+    const expectedGain = d(30).mul(priceCopper).add(d(10).mul(priceCassiterite));
 
     const next = sellMinerOre(state, miningContent, "crawler");
     expect(next.mine.credits.toString()).toBe(state.mine.credits.add(expectedGain).toString());
@@ -401,7 +402,7 @@ describe("sellMinerOre", () => {
         ...base.mine,
         ownedMiners: [
           crawlerMiner({ inventory: { copper: d(10) } }),
-          { tierId: "mining-bot", assignedShaftId: null, upgradeLevels: {}, lastSwingMs: NOW, inventory: { tin: d(40) } },
+          { tierId: "mining-bot", assignedShaftId: null, upgradeLevels: {}, lastSwingMs: NOW, inventory: { cassiterite: d(40) } },
         ],
       },
     };
@@ -413,7 +414,7 @@ describe("sellMinerOre", () => {
     const crawler = next.mine.ownedMiners.find((m) => m.tierId === "crawler")!;
     const bot = next.mine.ownedMiners.find((m) => m.tierId === "mining-bot")!;
     expect(backpackUsed(crawler.inventory).lte(ZERO)).toBe(true);
-    expect(bot.inventory.tin.toString()).toBe(d(40).toString()); // untouched
+    expect(bot.inventory.cassiterite.toString()).toBe(d(40).toString()); // untouched
   });
 
   it("a full PLAYER backpack never blocks selling (the player backpack is not involved)", () => {
@@ -432,10 +433,10 @@ describe("sellMinerOre", () => {
   });
 
   it("minerBackpackValue previews the exact sell gain; ZERO for an unknown miner", () => {
-    const state = stateWithRobot({ copper: d(30), tin: d(10) });
+    const state = stateWithRobot({ copper: d(30), cassiterite: d(10) });
     const value = minerBackpackValue(state, miningContent, "crawler");
     expect(value.toString()).toBe(
-      d(30).mul(state.market.prices.copper).add(d(10).mul(state.market.prices.tin)).toString(),
+      d(30).mul(state.market.prices.copper).add(d(10).mul(state.market.prices.cassiterite)).toString(),
     );
     const next = sellMinerOre(state, miningContent, "crawler");
     expect(next.mine.credits.sub(state.mine.credits).toString()).toBe(value.toString());

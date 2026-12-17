@@ -9,7 +9,7 @@
  *
  * Covers:
  *  - sell math at integer / 0 / 1e9 / 1e30 magnitudes for no drift (SC-006)
- *    on a single seeded channel (copper) → equivalent to v5 sellPrice path
+ *    on a single seeded channel → equivalent to v5 sellPrice path
  *  - sellAll empty inventory → state unchanged (ref-equal)
  *  - sellAll clears EVERY channel (post-sell invariant)
  *  - buyUpgrade affordable / exact-cost / insufficient / top-tier paths
@@ -25,7 +25,7 @@ import { createInitialMiningState } from "../../../src/engine/state";
 import type { MiningState } from "../../../src/engine/model";
 
 const oreIds = miningContent.oreTypes.map((o) => o.id);
-const copperId = oreIds[0];
+const firstId = oreIds[0];
 
 /** Helper: set a single channel's inventory while keeping every other channel at d(0). */
 function withInventoryOn(
@@ -62,10 +62,10 @@ describe("sellAll — v6 multi-channel", () => {
     ["10", d(10)],
     ["1000000000", d("1e9")],
     ["1e30", d("1e30")],
-  ])("converts copper=%s at price=1 with no drift (SC-006)", (_label, ore) => {
+  ])("converts a seeded channel=%s at price=1 with no drift (SC-006)", (_label, ore) => {
     const base = createInitialMiningState(miningContent, 1700000000000);
-    const withPrice = withFixedPrice(base, copperId, d(1));
-    const state = withCredits(withInventoryOn(withPrice, copperId, ore), d(7));
+    const withPrice = withFixedPrice(base, firstId, d(1));
+    const state = withCredits(withInventoryOn(withPrice, firstId, ore), d(7));
     const next = sellAll(state, miningContent);
     // Every channel cleared (post-sell invariant).
     for (const id of oreIds) {
@@ -86,20 +86,20 @@ describe("sellAll — v6 multi-channel", () => {
 
   it("treats all-negative inventory as no-op (defensive)", () => {
     const base = createInitialMiningState(miningContent, 1700000000000);
-    const withPrice = withFixedPrice(base, copperId, d(1));
-    const state = withInventoryOn(withPrice, copperId, d(-1));
+    const withPrice = withFixedPrice(base, firstId, d(1));
+    const state = withInventoryOn(withPrice, firstId, d(-1));
     const next = sellAll(state, miningContent);
     expect(next).toBe(state);
   });
 
   it("sums across MULTIPLE channels at their respective prices", () => {
     const base = createInitialMiningState(miningContent, 1700000000000);
-    // Lock in known prices: copper=1, tin=2, iron-ore=5 (matches collapsed-range MVP).
+    // Lock in known prices: oreIds[0]=1, oreIds[1]=2, oreIds[2]=5.
     let state = base;
     state = withFixedPrice(state, oreIds[0], d(1));
     state = withFixedPrice(state, oreIds[1], d(2));
     state = withFixedPrice(state, oreIds[2], d(5));
-    // Inventory: 10 copper + 5 tin + 2 iron-ore = 10 + 10 + 10 = 30 credits.
+    // Inventory: 10 + 5×2 + 2×5 = 10 + 10 + 10 = 30 credits.
     const inventory: Record<string, Decimal> = {};
     inventory[oreIds[0]] = d(10);
     inventory[oreIds[1]] = d(5);
@@ -112,18 +112,18 @@ describe("sellAll — v6 multi-channel", () => {
 
   it("is pure — same input produces same output", () => {
     const base = createInitialMiningState(miningContent, 1700000000000);
-    const withPrice = withFixedPrice(base, copperId, d(1));
-    const state = withInventoryOn(withPrice, copperId, d(42));
+    const withPrice = withFixedPrice(base, firstId, d(1));
+    const state = withInventoryOn(withPrice, firstId, d(42));
     const a = sellAll(state, miningContent);
     const b = sellAll(state, miningContent);
     expect(a.mine.credits.toString()).toBe(b.mine.credits.toString());
-    expect(a.mine.inventory[copperId].toString()).toBe(b.mine.inventory[copperId].toString());
+    expect(a.mine.inventory[firstId].toString()).toBe(b.mine.inventory[firstId].toString());
   });
 
   it("preserves the RNG counter (no draws in sellAll)", () => {
     const base = createInitialMiningState(miningContent, 1700000000000);
-    const withPrice = withFixedPrice(base, copperId, d(1));
-    const state = withInventoryOn(withPrice, copperId, d(10));
+    const withPrice = withFixedPrice(base, firstId, d(1));
+    const state = withInventoryOn(withPrice, firstId, d(10));
     const next = sellAll(state, miningContent);
     expect(next.rng.seed).toBe(state.rng.seed);
     expect(next.rng.counter).toBe(state.rng.counter);
@@ -192,9 +192,9 @@ describe("buyUpgrade", () => {
 
   it("preserves the inventory + the vein remaining (only credits + tier change)", () => {
     const base = createInitialMiningState(miningContent, 1700000000000);
-    const state = withInventoryOn(withCredits(base, iron.upgradeCost!), copperId, d(99));
+    const state = withInventoryOn(withCredits(base, iron.upgradeCost!), firstId, d(99));
     const next = buyUpgrade(state, miningContent);
-    expect(next.mine.inventory[copperId].toString()).toBe("99");
+    expect(next.mine.inventory[firstId].toString()).toBe("99");
     const siteId = miningContent.mines[0].sites[0].id;
     // remaining is a Record now — compare per-channel.
     for (const id of Object.keys(state.mine.sites[siteId].remaining)) {

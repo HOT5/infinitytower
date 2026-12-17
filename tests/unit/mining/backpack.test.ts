@@ -38,7 +38,7 @@ function baseState() {
 
 describe("backpackUsed / backpackHeadroom", () => {
   it("sums all channels", () => {
-    const inv = { copper: d(30), tin: d(20), "iron-ore": d(5) };
+    const inv = { copper: d(30), cassiterite: d(20), "iron": d(5) };
     expect(backpackUsed(inv).toString()).toBe("55");
   });
 
@@ -54,17 +54,17 @@ describe("backpackUsed / backpackHeadroom", () => {
 
 describe("depositUpToCapacity", () => {
   it("deposits everything when it fits exactly", () => {
-    const inv = { copper: d(50), tin: d(0) };
-    const out = depositUpToCapacity(inv, { copper: d(30), tin: d(20) }, d(100));
+    const inv = { copper: d(50), cassiterite: d(0) };
+    const out = depositUpToCapacity(inv, { copper: d(30), cassiterite: d(20) }, d(100));
     expect(out.copper.toString()).toBe("80");
-    expect(out.tin.toString()).toBe("20");
+    expect(out.cassiterite.toString()).toBe("20");
   });
 
   it("clamps to headroom and cuts the excess", () => {
-    const inv = { copper: d(90), tin: d(0) };
-    const out = depositUpToCapacity(inv, { copper: d(5), tin: d(20) }, d(100));
+    const inv = { copper: d(90), cassiterite: d(0) };
+    const out = depositUpToCapacity(inv, { copper: d(5), cassiterite: d(20) }, d(100));
     expect(out.copper.toString()).toBe("95"); // only 10 headroom, but copper asks 5
-    expect(out.tin.toString()).toBe("5"); // remaining 5 of 20; 15 cut
+    expect(out.cassiterite.toString()).toBe("5"); // remaining 5 of 20; 15 cut
   });
 
   it("deposits nothing when the backpack is full", () => {
@@ -74,24 +74,24 @@ describe("depositUpToCapacity", () => {
   });
 
   it("allocates headroom in insertion order across channels", () => {
-    const inv = { copper: d(0), tin: d(0) };
-    // copper first: takes 60 of 100; tin gets the remaining 40 of 90.
-    const out = depositUpToCapacity(inv, { copper: d(60), tin: d(90) }, d(100));
+    const inv = { copper: d(0), cassiterite: d(0) };
+    // copper first: takes 60 of 100; cassiterite gets the remaining 40 of 90.
+    const out = depositUpToCapacity(inv, { copper: d(60), cassiterite: d(90) }, d(100));
     expect(out.copper.toString()).toBe("60");
-    expect(out.tin.toString()).toBe("40");
+    expect(out.cassiterite.toString()).toBe("40");
   });
 
   it("never mutates the input inventory or adds", () => {
-    const inv = { copper: d(95), tin: d(0) };
-    const adds = { copper: d(10), tin: d(10) };
+    const inv = { copper: d(95), cassiterite: d(0) };
+    const adds = { copper: d(10), cassiterite: d(10) };
     depositUpToCapacity(inv, adds, d(100));
     expect(inv.copper.toString()).toBe("95");
     expect(adds.copper.toString()).toBe("10");
   });
 
   it("never exceeds capacity even with multiple channels", () => {
-    const inv = { copper: d(0), tin: d(0) };
-    const out = depositUpToCapacity(inv, { copper: d(80), tin: d(80) }, d(100));
+    const inv = { copper: d(0), cassiterite: d(0) };
+    const out = depositUpToCapacity(inv, { copper: d(80), cassiterite: d(80) }, d(100));
     expect(backpackUsed(out).toString()).toBe("100");
   });
 });

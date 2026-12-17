@@ -1,0 +1,19 @@
+tool_name,tool_type,head_part,handle_part,accessory_part,extra_part,harvest_type,notes
+Pickaxe,standard,pickaxeHead,toolRod,binding,,pickaxe,Standard pickaxe
+Shovel,standard,shovelHead,toolRod,,,"shovel",Standard shovel
+Hatchet,standard,hatchetHead,toolRod,,,"axe",Standard hatchet
+Broadsword,weapon,swordBlade,toolRod,wideGuard,,weapon,2-part weapon
+Longsword,weapon,swordBlade,toolRod,handGuard,,weapon,2-part weapon
+Rapier,weapon,thrustingSwordBlade,toolRod,foilGuard,,weapon,2-part weapon
+Dagger,weapon,pokerod,toolRod,,,"dagger",Short blade
+Cutlass,weapon,cutlassBlade,toolRod,,,"cutlass",Curved blade
+FryingPan,weapon,fryingPanHead,toughRod,,,"fryingpan",Cooking tool
+BattleSign,weapon,battleSignHead,toughRod,,,"battle-sign",Banner weapon
+Mattock,harvest,mattockHead,toolRod,binding,,pickaxe/shovel,AoE harvest tool
+Chisel,harvest,chiselHead,toolRod,,,"chisel",Block carving
+LumberAxe,harvest,broadAxeHead,toughRod,largePlate,toughBinding,axe,AoE tree felling
+Cleaver,weapon,largeSwordBlade,toughRod,largePlate,toughRod,weapon,AoE weapon
+Excavator,harvest,excavatorHead,toughRod,largePlate,toughBinding,shovel,AoE digging
+Hammer,harvest,hammerHead,toughRod,largePlate,largePlate,pickaxe,AoE mining; durabilityModifier=4.5
+Battleaxe,weapon,broadAxeHead,toughRod,broadAxeHead,toughBinding,weapon,AoE weapon
+Scythe,harvest,scytheBlade,toughRod,toughBinding,toughRod,hoe,AoE grass harvesting

@@ -1,0 +1,359 @@
+/**
+ * Save migration v14 → v15 (026 GTNH vein rework) — scenario V6 per
+ * contracts/save-migration-v15.md §5. The content universe switches under an
+ * unchanged serialized shape: 4 old shafts / 15 fantasy channels → 17 GTNH
+ * shafts / 49 material channels.
+ *
+ * Covers the §5 test contract: preservation table §3, remap merge amounts,
+ * exact value-preserved credit delta, all-17-site re-seed (bands, ghost-key
+ * absence), unlock re-derivation + activeShaftId fallback, determinism,
+ * malformed-input graceful degradation (never throws), walker idempotence.
+ * CI-only per owner policy — never run Vitest locally.
+ */
+import { describe, expect, it, vi } from "vitest";
+import { d } from "../../../src/lib/decimal";
+import { miningContent } from "../../../src/content/mining";
+import { migrate, migrateV14toV15 } from "../../../src/engine/save/migrate";
+import { deserialize, type RawEnvelope } from "../../../src/engine/save/schema";
+
+const NOW = 1_700_000_000_000;
+
+/** The 15 legacy v14 ore channels (data-model §3). */
+const LEGACY_IDS = [
+  "copper",
+  "tin",
+  "iron-ore",
+  "silver",
+  "gold",
+  "platinum",
+  "obsidian",
+  "titanium",
+  "uranium",
+  "palladium",
+  "iridium",
+  "osmium",
+  "mythril",
+  "adamantite",
+  "voidstone",
+];
+
+/** Value-preserved legacy ids and their frozen midpoints (contracts §2.4). */
+const VALUE_PRESERVED: Array<[string, number]> = [
+  ["silver", 6.5],
+  ["titanium", 13],
+  ["platinum", 32.5],
+  ["obsidian", 52.5],
+  ["uranium", 77.5],
+  ["palladium", 107.5],
+  ["iridium", 190],
+  ["osmium", 250],
+  ["mythril", 335],
+  ["adamantite", 435],
+  ["voidstone", 600],
+];
+/** Σ midpoints × 5 units (the fixture amount) = 10 497.5; + robot voidstone 600. */
+const EXPECTED_GAINS = "11097.5";
+const EXPECTED_CREDITS = d("1000").add(d(EXPECTED_GAINS)).toString(); // "12097.5"
+
+/** A v14 envelope: full 15-channel inventory, a robot, rich unlock state. */
+function envelope(opts: {
+  mine?: Record<string, unknown>;
+  market?: Record<string, unknown>;
+  sites?: Record<string, unknown>;
+  rng?: { seed: string; counter: number };
+} = {}): RawEnvelope {
+  return {
+    version: 14,
+    savedAt: NOW,
+    state: {
+      rng: opts.rng ?? { seed: "fixture-seed", counter: 7 },
+      mine: {
+        activeMineId: "fractured-depths",
+        activeShaftId: "fractured-depths",
+        unlockedShaftIds: ["abandoned-mine", "fractured-depths"],
+        sites: opts.sites ?? {
+          "abandoned-mine-site": {
+            remaining: { copper: "50" },
+            regenCount: 4,
+            blockProgress: null,
+          },
+        },
+        equippedPickaxeId: "steel",
+        ownedPickaxeIds: ["rusty", "iron", "steel", "diamond"],
+        inventory: Object.fromEntries(LEGACY_IDS.map((id) => [id, "5"])),
+        credits: "1000",
+        lastRefreshCostByMine: { "abandoned-mine": "12.5" },
+        ownedMiners: [
+          {
+            tierId: "crawler",
+            assignedShaftId: "fractured-depths",
+            upgradeLevels: { "swing-speed": 1 },
+            lastSwingMs: NOW - 1_000_000,
+            inventory: { "iron-ore": "3", voidstone: "1" },
+          },
+        ],
+        backpackCapacity: "400",
+        ...opts.mine,
+      },
+      market: {
+        prices: { copper: "1.5", gold: "7", tin: "2", silver: "5" },
+        lastTickMs: NOW + 1_800_000,
+        tickCount: 3,
+        ...opts.market,
+      },
+      lastTick: NOW,
+    },
+  };
+}
+
+type MigratedMine = {
+  activeMineId: string;
+  activeShaftId: string;
+  unlockedShaftIds: string[];
+  sites: Record<
+    string,
+    { remaining: Record<string, string>; regenCount: number; blockProgress: null }
+  >;
+  equippedPickaxeId: string;
+  ownedPickaxeIds: string[];
+  inventory: Record<string, string>;
+  credits: string;
+  lastRefreshCostByMine?: Record<string, string>;
+  ownedMiners: Array<{
+    tierId: string;
+    assignedShaftId: string | null;
+    upgradeLevels: Record<string, number>;
+    lastSwingMs: number;
+    inventory: Record<string, string>;
+  }>;
+  backpackCapacity: string;
+};
+
+describe("migrateV14toV15 — preservation table (contracts §3)", () => {
+  it("remaps + value-preserves ore with the exact credit delta", () => {
+    const out = migrate(envelope());
+    const mine = out.state.mine as unknown as MigratedMine;
+    expect(out.version).toBe(15);
+
+    // §2.5 — credits = retained 1000 + gains (5 × Σ midpoints) + robot voidstone.
+    expect(d(mine.credits).eq(d(EXPECTED_CREDITS))).toBe(true);
+
+    // §2.4 — remapped channels carry the legacy amounts.
+    expect(mine.inventory.copper).toBe("5"); // copper → copper
+    expect(mine.inventory.gold).toBe("5"); // gold → gold
+    expect(mine.inventory.iron).toBe("5"); // iron-ore → iron
+    expect(mine.inventory.cassiterite).toBe("5"); // tin → cassiterite
+
+    // Channel-key completeness: all 49 authored channels are explicit keys.
+    expect(Object.keys(mine.inventory)).toHaveLength(49);
+    for (const ore of miningContent.oreTypes) {
+      expect(ore.id in mine.inventory).toBe(true);
+    }
+    // Value-preserved ids leave no inventory trace (converted to credits).
+    for (const [legacyId] of VALUE_PRESERVED) {
+      expect(legacyId in mine.inventory).toBe(false);
+    }
+    // Unknown/malformed keys never enter (fixture has none; a hand-edited
+    // ghost would be dropped with a warning — see the malformed test below).
+  });
+
+  it("preserves pickaxes, backpack, robots, rng seed, lastTick, market anchors 1:1", () => {
+    const out = migrate(envelope());
+    const state = out.state as unknown as {
+      rng: { seed: string; counter: number };
+      mine: MigratedMine;
+      market: { prices: Record<string, string>; lastTickMs: number; tickCount: number };
+      lastTick: number;
+    };
+    const mine = state.mine;
+    expect(mine.equippedPickaxeId).toBe("steel");
+    expect(mine.ownedPickaxeIds).toEqual(["rusty", "iron", "steel", "diamond"]);
+    expect(mine.backpackCapacity).toBe("400");
+    expect(out.state.lastTick).toBe(NOW);
+
+    // §2.9 — robot instances 1:1; ghost shaft assignment kept (idles
+    // gracefully); only the backpack inventory remapped.
+    const miner = mine.ownedMiners[0];
+    expect(miner.tierId).toBe("crawler");
+    expect(miner.assignedShaftId).toBe("fractured-depths");
+    expect(miner.upgradeLevels).toEqual({ "swing-speed": 1 });
+    expect(miner.lastSwingMs).toBe(NOW - 1_000_000);
+    expect(miner.inventory.iron).toBe("3");
+    expect("voidstone" in miner.inventory).toBe(false);
+
+    // §2.2 — rng seed preserved; counter advanced by the re-seed draws.
+    expect(state.rng.seed).toBe("fixture-seed");
+    expect(state.rng.counter).toBeGreaterThan(7);
+
+    // §2.7 — market anchors 1:1; retained copper/gold; dead keys dropped.
+    expect(state.market.lastTickMs).toBe(NOW + 1_800_000);
+    expect(state.market.tickCount).toBe(3);
+    expect(state.market.prices.copper).toBe("1.5");
+    expect(state.market.prices.gold).toBe("7");
+    expect(Object.keys(state.market.prices)).toHaveLength(49);
+    expect("tin" in state.market.prices).toBe(false);
+
+    // §2.8 — lastRefreshCostByMine dropped (keyed by deleted mine ids).
+    expect(mine.lastRefreshCostByMine).toBeUndefined();
+  });
+});
+
+describe("migrateV14toV15 — wholesale site re-seed (§2.3)", () => {
+  it("all 17 sites re-seeded fresh; old site ids absent; bands hold", () => {
+    const out = migrate(envelope());
+    const mine = out.state.mine as unknown as MigratedMine;
+    const siteIds = miningContent.mines.flatMap((m) => m.sites.map((s) => s.id));
+    expect(Object.keys(mine.sites).slice().sort()).toEqual(siteIds.slice().sort());
+    expect(Object.keys(mine.sites)).toHaveLength(17);
+    expect("abandoned-mine-site" in mine.sites).toBe(false);
+
+    for (const siteId of Object.keys(mine.sites)) {
+      const site = mine.sites[siteId];
+      expect(site.regenCount).toBe(0);
+      expect(site.blockProgress).toBeNull();
+      const mineDef = miningContent.mines.find((m) =>
+        m.sites.some((s) => s.id === siteId),
+      )!;
+      const nodeType = miningContent.nodeTypes.find(
+        (n) => n.id === mineDef.sites[0].nodeTypeId,
+      )!;
+      for (const [oreId, raw] of Object.entries(site.remaining)) {
+        const mat = nodeType.veins[0].materials.find((m) => m.oreId === oreId);
+        expect(mat, `${siteId}: ghost channel ${oreId}`).toBeDefined();
+        const value = d(raw);
+        expect(value.gte(mat!.startMin), `${siteId}.${oreId} below band`).toBe(true);
+        expect(value.lte(mat!.startMax), `${siteId}.${oreId} above band`).toBe(true);
+      }
+      // Always-present materials are present in every deposit.
+      for (const m of nodeType.veins[0].materials) {
+        if (m.slot !== "sporadic") {
+          expect(site.remaining[m.oreId], `${siteId}: missing ${m.oreId}`).toBeDefined();
+        }
+      }
+    }
+  });
+});
+
+describe("migrateV14toV15 — unlock re-derivation (§2.6)", () => {
+  it("rich retained progress unlocks all 17 shafts; deleted activeShaftId falls back to starter", () => {
+    const out = migrate(envelope());
+    const mine = out.state.mine as unknown as MigratedMine;
+    // credits 12 097.5 ≥ 2 500 (every credits rule) + diamond owned → all.
+    expect(mine.unlockedShaftIds).toHaveLength(17);
+    expect(mine.activeShaftId).toBe(miningContent.tuning.starterMineId);
+    expect(mine.activeMineId).toBe(miningContent.tuning.starterMineId);
+  });
+
+  it("poor retained state unlocks only the starter shaft", () => {
+    const out = migrate(
+      envelope({
+        mine: { credits: "0", inventory: {}, ownedPickaxeIds: ["rusty"], equippedPickaxeId: "rusty" },
+      }),
+    );
+    const mine = out.state.mine as unknown as MigratedMine;
+    expect(mine.unlockedShaftIds).toEqual([miningContent.tuning.starterMineId]);
+    expect(mine.activeShaftId).toBe(miningContent.tuning.starterMineId);
+  });
+
+  it("mid retained state unlocks exactly the shafts whose milestones are met, in authored order", () => {
+    const out = migrate(
+      envelope({
+        mine: { credits: "100", inventory: {}, ownedPickaxeIds: ["rusty", "iron"], equippedPickaxeId: "iron" },
+      }),
+    );
+    const mine = out.state.mine as unknown as MigratedMine;
+    expect(mine.unlockedShaftIds).toEqual([
+      "copper",
+      "lignite-coal", // 10
+      "coal", // 25
+      "copper-tin", // 50
+      "magnetite", // 75
+      "iron", // 100
+    ]);
+  });
+
+  it("a retained activeShaftId that is still authored AND unlocked is kept", () => {
+    const out = migrate(
+      envelope({
+        mine: { activeMineId: "coal", activeShaftId: "coal", credits: "1000", inventory: {} },
+      }),
+    );
+    const mine = out.state.mine as unknown as MigratedMine;
+    expect(mine.unlockedShaftIds).toContain("coal");
+    expect(mine.activeShaftId).toBe("coal");
+    expect(mine.activeMineId).toBe("coal");
+  });
+});
+
+describe("migrateV14toV15 — determinism + strict deserialize", () => {
+  it("same input envelope → byte-identical output (SC-004)", () => {
+    expect(JSON.stringify(migrate(envelope()))).toBe(JSON.stringify(migrate(envelope())));
+  });
+
+  it("the migrated state passes strict deserialize (channel-key completeness)", () => {
+    const out = migrate(envelope());
+    expect(() => deserialize(out.state)).not.toThrow();
+  });
+});
+
+describe("migrateV14toV15 — failure policy (Constitution V: never throws)", () => {
+  it("malformed inventory/credits/market/sites degrade gracefully with warnings", () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      let out!: ReturnType<typeof migrate>;
+      expect(() => {
+        out = migrate(
+          envelope({
+            mine: { inventory: "not-an-object", credits: "abc" },
+            market: { prices: 42 },
+            sites: { "garbage-site": 42 },
+          }),
+        );
+      }).not.toThrow();
+      expect(warnSpy).toHaveBeenCalled();
+      const mine = out.state.mine as unknown as MigratedMine;
+      // Malformed inventory → empty map → 49 explicit zeros (completeness).
+      expect(Object.keys(mine.inventory)).toHaveLength(49);
+      for (const ore of miningContent.oreTypes) {
+        expect(mine.inventory[ore.id]).toBe("0");
+      }
+      // Malformed credits → zero; no gains (inventory empty).
+      expect(mine.credits).toBe("0");
+      // Malformed market → reseeded from content bounds.
+      const market = (out.state as unknown as { market: { prices: Record<string, string> } }).market;
+      expect(Object.keys(market.prices)).toHaveLength(49);
+      // Garbage old sites are dropped wholesale (sites are never read).
+      expect("garbage-site" in mine.sites).toBe(false);
+      expect(Object.keys(mine.sites)).toHaveLength(17);
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("unknown legacy inventory keys drop with a warning", () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const out = migrate(envelope({ mine: { inventory: { "ghost-ore": "9" } } }));
+      expect(warnSpy).toHaveBeenCalled();
+      const mine = out.state.mine as unknown as MigratedMine;
+      expect("ghost-ore" in mine.inventory).toBe(false);
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("version guard: a foreign envelope throws (walker start-fresh boundary)", () => {
+    expect(() =>
+      migrateV14toV15({ version: 13, savedAt: NOW, state: {} } as never),
+    ).toThrow();
+  });
+});
+
+describe("migrateV14toV15 — walker idempotence", () => {
+  it("migrate on a v15 envelope is a no-op", () => {
+    const once = migrate(envelope());
+    const twice = migrate(once as unknown as RawEnvelope);
+    expect(twice.version).toBe(15);
+    expect(JSON.stringify(twice)).toBe(JSON.stringify(once));
+  });
+});

@@ -1,8 +1,8 @@
 /**
  * Save migration v12→v13 tests (024 robot backpack).
  * Covers: migrateV12toV13 seeds inventory {} per owned miner (preserving a
- * valid map), version bump, field preservation, wrong-version guard,
- * CURRENT_SAVE_VERSION is 13, chain collapse, loadGame end-to-end on a v12
+ * valid map), version bump, field preservation, wrong-version guard, chain
+ * collapse to CURRENT_SAVE_VERSION, loadGame end-to-end on a v12
  * envelope with a robot (empty backpack → offline catch-up fills it),
  * malformed robot backpack fallback without throwing, and the
  * serialize/deserialize round-trip (contract §4, §6–7).
@@ -48,12 +48,6 @@ function v12Envelope(): RawEnvelope {
   ];
   return { version: 12, savedAt: NOW, state };
 }
-
-describe("CURRENT_SAVE_VERSION", () => {
-  it("is 13", () => {
-    expect(CURRENT_SAVE_VERSION).toBe(13);
-  });
-});
 
 describe("migrateV12toV13", () => {
   it("bumps version from 12 to 13", () => {
@@ -115,13 +109,13 @@ describe("migrateV12toV13", () => {
   });
 });
 
-describe("migrate chain — older saves arrive at v13", () => {
-  it("v12 walks zero extra steps past migrateV12toV13", () => {
+describe("migrate chain — older saves arrive at the current version", () => {
+  it("v12 arrives at CURRENT_SAVE_VERSION", () => {
     const out = migrate(v12Envelope());
     expect(out.version).toBe(CURRENT_SAVE_VERSION);
   });
 
-  it("v1 chain-collapses all the way to v13", () => {
+  it("v1 chain-collapses all the way to the current version", () => {
     const v1: RawEnvelope = { version: 1, savedAt: NOW, state: {} };
     const out = migrate(v1);
     expect(out.version).toBe(CURRENT_SAVE_VERSION);
@@ -130,7 +124,7 @@ describe("migrate chain — older saves arrive at v13", () => {
   });
 });
 
-describe("loadGame — v12 → v13 end-to-end", () => {
+describe("loadGame — v12 end-to-end", () => {
   beforeEach(() => localStorage.clear());
 
   it("loads a v12 robot save: empty backpack at migration, then offline catch-up fills it (US1 scenario 4, SC-004)", () => {
@@ -176,7 +170,7 @@ describe("loadGame — v12 → v13 end-to-end", () => {
             assignedShaftId: miningContent.tuning.starterMineId,
             upgradeLevels: {},
             lastSwingMs: NOW,
-            inventory: { copper: d(7), tin: d("3.5") },
+            inventory: { copper: d(7), cassiterite: d("3.5") },
           },
         ],
       },
@@ -186,6 +180,6 @@ describe("loadGame — v12 → v13 end-to-end", () => {
     const round = deserialize(parsed.state);
     const miner = round.mine.ownedMiners[0];
     expect(miner.inventory.copper.toString()).toBe(d(7).toString());
-    expect(miner.inventory.tin.toString()).toBe(d("3.5").toString());
+    expect(miner.inventory.cassiterite.toString()).toBe(d("3.5").toString());
   });
 });

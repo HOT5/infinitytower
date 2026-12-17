@@ -48,37 +48,38 @@ describe("equipPickaxe action", () => {
 });
 
 describe("pickaxe-tier shaft unlock keys off ever-owned", () => {
-  it("unlocks molten chasm when steel is owned but NOT equipped", () => {
+  // Redstone is the diamond-gated shaft in the 026 content roster.
+  it("unlocks redstone when diamond is owned but NOT equipped", () => {
     const base = createInitialMiningState(content, 1000);
-    const state = withOwned(base, ["rusty", "iron", "steel"]);
+    const state = withOwned(base, ["rusty", "iron", "diamond"]);
     // Equipped stays the starter rusty — ownership alone must unlock.
     expect(state.mine.equippedPickaxeId).toBe("rusty");
     const next = evaluateShaftUnlocks(state);
-    expect(next.mine.unlockedShaftIds).toContain("molten-chasm");
+    expect(next.mine.unlockedShaftIds).toContain("redstone");
   });
 
   it("keeps the shaft unlocked after equipping a lower tier (sticks once owned)", () => {
     const base = createInitialMiningState(content, 1000);
-    const steelEquipped = reduceAction(withOwned(base, ["rusty", "iron", "steel"]), {
+    const diamondEquipped = reduceAction(withOwned(base, ["rusty", "iron", "diamond"]), {
       type: "equipPickaxe",
-      pickaxeId: "steel",
+      pickaxeId: "diamond",
     });
-    const unlocked = evaluateShaftUnlocks(steelEquipped);
+    const unlocked = evaluateShaftUnlocks(diamondEquipped);
     const backToIron = reduceAction(unlocked, { type: "equipPickaxe", pickaxeId: "iron" });
-    expect(backToIron.mine.unlockedShaftIds).toContain("molten-chasm");
+    expect(backToIron.mine.unlockedShaftIds).toContain("redstone");
   });
 
   it("does not unlock while the threshold pickaxe is neither owned nor equipped", () => {
     const base = createInitialMiningState(content, 1000);
-    expect(evaluateShaftUnlocks(base).mine.unlockedShaftIds).not.toContain("molten-chasm");
+    expect(evaluateShaftUnlocks(base).mine.unlockedShaftIds).not.toContain("redstone");
   });
 
   it("still unlocks when the threshold pickaxe is equipped but missing from ownedPickaxeIds (legacy-save fallback)", () => {
     const base = createInitialMiningState(content, 1000);
     const state: MiningState = {
       ...base,
-      mine: { ...base.mine, equippedPickaxeId: "steel", ownedPickaxeIds: ["rusty"] },
+      mine: { ...base.mine, equippedPickaxeId: "diamond", ownedPickaxeIds: ["rusty"] },
     };
-    expect(evaluateShaftUnlocks(state).mine.unlockedShaftIds).toContain("molten-chasm");
+    expect(evaluateShaftUnlocks(state).mine.unlockedShaftIds).toContain("redstone");
   });
 });

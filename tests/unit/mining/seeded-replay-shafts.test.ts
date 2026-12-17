@@ -29,8 +29,8 @@ function replay(shaftId: string): string {
 
 describe("seeded replay across shafts", () => {
   it("is deterministic for identical seed and shaft", () => {
-    expect(replay("fractured-depths")).toBe(replay("fractured-depths"));
-    expect(replay("molten-chasm")).toBe(replay("molten-chasm"));
+    expect(replay("magnetite")).toBe(replay("magnetite"));
+    expect(replay("gold")).toBe(replay("gold"));
   });
 });
 

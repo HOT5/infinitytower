@@ -25,7 +25,7 @@ import { miningContent } from "../../content/mining";
 import type { MarketState, MineState, MiningState, OwnedMinerState, RngState, SiteState } from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 14;
+export const CURRENT_SAVE_VERSION = 15;
 
 export interface SerializedRngState {
   seed: string;

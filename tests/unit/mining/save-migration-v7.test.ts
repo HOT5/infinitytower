@@ -10,22 +10,25 @@ describe("v6 to v7 migration", () => {
       state: {
         rng: { seed: "x", counter: 0 },
         mine: {
-          activeMineId: "fractured-depths",
+          activeMineId: "magnetite",
           equippedPickaxeId: "steel",
           credits: "100",
           sites: {},
-          inventory: { copper: "0", tin: "0", "iron-ore": "0" },
+          inventory: { copper: "0", cassiterite: "0", iron: "0" },
         },
-        market: { prices: { copper: "1", tin: "2", "iron-ore": "4" }, lastTickMs: 1000, tickCount: 0 },
+        market: { prices: { copper: "1", cassiterite: "2", iron: "4" }, lastTickMs: 1000, tickCount: 0 },
         lastTick: 1000,
       },
     };
     const out = migrateV6toV7(env);
     const mine = (out.state as { mine: { activeShaftId: string; unlockedShaftIds: string[] } }).mine;
     expect(out.version).toBe(7);
-    expect(mine.activeShaftId).toBe("fractured-depths");
-    expect(mine.unlockedShaftIds).toContain("abandoned-mine");
-    expect(mine.unlockedShaftIds).toContain("fractured-depths");
+    // credits 100 unlocks the ≤100 ladder rungs (copper…iron); magnetite is
+    // authored AND unlocked, so it survives as the active shaft.
+    expect(mine.activeShaftId).toBe("magnetite");
+    expect(mine.unlockedShaftIds).toContain("copper");
+    expect(mine.unlockedShaftIds).toContain("magnetite");
+    expect(mine.unlockedShaftIds).not.toContain("redstone"); // diamond-gated
   });
 });
 

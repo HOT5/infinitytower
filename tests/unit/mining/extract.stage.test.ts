@@ -23,18 +23,18 @@ import { createRng } from "../../../src/engine/rng";
 import type { ExtractionContext } from "../../../src/engine/mining/extractable";
 import type { SiteState } from "../../../src/engine/model";
 
-const nodeType = miningContent.nodeTypes[0]; // "ore-vein"
+const nodeType = miningContent.nodeTypes[0]; // "copper-vein" (starter shaft)
 const rusty = miningContent.pickaxes.find((p) => p.id === "rusty")!;
 
-/** Authored channels for the MVP ore-vein (copper, tin, iron-ore). */
+/** All authored channels (49); the fixture puts stock on oreTypes[0] only. */
 const oreIds = miningContent.oreTypes.map((o) => o.id);
-const copperId = oreIds[0];
+const firstId = oreIds[0];
 
 /** Build a SiteState whose `remaining` puts all stock on a single channel. */
-function siteWith(remainingOnCopper: Decimal): SiteState {
+function siteWith(remainingOnFirst: Decimal): SiteState {
   const remaining: Record<string, Decimal> = {};
   for (const id of oreIds) remaining[id] = ZERO;
-  remaining[copperId] = remainingOnCopper;
+  remaining[firstId] = remainingOnFirst;
   return { remaining, regenCount: 0, blockProgress: null };
 }
 
@@ -74,17 +74,17 @@ describe("extract stage (v6 channel-aware)", () => {
     // so build a site with one negative + zeros elsewhere.
     const remaining: Record<string, Decimal> = {};
     for (const id of oreIds) remaining[id] = ZERO;
-    remaining[copperId] = d(-5);
+    remaining[firstId] = d(-5);
     const ctx = ctxWith({ remaining, regenCount: 0, blockProgress: null });
     const next = extract(ctx, miningContent);
     expect(next).toBe(ctx);
   });
 
   it("yields a value inside [yieldMin, yieldMax] of the equipped pickaxe (on the picked channel)", () => {
-    let ctx = ctxWith(siteWith(d(1000))); // plenty of ore on copper → always picks copper
+    let ctx = ctxWith(siteWith(d(1000))); // plenty of ore on one channel → always picks it
     for (let i = 0; i < 20; i++) {
       const next = extract(ctx, miningContent);
-      const delta = next.yields[copperId].sub(ctx.yields[copperId]);
+      const delta = next.yields[firstId].sub(ctx.yields[firstId]);
       expect(delta.gte(rusty.yieldMin)).toBe(true);
       expect(delta.lte(rusty.yieldMax)).toBe(true);
       ctx = next;
@@ -94,8 +94,8 @@ describe("extract stage (v6 channel-aware)", () => {
   it("clamps yield to remaining when the channel's remaining is the binding constraint (FR-004)", () => {
     const ctx = ctxWith(siteWith(d(1)));
     const next = extract(ctx, miningContent);
-    expect(next.yields[copperId].eq(1)).toBe(true);
-    expect(next.extractable.site.remaining[copperId].eq(0)).toBe(true);
+    expect(next.yields[firstId].eq(1)).toBe(true);
+    expect(next.extractable.site.remaining[firstId].eq(0)).toBe(true);
   });
 
   it("advances the RNG counter by exactly +2 per non-depleted call (channel pick + yield roll)", () => {
@@ -109,9 +109,9 @@ describe("extract stage (v6 channel-aware)", () => {
     const ctx2 = ctxWith(siteWith(d(100)), "purity");
     const next1 = extract(ctx1, miningContent);
     const next2 = extract(ctx2, miningContent);
-    expect(next1.yields[copperId].toString()).toBe(next2.yields[copperId].toString());
-    expect(next1.extractable.site.remaining[copperId].toString()).toBe(
-      next2.extractable.site.remaining[copperId].toString(),
+    expect(next1.yields[firstId].toString()).toBe(next2.yields[firstId].toString());
+    expect(next1.extractable.site.remaining[firstId].toString()).toBe(
+      next2.extractable.site.remaining[firstId].toString(),
     );
     expect(next1.rng.counter).toBe(next2.rng.counter);
   });
@@ -120,33 +120,33 @@ describe("extract stage (v6 channel-aware)", () => {
     const startRemaining = d(50);
     const ctx = ctxWith(siteWith(startRemaining));
     const next = extract(ctx, miningContent);
-    const yielded = next.yields[copperId];
+    const yielded = next.yields[firstId];
     const expected = startRemaining.sub(yielded);
-    expect(next.extractable.site.remaining[copperId].toString()).toBe(expected.toString());
+    expect(next.extractable.site.remaining[firstId].toString()).toBe(expected.toString());
     // Other channels untouched (started at 0, stay at 0).
     for (const id of oreIds) {
-      if (id === copperId) continue;
+      if (id === firstId) continue;
       expect(next.extractable.site.remaining[id].eq(0)).toBe(true);
       expect(next.yields[id].eq(0)).toBe(true);
     }
   });
 
   it("weights the channel pick by remaining proportions (statistical sanity)", () => {
-    // 90% copper / 10% tin → over many swings, copper should be picked the
-    // overwhelming majority of the time. Strict equality would be flaky; we
-    // assert "copper wins ≥ 70%" which is far inside any reasonable bound.
+    // 90% oreTypes[0] / 10% oreTypes[1] → over many swings, the 90% channel
+    // should be picked the overwhelming majority of the time. Strict equality
+    // would be flaky; we assert "it wins ≥ 70%" — far inside any reasonable bound.
     const remaining: Record<string, Decimal> = {};
     for (const id of oreIds) remaining[id] = ZERO;
     remaining[oreIds[0]] = d(900);
     remaining[oreIds[1]] = d(100);
     let ctx = ctxWith({ remaining, regenCount: 0, blockProgress: null }, "weight-sanity");
-    let copperHits = 0;
-    let tinHits = 0;
+    let firstHits = 0;
+    let secondHits = 0;
     for (let i = 0; i < 200; i++) {
       const prev = ctx.yields;
       const next = extract(ctx, miningContent);
-      if (next.yields[oreIds[0]].gt(prev[oreIds[0]])) copperHits++;
-      else if (next.yields[oreIds[1]].gt(prev[oreIds[1]])) tinHits++;
+      if (next.yields[oreIds[0]].gt(prev[oreIds[0]])) firstHits++;
+      else if (next.yields[oreIds[1]].gt(prev[oreIds[1]])) secondHits++;
       ctx = next;
       // Refill so we stay in the "plenty of ore" regime + don't hit clamps.
       ctx = {
@@ -157,7 +157,7 @@ describe("extract stage (v6 channel-aware)", () => {
         },
       };
     }
-    expect(copperHits + tinHits).toBe(200);
-    expect(copperHits).toBeGreaterThanOrEqual(140); // ≥70% of 200; expected ~180
+    expect(firstHits + secondHits).toBe(200);
+    expect(firstHits).toBeGreaterThanOrEqual(140); // ≥70% of 200; expected ~180
   });
 });

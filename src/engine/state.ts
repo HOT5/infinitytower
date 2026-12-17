@@ -24,9 +24,9 @@ import { settleMarket } from "./market";
 import type { MarketState, MineState, MiningState, RngState, SiteState } from "./model";
 import type { Decimal } from "../lib/decimal";
 import type { MiningContent, NodeTypeDef } from "../content/mining";
-
-/** save schema marker; kept in sync with `save/schema.ts::CURRENT_SAVE_VERSION`. */
-const VERSION = 14;
+// 026: the save-schema marker is imported, not duplicated — the old local
+// `const VERSION = 14` drifted against CURRENT_SAVE_VERSION on every bump.
+import { CURRENT_SAVE_VERSION } from "./save/schema";
 
 /**
  * Draw a fresh deposit `remaining` map for the given node type through the
@@ -94,7 +94,7 @@ export function createInitialMiningState(content: MiningContent, nowMs: number):
   };
 
   const stateBeforeSeed: MiningState = {
-    version: VERSION,
+    version: CURRENT_SAVE_VERSION,
     rng,
     mine,
     market: emptyMarket,

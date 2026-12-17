@@ -3,7 +3,7 @@
 > **Game version**: GregTech: New Horizons **2.9.3**
 > **Upstream source commit**: [`98f5fee`](https://github.com/GTNewHorizons/GT5-Unofficial/tree/98f5fee) (GTNewHorizons/GT5-Unofficial, master == release 2.9.3)
 > **Extracted**: 2026-12-17
-> **Sources**: upstream Java at 98f5fee — `gregtech/api/enums/OreMixes.java` (§1), `gregtech/api/enums/SmallOres.java` (§2), `gregtech/api/enums/Element.java` (§4); research backup `gtnh-ores-and-alloys.html` embedded DATA JSON — `produces` (§3.1, 178 recipes), `uses` (§3.2, 133 entries), `veins` (§3.3, 269 backup vein-name entries cross-checked against §1).
+> **Sources**: upstream Java at 98f5fee — `gregtech/api/enums/OreMixes.java` (§1), `gregtech/api/enums/SmallOres.java` (§2), `gregtech/api/enums/Element.java` (§4); research backup `docs/gtnh-research/gtnh-ores-and-alloys.html` embedded DATA JSON — `produces` (§3.1, 178 recipes), `uses` (§3.2, 133 entries), `veins` (§3.3, 269 backup vein-name entries cross-checked against §1).
 > **Purpose**: source of truth for every GTNH-derived value authored in `src/content/mining.ts` vein content (feature 025-gtnh-ore-deposits, FR-009/FR-010). Edit this file directly to correct values; §5 adaptation notes record every game-specific divergence.
 
 ---
@@ -1357,18 +1357,41 @@ Fields: protons / neutrons / additional mass / is-isotope flag. `_NULL` is the s
 ## 5. Adaptation Notes (FR-010 traceability anchor)
 
 Every value authored in `src/content/mining.ts` vein content traces to a table
-above or to a note here. Standing divergence rules (feature 025):
+above or to a note here.
+
+**Feature 026 roster reconciliation (planning decision, 2026-12-17)**: the
+§1 dimension filter yields **18** Overworld-bearing rows, while
+`docs/gtnh-ore-veins-tool-requirements.csv` curates **17**. The feature adopts
+the CSV roster: it **drops Manganese** (§1: Grossular/Spessartine/Pyrolusite/
+Tantalite — gem/rare-earth class, no Overworld starter–mid band fit) and
+**Apatite** (§1: Apatite/TricalciumPhosphate/Pyrochlore — fertilizer class),
+and **adds Europa** (§1 dims Horus/DimensionDef.Europa/TcetiE — curated as an
+"Europa-like" mid-band body; Magnesite/BandedIron/Sulfur/Opal fit the T2–T3
+band). The CSV is the source of truth for 026 because it is the only source
+carrying per-slot tier columns and min pickaxe/hammer tiers (FR-005 traceability).
+Tier mapping for 026: CSV slot tiers {1,2,3,4} → game hardness/density
+{2,3,4,6} (Wood→rusty, Stone→iron pickaxe, Iron→steel, Diamond→diamond
+pickaxe), per material taking the max over its slot occurrences. Known
+divergence: the Gold row's prose ("requires iron pickaxe for sporadic gold")
+contradicts its own `sporadic_tier = 4` — the structured column wins (Gold →
+H6, diamond era); the prose is stale. Accepted consequences: 41/49 channel
+materials sit at H3 (the Overworld band really is Stone-tier bulk), and the
+H5 rung (tungsten pickaxe) gates no ore.
+
+Standing divergence rules (feature 025; rules 1–2 reworded for the 026
+17-shaft model):
 
 1. **Mechanics-only derivation** (FR-004, owner decision 2026-12-17): veins are
-   authored for the game's 4 shafts and 15-ore set using GTNH's *model shape*
-   (weighted vein set, 4-slot mix, rare sporadic finds) — never a port of
+   authored for the game's 17-shaft ladder and 49-ore set using GTNH's *model
+   shape* (4-slot material mix, rare sporadic finds) — never a port of
    GTNH's 122 veins / 55 small ores / Minecraft dimensions or Y-coordinates.
-2. **Shaft ↔ dimension mapping**: the game's 4 shafts play the role of GTNH
-   dimension/layer bands — `ore-vein` (surface, ↔ GTNH overworld Y 60–180 band:
-   §2 small-ore territory + shallow §1 veins like Copper/Cassiterite/Tetrahedrite),
-   `deep-ore-vein` (↔ mid band Y 30–80: Magnetite/Gold/Iron/Sulfur veins),
-   `abyssal-ore-vein` (↔ deep/Nether band Y 10–40: deeper rare-ore veins),
-   `astral-ore-vein` (↔ space/asteroid dims: Naquadah/Iridium/Neutronium-class veins).
+2. **Shaft ↔ vein-row mapping** (026): each shaft plays one §1 GTNH vein row
+   1:1 (per-vein notes below); the shaft's position in the unlock ladder and
+   its refresh percent play the role GTNH's global spawn weights + dimension
+   bands play — starter rungs ↔ shallow Overworld rows (Copper/LigniteCoal/
+   Coal/CopperTin), mid rungs ↔ bulk Overworld bodies (Iron/Magnetite/Salts/
+   Soapstone/MineralSand/GarnetTin/KaoliniteZeolite/Europa/OilSand/Dolomite/
+   Mica), late rungs ↔ diamond-era rich bodies (Gold/Redstone).
 3. **Spawn weights** (`VeinDef.spawnWeight`) are scaled from the §1 per-vein
    `weight` column, renormalized per shaft so the authored shares are small
    integers; they are relative within a shaft only.
@@ -1381,96 +1404,90 @@ above or to a note here. Standing divergence rules (feature 025):
    material; the game gates it with an explicit percent roll, authored ≤ 25
    unless a higher frequency is explicitly noted (SC-002).
 6. **GTNH materials with no game counterpart** (55+ small ores, dozens of vein
-   materials) map onto the nearest game ore by role (e.g. Chalcopyrite/Magnetite
-   → copper/iron-ore bodies; Naquadah-class → voidstone/adamantite late veins),
-   recorded per-vein below.
+   materials) map onto the nearest game ore by role; where a §1 row's material
+   earns a channel of its own in the 026 49-ore roster it keeps its GTNH name
+   (e.g. `vanadium-magnetite`, `cassiterite-sand`), and Naquadah-class
+   endgame materials stay unmapped — the 026 roster stops at gold/redstone.
+   Recorded per-vein below.
 
-### Per-vein authored notes
+### Per-vein authored notes (feature 026)
 
-One bullet per authored `VeinDef` in `src/content/mining.ts` (game vein id →
-§1 GTNH vein(s) it derives from + divergences). Shaft ↔ dimension mapping per
-standing rule 2: starter = Overworld (OW) veins, fractured depths = richer
-NG+/Twilight-class bodies, abyssal = Nether/MehenBelt/asteroid-class, astral
-rift = End/space endgame (Maahes–Barnard) veins. Spawn weights are
-shaft-local renormalizations (standing rule 3: GTNH's global 1–160 weights
-span all dimensions; the game keeps GTNH rank order at small integers).
-Material role mappings per standing rules 4 and 6.
+One bullet per authored node type in `src/content/mining.ts` (026: one body
+per shaft — single-vein node types, `spawnWeight` 1 everywhere; §1's global
+weight column is expressed through the shaft unlock ladder instead, so
+standing rule 3's within-shaft renormalization is vacuous for this model).
+Each shaft's 4-slot mix is taken 1:1 from its §1 GTNH row where that row has
+4 distinct materials. Slot bands (standing rule 4 shape): primary 65–90,
+secondary 26–38, in-between 13–21, sporadic 6–12, with three systematic
+exceptions — rich late bodies (Magnetite/Gold/Redstone rows) take a wider
+primary 85–110; same-material rows (LigniteCoal/Coal/OilSand, all 4 GTNH
+slots one material) collapse to a single 108–132 primary; gold's sporadic
+band widens to 8–16 (precious-metal widening). Sporadic gates: `rareFreq`
+20 = standard GTNH sporadic slot; 15 = rare-trace sporadic (GTNH low-rank
+materials, standing rule 3 rank compression); 25 = cross-ore sporadic where
+both materials are major body channels (the LigniteCoal/Coal rows). Where a
+GTNH row's secondary repeats its primary (Magnetite, Gold, Redstone,
+LigniteCoal, Coal, OilSand), the secondary collapses into the primary. H/D
+tiers per the tier-mapping note above (CSV slot tier → game H/D, max over
+slot occurrences).
 
-**Starter shaft (`ore-vein`) — surface bodies, no sporadic slot:**
+**Starter–mid bulk band (credits-earned thresholds 10–350, refresh 0.25):**
 
-- `surface-copper` (w8) ← §1 **Copper** (w80: Chalcopyrite primary, Iron
-  secondary, Pyrite in-between, Copper sporadic) + **CopperTin** (w80, OW).
-  Role map: Chalcopyrite/Iron → `copper` primary; Iron secondary kept;
-  Cassiterite/CopperTin's tin channel → `tin` in-between. GTNH's Copper
-  sporadic (same material as the body's role) collapses into the primary —
-  no sporadic authored at the surface tier.
-- `surface-tin` (w5) ← §1 **Cassiterite** (w50: Tin/Tin/Cassiterite/Tin) +
-  **CopperTin** (w80). Role map: Tin → `tin` primary; Chalcopyrite →
-  `copper` secondary; Iron → `iron-ore` in-between.
-- `surface-iron` (w6) ← §1 **Iron** (w120: BrownLimonite/YellowLimonite/
-  BandedIron/Malachite) + **Magnetite** (w160, OW). Role map: limonite/
-  banded-iron → `iron-ore` primary; CopperTin's chalcopyrite → `copper`
-  secondary; Cassiterite → `tin` in-between.
+- `copper-vein` (copper shaft — starter, no unlock rule, free refresh) ← §1
+  **Copper** (w80: Chalcopyrite primary / Iron secondary / Pyrite in-between /
+  Copper sporadic). Exact 4-slot port: chalcopyrite H2/D2 65–90, iron H3/D3
+  26–38, pyrite H3/D3 13–21, copper sporadic rf20 6–12.
+- `lignite-coal-vein` ← §1 **LigniteCoal** (w160: Lignite×3 + Coal sporadic).
+  Same-material row: lignite H2/D2 primary 108–132; coal sporadic rf25 6–12
+  (cross-ore frequency — coal is a major body channel two rungs up the ladder).
+- `coal-vein` ← §1 **Coal** (w80: Coal×3 + Lignite sporadic). Mirror of the
+  row above: coal H2/D2 primary 108–132, lignite sporadic rf25 6–12.
+- `copper-tin-vein` ← §1 **CopperTin** (w80: Chalcopyrite/Vermiculite/
+  Cassiterite/Alunite). Exact 4-slot port, all at standing-rule-4 bands;
+  alunite sporadic rf20 6–12.
+- `magnetite-vein` ← §1 **Magnetite** (w160: Magnetite/Magnetite/Iron/
+  VanadiumMagnetite). Secondary (Magnetite) collapses into the primary:
+  magnetite H3/D3 85–110, iron H3/D3 in-between 16–24, vanadium-magnetite
+  H4/D4 sporadic rf15 6–12 (rare-trace frequency).
+- `iron-vein` ← §1 **Iron** (w120: BrownLimonite/YellowLimonite/BandedIron/
+  Malachite). Exact 4-slot port, all H3/D3; malachite sporadic rf20 6–12.
+- `europa-vein` ← §1 **Europa** (w110: Magnesite/BandedIron/Sulfur/Opal).
+  Exact 4-slot port — curated into the roster per the reconciliation note
+  above (§1 dims Horus/DimensionDef.Europa/TcetiE, played as a mid-band
+  "Europa-like" body); opal sporadic rf20 6–12.
+- `mineral-sand-vein` ← §1 **MineralSand** (w80: BasalticMineralSand/
+  GraniticMineralSand/FullersEarth/Gypsum). Exact 4-slot port; gypsum
+  sporadic rf20 6–12.
+- `garnet-tin-vein` ← §1 **GarnetTin** (w80: CassiteriteSand/GarnetSand/
+  Asbestos/Diatomite). Exact 4-slot port; diatomite sporadic rf20 6–12.
 
-**Fractured depths (`deep-ore-vein`) — "hollow" bodies, first sporadic tier:**
+**Mid–late bulk band (thresholds 500–1800, refresh 0.28–0.30):**
 
-- `hollow-iron` (w8) ← §1 **Magnetite** (w160: Magnetite/Magnetite/Iron/
-  VanadiumMagnetite) + **Galena** (w40: Galena/Galena/Silver/Lead) + **Gold**
-  (w160, sporadic Gold). Role map: Magnetite → `iron-ore` primary; Tin/
-  Cassiterite → `tin` secondary; Galena's Silver in-between → `silver`
-  in-between; Gold vein's sporadic Gold → `gold` sporadic (rareFreq 15 ≈
-  rule 3 compression of GTNH's rare-trace rank).
-- `hollow-tin` (w5) ← §1 **Cassiterite** (w50) + **CopperTin** (w80) +
-  **Rutile** (w8: Rutile/Titanium/Bauxite/MeteoricIron) + **TitaniumChrome**
-  (w16). Role map: Tin → `tin` primary; Iron/Magnetite → `iron-ore`
-  secondary; Gold (Gold vein's sporadic role promoted to in-between) →
-  `gold` in-between; Rutile/TitaniumChrome's Titanium (GTNH low weights
-  w8–16) → `titanium` sporadic (rareFreq 10 mirrors those veins' low spawn
-  rank).
-- `hollow-silver` (w4) ← §1 **Galena** (w40: Galena/Galena/Silver/Lead) +
-  **Gold** (w160) + **Magnetite** (w160). Role map: Galena's Silver promoted
-  to `silver` primary (the game's precious-trace body); Magnetite →
-  `iron-ore` secondary; Cassiterite → `tin` in-between; Gold vein's
-  sporadic Gold → `gold` sporadic (rareFreq 20 — Galena w40 vs Gold w160
-  rank ratio, rule 3).
+- `kaolinite-zeolite-vein` ← §1 **KaoliniteZeolite** (w60: Kaolinite/Zeolite/
+  FullersEarth/GlauconiteSand). Exact 4-slot port; glauconite-sand sporadic
+  rf20 6–12.
+- `salts-vein` ← §1 **Salts** (w50: RockSalt/Salt/Lepidolite/Spodumene).
+  Exact 4-slot port; spodumene sporadic rf20 6–12.
+- `soapstone-vein` ← §1 **Soapstone** (w40: Soapstone/Talc/Glauconite/
+  Pentlandite). Exact 4-slot port; pentlandite sporadic rf20 6–12.
+- `oil-sand-vein` ← §1 **OilSand** (w40: Oilsands×4). Same-material row:
+  single oilsands H3/D3 primary 108–132, no sporadic slot.
+- `dolomite-vein` ← §1 **Dolomite** (w40: Dolomite/Wollastonite/Trona/
+  Andradite). Exact 4-slot port; andradite sporadic rf20 6–12.
+- `mica-vein` ← §1 **Mica** (w20: Kyanite/Mica/Cassiterite/Pollucite). Exact
+  4-slot port; pollucite sporadic rf15 6–12 (GTNH w20 low-rank row →
+  rare-trace frequency).
 
-**Abyssal shaft (`abyssal-ore-vein`) — Nether/asteroid-class bodies:**
+**Late diamond-era band:**
 
-- `abyssal-platinum` (w6) ← §1 **Platinum** (w5: Cooperite/Palladium/
-  Platinum/Iridium) + **Uranium** (w20: Uraninite×4) + **InfusedGold** (w30:
-  Gold/Gold/InfusedGold/Platinum). Role map: Cooperite/Nickel-class →
-  `platinum` primary; Uraninite → `uranium` secondary; InfusedGold's Gold →
-  `gold` in-between. `obsidian` has no GTNH vein counterpart (rule 6 — Nether
-  obsidian generation, role-mapped as the rare end-tier trace); rareFreq 25 =
-  SC-002 cap.
-- `abyssal-iron-uranium` (w5) ← §1 **Magnetite/Iron** (w120–160) + **Uranium**
-  (w20) + **UraniumGTNH** (w60) + **PlatinumChrome** (w10: Platinum/Chrome/
-  Cooperite/Palladium). Role map: Magnetite → `iron-ore` primary; Uraninite →
-  `uranium` secondary; Platinum vein's low w5 rank → `platinum` in-between;
-  PlatinumChrome's Palladium sporadic → `palladium` sporadic (rareFreq 15,
-  rule 3).
-- `abyssal-obsidian` (w4) ← rule 6 mapping (no GTNH obsidian vein): Nether
-  obsidian/basalt generation role → `obsidian` primary; **Uranium** (w20) →
-  `uranium` secondary; **InfusedGold** (w30) → `gold` in-between; `platinum`
-  sporadic (rareFreq 20) ← GTNH Platinum vein's ultra-low w5 weight (rule 3).
-
-**Astral rift (`astral-ore-vein`) — End/space endgame bodies:**
-
-- `astral-naquadah` (w5) ← §1 **Neutronium** (w10: Neutronium/Adamantium/
-  Naquadah/Titanium) + **IridiumMytryl** (w10: Nickel/Iridium/Palladium/
-  Mithril) + **Naquadah** (w30). Role map: IridiumMytryl's Iridium promoted
-  to `iridium` primary; **Osmium** vein (w10) → `osmium` secondary;
-  IridiumMytryl's Mithril sporadic + §2 Mythril small ore (5–25) → `mythril`
-  in-between; Naquadah-class → `voidstone` sporadic (rule 6, rareFreq 15).
-- `astral-heavy` (w4) ← §1 **Osmium** (w10: Nickel/Osmium/Iridium/Nickel) +
-  **Neutronium** (w10, secondary Adamantium) + **UraniumGTNH** (w60) /
-  **RichNuclear** (w5). Role map: Osmium vein → `osmium` primary + `iridium`
-  secondary; Neutronium's Adamantium → `adamantite` in-between (rule 6);
-  space-class UraniumGTNH → `uranium` sporadic (rareFreq 20).
-- `astral-mythic` (w3) ← §1 **IridiumMytryl** (w10: Mithril sporadic) +
-  **Naquadria** (w40: Naquadah/Naquadria/Trinium) + §2 **Mythril** small ore.
-  Role map: Mythril → `mythril` primary (rarest body → smallest primary band
-  34–56); Neutronium's Adamantium → `adamantite` secondary; Naquadah-class →
-  `voidstone` in-between (rule 6); Palladium sporadic (PlatinumChrome/Iridium-
-  Mytryl role) → `palladium`, rareFreq 25 = SC-002 cap. Lowest spawn weight
-  (3) = rarest body in the shaft.
+- `gold-vein` (threshold 2500, refresh 0.30) ← §1 **Gold** (w160:
+  Magnetite/Magnetite/VanadiumMagnetite/Gold). Secondary collapses into the
+  primary: magnetite H3/D3 85–110, vanadium-magnetite H4/D4 in-between
+  16–24, gold H6/D6 sporadic rf15 8–16. Tier divergence per the note above:
+  the CSV `sporadic_tier = 4` column wins over the row's stale "requires
+  iron pickaxe" prose → gold is diamond-era (earliest pickaxe tier 5).
+- `redstone-vein` (pickaxe-tier gate: diamond — the ladder's only
+  pickaxe-tier rule) ← §1 **Redstone** (w60: Redstone/Redstone/Ruby/
+  Cinnabar). Secondary collapses into the primary: redstone H6/D6 85–110,
+  ruby H4/D4 in-between 16–24, cinnabar H3/D3 sporadic rf20 6–12. The H6
+  body is diamond-era by construction (tier mapping above).

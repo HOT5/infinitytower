@@ -6,7 +6,7 @@ import { resolve } from "../../../src/engine/mining/resolver";
 import type { SiteState } from "../../../src/engine/model";
 import { ZERO } from "../../../src/lib/decimal";
 
-function runValue(shaftId: string, swings: number): number {
+function runValue(shaftId: string, swings: number, pickaxeId: string): number {
   const state = createInitialMiningState(content, 1000);
   const mine = content.mines.find((m) => m.id === shaftId)!;
   const siteDef = mine.sites[0];
@@ -15,7 +15,7 @@ function runValue(shaftId: string, swings: number): number {
   let total = ZERO;
   for (let i = 0; i < swings; i++) {
     const r = resolve(
-      { kind: "swing", equippedPickaxeId: "iron", siteNodeTypeId: siteDef.nodeTypeId, mineId: shaftId },
+      { kind: "swing", equippedPickaxeId: pickaxeId, siteNodeTypeId: siteDef.nodeTypeId, mineId: shaftId },
       site,
       content,
       rng,
@@ -30,9 +30,11 @@ function runValue(shaftId: string, swings: number): number {
 }
 
 describe("shaft richness", () => {
-  it("first deeper shaft averages at least 25% more value than starter", () => {
-    const starter = runValue("abandoned-mine", 50);
-    const deeper = runValue("fractured-depths", 50);
+  it("a deeper shaft averages at least 25% more value than starter", () => {
+    // Quantum (tier 7) mines every material — the richness gap is price-band
+    // driven (Copper 0.5–1/1–2 vs Redstone 40–80/6–12), not pickaxe-gated.
+    const starter = runValue("copper", 50, "quantum");
+    const deeper = runValue("redstone", 50, "quantum");
     expect(deeper).toBeGreaterThanOrEqual(starter * 1.25);
   });
 });

@@ -18,6 +18,14 @@
  * sporadic rare finds). Every authored value traces to
  * `docs/gtnh-2.9.3-ore-reference.md` (§1 vein table, §5 adaptation notes).
  *
+ * 026 changes (GTNH vein rework): the fantasy universe is REPLACED by the
+ * GTNH base-Overworld universe — 49 material ore channels (data-model §1)
+ * and 17 single-vein shafts, one per CSV vein (data-model §2), with the
+ * retuned unlock ladder / tier bands / refresh policies (research R7).
+ * Engine untouched (FR-007); every authored value traces to
+ * `docs/gtnh-ore-veins-tool-requirements.csv` + the reference doc §5
+ * adaptation notes.
+ *
  * Validation runs at module load (`validateMiningContent` below) and enforces
  * the 14 invariants in `contracts/mining-content.md` §8 (8 inherited + 6 new).
  * Dev builds throw; prod logs (matching the existing pattern).
@@ -123,10 +131,13 @@ export interface VeinMaterialDef {
 export interface VeinDef {
   /** Unique within its node type; lowercase kebab (validated). */
   id: string;
-  /** INTERNAL ONLY — never rendered (FR-011: vein identity is hidden). */
+  /** The GTNH vein name (docs/gtnh-ore-veins-tool-requirements.csv). 026
+   *  FR-010 supersedes 025 FR-011: shafts ARE veins — the name is
+   *  player-facing via the shaft's `MineDef.displayName`. */
   displayName: string;
-  /** Relative spawn weight for the vein-pick draw; > 0 (validated). Scaled
-   *  from GTNH per-vein `weight` (docs §1) — bounded tuning ratio. */
+  /** Relative spawn weight for the vein-pick draw; > 0 (validated). 026:
+   *  every node type hosts exactly ONE vein (research R2), so the weight is
+   *  irrelevant to the draw — authored 1 (bounded tuning ratio). */
   spawnWeight: number;
   /** ≥ 1 entry, ≥ 1 `primary` (validated). */
   materials: VeinMaterialDef[];
@@ -138,10 +149,10 @@ export interface VeinDef {
 export interface NodeTypeDef {
   id: string;
   displayName: string;
-  /** The shaft's hosted vein set (025). ≥ 1 vein (validated); authored ≥ 2
-   *  per shaft is a US3 test constraint, not a validator rule. Every fresh
-   *  deposit selects one vein by `spawnWeight` through the seeded PRNG and
-   *  draws its materials per slot semantics (contracts/vein-generation.md). */
+  /** The shaft's hosted vein set (025). ≥ 1 vein (validated); 026 authors
+   *  exactly ONE vein per shaft (research R2 — each vein IS its own shaft).
+   *  Every fresh deposit selects one vein by `spawnWeight` through the seeded
+   *  PRNG and draws its materials per slot semantics (contracts/vein-generation.md). */
   veins: VeinDef[];
 }
 
@@ -248,233 +259,545 @@ export interface MiningContent {
 // Same engine data path; the flip is content-only (R4).
 //
 // 025: starter-shaft vein deposit totals (Σ midpoints of always-present
-// materials, spawn-weight averaged ≈ 134) keep the rusty pickaxe inside the
-// SC-004 50–100 swing depletion band, matching the pre-025 ~125-ore pacing
-// (FR-006). Per-vein derivation lives in the docs §5 adaptation notes.
+// materials) keep the rusty pickaxe inside the SC-004 50–100 swing depletion
+// band. 026: the starter Copper vein totals ≈ 128 (template A midpoint),
+// matching the ~125-ore pacing (FR-006). Per-vein derivation lives in the
+// docs §5 adaptation notes + specs/026-gtnh-vein-rework/data-model.md §2.
 // ============================================================================
 
 export const miningContent: MiningContent = {
   tuning: {
     starterPickaxeId: "rusty",
-    starterMineId: "abandoned-mine",
+    starterMineId: "copper",
     hitsPerDensityTier: 3,
     // 023: ~60–80 rusty swings to fill (vein ≈ 125 ore, avg yield 1.5).
     backpackStarterCapacity: d(100),
   },
+  // 026 — the GTNH material universe: the 49 distinct materials of the 17
+  // base Overworld veins' slot cells (data-model.md §1; every row traces to
+  // docs/gtnh-ore-veins-tool-requirements.csv + docs/gtnh-2.9.3-ore-reference.md
+  // §1/§5). Tier mapping (research R4): CSV slot tier {1,2,3,4} → game H/D
+  // {2,3,4,6}, max over slot occurrences; earliestPickaxeTier = game tier
+  // admitting that hardness (H2→1, H3→2, H4→3, H6→5). Price bands (R8): base
+  // by tier, ×2 sporadic-only premium (Copper, Cinnabar, Sulfur, Opal, Gold).
   oreTypes: [
-    { id: "copper",    displayName: "Copper",    sellPriceMin: d(0.5), sellPriceMax: d(1),   hardnessTier: 1, densityTier: 1, earliestPickaxeTier: 1 },
-    { id: "tin",       displayName: "Tin",       sellPriceMin: d(1),   sellPriceMax: d(2),   hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
-    { id: "iron-ore",  displayName: "Iron",      sellPriceMin: d(3),   sellPriceMax: d(5),   hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
-    { id: "silver",    displayName: "Silver",    sellPriceMin: d(5),   sellPriceMax: d(8),   hardnessTier: 4, densityTier: 3, earliestPickaxeTier: 3 },
-    { id: "gold",      displayName: "Gold",      sellPriceMin: d(7),   sellPriceMax: d(12),  hardnessTier: 4, densityTier: 4, earliestPickaxeTier: 3 },
-    { id: "titanium",  displayName: "Titanium",  sellPriceMin: d(10),  sellPriceMax: d(16),  hardnessTier: 5, densityTier: 4, earliestPickaxeTier: 4 },
-    { id: "platinum",  displayName: "Platinum",  sellPriceMin: d(25),  sellPriceMax: d(40),  hardnessTier: 5, densityTier: 5, earliestPickaxeTier: 4 },
-    { id: "obsidian",  displayName: "Obsidian",  sellPriceMin: d(40),  sellPriceMax: d(65),  hardnessTier: 6, densityTier: 5, earliestPickaxeTier: 5 },
-    { id: "uranium",   displayName: "Uranium",   sellPriceMin: d(60),  sellPriceMax: d(95),  hardnessTier: 6, densityTier: 6, earliestPickaxeTier: 5 },
-    { id: "palladium", displayName: "Palladium", sellPriceMin: d(85),  sellPriceMax: d(130), hardnessTier: 7, densityTier: 6, earliestPickaxeTier: 6 },
-    { id: "iridium",   displayName: "Iridium",   sellPriceMin: d(150), sellPriceMax: d(230), hardnessTier: 7, densityTier: 7, earliestPickaxeTier: 6 },
-    { id: "osmium",    displayName: "Osmium",    sellPriceMin: d(200), sellPriceMax: d(300), hardnessTier: 8, densityTier: 7, earliestPickaxeTier: 7 },
-    { id: "mythril",   displayName: "Mythril",   sellPriceMin: d(270), sellPriceMax: d(400), hardnessTier: 8, densityTier: 8, earliestPickaxeTier: 7 },
-    { id: "adamantite",displayName: "Adamantite",sellPriceMin: d(350), sellPriceMax: d(520), hardnessTier: 8, densityTier: 8, earliestPickaxeTier: 7 },
-    { id: "voidstone", displayName: "Voidstone", sellPriceMin: d(480), sellPriceMax: d(720), hardnessTier: 8, densityTier: 8, earliestPickaxeTier: 7 },
+    { id: "lignite",               displayName: "Lignite",               sellPriceMin: d(0.5), sellPriceMax: d(1),   hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
+    { id: "coal",                  displayName: "Coal",                  sellPriceMin: d(0.5), sellPriceMax: d(1),   hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
+    { id: "chalcopyrite",          displayName: "Chalcopyrite",          sellPriceMin: d(0.5), sellPriceMax: d(1),   hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
+    { id: "copper",                displayName: "Copper",                sellPriceMin: d(1),   sellPriceMax: d(2),   hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
+    { id: "iron",                  displayName: "Iron",                  sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "pyrite",                displayName: "Pyrite",                sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "magnetite",             displayName: "Magnetite",             sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "rock-salt",             displayName: "Rock Salt",             sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "salt",                  displayName: "Salt",                  sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "lepidolite",            displayName: "Lepidolite",            sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "spodumene",             displayName: "Spodumene",             sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "cinnabar",              displayName: "Cinnabar",              sellPriceMin: d(2),   sellPriceMax: d(6),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "soapstone",             displayName: "Soapstone",             sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "talc",                  displayName: "Talc",                  sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "glauconite",            displayName: "Glauconite",            sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "pentlandite",           displayName: "Pentlandite",           sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "oilsands",              displayName: "Oilsands",              sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "vermiculite",           displayName: "Vermiculite",           sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "cassiterite",           displayName: "Cassiterite",           sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "alunite",               displayName: "Alunite",               sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "basaltic-mineral-sand", displayName: "Basaltic Mineral Sand", sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "granitic-mineral-sand", displayName: "Granitic Mineral Sand", sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "fullers-earth",         displayName: "Fullers Earth",         sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "gypsum",                displayName: "Gypsum",                sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "cassiterite-sand",      displayName: "Cassiterite Sand",      sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "garnet-sand",           displayName: "Garnet Sand",           sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "asbestos",              displayName: "Asbestos",              sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "diatomite",             displayName: "Diatomite",             sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "kaolinite",             displayName: "Kaolinite",             sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "zeolite",               displayName: "Zeolite",               sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "glauconite-sand",       displayName: "Glauconite Sand",       sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "kyanite",               displayName: "Kyanite",               sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "mica",                  displayName: "Mica",                  sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "pollucite",             displayName: "Pollucite",             sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "dolomite",              displayName: "Dolomite",              sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "wollastonite",          displayName: "Wollastonite",          sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "trona",                 displayName: "Trona",                 sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "andradite",             displayName: "Andradite",             sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "magnesite",             displayName: "Magnesite",             sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "sulfur",                displayName: "Sulfur",                sellPriceMin: d(2),   sellPriceMax: d(6),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "opal",                  displayName: "Opal",                  sellPriceMin: d(2),   sellPriceMax: d(6),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "brown-limonite",        displayName: "Brown Limonite",        sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "yellow-limonite",       displayName: "Yellow Limonite",       sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "banded-iron",           displayName: "Banded Iron",           sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "malachite",             displayName: "Malachite",             sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "vanadium-magnetite",    displayName: "Vanadium Magnetite",    sellPriceMin: d(6),   sellPriceMax: d(12),  hardnessTier: 4, densityTier: 4, earliestPickaxeTier: 3 },
+    { id: "ruby",                  displayName: "Ruby",                  sellPriceMin: d(6),   sellPriceMax: d(12),  hardnessTier: 4, densityTier: 4, earliestPickaxeTier: 3 },
+    { id: "gold",                  displayName: "Gold",                  sellPriceMin: d(80),  sellPriceMax: d(160), hardnessTier: 6, densityTier: 6, earliestPickaxeTier: 5 },
+    { id: "redstone",              displayName: "Redstone",              sellPriceMin: d(40),  sellPriceMax: d(80),  hardnessTier: 6, densityTier: 6, earliestPickaxeTier: 5 },
   ],
+  // 026 — 17 shafts, one per GTNH base Overworld vein (data-model.md §2;
+  // roster = docs/gtnh-ore-veins-tool-requirements.csv, research R1). Authored
+  // order = the unlock ladder = the UI selector order (research R7): starter
+  // Copper first, T1 bulk at 10/25/50 cr, then the Stone-band bodies on an
+  // ascending credits ladder ordered by CSV vein weight (documented deviations:
+  // Gold gates last-of-bulk at 2 500; Redstone gates on the diamond pickaxe —
+  // the CSV's own note). tierBand = min pickaxe tier admitting the primary
+  // material, max with headroom (validator-checked band); refreshPercent by
+  // rarity rank (0.25 common bulk / 0.28 mid-rare / 0.30 rare bodies).
   mines: [
     {
-      id: "abandoned-mine",
-      displayName: "Crumbling Quarry",
-      sites: [{ id: "depleted-ore-vein", nodeTypeId: "ore-vein" }],
-      summary: { richnessTier: "Surface", dominantOreIds: ["copper", "tin", "iron-ore"] },
+      id: "copper",
+      displayName: "Copper Vein",
+      sites: [{ id: "copper-site", nodeTypeId: "copper-vein" }],
+      summary: { richnessTier: "Surface", dominantOreIds: ["chalcopyrite", "copper"] },
       tierBand: { minPickaxeTier: 1, maxPickaxeTier: 2 },
       refreshPolicy: "free-unlimited",
     },
     {
-      id: "fractured-depths",
-      displayName: "Iron Hollow",
-      sites: [{ id: "fractured-vein", nodeTypeId: "deep-ore-vein" }],
+      id: "lignite-coal",
+      displayName: "Lignite Coal Vein",
+      sites: [{ id: "lignite-coal-site", nodeTypeId: "lignite-coal-vein" }],
       unlockRule: { kind: "credits-earned", threshold: d(10) },
-      summary: { richnessTier: "Rich", dominantOreIds: ["iron-ore", "silver", "gold"], unlockHint: "Earn 10 cr to unlock" },
+      summary: { richnessTier: "Surface", dominantOreIds: ["lignite"], unlockHint: "Earn 10 cr to unlock" },
+      tierBand: { minPickaxeTier: 1, maxPickaxeTier: 2 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.25),
+    },
+    {
+      id: "coal",
+      displayName: "Coal Vein",
+      sites: [{ id: "coal-site", nodeTypeId: "coal-vein" }],
+      unlockRule: { kind: "credits-earned", threshold: d(25) },
+      summary: { richnessTier: "Surface", dominantOreIds: ["coal"], unlockHint: "Earn 25 cr to unlock" },
+      tierBand: { minPickaxeTier: 1, maxPickaxeTier: 2 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.25),
+    },
+    {
+      id: "copper-tin",
+      displayName: "Copper-Tin Vein",
+      sites: [{ id: "copper-tin-site", nodeTypeId: "copper-tin-vein" }],
+      unlockRule: { kind: "credits-earned", threshold: d(50) },
+      summary: { richnessTier: "Surface", dominantOreIds: ["chalcopyrite", "cassiterite"], unlockHint: "Earn 50 cr to unlock" },
+      tierBand: { minPickaxeTier: 1, maxPickaxeTier: 2 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.25),
+    },
+    {
+      id: "magnetite",
+      displayName: "Magnetite Vein",
+      sites: [{ id: "magnetite-site", nodeTypeId: "magnetite-vein" }],
+      unlockRule: { kind: "credits-earned", threshold: d(75) },
+      summary: { richnessTier: "Rich", dominantOreIds: ["magnetite"], unlockHint: "Earn 75 cr to unlock" },
       tierBand: { minPickaxeTier: 2, maxPickaxeTier: 4 },
       refreshPolicy: "percent-of-value",
       refreshPercent: d(0.25),
     },
     {
-      id: "molten-chasm",
-      displayName: "Molten Chasm",
-      sites: [{ id: "molten-vein", nodeTypeId: "abyssal-ore-vein" }],
-      unlockRule: { kind: "pickaxe-tier", threshold: "steel" },
-      summary: { richnessTier: "Deep Rich", dominantOreIds: ["platinum", "obsidian", "uranium"], unlockHint: "Own a steel pickaxe to unlock" },
-      tierBand: { minPickaxeTier: 3, maxPickaxeTier: 6 },
+      id: "iron",
+      displayName: "Iron Vein",
+      sites: [{ id: "iron-site", nodeTypeId: "iron-vein" }],
+      unlockRule: { kind: "credits-earned", threshold: d(100) },
+      summary: { richnessTier: "Rich", dominantOreIds: ["brown-limonite", "banded-iron"], unlockHint: "Earn 100 cr to unlock" },
+      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 4 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.25),
+    },
+    {
+      id: "europa",
+      displayName: "Europa Vein",
+      sites: [{ id: "europa-site", nodeTypeId: "europa-vein" }],
+      unlockRule: { kind: "credits-earned", threshold: d(150) },
+      summary: { richnessTier: "Rich", dominantOreIds: ["magnesite", "banded-iron"], unlockHint: "Earn 150 cr to unlock" },
+      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 3 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.25),
+    },
+    {
+      id: "mineral-sand",
+      displayName: "Mineral Sand Vein",
+      sites: [{ id: "mineral-sand-site", nodeTypeId: "mineral-sand-vein" }],
+      unlockRule: { kind: "credits-earned", threshold: d(250) },
+      summary: { richnessTier: "Rich", dominantOreIds: ["basaltic-mineral-sand", "granitic-mineral-sand"], unlockHint: "Earn 250 cr to unlock" },
+      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 3 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.25),
+    },
+    {
+      id: "garnet-tin",
+      displayName: "Garnet Tin Vein",
+      sites: [{ id: "garnet-tin-site", nodeTypeId: "garnet-tin-vein" }],
+      unlockRule: { kind: "credits-earned", threshold: d(350) },
+      summary: { richnessTier: "Rich", dominantOreIds: ["cassiterite-sand", "garnet-sand"], unlockHint: "Earn 350 cr to unlock" },
+      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 3 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.25),
+    },
+    {
+      id: "kaolinite-zeolite",
+      displayName: "Kaolinite Zeolite Vein",
+      sites: [{ id: "kaolinite-zeolite-site", nodeTypeId: "kaolinite-zeolite-vein" }],
+      unlockRule: { kind: "credits-earned", threshold: d(500) },
+      summary: { richnessTier: "Rich", dominantOreIds: ["kaolinite", "zeolite"], unlockHint: "Earn 500 cr to unlock" },
+      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 3 },
       refreshPolicy: "percent-of-value",
       refreshPercent: d(0.28),
     },
     {
-      id: "astral-rift",
-      displayName: "Astral Rift",
-      sites: [{ id: "astral-vein", nodeTypeId: "astral-ore-vein" }],
+      id: "salts",
+      displayName: "Salts Vein",
+      sites: [{ id: "salts-site", nodeTypeId: "salts-vein" }],
+      unlockRule: { kind: "credits-earned", threshold: d(700) },
+      summary: { richnessTier: "Rich", dominantOreIds: ["rock-salt", "salt"], unlockHint: "Earn 700 cr to unlock" },
+      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 3 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.28),
+    },
+    {
+      id: "soapstone",
+      displayName: "Soapstone Vein",
+      sites: [{ id: "soapstone-site", nodeTypeId: "soapstone-vein" }],
+      unlockRule: { kind: "credits-earned", threshold: d(900) },
+      summary: { richnessTier: "Rich", dominantOreIds: ["soapstone", "talc"], unlockHint: "Earn 900 cr to unlock" },
+      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 3 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.28),
+    },
+    {
+      id: "oil-sand",
+      displayName: "Oil Sand Vein",
+      sites: [{ id: "oil-sand-site", nodeTypeId: "oil-sand-vein" }],
+      unlockRule: { kind: "credits-earned", threshold: d(1_100) },
+      summary: { richnessTier: "Rich", dominantOreIds: ["oilsands"], unlockHint: "Earn 1100 cr to unlock" },
+      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 3 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.28),
+    },
+    {
+      id: "dolomite",
+      displayName: "Dolomite Vein",
+      sites: [{ id: "dolomite-site", nodeTypeId: "dolomite-vein" }],
+      unlockRule: { kind: "credits-earned", threshold: d(1_400) },
+      summary: { richnessTier: "Deep Rich", dominantOreIds: ["dolomite", "wollastonite"], unlockHint: "Earn 1400 cr to unlock" },
+      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 3 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.3),
+    },
+    {
+      id: "mica",
+      displayName: "Mica Vein",
+      sites: [{ id: "mica-site", nodeTypeId: "mica-vein" }],
+      unlockRule: { kind: "credits-earned", threshold: d(1_800) },
+      summary: { richnessTier: "Deep Rich", dominantOreIds: ["kyanite", "mica"], unlockHint: "Earn 1800 cr to unlock" },
+      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 3 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.3),
+    },
+    {
+      id: "gold",
+      displayName: "Gold Vein",
+      sites: [{ id: "gold-site", nodeTypeId: "gold-vein" }],
+      unlockRule: { kind: "credits-earned", threshold: d(2_500) },
+      summary: { richnessTier: "Deep Rich", dominantOreIds: ["magnetite", "gold"], unlockHint: "Earn 2500 cr to unlock" },
+      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 6 },
+      refreshPolicy: "percent-of-value",
+      refreshPercent: d(0.3),
+    },
+    {
+      id: "redstone",
+      displayName: "Redstone Vein",
+      sites: [{ id: "redstone-site", nodeTypeId: "redstone-vein" }],
       unlockRule: { kind: "pickaxe-tier", threshold: "diamond" },
-      summary: { richnessTier: "Mythic", dominantOreIds: ["iridium", "mythril", "voidstone"], unlockHint: "Own a diamond pickaxe to unlock" },
-      tierBand: { minPickaxeTier: 5, maxPickaxeTier: 7 },
+      summary: { richnessTier: "Late", dominantOreIds: ["redstone", "ruby"], unlockHint: "Own a diamond pickaxe to unlock" },
+      tierBand: { minPickaxeTier: 5, maxPickaxeTier: 6 },
       refreshPolicy: "percent-of-value",
       refreshPercent: d(0.3),
     },
   ],
-  // 025 vein content — every spawnWeight / material band / rareFreq traces to
-  // docs/gtnh-2.9.3-ore-reference.md (§1 vein table / §5 adaptation notes).
-  // Authoring constraints (data-model §1.2): per-vein deposit total (Σ
-  // midpoints of always-present materials) stays within the shaft's depletion
-  // band (starter ~125 ore, FR-006 pacing); primary ≈ 55–75% of the vein
-  // total; sporadic rareFreq ≤ 25 (SC-002). Per-shaft material union === the
-  // pre-025 regenMix key set (FR-011: the UI ore-row surface is unchanged).
+  // 026 vein content — every shaft IS one GTNH vein (research R2; per-vein
+  // material tables = data-model.md §2). Band templates (R2/R7): A (4 distinct
+  // materials) primary 65–90 / secondary 26–38 / in-between 13–21 / sporadic
+  // 6–12; B (duplicate-slot merge: LigniteCoal, Coal, OilSand) primary
+  // 108–132; C (P/S merged: Magnetite, Gold, Redstone) primary 85–110 /
+  // in-between 16–24 / sporadic 6–12 (Gold sporadic 8–16). Always-present
+  // totals ≈ 117–128 keep the 025 depletion pacing (§5 rule 4). rareFreq rule
+  // (025 SC-002, all ≤ 25): 25 common bulk swaps (the Coal↔Lignite pair),
+  // 20 standard sporadic, 15 rare/precious finds (VanadiumMagnetite, Gold,
+  // Pollucite). Single-vein node types: spawnWeight is irrelevant to the draw
+  // but must stay > 0 (validator). Vein displayName = the GTNH vein name
+  // (player-facing via the shaft name, FR-010 supersedes 025 FR-011).
   nodeTypes: [
     {
-      id: "ore-vein",
-      displayName: "Shallow Vein",
+      id: "copper-vein",
+      displayName: "Copper",
       veins: [
         {
-          id: "surface-copper",
-          displayName: "Surface Copper Body", // internal only (FR-011)
-          spawnWeight: 8,
+          id: "copper-body",
+          displayName: "Copper",
+          spawnWeight: 1,
           materials: [
-            { oreId: "copper", slot: "primary", startMin: d(70), startMax: d(100) },
-            { oreId: "iron-ore", slot: "secondary", startMin: d(18), startMax: d(34) },
-            { oreId: "tin", slot: "in-between", startMin: d(12), startMax: d(24) },
-          ],
-        },
-        {
-          id: "surface-tin",
-          displayName: "Surface Tin Body",
-          spawnWeight: 5,
-          materials: [
-            { oreId: "tin", slot: "primary", startMin: d(55), startMax: d(85) },
-            { oreId: "copper", slot: "secondary", startMin: d(24), startMax: d(42) },
-            { oreId: "iron-ore", slot: "in-between", startMin: d(10), startMax: d(20) },
-          ],
-        },
-        {
-          id: "surface-iron",
-          displayName: "Surface Iron Body",
-          spawnWeight: 6,
-          materials: [
-            { oreId: "iron-ore", slot: "primary", startMin: d(70), startMax: d(110) },
-            { oreId: "copper", slot: "secondary", startMin: d(30), startMax: d(54) },
-            { oreId: "tin", slot: "in-between", startMin: d(16), startMax: d(30) },
+            { oreId: "chalcopyrite", slot: "primary", startMin: d(65), startMax: d(90) },
+            { oreId: "iron", slot: "secondary", startMin: d(26), startMax: d(38) },
+            { oreId: "pyrite", slot: "in-between", startMin: d(13), startMax: d(21) },
+            { oreId: "copper", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
           ],
         },
       ],
     },
     {
-      id: "deep-ore-vein",
-      displayName: "Iron Vein",
+      id: "lignite-coal-vein",
+      displayName: "Lignite Coal",
       veins: [
         {
-          id: "hollow-iron",
-          displayName: "Hollow Magnetite Body",
-          spawnWeight: 8,
+          id: "lignite-coal-body",
+          displayName: "LigniteCoal",
+          spawnWeight: 1,
           materials: [
-            { oreId: "iron-ore", slot: "primary", startMin: d(70), startMax: d(110) },
-            { oreId: "tin", slot: "secondary", startMin: d(32), startMax: d(52) },
-            { oreId: "silver", slot: "in-between", startMin: d(14), startMax: d(26) },
+            { oreId: "lignite", slot: "primary", startMin: d(108), startMax: d(132) },
+            { oreId: "coal", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 25 },
+          ],
+        },
+      ],
+    },
+    {
+      id: "coal-vein",
+      displayName: "Coal",
+      veins: [
+        {
+          id: "coal-body",
+          displayName: "Coal",
+          spawnWeight: 1,
+          materials: [
+            { oreId: "coal", slot: "primary", startMin: d(108), startMax: d(132) },
+            { oreId: "lignite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 25 },
+          ],
+        },
+      ],
+    },
+    {
+      id: "copper-tin-vein",
+      displayName: "Copper-Tin",
+      veins: [
+        {
+          id: "copper-tin-body",
+          displayName: "CopperTin",
+          spawnWeight: 1,
+          materials: [
+            { oreId: "chalcopyrite", slot: "primary", startMin: d(65), startMax: d(90) },
+            { oreId: "vermiculite", slot: "secondary", startMin: d(26), startMax: d(38) },
+            { oreId: "cassiterite", slot: "in-between", startMin: d(13), startMax: d(21) },
+            { oreId: "alunite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+          ],
+        },
+      ],
+    },
+    {
+      id: "magnetite-vein",
+      displayName: "Magnetite",
+      veins: [
+        {
+          id: "magnetite-body",
+          displayName: "Magnetite",
+          spawnWeight: 1,
+          materials: [
+            { oreId: "magnetite", slot: "primary", startMin: d(85), startMax: d(110) },
+            { oreId: "iron", slot: "in-between", startMin: d(16), startMax: d(24) },
+            { oreId: "vanadium-magnetite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 15 },
+          ],
+        },
+      ],
+    },
+    {
+      id: "iron-vein",
+      displayName: "Iron",
+      veins: [
+        {
+          id: "iron-body",
+          displayName: "Iron",
+          spawnWeight: 1,
+          materials: [
+            { oreId: "brown-limonite", slot: "primary", startMin: d(65), startMax: d(90) },
+            { oreId: "yellow-limonite", slot: "secondary", startMin: d(26), startMax: d(38) },
+            { oreId: "banded-iron", slot: "in-between", startMin: d(13), startMax: d(21) },
+            { oreId: "malachite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+          ],
+        },
+      ],
+    },
+    {
+      id: "europa-vein",
+      displayName: "Europa",
+      veins: [
+        {
+          id: "europa-body",
+          displayName: "Europa",
+          spawnWeight: 1,
+          materials: [
+            { oreId: "magnesite", slot: "primary", startMin: d(65), startMax: d(90) },
+            { oreId: "banded-iron", slot: "secondary", startMin: d(26), startMax: d(38) },
+            { oreId: "sulfur", slot: "in-between", startMin: d(13), startMax: d(21) },
+            { oreId: "opal", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+          ],
+        },
+      ],
+    },
+    {
+      id: "mineral-sand-vein",
+      displayName: "Mineral Sand",
+      veins: [
+        {
+          id: "mineral-sand-body",
+          displayName: "MineralSand",
+          spawnWeight: 1,
+          materials: [
+            { oreId: "basaltic-mineral-sand", slot: "primary", startMin: d(65), startMax: d(90) },
+            { oreId: "granitic-mineral-sand", slot: "secondary", startMin: d(26), startMax: d(38) },
+            { oreId: "fullers-earth", slot: "in-between", startMin: d(13), startMax: d(21) },
+            { oreId: "gypsum", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+          ],
+        },
+      ],
+    },
+    {
+      id: "garnet-tin-vein",
+      displayName: "Garnet Tin",
+      veins: [
+        {
+          id: "garnet-tin-body",
+          displayName: "GarnetTin",
+          spawnWeight: 1,
+          materials: [
+            { oreId: "cassiterite-sand", slot: "primary", startMin: d(65), startMax: d(90) },
+            { oreId: "garnet-sand", slot: "secondary", startMin: d(26), startMax: d(38) },
+            { oreId: "asbestos", slot: "in-between", startMin: d(13), startMax: d(21) },
+            { oreId: "diatomite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+          ],
+        },
+      ],
+    },
+    {
+      id: "kaolinite-zeolite-vein",
+      displayName: "Kaolinite Zeolite",
+      veins: [
+        {
+          id: "kaolinite-zeolite-body",
+          displayName: "KaoliniteZeolite",
+          spawnWeight: 1,
+          materials: [
+            { oreId: "kaolinite", slot: "primary", startMin: d(65), startMax: d(90) },
+            { oreId: "zeolite", slot: "secondary", startMin: d(26), startMax: d(38) },
+            { oreId: "fullers-earth", slot: "in-between", startMin: d(13), startMax: d(21) },
+            { oreId: "glauconite-sand", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+          ],
+        },
+      ],
+    },
+    {
+      id: "salts-vein",
+      displayName: "Salts",
+      veins: [
+        {
+          id: "salts-body",
+          displayName: "Salts",
+          spawnWeight: 1,
+          materials: [
+            { oreId: "rock-salt", slot: "primary", startMin: d(65), startMax: d(90) },
+            { oreId: "salt", slot: "secondary", startMin: d(26), startMax: d(38) },
+            { oreId: "lepidolite", slot: "in-between", startMin: d(13), startMax: d(21) },
+            { oreId: "spodumene", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+          ],
+        },
+      ],
+    },
+    {
+      id: "soapstone-vein",
+      displayName: "Soapstone",
+      veins: [
+        {
+          id: "soapstone-body",
+          displayName: "Soapstone",
+          spawnWeight: 1,
+          materials: [
+            { oreId: "soapstone", slot: "primary", startMin: d(65), startMax: d(90) },
+            { oreId: "talc", slot: "secondary", startMin: d(26), startMax: d(38) },
+            { oreId: "glauconite", slot: "in-between", startMin: d(13), startMax: d(21) },
+            { oreId: "pentlandite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+          ],
+        },
+      ],
+    },
+    {
+      id: "oil-sand-vein",
+      displayName: "Oil Sand",
+      veins: [
+        {
+          id: "oil-sand-body",
+          displayName: "OilSand",
+          spawnWeight: 1,
+          materials: [
+            { oreId: "oilsands", slot: "primary", startMin: d(108), startMax: d(132) },
+          ],
+        },
+      ],
+    },
+    {
+      id: "dolomite-vein",
+      displayName: "Dolomite",
+      veins: [
+        {
+          id: "dolomite-body",
+          displayName: "Dolomite",
+          spawnWeight: 1,
+          materials: [
+            { oreId: "dolomite", slot: "primary", startMin: d(65), startMax: d(90) },
+            { oreId: "wollastonite", slot: "secondary", startMin: d(26), startMax: d(38) },
+            { oreId: "trona", slot: "in-between", startMin: d(13), startMax: d(21) },
+            { oreId: "andradite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+          ],
+        },
+      ],
+    },
+    {
+      id: "mica-vein",
+      displayName: "Mica",
+      veins: [
+        {
+          id: "mica-body",
+          displayName: "Mica",
+          spawnWeight: 1,
+          materials: [
+            { oreId: "kyanite", slot: "primary", startMin: d(65), startMax: d(90) },
+            { oreId: "mica", slot: "secondary", startMin: d(26), startMax: d(38) },
+            { oreId: "cassiterite", slot: "in-between", startMin: d(13), startMax: d(21) },
+            { oreId: "pollucite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 15 },
+          ],
+        },
+      ],
+    },
+    {
+      id: "gold-vein",
+      displayName: "Gold",
+      veins: [
+        {
+          id: "gold-body",
+          displayName: "Gold",
+          spawnWeight: 1,
+          materials: [
+            { oreId: "magnetite", slot: "primary", startMin: d(85), startMax: d(110) },
+            { oreId: "vanadium-magnetite", slot: "in-between", startMin: d(16), startMax: d(24) },
             { oreId: "gold", slot: "sporadic", startMin: d(8), startMax: d(16), rareFreq: 15 },
           ],
         },
-        {
-          id: "hollow-tin",
-          displayName: "Hollow Tin Body",
-          spawnWeight: 5,
-          materials: [
-            { oreId: "tin", slot: "primary", startMin: d(62), startMax: d(94) },
-            { oreId: "iron-ore", slot: "secondary", startMin: d(36), startMax: d(56) },
-            { oreId: "gold", slot: "in-between", startMin: d(10), startMax: d(20) },
-            { oreId: "titanium", slot: "sporadic", startMin: d(5), startMax: d(11), rareFreq: 10 },
-          ],
-        },
-        {
-          id: "hollow-silver",
-          displayName: "Hollow Silver-Gold Body",
-          spawnWeight: 4,
-          materials: [
-            { oreId: "silver", slot: "primary", startMin: d(26), startMax: d(44) },
-            { oreId: "iron-ore", slot: "secondary", startMin: d(40), startMax: d(64) },
-            { oreId: "tin", slot: "in-between", startMin: d(22), startMax: d(38) },
-            { oreId: "gold", slot: "sporadic", startMin: d(10), startMax: d(18), rareFreq: 20 },
-          ],
-        },
       ],
     },
     {
-      id: "abyssal-ore-vein",
-      displayName: "Abyssal Vein",
+      id: "redstone-vein",
+      displayName: "Redstone",
       veins: [
         {
-          id: "abyssal-platinum",
-          displayName: "Abyssal Platinum Body",
-          spawnWeight: 6,
+          id: "redstone-body",
+          displayName: "Redstone",
+          spawnWeight: 1,
           materials: [
-            { oreId: "platinum", slot: "primary", startMin: d(50), startMax: d(82) },
-            { oreId: "uranium", slot: "secondary", startMin: d(24), startMax: d(40) },
-            { oreId: "gold", slot: "in-between", startMin: d(18), startMax: d(34) },
-            { oreId: "obsidian", slot: "sporadic", startMin: d(8), startMax: d(16), rareFreq: 25 },
-          ],
-        },
-        {
-          id: "abyssal-iron-uranium",
-          displayName: "Abyssal Iron-Uranium Body",
-          spawnWeight: 5,
-          materials: [
-            { oreId: "iron-ore", slot: "primary", startMin: d(70), startMax: d(110) },
-            { oreId: "uranium", slot: "secondary", startMin: d(30), startMax: d(50) },
-            { oreId: "platinum", slot: "in-between", startMin: d(16), startMax: d(30) },
-            { oreId: "palladium", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 15 },
-          ],
-        },
-        {
-          id: "abyssal-obsidian",
-          displayName: "Abyssal Obsidian Body",
-          spawnWeight: 4,
-          materials: [
-            { oreId: "obsidian", slot: "primary", startMin: d(40), startMax: d(66) },
-            { oreId: "uranium", slot: "secondary", startMin: d(28), startMax: d(46) },
-            { oreId: "gold", slot: "in-between", startMin: d(14), startMax: d(28) },
-            { oreId: "platinum", slot: "sporadic", startMin: d(8), startMax: d(16), rareFreq: 20 },
-          ],
-        },
-      ],
-    },
-    {
-      id: "astral-ore-vein",
-      displayName: "Astral Ore Vein",
-      veins: [
-        {
-          id: "astral-naquadah",
-          displayName: "Astral Iridium Body",
-          spawnWeight: 5,
-          materials: [
-            { oreId: "iridium", slot: "primary", startMin: d(40), startMax: d(64) },
-            { oreId: "osmium", slot: "secondary", startMin: d(20), startMax: d(36) },
-            { oreId: "mythril", slot: "in-between", startMin: d(16), startMax: d(30) },
-            { oreId: "voidstone", slot: "sporadic", startMin: d(8), startMax: d(16), rareFreq: 15 },
-          ],
-        },
-        {
-          id: "astral-heavy",
-          displayName: "Astral Heavy Body",
-          spawnWeight: 4,
-          materials: [
-            { oreId: "osmium", slot: "primary", startMin: d(36), startMax: d(60) },
-            { oreId: "iridium", slot: "secondary", startMin: d(24), startMax: d(40) },
-            { oreId: "adamantite", slot: "in-between", startMin: d(14), startMax: d(26) },
-            { oreId: "uranium", slot: "sporadic", startMin: d(10), startMax: d(18), rareFreq: 20 },
-          ],
-        },
-        {
-          id: "astral-mythic",
-          displayName: "Astral Mythic Body",
-          spawnWeight: 3,
-          materials: [
-            { oreId: "mythril", slot: "primary", startMin: d(34), startMax: d(56) },
-            { oreId: "adamantite", slot: "secondary", startMin: d(24), startMax: d(40) },
-            { oreId: "voidstone", slot: "in-between", startMin: d(12), startMax: d(24) },
-            { oreId: "palladium", slot: "sporadic", startMin: d(10), startMax: d(20), rareFreq: 25 },
+            { oreId: "redstone", slot: "primary", startMin: d(85), startMax: d(110) },
+            { oreId: "ruby", slot: "in-between", startMin: d(16), startMax: d(24) },
+            { oreId: "cinnabar", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
           ],
         },
       ],
@@ -814,8 +1137,11 @@ export function validateMiningContent(content: MiningContent): string[] {
       problems.push(`oreTypes[${ore.id}] threshold tiers must be >= 1`);
     }
   }
-  if (content.oreTypes.length !== 15) {
-    problems.push(`oreTypes must contain exactly 15 entries (got ${content.oreTypes.length})`);
+  // 026: exactly 49 GTNH material channels — the distinct materials of the 17
+  // base Overworld veins' slot cells (derivation: specs/026-gtnh-vein-rework/
+  // data-model.md §1; FR-006). Was "exactly 15" for the fantasy universe.
+  if (content.oreTypes.length !== 49) {
+    problems.push(`oreTypes must contain exactly 49 entries (got ${content.oreTypes.length})`);
   }
   // (12) NodeTypeDef.veins: non-empty set (spec edge case: empty vein set is
   //      rejected), vein ids unique within the node type (025 / data-model §5.7–8).

@@ -17,7 +17,7 @@
  * one `MIGRATIONS[6]` entry.
  */
 import { miningContent, type NodeTypeDef } from "../../content/mining";
-import { d } from "../../lib/decimal";
+import { d, ZERO, type Decimal } from "../../lib/decimal";
 import { createRng, rollDecimal } from "../rng";
 import type { RngState } from "../model";
 import { rollDeposit, selectVein } from "../mining/veins";
@@ -446,6 +446,281 @@ export function migrateV13toV14(env: RawEnvelope): RawEnvelope {
 }
 
 /**
+ * v14 → v15 (026 GTNH vein rework): the content UNIVERSE behind the
+ * unchanged serialized shape switches — v14 saves carry the 4 old shaft ids /
+ * 15 fantasy channels; v15 authors 17 GTNH shafts / 49 material channels.
+ * Binding algorithm: contracts/save-migration-v15.md §2. Sites are replaced
+ * wholesale (every v15 site is new content; old entries are dropped, not
+ * carried — no ghost keys), re-seeded through the 025 vein model with the
+ * save's own RNG threaded. Carried ore remaps to the nearest GTNH channel
+ * (amounts merge) or value-preserves to credits at frozen legacy midpoints.
+ * Shaft unlocks re-derive from retained progress (migrateV6toV7 precedent,
+ * corrected to key off OWNED pickaxe ids like store.ts::isUnlockSatisfied).
+ * Never throws on malformed input (Constitution V); the version guard's throw
+ * is the walker's existing "start fresh" boundary.
+ */
+
+/** v14 legacy ids with no GTNH counterpart → credits at frozen midpoints.
+ *  One-shot frozen table (contracts §2.4): legacy prices are the v14
+ *  content's sellPriceMin/Max midpoints; the old channels no longer exist
+ *  to price against, so this table is permanent by design — no upgrade
+ *  path, nothing to revisit. */
+const LEGACY_VALUE_MIDPOINTS: Record<string, number> = {
+  silver: 6.5,
+  titanium: 13,
+  platinum: 32.5,
+  obsidian: 52.5,
+  uranium: 77.5,
+  palladium: 107.5,
+  iridium: 190,
+  osmium: 250,
+  mythril: 335,
+  adamantite: 435,
+  voidstone: 600,
+};
+
+/** v14 legacy id → v15 channel (data-model §3 remap; amounts merge). */
+const LEGACY_ORE_REMAP: Record<string, string> = {
+  copper: "copper",
+  gold: "gold",
+  "iron-ore": "iron",
+  tin: "cassiterite",
+};
+
+/** Parse a serialized Decimal string; null on malformed/non-finite input. */
+function parseAmountString(raw: unknown): Decimal | null {
+  if (typeof raw !== "string") return null;
+  try {
+    const value = d(raw);
+    if (!Number.isFinite(value.mantissa) || !Number.isFinite(value.exponent)) return null;
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+export function migrateV14toV15(env: RawEnvelope): RawEnvelope {
+  if (env.version !== 14) {
+    throw new Error(`migrateV14toV15 called with version ${env.version}`);
+  }
+  const state = env.state as {
+    rng?: { seed?: unknown; counter?: unknown };
+    mine?: Record<string, unknown>;
+    market?: Record<string, unknown>;
+  };
+
+  // §2.2 — thread the save's own seeded PRNG through the re-seed draws
+  // (deterministic per save; mirroring the v13→v14 precedent).
+  const rawRng = state.rng;
+  let rng: RngState = {
+    seed: typeof rawRng?.seed === "string" ? rawRng.seed : "",
+    counter:
+      typeof rawRng?.counter === "number" && Number.isInteger(rawRng.counter) && rawRng.counter >= 0
+        ? rawRng.counter
+        : 0,
+  };
+
+  // §2.3 — sites: wholesale replacement. All 17 v15 sites are new content,
+  // re-seeded fresh (blockProgress null, regenCount 0 — no history). Old
+  // site ids are deleted content and are DROPPED, not carried: every site is
+  // new, so keeping dead state would only resurrect ghost keys (unlike
+  // v13→v14 §2.3c, where deleted sites were kept verbatim).
+  const sites: Record<string, unknown> = {};
+  for (const mineDef of miningContent.mines) {
+    for (const siteDef of mineDef.sites) {
+      const nodeType = miningContent.nodeTypes.find((n) => n.id === siteDef.nodeTypeId);
+      if (!nodeType) continue; // validator invariant — unreachable
+      const selected = selectVein(nodeType.veins, rng);
+      const rolled = rollDeposit(selected.vein, selected.rng);
+      rng = rolled.rng;
+      const remaining: Record<string, string> = {};
+      for (const [oreId, value] of Object.entries(rolled.remaining)) {
+        remaining[oreId] = value.toString();
+      }
+      sites[siteDef.id] = { remaining, regenCount: 0, blockProgress: null };
+    }
+  }
+
+  const mine = (state.mine ?? {}) as Record<string, unknown>;
+
+  // §2.4/§2.5 — ore remap + value-preserve for the player inventory and every
+  // robot backpack. Value-preserved gains accumulate into credits; unknown or
+  // malformed keys drop with a warning; over-capacity results are preserved,
+  // never truncated (023 FR-025 precedent).
+  let valueGain = ZERO;
+  const remapInventory = (raw: unknown, field: string): Record<string, Decimal> => {
+    const out: Record<string, Decimal> = {};
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+      console.warn(`migrateV14toV15: ${field} malformed; resetting to an empty map`);
+      return out;
+    }
+    for (const [legacyId, amountRaw] of Object.entries(raw as Record<string, unknown>)) {
+      const amount = parseAmountString(amountRaw);
+      if (amount === null || amount.lt(ZERO)) {
+        console.warn(`migrateV14toV15: ${field}.${legacyId} malformed; dropping`);
+        continue;
+      }
+      if (amount.lte(ZERO)) continue; // zero balance — nothing to carry
+      const target = LEGACY_ORE_REMAP[legacyId];
+      if (target !== undefined) {
+        out[target] = (out[target] ?? ZERO).add(amount);
+        continue;
+      }
+      const midpoint = LEGACY_VALUE_MIDPOINTS[legacyId];
+      if (midpoint !== undefined) {
+        valueGain = valueGain.add(amount.mul(d(midpoint)));
+        continue;
+      }
+      console.warn(`migrateV14toV15: ${field}.${legacyId} has no v15 counterpart; dropping`);
+    }
+    return out;
+  };
+
+  let retainedCredits = parseAmountString(mine.credits);
+  if (retainedCredits === null) {
+    if (mine.credits !== undefined) {
+      console.warn("migrateV14toV15: mine.credits malformed; resetting to zero");
+    }
+    retainedCredits = ZERO;
+  }
+
+  // Player inventory: every authored channel is an explicit key (the
+  // channel-key completeness invariant — deserialize would otherwise discard
+  // the whole save for a missing key).
+  const remappedPlayer = remapInventory(mine.inventory, "mine.inventory");
+  const inventory: Record<string, string> = {};
+  for (const ore of miningContent.oreTypes) {
+    inventory[ore.id] = (remappedPlayer[ore.id] ?? ZERO).toString();
+  }
+
+  // §2.9 — robots: instances/upgrades/lastSwingMs/assignedShaftId preserved
+  // 1:1 (a ghost shaft assignment idles gracefully — advanceRobotMiner and
+  // the UI both degrade); only the backpack inventory remaps (§2.4). Robot
+  // backpacks are subset-keyed (absent key = zero), no completeness needed.
+  const ownedMinersRaw = Array.isArray(mine.ownedMiners) ? mine.ownedMiners : [];
+  const ownedMiners = ownedMinersRaw.map((m, idx) => {
+    const rec = (typeof m === "object" && m !== null && !Array.isArray(m)
+      ? m
+      : {}) as Record<string, unknown>;
+    const remapped = remapInventory(rec.inventory, `mine.ownedMiners[${idx}].inventory`);
+    const serialized: Record<string, string> = {};
+    for (const [oreId, amount] of Object.entries(remapped)) serialized[oreId] = amount.toString();
+    return { ...rec, inventory: serialized };
+  });
+
+  // §2.5 — credits = retained balance + value-preserved gains. Computed AFTER
+  // both remaps: valueGain accumulates across the player AND robot inventories.
+  const credits = retainedCredits.add(valueGain);
+
+  // §2.6 — shaft state re-derived from retained progress. Unlocks use the
+  // FINAL credits (retained + gains) so the derived state is exactly what the
+  // next live evaluateShaftUnlocks would produce. Rule handling mirrors
+  // store.ts::isUnlockSatisfied (including the lifetime-extracted kind).
+  const starter = miningContent.tuning.starterMineId;
+  const ownedIds = new Set<string>();
+  if (Array.isArray(mine.ownedPickaxeIds)) {
+    for (const x of mine.ownedPickaxeIds as unknown[]) {
+      if (typeof x === "string") ownedIds.add(x);
+    }
+  }
+  if (typeof mine.equippedPickaxeId === "string") ownedIds.add(mine.equippedPickaxeId);
+  const remappedTotal = Object.values(remappedPlayer).reduce((a, x) => a.add(x), ZERO);
+  const unlocked = new Set<string>([starter]);
+  for (const shaft of miningContent.mines) {
+    const rule = shaft.unlockRule;
+    if (!rule) {
+      unlocked.add(shaft.id);
+      continue;
+    }
+    if (rule.kind === "credits-earned" && credits.gte(rule.threshold)) unlocked.add(shaft.id);
+    if (rule.kind === "pickaxe-tier" && ownedIds.has(rule.threshold)) unlocked.add(shaft.id);
+    if (rule.kind === "lifetime-extracted" && remappedTotal.gte(rule.threshold)) {
+      unlocked.add(shaft.id);
+    }
+  }
+  const retainedActive =
+    typeof mine.activeShaftId === "string"
+      ? mine.activeShaftId
+      : typeof mine.activeMineId === "string"
+        ? mine.activeMineId
+        : starter;
+  // Retained value survives only when still authored AND unlocked (the
+  // unlocked set is filtered to authored ids, so the check is implicit);
+  // else the starter shaft.
+  const activeShaftId = unlocked.has(retainedActive) ? retainedActive : starter;
+  const unlockedShaftIds = miningContent.mines.map((m) => m.id).filter((id) => unlocked.has(id));
+
+  // §2.7 — market: retained entries whose ids exist in the new universe
+  // (copper, gold) + sellPriceMin for every other channel; dead keys dropped.
+  // settleMarket rewrites the whole map from oreTypes on the next tick, so
+  // this is a deterministic seed until then. tickCount/lastTickMs 1:1.
+  const marketRaw = (state.market ?? {}) as Record<string, unknown>;
+  const rawPrices = marketRaw.prices;
+  if (
+    rawPrices !== undefined &&
+    (typeof rawPrices !== "object" || rawPrices === null || Array.isArray(rawPrices))
+  ) {
+    console.warn("migrateV14toV15: market.prices malformed; reseeding from content");
+  }
+  const retainedPrices =
+    typeof rawPrices === "object" && rawPrices !== null && !Array.isArray(rawPrices)
+      ? (rawPrices as Record<string, unknown>)
+      : {};
+  const prices: Record<string, string> = {};
+  for (const ore of miningContent.oreTypes) {
+    const raw = retainedPrices[ore.id];
+    if (raw === undefined) {
+      prices[ore.id] = ore.sellPriceMin.toString();
+      continue;
+    }
+    const kept = parseAmountString(raw);
+    if (kept === null) {
+      console.warn(`migrateV14toV15: market.prices.${ore.id} malformed; using sellPriceMin`);
+      prices[ore.id] = ore.sellPriceMin.toString();
+      continue;
+    }
+    prices[ore.id] = kept.toString();
+  }
+  let lastTickMs = marketRaw.lastTickMs;
+  if (typeof lastTickMs !== "number" || !Number.isFinite(lastTickMs)) {
+    console.warn("migrateV14toV15: market.lastTickMs malformed; defaulting to savedAt");
+    lastTickMs = env.savedAt;
+  }
+  let tickCount = marketRaw.tickCount;
+  if (typeof tickCount !== "number" || !Number.isInteger(tickCount) || tickCount < 0) {
+    console.warn("migrateV14toV15: market.tickCount malformed; defaulting to 0");
+    tickCount = 0;
+  }
+
+  // §2.8 — lastRefreshCostByMine dropped (keyed by deleted mine ids;
+  // Resurvey recomputes it; deserialize defaults the absent field to {}).
+  // §2.9 — everything else (equippedPickaxeId, ownedPickaxeIds,
+  // backpackCapacity, lastTick, rng.seed) rides the spreads 1:1.
+  const { lastRefreshCostByMine: _droppedRefresh, ...mineRest } = mine;
+  void _droppedRefresh;
+
+  return {
+    version: 15,
+    savedAt: env.savedAt,
+    state: {
+      ...(env.state as Record<string, unknown>),
+      rng: { seed: rng.seed, counter: rng.counter },
+      mine: {
+        ...mineRest,
+        sites,
+        inventory,
+        credits: credits.toString(),
+        activeMineId: activeShaftId,
+        activeShaftId,
+        unlockedShaftIds,
+        ownedMiners,
+      },
+      market: { prices, lastTickMs, tickCount },
+    },
+  };
+}
+
+/**
  * Ordered migration steps keyed by the version they upgrade FROM. Each
  * step takes the envelope one version forward; the walker exits when
  * `version === CURRENT_SAVE_VERSION`.
@@ -464,6 +739,7 @@ const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
   11: migrateV11toV12,
   12: migrateV12toV13,
   13: migrateV13toV14,
+  14: migrateV14toV15,
 };
 
 /**
