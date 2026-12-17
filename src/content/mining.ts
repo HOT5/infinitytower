@@ -45,7 +45,7 @@ export interface MiningTuning {
 export interface OreType {
   /** Stable id; lowercase kebab. Matches `/^[a-z][a-z0-9-]*$/`. */
   id: string;
-  /** Human-readable name for the UI (e.g. "Copper", "Iron Ore"). */
+  /** Human-readable name for the UI (e.g. "Copper", "Iron"). */
   displayName: string;
   /** Inclusive lower bound on per-tick sell price (credits per unit). */
   sellPriceMin: Decimal;
@@ -224,7 +224,7 @@ export const miningContent: MiningContent = {
   oreTypes: [
     { id: "copper",    displayName: "Copper",    sellPriceMin: d(0.5), sellPriceMax: d(1),   hardnessTier: 1, densityTier: 1, earliestPickaxeTier: 1 },
     { id: "tin",       displayName: "Tin",       sellPriceMin: d(1),   sellPriceMax: d(2),   hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
-    { id: "iron-ore",  displayName: "Iron Ore",  sellPriceMin: d(3),   sellPriceMax: d(5),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
+    { id: "iron-ore",  displayName: "Iron",      sellPriceMin: d(3),   sellPriceMax: d(5),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
     { id: "silver",    displayName: "Silver",    sellPriceMin: d(5),   sellPriceMax: d(8),   hardnessTier: 4, densityTier: 3, earliestPickaxeTier: 3 },
     { id: "gold",      displayName: "Gold",      sellPriceMin: d(7),   sellPriceMax: d(12),  hardnessTier: 4, densityTier: 4, earliestPickaxeTier: 3 },
     { id: "titanium",  displayName: "Titanium",  sellPriceMin: d(10),  sellPriceMax: d(16),  hardnessTier: 5, densityTier: 4, earliestPickaxeTier: 4 },
