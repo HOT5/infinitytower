@@ -96,6 +96,31 @@ export interface OwnedMinerState {
   inventory: Record<string, Decimal>;
 }
 
+/** One queued/running smelt batch (029 — data-model §2). */
+export interface QueuedBatch {
+  /** Stable identity: `${recipeId}-${queueSeq}`. */
+  uid: string;
+  /** References a `SmeltRecipeDef.id` in content. */
+  recipeId: string;
+  /** Epoch ms when this batch STARTED smelting. 0 = still pending (waiting
+   *  for a free furnace slot). Native `number` (R9 — time anchor). */
+  startMs: number;
+  /** Total smelt duration, frozen at queue time from
+   *  `recipe.durationMs × furnaceSpeedFactor(levelAtQueueTime)` (R6).
+   *  Native `number` (R9 — bounded ms, ≤ 15 min per recipe). */
+  durationMs: number;
+}
+
+/** Furnace slice of `MineState` (029). Seeded `{ level: 0, queue: [] }`. */
+export interface FurnaceState {
+  /** Current furnace rung index into `FurnaceLevelDef[]`. Native `number`
+   *  (R9 — bounded level, ≤ rungs authored). */
+  level: number;
+  /** Queue in insertion order; running batches are the head of the queue
+   *  (`startMs > 0`), pending batches follow. */
+  queue: QueuedBatch[];
+}
+
 /** Player-side mine state — inventory, credits, equipped tool, per-site remaining. */
 export interface MineState {
   /** Currently-active mine id (matches `MineDef.id`). v6: "abandoned-mine". */
@@ -128,6 +153,16 @@ export interface MineState {
   /** Backpack carry capacity (023). Deposits clamp to headroom; excess is cut.
    *  Raised only by `buyBackpackUpgrade`; never decreased. */
   backpackCapacity: Decimal;
+  /** 029: furnace slice — level + batch queue. OPTIONAL for graceful old-save
+   *  degradation (Constitution V): absent = `{ level: 0, queue: [] }`. */
+  furnace?: FurnaceState;
+  /** 029: smelted-bar stock, KEYED per `BarDef.id` (zero explicit `d(0)`;
+   *  NOT subject to the ore channel-key completeness invariant). OPTIONAL on
+   *  the TYPE like `pickaxeDurability` (028 precedent) so legacy fixtures and
+   *  hand-edited saves degrade gracefully; every runtime path seeds it —
+   *  fresh game, `migrateV16toV17`, and deserialize always write `{}` or a
+   *  parsed map. Reads use `state.mine.bars ?? {}`. */
+  bars?: Record<string, Decimal>;
 }
 
 /** The top-level v6 game state (saved verbatim via `src/engine/save/schema.ts`). */

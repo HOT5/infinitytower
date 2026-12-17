@@ -80,6 +80,9 @@ export function createInitialMiningState(content: MiningContent, nowMs: number):
     lastRefreshCostByMine: Object.fromEntries(content.mines.map((m) => [m.id, ZERO])),
     ownedMiners: [],
     backpackCapacity: content.tuning.backpackStarterCapacity,
+    // 029: furnace slice + bar stock seeded fresh (data-model §2).
+    furnace: { level: 0, queue: [] },
+    bars: {},
   };
 
   // Initial empty market state: lastTickMs = nowMs, tickCount = 0, prices

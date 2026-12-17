@@ -38,6 +38,7 @@ import {
   sellOre,
 } from "../engine/economy";
 import { settleMarket } from "../engine/market";
+import { queueBatch, sellBars, settleFurnace, upgradeFurnace } from "../engine/furnace";
 import { resolve, type MiningAction } from "../engine/mining/resolver";
 import { applyWear } from "../engine/mining/toolWear";
 import { backpackHeadroom, depositUpToCapacity } from "../engine/mining/backpack";
@@ -74,6 +75,9 @@ export type Action =
   | { type: "buyMinerUpgrade"; minerTierId: string; upgradeId: string }
   | { type: "assignMinerShaft"; minerTierId: string; shaftId: string | null }
   | { type: "sellMiner"; minerTierId: string }
+  | { type: "queueBatch"; recipeId: string }
+  | { type: "sellBars" }
+  | { type: "upgradeFurnace" }
   | { type: "adminGrant"; grant: AdminGrant }
   | { type: "reset" };
 
@@ -92,6 +96,7 @@ export type AdminGrant =
   | { kind: "miner"; minerTierId: string }
   | { kind: "minerUpgrade"; minerTierId: string; upgradeId: string; amount: number }
   | { kind: "backpackUpgrade"; upgradeId: string; amount: number }
+  | { kind: "bars"; barId: string; amount: number }
   | { kind: "unlockShafts" };
 
 type Listener = () => void;
@@ -395,6 +400,19 @@ function reduceAdminGrant(state: MiningState, grant: AdminGrant): MiningState {
         },
       };
     }
+    case "bars": {
+      // 029: dev convenience — mirrors the ore grant (same-reference reject
+      // on unknown bar id).
+      if (!content.bars.some((b) => b.id === grant.barId)) return state;
+      const bars = state.mine.bars ?? {};
+      return {
+        ...state,
+        mine: {
+          ...state.mine,
+          bars: { ...bars, [grant.barId]: (bars[grant.barId] ?? ZERO).add(d(grant.amount)) },
+        },
+      };
+    }
     case "unlockShafts": {
       const unlockedShaftIds = content.mines.map((m) => m.id);
       if (unlockedShaftIds.join("|") === (state.mine.unlockedShaftIds ?? []).join("|")) return state;
@@ -492,7 +510,9 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
           },
         };
       }
-      return next;
+      // 029: ONE line — live furnace progress rides the existing rAF tick,
+      // alongside the miner fan-out (contract furnace-engine.md §6).
+      return settleFurnace(next, content, action.nowMs);
     }
     case "buyAutoMiner": {
       const ownedIds = new Set(state.mine.ownedMiners.map((m) => m.tierId));
@@ -525,6 +545,22 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       const settled = settleMarket(state, content, Date.now());
       return evaluateShaftUnlocks(sellMinerOre(settled, content, action.minerTierId));
     }
+    case "queueBatch": {
+      // 029: the ONLY clock read for the furnace path — Date.now() feeds the
+      // pending stamp via the next settle. `queueSeq` comes from the queue
+      // state itself (contract §3 binding); the engine never reads a clock.
+      return queueBatch(
+        state,
+        content,
+        action.recipeId,
+        (state.mine.furnace?.queue.length ?? 0) + 1,
+        Date.now(),
+      );
+    }
+    case "sellBars":
+      return sellBars(state, content);
+    case "upgradeFurnace":
+      return upgradeFurnace(state, content);
     case "adminGrant":
       // Double gate: the UI never renders the panel off-localhost/off-dev
       // (src/lib/admin.ts), and any stray dispatch is dropped here.
