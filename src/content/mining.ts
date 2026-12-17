@@ -7,12 +7,16 @@
  * per-channel or per-resource bespoke engine branches are FORBIDDEN.
  *
  * v6 changes vs v5: `OreType[]` is the new universe of channels (FR-001);
- * `NodeTypeDef.regenMix` is per-channel starting/regen bounds (FR-004 / R6);
  * `MarketTuning` parameterises `settleMarket` (FR-003). The v5
  * `tuning.sellPrice` field is GONE — replaced by `OreType.sellPriceMin/Max`
  * driving `state.market.prices` (R4 — same engine data path between P1 and P3).
  * `SiteDef.startingRemaining` is also gone — first-init draws from the same
- * `regenMix` bounds the regen does (R6 — single source of truth).
+ * bounds the regen does (R6 — single source of truth).
+ *
+ * 025 changes: `NodeTypeDef.regenMix` is REPLACED by `veins: VeinDef[]` —
+ * GTNH-style weighted vein generation (spawn weight → 4-slot material mix,
+ * sporadic rare finds). Every authored value traces to
+ * `docs/gtnh-2.9.3-ore-reference.md` (§1 vein table, §5 adaptation notes).
  *
  * Validation runs at module load (`validateMiningContent` below) and enforces
  * the 14 invariants in `contracts/mining-content.md` §8 (8 inherited + 6 new).
@@ -39,8 +43,9 @@ export interface MiningTuning {
 /**
  * A single ore channel the game knows about (NEW in v6 — the universe of
  * channels). Used as the key in every per-channel map (`inventory`,
- * `site.remaining`, `market.prices`, `regenMix`). MVP authors three; adding
- * a fourth is one entry here + one entry on the relevant `NodeTypeDef.regenMix`.
+ * `site.remaining`, `market.prices`, and — since 025 — vein material mixes).
+ * MVP authors three; adding a fourth is one entry here + one entry in the
+ * relevant `NodeTypeDef.veins` material lists.
  */
 export interface OreType {
   /** Stable id; lowercase kebab. Matches `/^[a-z][a-z0-9-]*$/`. */
@@ -88,20 +93,56 @@ export interface SiteDef {
   /** Must reference a `NodeTypeDef.id`. */
   nodeTypeId: string;
   // v6: `startingRemaining` REMOVED — per-channel starting amounts derive
-  //     from `nodeType.regenMix` (R6 — single source of truth).
+  //     from the vein model (025: `nodeType.veins`, R6 — single source of
+  //     truth; originally v6 `regenMix`).
 }
 
-/** Declarative template a `SiteDef` instantiates. v6: gains `regenMix`. */
+/** GTNH 4-slot material-mix category (025 — adapted per docs/gtnh-2.9.3-ore-reference.md §5). */
+export type SlotCategory = "primary" | "secondary" | "in-between" | "sporadic";
+
+/** One material entry of a vein's mix (025 — data-model.md §1.2). */
+export interface VeinMaterialDef {
+  /** Must reference `content.oreTypes[*].id` (validated). */
+  oreId: string;
+  /** Slot semantics: primary = dominant body (always present, ≥ 1 per vein);
+   *  secondary / in-between = smaller authored shares (always present);
+   *  sporadic = rare find gated by `rareFreq`. */
+  slot: SlotCategory;
+  /** Inclusive Decimal band drawn on presence (Constitution III). > 0. */
+  startMin: Decimal;
+  /** Inclusive upper bound; must be ≥ `startMin`. */
+  startMax: Decimal;
+  /** SPORADIC ONLY: rare-check percent, 0 < rareFreq ≤ 100 (≤ 25 unless an
+   *  adaptation note explicitly authors higher — SC-002). Absent (ignored)
+   *  on other slots (validated). Native number = bounded tuning ratio
+   *  (plan.md Principle III row). */
+  rareFreq?: number;
+}
+
+/** An authored ore-body type hosted by a shaft (025 — data-model.md §1.3). */
+export interface VeinDef {
+  /** Unique within its node type; lowercase kebab (validated). */
+  id: string;
+  /** INTERNAL ONLY — never rendered (FR-011: vein identity is hidden). */
+  displayName: string;
+  /** Relative spawn weight for the vein-pick draw; > 0 (validated). Scaled
+   *  from GTNH per-vein `weight` (docs §1) — bounded tuning ratio. */
+  spawnWeight: number;
+  /** ≥ 1 entry, ≥ 1 `primary` (validated). */
+  materials: VeinMaterialDef[];
+}
+
+/** Declarative template a `SiteDef` instantiates. 025: `regenMix` REPLACED
+ *  by `veins` (research R3 — single source of truth; the channel-keyed shape
+ *  cannot express per-vein slot semantics). */
 export interface NodeTypeDef {
   id: string;
   displayName: string;
-  /** Per-channel regeneration bounds (NEW in v6). Keys MUST be a subset of
-   *  `content.oreTypes[*].id` (validator 12). On first init AND every regen,
-   *  each channel's starting amount is drawn inclusively in
-   *  `[startMin, startMax]` from the seeded PRNG. The set of keys defines
-   *  what channels this node type *can* yield — a channel absent from
-   *  `regenMix` is absent from this site's `remaining`. */
-  regenMix: Record<string, { startMin: Decimal; startMax: Decimal }>;
+  /** The shaft's hosted vein set (025). ≥ 1 vein (validated); authored ≥ 2
+   *  per shaft is a US3 test constraint, not a validator rule. Every fresh
+   *  deposit selects one vein by `spawnWeight` through the seeded PRNG and
+   *  draws its materials per slot semantics (contracts/vein-generation.md). */
+  veins: VeinDef[];
 }
 
 /** One rung of the pickaxe upgrade ladder. Chain is by `prereqTierId`. */
@@ -206,11 +247,10 @@ export interface MiningContent {
 // per-tick prices. P3 widens the ranges (see T036) to enable dynamic prices.
 // Same engine data path; the flip is content-only (R4).
 //
-// `regenMix` midpoints (60 + 40 + 25 = 125) keep the rusty pickaxe (1–2
-// yield avg 1.5) inside the SC-004 50–100 swing depletion band: 125 / 1.5
-// ≈ 83 swings. (Edges: best-case Σ = 70 → 47 swings; worst Σ = 180 → 120
-// swings — both plausibly out-of-band, so the empirical test fixes a seed
-// rather than asserting a band statistic.)
+// 025: starter-shaft vein deposit totals (Σ midpoints of always-present
+// materials, spawn-weight averaged ≈ 134) keep the rusty pickaxe inside the
+// SC-004 50–100 swing depletion band, matching the pre-025 ~125-ore pacing
+// (FR-006). Per-vein derivation lives in the docs §5 adaptation notes.
 // ============================================================================
 
 export const miningContent: MiningContent = {
@@ -278,51 +318,166 @@ export const miningContent: MiningContent = {
       refreshPercent: d(0.3),
     },
   ],
+  // 025 vein content — every spawnWeight / material band / rareFreq traces to
+  // docs/gtnh-2.9.3-ore-reference.md (§1 vein table / §5 adaptation notes).
+  // Authoring constraints (data-model §1.2): per-vein deposit total (Σ
+  // midpoints of always-present materials) stays within the shaft's depletion
+  // band (starter ~125 ore, FR-006 pacing); primary ≈ 55–75% of the vein
+  // total; sporadic rareFreq ≤ 25 (SC-002). Per-shaft material union === the
+  // pre-025 regenMix key set (FR-011: the UI ore-row surface is unchanged).
   nodeTypes: [
     {
       id: "ore-vein",
       displayName: "Shallow Vein",
-      regenMix: {
-        copper: { startMin: d(55), startMax: d(90) },
-        tin: { startMin: d(35), startMax: d(70) },
-        "iron-ore": { startMin: d(15), startMax: d(30) },
-      },
+      veins: [
+        {
+          id: "surface-copper",
+          displayName: "Surface Copper Body", // internal only (FR-011)
+          spawnWeight: 8,
+          materials: [
+            { oreId: "copper", slot: "primary", startMin: d(70), startMax: d(100) },
+            { oreId: "iron-ore", slot: "secondary", startMin: d(18), startMax: d(34) },
+            { oreId: "tin", slot: "in-between", startMin: d(12), startMax: d(24) },
+          ],
+        },
+        {
+          id: "surface-tin",
+          displayName: "Surface Tin Body",
+          spawnWeight: 5,
+          materials: [
+            { oreId: "tin", slot: "primary", startMin: d(55), startMax: d(85) },
+            { oreId: "copper", slot: "secondary", startMin: d(24), startMax: d(42) },
+            { oreId: "iron-ore", slot: "in-between", startMin: d(10), startMax: d(20) },
+          ],
+        },
+        {
+          id: "surface-iron",
+          displayName: "Surface Iron Body",
+          spawnWeight: 6,
+          materials: [
+            { oreId: "iron-ore", slot: "primary", startMin: d(70), startMax: d(110) },
+            { oreId: "copper", slot: "secondary", startMin: d(30), startMax: d(54) },
+            { oreId: "tin", slot: "in-between", startMin: d(16), startMax: d(30) },
+          ],
+        },
+      ],
     },
     {
       id: "deep-ore-vein",
       displayName: "Iron Vein",
-      regenMix: {
-        tin: { startMin: d(20), startMax: d(40) },
-        "iron-ore": { startMin: d(40), startMax: d(65) },
-        silver: { startMin: d(24), startMax: d(48) },
-        gold: { startMin: d(18), startMax: d(36) },
-        titanium: { startMin: d(12), startMax: d(28) },
-      },
+      veins: [
+        {
+          id: "hollow-iron",
+          displayName: "Hollow Magnetite Body",
+          spawnWeight: 8,
+          materials: [
+            { oreId: "iron-ore", slot: "primary", startMin: d(70), startMax: d(110) },
+            { oreId: "tin", slot: "secondary", startMin: d(32), startMax: d(52) },
+            { oreId: "silver", slot: "in-between", startMin: d(14), startMax: d(26) },
+            { oreId: "gold", slot: "sporadic", startMin: d(8), startMax: d(16), rareFreq: 15 },
+          ],
+        },
+        {
+          id: "hollow-tin",
+          displayName: "Hollow Tin Body",
+          spawnWeight: 5,
+          materials: [
+            { oreId: "tin", slot: "primary", startMin: d(62), startMax: d(94) },
+            { oreId: "iron-ore", slot: "secondary", startMin: d(36), startMax: d(56) },
+            { oreId: "gold", slot: "in-between", startMin: d(10), startMax: d(20) },
+            { oreId: "titanium", slot: "sporadic", startMin: d(5), startMax: d(11), rareFreq: 10 },
+          ],
+        },
+        {
+          id: "hollow-silver",
+          displayName: "Hollow Silver-Gold Body",
+          spawnWeight: 4,
+          materials: [
+            { oreId: "silver", slot: "primary", startMin: d(26), startMax: d(44) },
+            { oreId: "iron-ore", slot: "secondary", startMin: d(40), startMax: d(64) },
+            { oreId: "tin", slot: "in-between", startMin: d(22), startMax: d(38) },
+            { oreId: "gold", slot: "sporadic", startMin: d(10), startMax: d(18), rareFreq: 20 },
+          ],
+        },
+      ],
     },
     {
       id: "abyssal-ore-vein",
       displayName: "Abyssal Vein",
-      regenMix: {
-        "iron-ore": { startMin: d(22), startMax: d(40) },
-        gold: { startMin: d(18), startMax: d(32) },
-        platinum: { startMin: d(20), startMax: d(38) },
-        obsidian: { startMin: d(14), startMax: d(28) },
-        uranium: { startMin: d(12), startMax: d(24) },
-        palladium: { startMin: d(8), startMax: d(18) },
-      },
+      veins: [
+        {
+          id: "abyssal-platinum",
+          displayName: "Abyssal Platinum Body",
+          spawnWeight: 6,
+          materials: [
+            { oreId: "platinum", slot: "primary", startMin: d(50), startMax: d(82) },
+            { oreId: "uranium", slot: "secondary", startMin: d(24), startMax: d(40) },
+            { oreId: "gold", slot: "in-between", startMin: d(18), startMax: d(34) },
+            { oreId: "obsidian", slot: "sporadic", startMin: d(8), startMax: d(16), rareFreq: 25 },
+          ],
+        },
+        {
+          id: "abyssal-iron-uranium",
+          displayName: "Abyssal Iron-Uranium Body",
+          spawnWeight: 5,
+          materials: [
+            { oreId: "iron-ore", slot: "primary", startMin: d(70), startMax: d(110) },
+            { oreId: "uranium", slot: "secondary", startMin: d(30), startMax: d(50) },
+            { oreId: "platinum", slot: "in-between", startMin: d(16), startMax: d(30) },
+            { oreId: "palladium", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 15 },
+          ],
+        },
+        {
+          id: "abyssal-obsidian",
+          displayName: "Abyssal Obsidian Body",
+          spawnWeight: 4,
+          materials: [
+            { oreId: "obsidian", slot: "primary", startMin: d(40), startMax: d(66) },
+            { oreId: "uranium", slot: "secondary", startMin: d(28), startMax: d(46) },
+            { oreId: "gold", slot: "in-between", startMin: d(14), startMax: d(28) },
+            { oreId: "platinum", slot: "sporadic", startMin: d(8), startMax: d(16), rareFreq: 20 },
+          ],
+        },
+      ],
     },
     {
       id: "astral-ore-vein",
       displayName: "Astral Ore Vein",
-      regenMix: {
-        uranium: { startMin: d(12), startMax: d(20) },
-        palladium: { startMin: d(12), startMax: d(20) },
-        iridium: { startMin: d(12), startMax: d(22) },
-        osmium: { startMin: d(10), startMax: d(20) },
-        mythril: { startMin: d(10), startMax: d(18) },
-        adamantite: { startMin: d(8), startMax: d(16) },
-        voidstone: { startMin: d(6), startMax: d(14) },
-      },
+      veins: [
+        {
+          id: "astral-naquadah",
+          displayName: "Astral Iridium Body",
+          spawnWeight: 5,
+          materials: [
+            { oreId: "iridium", slot: "primary", startMin: d(40), startMax: d(64) },
+            { oreId: "osmium", slot: "secondary", startMin: d(20), startMax: d(36) },
+            { oreId: "mythril", slot: "in-between", startMin: d(16), startMax: d(30) },
+            { oreId: "voidstone", slot: "sporadic", startMin: d(8), startMax: d(16), rareFreq: 15 },
+          ],
+        },
+        {
+          id: "astral-heavy",
+          displayName: "Astral Heavy Body",
+          spawnWeight: 4,
+          materials: [
+            { oreId: "osmium", slot: "primary", startMin: d(36), startMax: d(60) },
+            { oreId: "iridium", slot: "secondary", startMin: d(24), startMax: d(40) },
+            { oreId: "adamantite", slot: "in-between", startMin: d(14), startMax: d(26) },
+            { oreId: "uranium", slot: "sporadic", startMin: d(10), startMax: d(18), rareFreq: 20 },
+          ],
+        },
+        {
+          id: "astral-mythic",
+          displayName: "Astral Mythic Body",
+          spawnWeight: 3,
+          materials: [
+            { oreId: "mythril", slot: "primary", startMin: d(34), startMax: d(56) },
+            { oreId: "adamantite", slot: "secondary", startMin: d(24), startMax: d(40) },
+            { oreId: "voidstone", slot: "in-between", startMin: d(12), startMax: d(24) },
+            { oreId: "palladium", slot: "sporadic", startMin: d(10), startMax: d(20), rareFreq: 25 },
+          ],
+        },
+      ],
     },
   ],
   pickaxes: [
@@ -662,20 +817,53 @@ export function validateMiningContent(content: MiningContent): string[] {
   if (content.oreTypes.length !== 15) {
     problems.push(`oreTypes must contain exactly 15 entries (got ${content.oreTypes.length})`);
   }
-  // (12) NodeType.regenMix keys reference real ore ids
+  // (12) NodeTypeDef.veins: non-empty set (spec edge case: empty vein set is
+  //      rejected), vein ids unique within the node type (025 / data-model §5.7–8).
   for (const node of content.nodeTypes) {
-    for (const oreId of Object.keys(node.regenMix)) {
-      if (!oreTypeIds.has(oreId)) {
-        problems.push(`nodeTypes[${node.id}].regenMix key "${oreId}" not in oreTypes`);
-      }
+    if (node.veins.length < 1) {
+      problems.push(`nodeTypes[${node.id}].veins must contain ≥ 1 vein (empty vein set rejected)`);
     }
-    // (13) NodeType.regenMix bounds well-formed
-    for (const [oreId, bounds] of Object.entries(node.regenMix)) {
-      if (bounds.startMin.lte(0)) {
-        problems.push(`nodeTypes[${node.id}].regenMix[${oreId}].startMin must be > 0`);
+    const veinIdSet = new Set<string>();
+    for (const vein of node.veins) {
+      if (veinIdSet.has(vein.id)) {
+        problems.push(`nodeTypes[${node.id}].veins contains duplicate id "${vein.id}"`);
       }
-      if (bounds.startMin.gt(bounds.startMax)) {
-        problems.push(`nodeTypes[${node.id}].regenMix[${oreId}].startMin > startMax`);
+      veinIdSet.add(vein.id);
+      // (13) vein invariants (025 / data-model §5.1–6): spawnWeight > 0;
+      //      ≥ 1 material with ≥ 1 primary; material ids resolve; bands
+      //      well-formed; sporadic rareFreq ∈ (0,100] and sporadic-only.
+      if (!(vein.spawnWeight > 0)) {
+        problems.push(`nodeTypes[${node.id}].veins[${vein.id}].spawnWeight must be > 0`);
+      }
+      if (vein.materials.length < 1) {
+        problems.push(`nodeTypes[${node.id}].veins[${vein.id}].materials must contain ≥ 1 entry`);
+      }
+      let primaries = 0;
+      for (const mat of vein.materials) {
+        if (!oreTypeIds.has(mat.oreId)) {
+          problems.push(`nodeTypes[${node.id}].veins[${vein.id}].materials oreId "${mat.oreId}" not in oreTypes`);
+        }
+        if (mat.slot === "primary") primaries++;
+        if (mat.slot === "sporadic") {
+          if (mat.rareFreq === undefined || !(mat.rareFreq > 0) || mat.rareFreq > 100) {
+            problems.push(
+              `nodeTypes[${node.id}].veins[${vein.id}].materials[${mat.oreId}] sporadic rareFreq must be present and within (0, 100]`,
+            );
+          }
+        } else if (mat.rareFreq !== undefined) {
+          problems.push(
+            `nodeTypes[${node.id}].veins[${vein.id}].materials[${mat.oreId}] rareFreq is allowed on sporadic materials only`,
+          );
+        }
+        if (mat.startMin.lte(0)) {
+          problems.push(`nodeTypes[${node.id}].veins[${vein.id}].materials[${mat.oreId}].startMin must be > 0`);
+        }
+        if (mat.startMin.gt(mat.startMax)) {
+          problems.push(`nodeTypes[${node.id}].veins[${vein.id}].materials[${mat.oreId}].startMin > startMax`);
+        }
+      }
+      if (primaries < 1) {
+        problems.push(`nodeTypes[${node.id}].veins[${vein.id}] must contain ≥ 1 primary material`);
       }
     }
   }

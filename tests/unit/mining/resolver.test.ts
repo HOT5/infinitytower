@@ -6,7 +6,8 @@
  *    of an extract swing has a positive value, every other channel is d(0).
  *  - `site.remaining` is a Record over channels; depleted = Σremaining ≤ 0.
  *  - RNG advances by +2 per non-depleted swing (channel pick + yield roll).
- *  - The starter vein's TOTAL capacity is summed from regenMix (≈ 180 max).
+ *  - 025: the starter shaft's TOTAL deposit is drawn from the authored vein
+ *    set (`expectedDeposit` midpoints ≈ 134 ore); regenMix is gone.
  *
  * Covers:
  *  - bounded yield in [yieldMin, yieldMax] on the picked channel across swings
@@ -15,10 +16,11 @@
  *  - depleted vein is a no-op AND preserves the RNG counter (FR-015)
  */
 import { describe, expect, it } from "vitest";
-import { Decimal, ZERO } from "../../../src/lib/decimal";
+import { d, Decimal, ZERO } from "../../../src/lib/decimal";
 import { miningContent } from "../../../src/content/mining";
 import { resolve, type MiningAction } from "../../../src/engine/mining/resolver";
 import { createRng } from "../../../src/engine/rng";
+import { veinMaterialIds } from "../../../src/engine/mining/veins";
 import { CURRENT_SAVE_VERSION } from "../../../src/engine/save/schema";
 import type { MiningState, SiteState } from "../../../src/engine/model";
 import { createInitialMiningState } from "../../../src/engine/state";
@@ -164,5 +166,36 @@ describe("resolve(swing) — v6 channel-aware", () => {
   it("typechecks against MiningState shape (v6 current version)", () => {
     const state: MiningState = createInitialMiningState(miningContent, 1700000000000);
     expect(state.version).toBe(CURRENT_SAVE_VERSION);
+  });
+
+  it("pickaxe that cannot mine any material of the shaft's veins → no eligible channels (025 / US3 scenario 3)", () => {
+    // astral-rift is a paid shaft (percent-of-value → allowAutoRegen=false) and
+    // EVERY astral vein material exceeds rusty's hardness/density tier 2, so
+    // eligibleOreIds = ∅ no matter which vein the deposit came from.
+    const astralNodeType = miningContent.nodeTypes.find((n) => n.id === "astral-ore-vein")!;
+    const remaining: Record<string, Decimal> = {};
+    for (const id of oreIds) remaining[id] = ZERO;
+    remaining.iridium = d(50);
+    const site: SiteState = { remaining, regenCount: 0, blockProgress: null };
+    const rng = createRng("test-no-eligible");
+    const result = resolve(
+      {
+        kind: "swing",
+        equippedPickaxeId: "rusty",
+        siteNodeTypeId: "astral-ore-vein",
+        mineId: "astral-rift",
+      },
+      site,
+      miningContent,
+      rng,
+    );
+    // No stage fires: no regen (paid mine), no extraction (Σeligible = 0) —
+    // existing "no eligible ore" behavior unchanged: RNG preserved, site untouched.
+    expect(result.rng.counter).toBe(rng.counter);
+    expect(Object.values(result.yields).every((y) => y.eq(0))).toBe(true);
+    expect(result.nextSite).toEqual(site);
+    // Every material of every astral vein is reported as missing-threshold.
+    const astralIds = [...new Set(veinMaterialIds(astralNodeType.veins))];
+    expect(Object.keys(result.missingThresholds).sort()).toEqual(astralIds.sort());
   });
 });

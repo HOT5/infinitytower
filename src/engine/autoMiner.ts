@@ -18,6 +18,7 @@ import type { Decimal } from "../lib/decimal";
 import type { MiningContent, AutoMinerTier, NodeTypeDef, PickaxeTier } from "../content/mining";
 import type { MiningState, OwnedMinerState } from "./model";
 import { backpackHeadroom, depositUpToCapacity } from "./mining/backpack";
+import { expectedDeposit } from "./mining/veins";
 
 const OFFLINE_CAP_MS = 8 * 3600 * 1000;
 
@@ -63,10 +64,13 @@ export function effectiveBackpackCapacity(miner: OwnedMinerState, tier: AutoMine
  * the player-side deposit).
  *
  * Derivation mirrors the original 021 offline formula — average yield ×
- * regenMix-weighted channel share ÷ time-per-completed-block — so the ore
- * earned per elapsed time is unchanged; only the pacing becomes continuous
- * instead of chunked-and-floored. Returns {} when the pickaxe cannot break
- * any channel of the node.
+ * channel share ÷ time-per-completed-block — so the ore earned per elapsed
+ * time is unchanged; only the pacing becomes continuous instead of
+ * chunked-and-floored. 025: channel weights come from the shaft's expected
+ * vein composition (`expectedDeposit` — same authored vein content the
+ * player-side generator draws from, research R5); robots still draw no vein
+ * RNG and touch no `remaining` (024 continuous-fill semantics). Returns {}
+ * when the pickaxe cannot break any channel of the node.
  */
 function robotFillRates(
   miner: OwnedMinerState,
@@ -80,14 +84,17 @@ function robotFillRates(
   if (effectiveHPS <= 0) return {};
 
   const hitsPerDensityTier = content.tuning.hitsPerDensityTier;
+  // 025: expected vein-model composition as channel weights (0 draws —
+  // robots never consume vein RNG, research R5).
+  const weights = expectedDeposit(nodeType.veins);
   let totalWeight = 0;
   let weightedHits = 0;
   const midpoints: Record<string, number> = {};
   for (const ore of content.oreTypes) {
-    const mix = nodeType.regenMix[ore.id];
-    if (!mix) continue;
+    const weight = weights[ore.id];
+    if (!weight) continue;
     if (pickaxe.maxHardnessTier < ore.hardnessTier || pickaxe.maxDensityTier < ore.densityTier) continue;
-    const mid = mix.startMin.add(mix.startMax).div(2).toNumber();
+    const mid = weight.toNumber();
     midpoints[ore.id] = mid;
     totalWeight += mid;
     weightedHits += mid * (ore.densityTier * hitsPerDensityTier);

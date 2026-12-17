@@ -44,9 +44,10 @@ export type KeyedYield = Record<string, Decimal>;
 
 /** Per-site mutable state — per-channel remaining + lifetime regen counter. */
 export interface SiteState {
-  /** Ore left in this vein, KEYED per `OreType.id`. Keys are the subset
-   *  authored in this site's `NodeTypeDef.regenMix`. Clamped ≥ 0 by the
-   *  `extract` stage per channel (FR-007). */
+  /** Ore left in this vein, KEYED per `OreType.id`. Keys are the hit
+   *  materials of the selected `VeinDef` (025 vein model; subset of the
+   *  node type's `veinMaterialIds`). Clamped ≥ 0 by the extract stage per
+   *  channel (FR-007). */
   remaining: Record<string, Decimal>;
   /** Lifetime count of regenerations this site has undergone (bumped by
    *  `ensureRegen`). Starts at 0 on a fresh vein. Native `number` (R9 —

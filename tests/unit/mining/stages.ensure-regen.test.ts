@@ -1,7 +1,13 @@
 /**
- * ensureRegen stage tests — US2 (T033).
- * Covers: short-circuit purity, regen bounds, regenCount bump, determinism,
- * authored iteration order, 5-regen no-collision invariant (SC-005).
+ * ensureRegen stage tests — US2 (T033), updated for the 025 vein model (T020).
+ * Covers: short-circuit purity, regen bounds, regenCount bump, the contract §4
+ * draw-protocol wiring (selectVein + rollDeposit on the site's node type),
+ * determinism, 5-regen no-collision invariant (SC-005).
+ *
+ * A regen now REPLACES `site.remaining` with the selected vein's hit-material
+ * map (keys vary per roll), so snapshots use sorted entries rather than a
+ * fixed channel list. Helper semantics are pinned by veins.test.ts; here we
+ * pin the stage's wiring against them.
  */
 import { describe, expect, it } from "vitest";
 import { ZERO, d } from "../../../src/lib/decimal";
@@ -9,13 +15,30 @@ import type { Decimal } from "../../../src/lib/decimal";
 import { miningContent } from "../../../src/content/mining";
 import { ensureRegen } from "../../../src/engine/mining/stages/ensure-regen";
 import { createRng } from "../../../src/engine/rng";
+import { rollDeposit, selectVein, veinMaterialIds } from "../../../src/engine/mining/veins";
 import type { ExtractionContext } from "../../../src/engine/mining/extractable";
 import type { SiteState } from "../../../src/engine/model";
 
 const nodeType = miningContent.nodeTypes.find((n) => n.id === "ore-vein")!;
 const pickaxe = miningContent.pickaxes.find((p) => p.id === "rusty")!;
 const oreIds = miningContent.oreTypes.map((o) => o.id);
-const nodeOreIds = Object.keys(nodeType.regenMix);
+const nodeOreIds = veinMaterialIds(nodeType.veins);
+const shaftMaterials = nodeType.veins.flatMap((v) => v.materials);
+
+/** Union band for an oreId across every authored vein of this shaft. */
+function bandFor(oreId: string) {
+  const mats = shaftMaterials.filter((m) => m.oreId === oreId);
+  const min = mats.reduce((a, m) => (m.startMin.lt(a) ? m.startMin : a), mats[0].startMin);
+  const max = mats.reduce((a, m) => (m.startMax.gt(a) ? m.startMax : a), mats[0].startMax);
+  return { min, max };
+}
+
+/** Key-stable snapshot of a deposit (keys vary with the selected vein). */
+function snapshot(site: SiteState): string {
+  return Object.entries(site.remaining)
+    .map(([id, v]) => `${id}:${v.toString()}`)
+    .join("|");
+}
 
 function depleted(): SiteState {
   const r: Record<string, Decimal> = {};
@@ -36,7 +59,7 @@ function ctx(site: SiteState, seed: string): ExtractionContext {
   return { extractable: { site, nodeType, pickaxe, eligibleOreIds: oreIds, allowAutoRegen: true }, yields, rng: createRng(seed) };
 }
 
-describe("ensureRegen — US2", () => {
+describe("ensureRegen — US2 (vein model)", () => {
   it("short-circuits when Σremaining > 0 (RNG NOT advanced, ctx returned by reference)", () => {
     const c = ctx(withRemaining(oreIds[0], d(5)), "test-shortcircuit");
     const out = ensureRegen(c, miningContent);
@@ -45,13 +68,16 @@ describe("ensureRegen — US2", () => {
     expect(out.extractable.site.regenCount).toBe(3);
   });
 
-  it("regens every authored regenMix channel into [startMin, startMax]", () => {
+  it("regens a fresh vein deposit: keys ⊆ the shaft's vein union, values in authored bands", () => {
     const c = ctx(depleted(), "test-regen-bounds");
     const out = ensureRegen(c, miningContent);
-    for (const [oreId, bounds] of Object.entries(nodeType.regenMix)) {
-      const v = out.extractable.site.remaining[oreId];
-      expect(v.gte(bounds.startMin)).toBe(true);
-      expect(v.lte(bounds.startMax)).toBe(true);
+    const remaining = out.extractable.site.remaining;
+    expect(Object.keys(remaining).length).toBeGreaterThan(0);
+    for (const [oreId, v] of Object.entries(remaining)) {
+      expect(nodeOreIds).toContain(oreId);
+      const { min, max } = bandFor(oreId);
+      expect(v.gte(min)).toBe(true);
+      expect(v.lte(max)).toBe(true);
     }
   });
 
@@ -61,60 +87,36 @@ describe("ensureRegen — US2", () => {
     expect(out.extractable.site.regenCount).toBe(1);
   });
 
-  it("draws exactly C times (one per regenMix entry)", () => {
+  it("consumes exactly the contract §4 draw protocol on the site's node type", () => {
     const c = ctx(depleted(), "test-regen-draws");
-    const before = c.rng.counter;
+    // Oracle: replay the contract protocol (vein-generation.md §4) from the
+    // same seed — selectVein 1 draw, rollDeposit per-material draws.
+    const sel = selectVein(nodeType.veins, c.rng);
+    const rolled = rollDeposit(sel.vein, sel.rng);
     const out = ensureRegen(c, miningContent);
-    expect(out.rng.counter - before).toBe(Object.keys(nodeType.regenMix).length);
+    expect(out.rng.counter).toBe(rolled.rng.counter);
+    // The deposit equals the replayed roll, key for key.
+    expect(Object.keys(out.extractable.site.remaining).sort()).toEqual(Object.keys(rolled.remaining).sort());
+    for (const [oreId, v] of Object.entries(out.extractable.site.remaining)) {
+      expect(v.toString()).toBe(rolled.remaining[oreId].toString());
+    }
   });
 
   it("is deterministic from the same seed (replay byte-identical)", () => {
-    const run = () =>
-      nodeOreIds
-        .map((id) => ensureRegen(ctx(depleted(), "test-regen-replay"), miningContent).extractable.site.remaining[id].toString())
-        .join("|");
+    const run = () => snapshot(ensureRegen(ctx(depleted(), "test-regen-replay"), miningContent).extractable.site);
     expect(run()).toBe(run());
   });
 
-  it("iteration order matches authored regenMix order (reseed-comparison)", () => {
-    // Re-run with a synthetic content whose regenMix keys are in a different
-    // insertion order; the channel that consumed the FIRST draw must change.
-    const reordered = {
-      ...miningContent,
-      nodeTypes: [
-        {
-          ...nodeType,
-          regenMix: Object.fromEntries(Object.entries(nodeType.regenMix).reverse()),
-        },
-      ],
-    };
-    const c1 = ctx(depleted(), "test-order");
-    const c2 = {
-      ...c1,
-      extractable: { ...c1.extractable, nodeType: reordered.nodeTypes[0] },
-    };
-    const o1 = ensureRegen(c1, miningContent);
-    const o2 = ensureRegen(c2, reordered);
-    // First-drawn channel differs (front-of-list switched).
-    const first1 = Object.keys(nodeType.regenMix)[0];
-    const firstReordered = Object.keys(reordered.nodeTypes[0].regenMix)[0];
-    expect(first1).not.toBe(firstReordered);
-    expect(o1.extractable.site.remaining[first1].toString()).not.toBe(
-      o2.extractable.site.remaining[first1].toString(),
-    );
-  });
-
-  it("5 successive regens stay in bounds AND no two consecutive mixes byte-identical (SC-005)", () => {
+  it("5 successive regens stay in bounds AND no two consecutive deposits byte-identical (SC-005)", () => {
     let c = ctx(depleted(), "test-regen-sc005");
     const mixes: string[] = [];
     for (let i = 0; i < 5; i++) {
       c = ensureRegen(c, miningContent);
-      const snap = nodeOreIds.map((id) => c.extractable.site.remaining[id].toString()).join("|");
-      mixes.push(snap);
-      // Validate bounds.
-      for (const [oreId, bounds] of Object.entries(nodeType.regenMix)) {
-        const v = c.extractable.site.remaining[oreId];
-        expect(v.gte(bounds.startMin) && v.lte(bounds.startMax)).toBe(true);
+      mixes.push(snapshot(c.extractable.site));
+      // Validate bounds against the shaft's authored bands.
+      for (const [oreId, v] of Object.entries(c.extractable.site.remaining)) {
+        const { min, max } = bandFor(oreId);
+        expect(v.gte(min) && v.lte(max)).toBe(true);
       }
       // Force depletion for the next round.
       const r: Record<string, Decimal> = {};
