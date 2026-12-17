@@ -2358,6 +2358,250 @@ body:has(
 }
 
 /* ============================================================
+   Furnace screen (029-smelting) — Market idioms: header strip,
+   scrollable row stack, gold→ember footer. The ember→gold melt
+   bar (.bar/.bar-fill, reused) is the signature element.
+   ============================================================ */
+.furnace-screen {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
+.furnace-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+}
+
+.furnace-header__label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--mut2);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.furnace-header__level {
+  font-family: var(--excali);
+  font-size: 16px;
+  color: var(--txt);
+}
+
+.furnace-header__effects {
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.furnace-header__max {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--mut2);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.furnace-upgrade {
+  margin-left: auto;
+}
+
+.furnace-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.furn-panel {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.furn-section__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.furn-chip {
+  font-family: var(--excali);
+  font-size: 12px;
+  color: var(--gold);
+  font-variant-numeric: var(--num-features);
+}
+
+.furn-empty {
+  margin: 2px 0 4px;
+  font-size: 12px;
+  color: var(--mut2);
+}
+
+.furn-queue-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(80px, 1fr) 64px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surf);
+  border: 1px solid var(--edge);
+  border-left: 2px solid var(--ember);
+}
+
+.furn-queue-row__meta {
+  min-width: 0;
+}
+
+.furn-queue-row__name {
+  font-family: var(--excali);
+  font-size: 13px;
+  color: var(--txt);
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.furn-queue-row__status {
+  font-size: 11px;
+  color: var(--mut);
+  display: block;
+}
+
+.furn-queue-row__status--wait {
+  color: var(--mut2);
+}
+
+.furn-queue-row__progress {
+  min-width: 0;
+}
+
+.furn-queue-row__time {
+  font-family: var(--excali);
+  font-size: 14px;
+  color: var(--gold);
+  text-align: right;
+  font-variant-numeric: var(--num-features);
+}
+
+.furn-recipe-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) 56px minmax(96px, 1fr) 152px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surf);
+  border: 1px solid var(--edge);
+  transition: background 0.15s;
+}
+
+.furn-recipe-row:hover {
+  background: var(--surf2);
+}
+
+.furn-recipe-row__who {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.furn-recipe-row__name {
+  font-family: var(--excali);
+  font-size: 14px;
+  color: var(--txt);
+  display: block;
+}
+
+.furn-recipe-row__detail {
+  font-size: 11px;
+  color: var(--mut);
+  display: block;
+}
+
+.furn-recipe-row__duration {
+  font-family: var(--excali);
+  font-size: 13px;
+  color: var(--txt);
+  font-variant-numeric: var(--num-features);
+}
+
+.furn-recipe-row__held {
+  font-size: 11px;
+  color: var(--mut);
+}
+
+.furn-bars-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(64px, auto) minmax(88px, auto);
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surf);
+  border: 1px solid var(--edge);
+  border-left: 2px solid var(--gold);
+}
+
+.furn-bars-row__name {
+  font-family: var(--excali);
+  font-size: 13px;
+  color: var(--txt);
+}
+
+.furn-bars-row__bal {
+  font-family: var(--excali);
+  font-size: 14px;
+  color: var(--txt);
+  text-align: right;
+  font-variant-numeric: var(--num-features);
+}
+
+.furn-bars-row__value {
+  font-family: var(--excali);
+  font-size: 13px;
+  color: var(--gold);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: var(--num-features);
+}
+
+.furn-sellall {
+  height: 46px;
+  width: 100%;
+  border: none;
+  border-radius: 10px;
+  font-family: var(--excali);
+  font-size: 17px;
+  color: #141005;
+  background: linear-gradient(135deg, var(--gold), var(--ember));
+  cursor: pointer;
+  box-shadow: 0 10px 30px -10px rgba(232, 135, 58, 0.5);
+  transition: filter 0.15s;
+}
+
+.furn-sellall:hover {
+  filter: brightness(1.06);
+}
+
+.furn-sellall:disabled {
+  color: var(--mut);
+  background: var(--panel-2);
+  border: 1px solid var(--edge);
+  box-shadow: none;
+  cursor: not-allowed;
+  filter: none;
+}
+
+/* ============================================================
    Shipped-but-unmounted components (ToolPanel, Sidebar) —
    CSS kept verbatim; tokens retint them to the new theme.
    ============================================================ */

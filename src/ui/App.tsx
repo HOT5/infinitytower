@@ -15,16 +15,22 @@ import { EquipmentScreen } from "./screens/EquipmentScreen";
 import { InventoryScreen } from "./screens/InventoryScreen";
 import { MarketScreen } from "./screens/MarketScreen";
 import { MineScreen } from "./screens/MineScreen";
+import { FurnaceScreen } from "./screens/FurnaceScreen";
 import { ShopScreen } from "./screens/ShopScreen";
 
 export type NavScreen = "mine" | "inventory" | "equipment" | "shop" | "market";
 
-const NAV_ENTRIES: Array<{ screen: NavScreen; label: string }> = [
+// "furnace" (029) is a local widening, same precedent as "admin" below:
+// the exported union and legacy Sidebar.tsx's exhaustive switch stay untouched.
+type AppScreen = NavScreen | "furnace";
+
+const NAV_ENTRIES: Array<{ screen: AppScreen; label: string }> = [
   { screen: "mine",      label: "Mine"      },
   { screen: "inventory", label: "Inventory" },
   { screen: "equipment", label: "Equipment" },
   { screen: "shop",      label: "Shop"      },
   { screen: "market",    label: "Market"    },
+  { screen: "furnace",   label: "Furnace"   },
 ];
 
 type GameDialog =
@@ -39,8 +45,8 @@ export function App() {
   // "admin" is a dev-only screen (src/lib/admin.ts gate): never a nav pill,
   // opened from the Settings entry. Local widening keeps the exported
   // NavScreen union (and legacy Sidebar.tsx's exhaustive switch) untouched.
-  const [activeScreen, setActiveScreen] = useState<NavScreen | "admin">("mine");
-  const [adminReturnTo, setAdminReturnTo] = useState<NavScreen>("mine");
+  const [activeScreen, setActiveScreen] = useState<AppScreen | "admin">("mine");
+  const [adminReturnTo, setAdminReturnTo] = useState<AppScreen>("mine");
   const [uiSize, setUiSize] = useState<UISizePresetId>(loadUISize);
   const [dialog, setDialog] = useState<GameDialog>(null);
   const [tgId, setTgId] = useState<number | null>(null);
@@ -230,6 +236,7 @@ export function App() {
             {activeScreen === "equipment" && <EquipmentScreen />}
             {activeScreen === "shop"      && <ShopScreen />}
             {activeScreen === "market"    && <MarketScreen />}
+            {activeScreen === "furnace"   && <FurnaceScreen />}
             {activeScreen === "admin"     && ADMIN_ENABLED && <AdminScreen onBack={() => setActiveScreen(adminReturnTo)} />}
           </div>
 
