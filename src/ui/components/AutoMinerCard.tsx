@@ -1,5 +1,5 @@
 /** AutoMinerCard — shaft selector + upgrade rows for one owned auto miner (021). */
-import { d } from "../../lib/decimal";
+import { d, ZERO } from "../../lib/decimal";
 import { formatInt } from "../../lib/format";
 import type { AutoMinerTier } from "../../content/mining";
 import type { MiningState, OwnedMinerState } from "../../engine/model";
@@ -8,8 +8,9 @@ import {
   effectiveExtraHits,
   effectiveYieldMultiplier,
   effectiveBackpackCapacity,
+  minerBackpackValue,
 } from "../../engine/autoMiner";
-import { backpackHeadroom, backpackUsed } from "../../engine/mining/backpack";
+import { backpackUsed } from "../../engine/mining/backpack";
 import { store } from "../../state/store";
 import { content } from "../../content";
 import { minerRarity, rarClass } from "./rarity";
@@ -25,18 +26,20 @@ export function AutoMinerCard({ miner, tier, state }: Props) {
   const extraHits = effectiveExtraHits(miner, tier);
   const yieldMul = effectiveYieldMultiplier(miner, tier);
   // 024: robot backpack — derived via engine helpers only (FR-014: no
-  // gameplay math in components; contracts/ui-states.md §1).
+  // gameplay math in components; contracts/ui-states.md §1). Owner override
+  // 2026-12-17: Sell replaces Collect — carried ore converts to credits at
+  // current market prices; the player backpack is never involved.
   const carried = backpackUsed(miner.inventory);
   const capacity = effectiveBackpackCapacity(miner, tier);
-  const playerHeadroom = backpackHeadroom(state.mine.backpackCapacity, state.mine.inventory);
+  const sellValue = minerBackpackValue(state, content, tier.id);
   const fillPct = Math.min(100, (carried.toNumber() / capacity.toNumber()) * 100);
   const isFull = carried.gte(capacity);
-  const canCollect = carried.gt(0) && playerHeadroom.gt(0);
-  const collectHint = carried.lte(0)
+  const canSell = sellValue.gt(ZERO);
+  const sellHint = carried.lte(0)
     ? "Robot backpack is empty"
-    : playerHeadroom.lte(0)
-      ? "Your backpack is full — sell ore to make room"
-      : `Collect ${tier.displayName}'s ore into your backpack`;
+    : isFull
+      ? "Backpack full — sell to resume the robot"
+      : `Sell ${tier.displayName}'s ore for ${formatInt(sellValue)} cr`;
   const unlockedShafts = content.mines.filter((m) => state.mine.unlockedShaftIds.includes(m.id));
   const ladderIdx = content.autoMiners.findIndex((t) => t.id === tier.id);
 
@@ -56,13 +59,13 @@ export function AutoMinerCard({ miner, tier, state }: Props) {
           </span>
           <button
             type="button"
-            className="sketch-btn eq-miner-pack__collect"
-            disabled={!canCollect}
-            title={collectHint}
-            aria-label={collectHint}
-            onClick={() => store.dispatch({ type: "collectMiner", minerTierId: tier.id })}
+            className="sketch-btn eq-miner-pack__sell"
+            disabled={!canSell}
+            title={sellHint}
+            aria-label={sellHint}
+            onClick={() => store.dispatch({ type: "sellMiner", minerTierId: tier.id })}
           >
-            Collect
+            {canSell ? `Sell · +${formatInt(sellValue)} cr` : "Sell"}
           </button>
         </div>
         <div
@@ -76,7 +79,7 @@ export function AutoMinerCard({ miner, tier, state }: Props) {
           <span className="bar-fill" style={{ width: `${fillPct}%` }} />
         </div>
         {isFull && (
-          <span className="eq-miner-pack__hint">Backpack full — robot paused. Collect to resume.</span>
+          <span className="eq-miner-pack__hint">Backpack full — robot paused. Sell to resume.</span>
         )}
 
         <label className="eq-slot-label" htmlFor={`miner-shaft-${tier.id}`}>

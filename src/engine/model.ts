@@ -80,12 +80,18 @@ export interface OwnedMinerState {
   assignedShaftId: string | null;
   /** Per-upgrade current level. Key = AutoMinerUpgradeDef.id. */
   upgradeLevels: Record<string, number>;
-  /** Epoch ms of the last swing this miner fired. Native number (R9 — time anchor). */
+  /** Epoch ms anchor for the continuous backpack fill: the robot accumulates
+   *  `rate × (now − lastSwingMs)` per tick / offline catch-up. Advanced by
+   *  credited work time OR by idle time (full backpack / unassigned) —
+   *  blocked time is never banked as backlog (owner override 2026-12-17).
+   *  Native number (R9 — time anchor). */
   lastSwingMs: number;
   /** 024: robot backpack — per-ore-type carried amounts, keyed per
    *  `OreType.id` (subset; absent key = zero). Separate from the player
-   *  backpack (`MineState.inventory`, FR-006): fills while the robot mines,
-   *  drains via `collectMinerOre`. Seeded `{}` on purchase and migration. */
+   *  backpack (`MineState.inventory`, FR-006): fills continuously while the
+   *  robot mines, empties via `sellMinerOre` (converted to credits at
+   *  current market prices — owner override 2026-12-17, replaces Collect).
+   *  Seeded `{}` on purchase and migration. */
   inventory: Record<string, Decimal>;
 }
 

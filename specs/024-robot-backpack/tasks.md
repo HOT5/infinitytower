@@ -130,10 +130,25 @@ Single project: `src/`, `tests/` at repository root (web app, four-layer archite
 - [x] T025 [P] Run `/frontend-design` gate confirmation for all UI changes (Constitution XII) — verify Charcoal Forge tokens respected, no saturated colour outside the token set
 - [x] T026 [P] Run `/ponytail-debt` and resolve all `ponytail:` comments introduced during implementation
 - [x] T027 [P] Update Feature Ledger `.specify/memory/roadmap.md` (Current State header → schema 13, ledger row, Decision Log entry for manual-collect robot backpacks)
-- [x] T028 [P] Update claude-mem via `memory_add` MCP tool (decisions/patterns/gotchas — NON-NEGOTIABLE post-story); if MCP is unavailable in this session, report to the coordinator instead
 - [x] T029 Confirm `npm run typecheck` + `npm run lint` green locally; do NOT run tests locally (CI only per owner policy)
 - [x] T030 [P] Verify combat-regex smoke gate copy safety: no forbidden vocabulary in new UI strings (`Collect`, `Backpack`, `ore` are safe; gate regex `/HP|attack|defen[cs]e|enemy|skill|.../i` in `tests/smoke/app.test.tsx`)
 - [x] T031 Commit + push branch `HOT5/feat-robot-backpack` (speckit.git.commit-push mandatory after implement — commit + push only; **do NOT open a PR without the owner's command**)
+
+---
+
+## Phase 8: Owner Override 2026-12-17 — Continuous Fill Bug Fix + Collect → Sell
+
+**Goal**: Fix the owner-reported bug ("backpack fills up instantly") at the root, and replace manual Collect with Sell (backpack → credits at current market prices). Supersedes the FR-005 "timestamp put" clause and the FR-007/FR-008 manual-collect loop; `data-model.md` §3 / `contracts/ui-states.md` reflect the revised design. Phases 3–4 task text above stays as historical record.
+
+**Root cause** (investigated before fixing): lump-credit catch-up architecture, not a single arithmetic bug — (a) `tickMiner` drained the backlog at up to `MAX_LIVE_SWINGS` whole-swing resolves per rAF frame (chunky whole-block deposits, ~600 swings/s after tab-throttle); (b) `offlineCatchUpMiner` dumped up to 8 h of average-yield blocks in one load-time call clamped to capacity (crawler fills in ≈ 24 min ⇒ any longer absence = FULL instantly on load); (c) full-backpack `lastSwingMs`-put banked blocked time as backlog, so freeing space refilled instantly.
+
+- [x] T032 [P] Rewrite `src/engine/autoMiner.ts` fill paths: private `robotFillRates` (per-channel ore/ms derived from content — same derivation as 021's offline formula) + private shared core `advanceRobotMiner(miner, elapsedMs, content)` (continuous `rate × creditedMs` accumulation, `depositUpToCapacity` clamp, idle-advance semantics — blocked/unassigned time advances the clock, never banked); `tickMiner` and `offlineCatchUpMiner` become thin wrappers over the core (8 h cap kept); remove `MAX_LIVE_SWINGS`, resolve/RNG/vein coupling in robot paths
+- [x] T033 [P] Add `minerBackpackValue` + `sellMinerOre` (replaces `collectMinerOre`) in `src/engine/autoMiner.ts` per data-model.md §3; swap the store action `{ type: "collectMiner" }` → `{ type: "sellMiner" }` with settle-then-sell ordering (`settleMarket` → `sellMinerOre` → `evaluateShaftUnlocks`) in `src/state/store.ts`
+- [x] T034 Run `/frontend-design` gate BEFORE the UI swap (Constitution XII; Charcoal Forge tokens; market sell idiom `Sell · +N cr`; nowrap + flex-wrap so variable button text can't shift layout — R10 lesson)
+- [x] T035 [P] Replace Collect with Sell in `src/ui/components/AutoMinerCard.tsx` (Sell button, expected-credits label, empty/full hints) + rename `.eq-miner-pack__collect` → `.eq-miner-pack__sell` in `src/ui/styles.css` (contracts/ui-states.md §1–3)
+- [x] T036 [P] Rewrite `tests/unit/autoMiner.test.ts`: continuous-fill assertions (fractional growth over short elapsed, exact saturation at capacity via clamp, gradual resumption after emptying — the no-instant-fill regression), idle-advance semantics, `sellMinerOre` credit math at current prices, no-op-by-reference cases; **CI-only — do not run locally**
+- [x] T037 [P] Update spec artifacts (data-model.md §1/§3/§4/§6, contracts/ui-states.md) + Feature Ledger `.specify/memory/roadmap.md` (header, M-014.1 row, Decision Log owner-override entry)
+- [x] T038 Confirm `npm run typecheck` + `npm run lint` + `npm run build` green; commit + push branch only — **no PR**
 
 ---
 

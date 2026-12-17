@@ -4,6 +4,8 @@
 
 Derived from `research.md`. Everything here is additive — no existing field changes shape or meaning; the resolver stays byte-identical.
 
+> **Owner override 2026-12-17**: (1) robot fill is now CONTINUOUS (rate × elapsed through one shared core) — the chunked/backlog-credit architecture was the instant-fill bug; (2) manual Collect is REPLACED by Sell (`sellMinerOre` converts backpack → credits at current market prices). Sections below reflect the revised design; §1–§2 authored content is unchanged except the sizing note.
+
 ---
 
 ## 1. Persisted state (save v13)
@@ -16,10 +18,10 @@ Derived from `research.md`. Everything here is additive — no existing field ch
 | **Type** | `Record<string, Decimal>` — per-ore-type carried amounts, subset of authored `oreTypes` keys (absent key = zero, same convention as `SiteState.remaining`) |
 | **Serialized** | `SerializedOwnedMinerState.inventory?: Record<string, string>` (Decimal → string via `serializeDecimalMap`); optional on read, defaults `{}` |
 | **Seed** | `{}` — new robots start empty (FR-013); migrated robots start empty (v12→v13) |
-| **Mutated by** | `tickMiner` / `offlineCatchUpMiner` (deposits, clamped) and `collectMinerOre` (drains into the player backpack) only |
+| **Mutated by** | `advanceRobotMiner` shared core (via `tickMiner` / `offlineCatchUpMiner`: continuous deposits, clamped) and `sellMinerOre` (empties to credits) only |
 | **Malformed on load** | `{}` + `console.warn`, never throws (FR-012, Constitution V) |
 
-Separation invariant (FR-006): robot mining never reads or writes `MineState.inventory` / `MineState.backpackCapacity`. The player backpack is touched by robot ore only through `collectMinerOre` (FR-007) and by manual swings (023, unchanged).
+Separation invariant (FR-006, strengthened): robot ore NEVER touches `MineState.inventory` / `MineState.backpackCapacity` — not through mining (no vein spend), not through selling (converted to credits instead of transferred into the player backpack). The player backpack is touched only by manual swings (023) and manual selling (unchanged).
 
 ### What is NOT persisted
 
@@ -31,7 +33,7 @@ Separation invariant (FR-006): robot mining never reads or writes `MineState.inv
 
 ### `AutoMinerTier.baseBackpackCapacity: Decimal` — NEW (required field)
 
-The capacity every owned robot of this tier starts with. Sizing rationale (R8): crawler fills in ≈ 33 swings ≈ 5.5 min; each tier out-carries the previous.
+The capacity every owned robot of this tier starts with. Sizing rationale (R8, revised by the continuous-fill override): capacity is now paced by the fill rate, not swing count — the crawler's authored rate (rusty pickaxe on the starter shaft, ≈ 3.52e-5 ore/ms) fills 50 in ≈ 24 min; each tier out-carries the previous.
 
 | Tier | baseBackpackCapacity |
 |---|---|
@@ -66,21 +68,33 @@ Costs sit inside the existing per-tier upgrade band (R8). Because the row lives 
 
 ## 3. Engine (`src/engine/autoMiner.ts`)
 
-### `effectiveBackpackCapacity(miner, tier): Decimal` — NEW
+### `effectiveBackpackCapacity(miner, tier): Decimal` — unchanged
 
 `tier.baseBackpackCapacity + Σ (level × capacityPerLevel)` over the tier's `backpack` upgrade def. Pure; beside the existing `effective*` helpers.
 
-### `tickMiner` — deposit target swap (structure unchanged)
+### `robotFillRates(miner, tier, nodeType, pickaxe, content): Record<string, Decimal>` — NEW (private)
 
-Guard: `backpackHeadroom(minerCapacity, minerInventory) ≤ 0` → break **before** `resolve()` (no vein spend, no RNG, FR-005). Deposit: `depositUpToCapacity(minerInventory, adds, minerCapacity)` with `adds` built in authored `oreTypes` order after `yieldMul` (023's multiplier-before-clamp invariant kept). Returned `miner` = `{ ...miner, inventory: minerInventory, lastSwingMs: miner.lastSwingMs + taken × intervalMs }`. `state.mine.inventory` untouched.
+Derives per-channel ore/ms from authored content alone: for each eligible `oreTypes` entry (regen-mix channel + pickaxe hardness/density gates), `rate[c] = midYield[c] × yieldMul × (mid[c] / totalWeight) / windowMs`, where `windowMs = swingsPerBreak × swingIntervalMs` and `swingsPerBreak = weightedHits / totalWeight` (weighted hits = mid × densityTier × `hitsPerDensityTier`). This is the SAME derivation as 021's offline average-yield formula — production per elapsed time is preserved, pacing is now continuous. Returns `{}` on any degenerate guard.
 
-### `offlineCatchUpMiner` — deposit target swap (formula unchanged)
+### `advanceRobotMiner(miner, elapsedMs, content): OwnedMinerState` — NEW (private shared core)
 
-Full robot backpack → early return, `lastSwingMs` put (backlog survives). Partial → O(1) formula clamped via `depositUpToCapacity` into the robot backpack; excess cut; `lastSwingMs` advances by the existing formula (023 semantics mirrored exactly, R5).
+The ONE fill path both `tickMiner` and `offlineCatchUpMiner` route through (owner override — the chunked/backlog architecture was the instant-fill bug). Idle-advance semantics: unassigned miner / missing definitions / zero rate / zero headroom → `{ ...miner, lastSwingMs: lastSwingMs + elapsedMs }` — the clock advances but nothing is produced and blocked time is NEVER banked as backlog. Otherwise `creditedMs = fullMs >= elapsedMs ? elapsedMs : ceil(fullMs)` (ceiling keeps the clock integral and makes saturation land exactly at capacity via the clamp), per-channel `adds = rate × creditedMs`, deposit via `depositUpToCapacity`. Robot mining never touches vein, RNG, or `state` — consistent with shipped 021 offline semantics in both paths.
 
-### `collectMinerOre(state, content, minerTierId): MiningState` — NEW (pure)
+### `tickMiner(state, miner, nowMs, content)` — thin wrapper
 
-No-op by reference when: miner unknown, tier definition missing, robot backpack empty, or player headroom zero (FR-008). Otherwise `depositUpToCapacity(state.mine.inventory, miner.inventory, state.mine.backpackCapacity)` for the player side; per-channel remainder `miner.inventory[c] − (playerInv'[c] − playerInv[c])` stays on the robot. Conservation exact by construction (R4). Does not re-run `evaluateShaftUnlocks` (R5 note).
+`nowMs <= lastSwingMs` → same references (clock regression no-op). Otherwise `advanceRobotMiner(miner, nowMs − lastSwingMs, content)`; `state` is returned by reference unchanged.
+
+### `offlineCatchUpMiner(state, miner, nowMs, content)` — thin wrapper
+
+Same guard; `elapsed = min(nowMs − lastSwingMs, OFFLINE_CAP_MS)` (8 h cap); same shared core. No separate formula — one rate, one path (overrides the FR-005 "timestamp put" clause: blocked time idles the clock instead of banking a backlog, owner override 2026-12-17).
+
+### `minerBackpackValue(state, content, minerTierId): Decimal` — NEW (pure)
+
+`Σ miner.inventory[ore.id] × state.market.prices[ore.id]` over authored `oreTypes` order; ZERO for an unknown miner. Single source for both the Sell-button preview and the sell math.
+
+### `sellMinerOre(state, content, minerTierId): MiningState` — NEW (pure; replaces `collectMinerOre`, owner override)
+
+No-op by reference when: miner unknown, tier definition missing, or backpack value ≤ 0. Otherwise `miner.inventory` emptied (fresh `{}`) and `credits += minerBackpackValue`. The player backpack is never involved.
 
 ---
 
@@ -88,7 +102,7 @@ No-op by reference when: miner unknown, tier definition missing, robot backpack 
 
 | Action | Change |
 |---|---|
-| `{ type: "collectMiner"; minerTierId: string }` | **NEW.** Reducer delegates to `collectMinerOre`. |
+| `{ type: "sellMiner"; minerTierId: string }` | **NEW (replaced `collectMiner`, owner override).** Reducer runs `settleMarket` FIRST (binding settle-then-sell ordering), then `sellMinerOre`, then `evaluateShaftUnlocks` — mirrors the `sellAll` precedent. |
 | `{ type: "buyAutoMiner" }` | New `OwnedMinerState` seeds `inventory: {}` (FR-013). |
 | `{ type: "tick" }` | **Unchanged** — `tickMiner` now returns the carried inventory inside `result.miner`; the existing `tierId`-keyed map-back already persists it. |
 | `buyMinerUpgrade` | **Unchanged** — generic path covers the `backpack` type (R3). |
@@ -106,8 +120,8 @@ No-op by reference when: miner unknown, tier definition missing, robot backpack 
 ## 6. Invariants
 
 1. `carried ≤ capacity` is maintained by every deposit path (`depositUpToCapacity`); only a hand-edited save can exceed it, and `backpackHeadroom` clamps at zero.
-2. Collect conserves total ore exactly: `Σ playerInv' + Σ robotInv' = Σ playerInv + Σ robotInv` per collect (SC-002).
-3. A blocked robot consumes zero RNG and zero vein (FR-005) — the loop breaks before `resolve()`.
-4. Robot mining never touches the player backpack (FR-006).
+2. A sell converts exactly: `credits' = credits + Σ robotInv[c] × currentPrice[c]`, backpack emptied (owner override replaces the ore-conservation Collect invariant).
+3. A blocked robot consumes zero RNG and zero vein (FR-005) — it never reaches a vein/resolve path at all; blocked time idles the clock (`lastSwingMs` advances), never banked as backlog.
+4. Robot mining and robot selling never touch the player backpack (FR-006) — selling converts to credits, not player inventory.
 5. All capacity/carried arithmetic is `Decimal`; native `number` only for levels/counters/time anchors (Constitution III/IV).
 6. Capacity is derived, never stored (R2) — no second source of truth.

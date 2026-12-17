@@ -13,10 +13,10 @@
 |---|---|
 | `carried` | `backpackUsed(miner.inventory)` — engine helper, imported read-only |
 | `capacity` | `effectiveBackpackCapacity(miner, tier)` — engine helper |
-| `playerHeadroom` | `backpackHeadroom(state.mine.backpackCapacity, state.mine.inventory)` |
-| `canCollect` | `carried.gt(0) && playerHeadroom.gt(0)` |
+| `sellValue` | `minerBackpackValue(state, content, tier.id)` — engine helper (Σ carried × current market price) |
+| `canSell` | `sellValue.gt(ZERO)` |
 
-The component computes nothing beyond these reads and formatting (`formatInt`).
+The component computes nothing beyond these reads and formatting (`formatInt`). (Owner override 2026-12-17: `playerHeadroom`/`canCollect` removed — robot ore sells to credits, the player backpack is never involved.)
 
 ---
 
@@ -26,16 +26,16 @@ One line on the miner card: `Backpack {carried} / {capacity}` via `formatInt`, p
 
 - Indicator must not rely on colour alone (reduced-motion / colour-blind users; Charcoal Forge rarity tokens are the only saturated colour family) — shape + text carry meaning, colour supports.
 - **Accessibility**: `role="progressbar"` with `aria-valuemin={0}`, `aria-valuemax={capacity}`, `aria-valuenow={carried}`, and an `aria-label` naming the robot and state (e.g. `Crawler Drone backpack full`).
-- **Full state**: when `carried ≥ capacity`, the readout shows the full condition and a hint that the robot is blocked until Collect — this is the visible consequence of FR-005 (robot stopped mining).
+- **Full state**: when `carried ≥ capacity`, the readout shows the full condition and a hint to Sell — `Backpack full — robot paused. Sell to resume.` (visible consequence of FR-005).
 
-## 3. Collect button (FR-007 / FR-010)
+## 3. Sell button (owner override 2026-12-17 — replaces manual Collect)
 
 | State | Condition | Button |
 |---|---|---|
-| **enabled** | `canCollect` | `Collect` — dispatches `{ type: "collectMiner"; minerTierId: tier.id }` |
-| **disabled** | robot backpack empty OR player headroom zero | `Collect`, `disabled`, explanatory `title`/`aria-label` (e.g. `Backpack empty` / `Player backpack full`) |
+| **enabled** | `canSell` | `Sell · +{formatInt(sellValue)} cr` — market sell idiom; dispatches `{ type: "sellMiner"; minerTierId: tier.id }` |
+| **disabled** | `!canSell` (robot backpack empty) | `Sell`, `disabled`, explanatory hint (e.g. `Robot backpack is empty`) |
 
-One Collect per robot card; collecting robot A never affects robot B (FR-007 scenario 4 — each card dispatches its own `minerTierId`). No confirm dialog: the transfer is conservative and reversible only by selling (owner decision: manual Collect is the intended loop).
+Button text stays `white-space: nowrap` inside a `flex-wrap: wrap` row so a growing credit figure can never shift the layout (R10 lesson, 022). One Sell per robot card; selling robot A never affects robot B (each card dispatches its own `minerTierId`). No confirm dialog: selling is immediate and the robot resumes filling gradually (continuous-fill core).
 
 ## 4. Backpack upgrade row (FR-011)
 
@@ -47,9 +47,9 @@ The existing `.tip` block may gain a backpack row (carried/capacity). Copy only 
 
 ## 6. What the UI must NOT do
 
-- Must not compute capacity, headroom, or economy arithmetic beyond formatting (FR-014) — derived values come from engine helpers.
+- Must not compute capacity or economy arithmetic beyond formatting (FR-014) — derived values (`sellValue`) come from the engine helper.
 - Must not introduce a second source of truth for "full" — derived from state every render.
-- Must not auto-transfer or auto-sell robot ore (owner decision: manual Collect only).
+- Must not auto-transfer robot ore into the player backpack; manual Sell IS the intended loop (owner override 2026-12-17 replaces the earlier "manual Collect only" decision — auto-sell remains out).
 - Must not add saturated colour outside the Charcoal Forge token set.
 - Must not leak combat vocabulary — the smoke test's combat-regex gate still applies (`/HP|attack|defen[cs]e|enemy|.../i`). "Collect", "Backpack", "ore" are safe.
 
@@ -57,8 +57,8 @@ The existing `.tip` block may gain a backpack row (carried/capacity). Copy only 
 
 | Check | Asserts |
 |---|---|
-| Render with empty robot backpack | fill `0 / capacity`, Collect disabled |
-| Render with partial fill | fill reads carried/capacity, Collect enabled when player has headroom |
-| Render robot full + player full | Collect disabled (both no-op conditions visible) |
-| Click Collect | dispatches `collectMiner` with the card's `minerTierId` |
+| Render with empty robot backpack | fill `0 / capacity`, Sell disabled with empty hint |
+| Render with partial fill | fill reads carried/capacity, Sell enabled, label `Sell · +N cr` matches `minerBackpackValue` |
+| Render robot full | fill reads capacity/capacity, hint `Sell to resume` visible |
+| Click Sell | dispatches `sellMiner` with the card's `minerTierId` |
 | Combat-regex smoke gate | passes |

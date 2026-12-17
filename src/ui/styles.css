@@ -1732,13 +1732,15 @@ body:has(
   font-size: 11px;
 }
 
-/* 024: robot backpack row — readout + Collect + fill bar (contracts/ui-states.md).
-   Bar reuses the shared .bar/.bar-fill pattern; tokens only, no new colours. */
+/* 024: robot backpack row — readout + Sell + fill bar (contracts/ui-states.md;
+   owner override 2026-12-17: Sell replaces Collect). Bar reuses the shared
+   .bar/.bar-fill pattern; tokens only, no new colours. */
 .eq-miner-pack {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap; /* the payout label ("Sell · +N cr") grows with carried ore */
 }
 
 .eq-miner-pack__readout {
@@ -1746,9 +1748,10 @@ body:has(
   font-size: 11px;
 }
 
-.eq-miner-pack__collect {
+.eq-miner-pack__sell {
   padding: 2px 10px;
   font-size: 11px;
+  white-space: nowrap;
 }
 
 .eq-miner-pack__hint {

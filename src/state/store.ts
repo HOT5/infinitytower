@@ -34,7 +34,7 @@ import { backpackHeadroom, depositUpToCapacity } from "../engine/mining/backpack
 import type { MiningState, SiteState } from "../engine/model";
 import type { Decimal } from "../lib/decimal";
 import { ZERO } from "../lib/decimal";
-import { assignMinerShaft, buyMinerUpgrade, collectMinerOre, tickMiner } from "../engine/autoMiner";
+import { assignMinerShaft, buyMinerUpgrade, sellMinerOre, tickMiner } from "../engine/autoMiner";
 import { createInitialMiningState, refreshMineRuntimeState } from "../engine/state";
 import {
   exportSave as exportSaveString,
@@ -60,7 +60,7 @@ export type Action =
   | { type: "buyAutoMiner" }
   | { type: "buyMinerUpgrade"; minerTierId: string; upgradeId: string }
   | { type: "assignMinerShaft"; minerTierId: string; shaftId: string | null }
-  | { type: "collectMiner"; minerTierId: string }
+  | { type: "sellMiner"; minerTierId: string }
   | { type: "reset" };
 
 type Listener = () => void;
@@ -378,10 +378,14 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       return buyMinerUpgrade(state, content, action.minerTierId, action.upgradeId);
     case "assignMinerShaft":
       return assignMinerShaft(state, content, action.minerTierId, action.shaftId);
-    case "collectMiner":
-      // 024: manual Collect — robot backpack → player backpack, clamped by
-      // player headroom; excess stays in the robot backpack (conservation exact).
-      return collectMinerOre(state, content, action.minerTierId);
+    case "sellMiner": {
+      // 024 owner override (2026-12-17): SELL the robot backpack — settle-then-sell
+      // (BINDING ordering, mirrors sellAll/sellOre): carried ore converts to credits
+      // at current market prices and the robot backpack empties. The player backpack
+      // is never involved.
+      const settled = settleMarket(state, content, Date.now());
+      return evaluateShaftUnlocks(sellMinerOre(settled, content, action.minerTierId));
+    }
     default:
       return state;
   }
