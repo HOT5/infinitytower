@@ -154,6 +154,7 @@ describe("ToolPanel — 028 craft/repair surface", () => {
       <ToolPanel
         pickaxes={pickaxes}
         equippedPickaxeId="a"
+        ownedPickaxeIds={["a", "c"]}
         pickaxeDurability={
           // 10 < 0.25 × 100 → worn band; 250 ≥ 0.25 × 300 → healthy on C.
           { a: d(10), c: d(250) }
