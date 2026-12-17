@@ -93,14 +93,17 @@ export function settleFurnace(
   }
   if (queue.length !== furnace.queue.length) changed = true;
 
-  // (2) Start pending — head-first while a slot is free; `durationMs` was
-  // frozen at queue time (research R6), so the level here is irrelevant.
+  // (2) Start pending — head-first, queue order: while a slot is free, stamp
+  // the FIRST pending batch in place (a started head must not block the
+  // pendings behind it); `durationMs` was frozen at queue time (R6).
   const capacity = furnaceCapacity(content, furnace.level);
-  while (queue.length > 0 && queue[0].startMs === 0) {
-    const runningCount = queue.filter((b) => b.startMs > 0).length;
-    if (runningCount >= capacity) break;
-    queue = [{ ...queue[0], startMs: nowMs }, ...queue.slice(1)];
+  let runningCount = queue.filter((b) => b.startMs > 0).length;
+  let idx = queue.findIndex((b) => b.startMs === 0);
+  while (runningCount < capacity && idx !== -1) {
+    queue = [...queue.slice(0, idx), { ...queue[idx], startMs: nowMs }, ...queue.slice(idx + 1)];
     changed = true;
+    runningCount += 1;
+    idx = queue.findIndex((b) => b.startMs === 0);
   }
 
   if (!changed) return state;

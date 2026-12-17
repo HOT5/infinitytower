@@ -219,8 +219,9 @@ describe("settleFurnace — completion + starting (US1 sc.2, SC-001)", () => {
     let settled = settleFurnace(state, miningContent, T0); // all three running
     expect(settled.mine.furnace!.queue.map((b) => b.startMs)).toEqual([T0, T0, T0]);
 
-    // Copper (60s) completes first; iron (90s) and ruby (150s) keep running.
-    settled = settleFurnace(settled, miningContent, T0 + 60_000);
+    // Level-2 effective durations (×0.65): copper 39s done, iron 58.5s and
+    // ruby 97.5s still running at +50s.
+    settled = settleFurnace(settled, miningContent, T0 + 50_000);
     expect(settled.mine.bars!["copper-bars"]!.eq(d(1))).toBe(true);
     expect(settled.mine.bars!["iron-bars"]).toBeUndefined();
     expect(settled.mine.furnace!.queue).toHaveLength(2);
@@ -230,8 +231,9 @@ describe("settleFurnace — completion + starting (US1 sc.2, SC-001)", () => {
 
 describe("offline catch-up — ONE bounded pass (US1 sc.4, SC-002)", () => {
   it("three batches queued, clock jumped past ALL durations: one settle credits all, none lost or duplicated", () => {
-    // Queue 3 batches with pending startMs (as if queued seconds before a long
-    // offline window); durationMs frozen at queue time per R6.
+    // Queue 3 batches at T0, stamp starts on the last tick before the offline
+    // window (pending batches never age — contract §3.4 — so the offline pass
+    // credits only started batches); durationMs frozen at queue time per R6.
     let state = withOres({ copper: 200, iron: 200, ruby: 200 });
     state = { ...state, mine: { ...state.mine, credits: d(100_000) } };
     state = upgradeFurnace(state, miningContent);
@@ -239,10 +241,10 @@ describe("offline catch-up — ONE bounded pass (US1 sc.4, SC-002)", () => {
     state = queueBatch(state, miningContent, "smelt-copper", 1, T0);
     state = queueBatch(state, miningContent, "smelt-iron", 2, T0);
     state = queueBatch(state, miningContent, "smelt-ruby", 3, T0);
-    const queued = state;
+    const started = settleFurnace(state, miningContent, T0); // all three running
 
     // One pass with nowMs past every duration: ALL complete, bars credited.
-    const settled = settleFurnace(queued, miningContent, T0 + 10 * 60_000);
+    const settled = settleFurnace(started, miningContent, T0 + 10 * 60_000);
     expect(settled.mine.bars!["copper-bars"]!.eq(d(1))).toBe(true);
     expect(settled.mine.bars!["iron-bars"]!.eq(d(1))).toBe(true);
     expect(settled.mine.bars!["ruby-bars"]!.eq(d(1))).toBe(true);
@@ -255,12 +257,11 @@ describe("offline catch-up — ONE bounded pass (US1 sc.4, SC-002)", () => {
   it("partial offline window: completed batch credited, still-running batch kept", () => {
     let state = withOres({ copper: 200, iron: 200, ruby: 200 });
     state = { ...state, mine: { ...state.mine, credits: d(100_000) } };
-    state = upgradeFurnace(state, miningContent);
-    state = upgradeFurnace(state, miningContent);
-    state = queueBatch(state, miningContent, "smelt-copper", 1, T0); // 60s
-    state = queueBatch(state, miningContent, "smelt-ruby", 2, T0); // 150s
+    state = upgradeFurnace(state, miningContent); // level 1: capacity 2, ×0.8
+    state = queueBatch(state, miningContent, "smelt-copper", 1, T0); // 48s
+    state = queueBatch(state, miningContent, "smelt-ruby", 2, T0); // 120s
     const started = settleFurnace(state, miningContent, T0);
-    // Offline 100s: copper done, ruby still smelting.
+    // Offline 100s: copper (48s) done, ruby (120s) still smelting.
     const settled = settleFurnace(started, miningContent, T0 + 100_000);
     expect(settled.mine.bars!["copper-bars"]!.eq(d(1))).toBe(true);
     expect(settled.mine.furnace!.queue).toHaveLength(1);

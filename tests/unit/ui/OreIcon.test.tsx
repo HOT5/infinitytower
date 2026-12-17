@@ -24,7 +24,12 @@ function markup(oreId: string): string {
   const { container } = render(<OreIcon oreId={oreId} />);
   const svg = container.querySelector("svg");
   expect(svg).not.toBeNull();
-  return svg!.innerHTML;
+  // CI-only artifact (inherited from 027, never green in CI): jsdom serializes
+  // svg.innerHTML wrapped in literal quotes around the markup — verified byte
+  // for byte from three CI runs on 2026-12-17 (028 #38 ×3, 029 #39). Strip the
+  // wrapper so the approved-art snapshots below stay the readable art; the
+  // inner markup is untouched and identical either way.
+  return svg!.innerHTML.replace(/^"|"$/g, "");
 }
 
 describe("OreIcon — the 49-ore universe (027)", () => {
