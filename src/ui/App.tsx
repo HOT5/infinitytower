@@ -6,6 +6,8 @@ import { formatInt } from "../lib/format";
 import { fitScale, loadUISize, resolveUISizePreset, saveUISize, UI_SIZE_PRESETS } from "../lib/viewport";
 import type { UISizePresetId } from "../lib/viewport";
 import { store } from "../state/store";
+import { ADMIN_ENABLED } from "../lib/admin";
+import { AdminPanel } from "./components/AdminPanel";
 import { CoinIcon } from "./components/icons";
 import { OreIcon } from "./components/OreIcon";
 import { fetchCloudSave } from "../lib/cloudSave";
@@ -257,6 +259,7 @@ export function App() {
               )}
               <button type="button" className="settings-menu__item sketch-btn" onClick={handleExport}>Export save</button>
               <button type="button" className="settings-menu__item sketch-btn" onClick={handleImport}>Import save</button>
+              {ADMIN_ENABLED && <AdminPanel state={state} />}
               <button type="button" className="settings-menu__item settings-menu__item--danger sketch-btn" onClick={handleReset}>Reset progress</button>
               <button type="button" className="settings-menu__close sketch-ghost" onClick={() => { setSettingsOpen(false); gearRef.current?.focus(); }}>Close</button>
             </div>
