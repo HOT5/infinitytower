@@ -74,8 +74,8 @@ Single web project at repo root: `src/`, `tests/`. Branch: `031-furnace-market-b
 
 ### Implementation for User Story 2
 
-- [ ] T007 [P] [US2] Add optional `bars?: { id: string; displayName: string; amount: Decimal }[]` prop and a "Bars" chip strip after the ore grid in src/ui/components/Inventory.tsx per contracts/market-bars-ui.md §2 and research.md R4: one chip per entry (`displayName` + `formatInt(amount)`), reusing the `inv-robot__chip` idiom; NO `OreIcon`, NO rarity class, NO market-value line
-- [ ] T008 [US2] Derive and pass the held-bars view in src/ui/screens/InventoryScreen.tsx per contracts/market-bars-ui.md §2 and data-model.md Entity 1.4: map `content.bars` to `{ id, displayName, amount: bars[bar.id] ?? d(0) }` (data-model.md Entity `state.mine.bars` — optional-typed, reads degrade gracefully), filter to `amount > 0` (FR-001 scenario 3: no entries when nothing held), pass as the T007 prop; `used`/`capacity` props and all backpack math stay ore-only — bars contribute nothing to capacity (FR-002)
+- [X] T007 [P] [US2] Add optional `bars?: { id: string; displayName: string; amount: Decimal }[]` prop and a "Bars" chip strip after the ore grid in src/ui/components/Inventory.tsx per contracts/market-bars-ui.md §2 and research.md R4: one chip per entry (`displayName` + `formatInt(amount)`), reusing the `inv-robot__chip` idiom; NO `OreIcon`, NO rarity class, NO market-value line
+- [X] T008 [US2] Derive and pass the held-bars view in src/ui/screens/InventoryScreen.tsx per contracts/market-bars-ui.md §2 and data-model.md Entity 1.4: map `content.bars` to `{ id, displayName, amount: bars[bar.id] ?? d(0) }` (data-model.md Entity `state.mine.bars` — optional-typed, reads degrade gracefully), filter to `amount > 0` (FR-001 scenario 3: no entries when nothing held), pass as the T007 prop; `used`/`capacity` props and all backpack math stay ore-only — bars contribute nothing to capacity (FR-002)
 
 **Checkpoint**: US1 AND US2 both work independently — bars sellable from Market AND visible in Inventory.
 

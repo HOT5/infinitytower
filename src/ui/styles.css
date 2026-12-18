@@ -1577,6 +1577,12 @@ body:has(
   margin: 8px 0 0;
 }
 
+/* 031: held-bars strip after the ore grid (chips reuse inv-robot__chip). */
+.inv-bars {
+  display: flex;
+  flex-direction: column;
+}
+
 .inv-robot__chips {
   display: flex;
   flex-wrap: wrap;

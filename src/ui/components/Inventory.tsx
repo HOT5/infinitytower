@@ -45,6 +45,8 @@ export interface InventoryProps {
   onBuyUpgrade?: (upgradeId: string) => void;
   /** Owned robots' backpacks (024). Omitted/empty → section hidden. */
   robotViews?: RobotBackpackView[];
+  /** Held bars (031), pre-filtered to amount > 0 by the screen. Empty → hidden. */
+  bars?: { id: string; displayName: string; amount: Decimal }[];
 }
 
 export function Inventory({
@@ -56,6 +58,7 @@ export function Inventory({
   upgradeViews,
   onBuyUpgrade,
   robotViews,
+  bars,
 }: InventoryProps) {
   const stash = oreTypes.filter((ore) => (inventory[ore.id] ?? ZERO).gt(0));
   const undiscovered = oreTypes.filter((ore) => (inventory[ore.id] ?? ZERO).lte(0));
@@ -147,6 +150,24 @@ export function Inventory({
             );
           })}
         </div>
+      )}
+
+      {/* 031: held-bars strip after the ore grid — chips reuse the robot
+          backpack idiom; no OreIcon / rarity / market-value line (bars have
+          no ore iconography and flat prices live in the Market). Capacity
+          math stays ore-only (FR-002). */}
+      {bars && bars.length > 0 && (
+        <section className="inv-bars" aria-label="Bars held">
+          <span className="eyebrow">Bars</span>
+          <div className="inv-robot__chips">
+            {bars.map((b) => (
+              <span key={b.id} className="inv-robot__chip">
+                <span>{b.displayName}</span>
+                <b>{formatInt(b.amount)}</b>
+              </span>
+            ))}
+          </div>
+        </section>
       )}
 
       {robotViews && robotViews.length > 0 && (
