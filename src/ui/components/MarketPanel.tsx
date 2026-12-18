@@ -76,52 +76,65 @@ export function MarketPanel({
 
       {/* Per-ore rows */}
       <div className="mkt-rows panel-face">
-        {oreTypes.map((ore) => {
-          const bal = inventory[ore.id] ?? ZERO_DECIMAL;
-          const hasStock = bal.gt(0);
-          const price = market.prices[ore.id] ?? ZERO_DECIMAL;
-          const est = hasStock ? bal.mul(price) : ZERO_DECIMAL;
+        {/* Column headers for the row grid below — a decorative alignment aid;
+            rows carry their full text + tooltips for AT. The trend column is a
+            placeholder (always an em-dash, aria-hidden) and the sell column is
+            self-explanatory, so those cells stay unlabeled. */}
+        <div className="mkt-head" aria-hidden="true">
+          <span>Ore</span>
+          <span>Price</span>
+          <span />
+          <span>Value</span>
+          <span />
+        </div>
+        <div className="mkt-scroll">
+          {oreTypes.map((ore) => {
+            const bal = inventory[ore.id] ?? ZERO_DECIMAL;
+            const hasStock = bal.gt(0);
+            const price = market.prices[ore.id] ?? ZERO_DECIMAL;
+            const est = hasStock ? bal.mul(price) : ZERO_DECIMAL;
 
-          return (
-            <div
-              key={ore.id}
-              className={`mkt-row ${rarClass(oreRarity(ore))}`}
-              tabIndex={0}
-            >
-              {/* Who */}
-              <div className="mkt-row__who">
-                <OreIcon oreId={ore.id} size={40} />
-                <div>
-                  <span className="mkt-row__name">{ore.displayName}</span>
-                  <span className="mkt-row__held">{hasStock ? `${formatInt(bal)} held` : "none held"}</span>
-                </div>
-              </div>
-              {/* Price */}
-              <span className="mkt-row__price">{formatInt(price)} cr</span>
-              {/* Trend placeholder */}
-              <span className="mkt-row__trend mkt-row__trend--up" aria-hidden="true">—</span>
-              {/* Est value */}
-              <span className="mkt-row__est">{hasStock ? `${formatInt(est)} cr` : "—"}</span>
-              {/* Sell button */}
-              <button
-                type="button"
-                className={`mkt-row__sell${hasStock ? "" : " mkt-row__sell--no"}`}
-                onClick={() => onSellOre(ore.id)}
-                disabled={!hasStock}
-                aria-label={`Sell all ${ore.displayName}`}
+            return (
+              <div
+                key={ore.id}
+                className={`mkt-row ${rarClass(oreRarity(ore))}`}
+                tabIndex={0}
               >
-                {hasStock ? `Sell · +${formatInt(est)} cr` : "Sell"}
-              </button>
-              <span className="tip tip--below" role="tooltip">
-                <span className="tip__title">{ore.displayName}</span>
-                <span className="tip__row"><span>Hardness</span><b>{HARDNESS_LABELS[ore.hardnessTier] ?? ore.hardnessTier}</b></span>
-                <span className="tip__row"><span>Density</span><b>{DENSITY_LABELS[ore.densityTier] ?? ore.densityTier}</b></span>
-                <span className="tip__row"><span>Price</span><b>{formatInt(price)} cr</b></span>
-                <span className="tip__row"><span>Held</span><b>{formatInt(bal)}</b></span>
-              </span>
-            </div>
-          );
-        })}
+                {/* Who */}
+                <div className="mkt-row__who">
+                  <OreIcon oreId={ore.id} size={40} />
+                  <div>
+                    <span className="mkt-row__name">{ore.displayName}</span>
+                    <span className="mkt-row__held">{hasStock ? `${formatInt(bal)} held` : "none held"}</span>
+                  </div>
+                </div>
+                {/* Price */}
+                <span className="mkt-row__price">{formatInt(price)} cr</span>
+                {/* Trend placeholder */}
+                <span className="mkt-row__trend mkt-row__trend--up" aria-hidden="true">—</span>
+                {/* Est value */}
+                <span className="mkt-row__est">{hasStock ? `${formatInt(est)} cr` : "—"}</span>
+                {/* Sell button */}
+                <button
+                  type="button"
+                  className={`mkt-row__sell${hasStock ? "" : " mkt-row__sell--no"}`}
+                  onClick={() => onSellOre(ore.id)}
+                  disabled={!hasStock}
+                  aria-label={`Sell all ${ore.displayName}`}
+                >
+                  {hasStock ? `Sell · +${formatInt(est)} cr` : "Sell"}
+                </button>
+                <span className="tip tip--below" role="tooltip">
+                  <span className="tip__title">{ore.displayName}</span>
+                  <span className="tip__row"><span>Hardness</span><b>{HARDNESS_LABELS[ore.hardnessTier] ?? ore.hardnessTier}</b></span>
+                  <span className="tip__row"><span>Density</span><b>{DENSITY_LABELS[ore.densityTier] ?? ore.densityTier}</b></span>
+                  <span className="tip__row"><span>Price</span><b>{formatInt(price)} cr</b></span>
+                  <span className="tip__row"><span>Held</span><b>{formatInt(bal)}</b></span>
+                </span>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Sell everything bar */}
