@@ -97,9 +97,9 @@ Single web project at repo root: `src/`, `tests/`. Branch: `031-furnace-market-b
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T010 Run local quality gates: `npm run typecheck` and lint green (NO local test runs — owner policy; tests execute in CI only)
-- [ ] T011 Run `/ponytail-debt` and resolve every `ponytail:` comment (Constitution X; the plan mandates this post-implementation step)
-- [ ] T012 Verify the scenarios in specs/031-furnace-market-bars/quickstart.md against the running app — programmatic checks first (owner visual policy; dev server, if needed, starts detached per the owner's WMI rule, never as an agent background task)
+- [X] T010 Run local quality gates: `npm run typecheck` and lint green (NO local test runs — owner policy; tests execute in CI only)
+- [X] T011 Run `/ponytail-debt` and resolve every `ponytail:` comment (Constitution X; the plan mandates this post-implementation step)
+- [X] T012 Verify the scenarios in specs/031-furnace-market-bars/quickstart.md against the running app — programmatic checks first (owner visual policy; dev server, if needed, starts detached per the owner's WMI rule, never as an agent background task)
 - [ ] T013 Commit and push, then open the PR per the owner's Linear flow (PR creation is pre-approved in-flow); track CI until green and report checks status
 
 ---
