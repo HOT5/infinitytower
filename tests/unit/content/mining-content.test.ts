@@ -20,6 +20,7 @@ import {
   type FurnaceLevelDef,
   type MiningContent,
   type PickaxeTier,
+  type ResearchNodeDef,
 } from "../../../src/content/mining";
 
 describe("mining content — 028 FR-012 validator invariants", () => {
@@ -250,5 +251,154 @@ describe("mining content — 029 smelting validator invariants (data-model §4)"
       bars: miningContent.bars.map((b) => ({ ...b, id: b.id === "copper-bars" ? "CopperBars" : b.id })) as BarDef[],
     });
     expect(problems.some((p) => p.includes("must be lowercase kebab"))).toBe(true);
+  });
+});
+
+describe("mining content — 030 research validator invariants (data-model §1.4)", () => {
+  const withNodes = (mutate: (nodes: ResearchNodeDef[]) => void): MiningContent => {
+    const researchNodes: ResearchNodeDef[] = miningContent.researchNodes.map((n) => ({
+      ...n,
+      prereqNodeIds: [...n.prereqNodeIds],
+      effect: { ...n.effect },
+    }));
+    mutate(researchNodes);
+    return { ...miningContent, researchNodes };
+  };
+
+  it("the authored 5-node set passes validation clean and satisfies §1.4 structurally", () => {
+    expect(miningContent.researchNodes.length).toBe(5);
+    expect(validateMiningContent(miningContent)).toEqual([]);
+    const nodeIds = new Set(miningContent.researchNodes.map((n) => n.id));
+    expect(nodeIds.size).toBe(5);
+    for (const node of miningContent.researchNodes) {
+      expect(node.id, `node id ${node.id}`).toMatch(/^[a-z][a-z0-9-]*$/);
+      expect(node.cost.gt(0), `${node.id}.cost`).toBe(true);
+      for (const prereqId of node.prereqNodeIds) {
+        expect(nodeIds.has(prereqId), `${node.id} prereq ${prereqId}`).toBe(true);
+      }
+      if (node.effect.kind === "extractionBonus") {
+        expect(node.effect.multiplier.gt(0), `${node.id}.multiplier`).toBe(true);
+      }
+    }
+    const bundle = miningContent.tuning.researchConversion;
+    expect(bundle.creditsCost.gt(0)).toBe(true);
+    expect(bundle.pointsGain.gt(0)).toBe(true);
+  });
+
+  it("§1.4 invariant 8 re-checks: linear ladder with the appended tier, FR-011 capacity, SC-003 margins", () => {
+    // (a) linear chain — exactly one starter, neutronium appended at the tail.
+    const starters = miningContent.pickaxes.filter((t) => !t.prereqTierId);
+    expect(starters.length).toBe(1);
+    const neutronium = miningContent.pickaxes.find((t) => t.id === "neutronium")!;
+    expect(neutronium.prereqTierId).toBe("quantum");
+    expect(miningContent.pickaxes[miningContent.pickaxes.length - 1].id).toBe("neutronium");
+    // (b) FR-011: top-tier yieldMax ≤ max achievable backpack capacity
+    //     (mirrors validator (17): starter capacity + Σ delta × maxLevel).
+    const topYieldMax = miningContent.pickaxes.reduce((m, p) => (p.yieldMax.gt(m) ? p.yieldMax : m), d(0));
+    const maxCapacity = miningContent.backpackUpgrades.reduce(
+      (cap, u) => cap.add(u.capacityDelta.mul(u.maxLevel)),
+      miningContent.tuning.backpackStarterCapacity,
+    );
+    expect(topYieldMax.lte(maxCapacity)).toBe(true);
+    // (c) SC-003: the two new recipes keep the bar-margin invariant.
+    const oreById = new Map(miningContent.oreTypes.map((o) => [o.id, o]));
+    for (const recipeId of ["smelt-gold", "smelt-redstone"]) {
+      const recipe = miningContent.smeltRecipes.find((r) => r.id === recipeId)!;
+      const bar = miningContent.bars.find((b) => b.id === recipe.outputBarId)!;
+      const ore = oreById.get(recipe.inputOreId)!;
+      expect(
+        bar.sellPrice.mul(recipe.outputQty).gt(recipe.inputQty.mul(ore.sellPriceMax)),
+        `${recipeId} SC-003 margin`,
+      ).toBe(true);
+    }
+  });
+
+  it("the validator rejects corrupted research copies on every §1.4 branch", () => {
+    // (1) prereq ref to a missing id.
+    let problems = validateMiningContent(
+      withNodes((ns) => {
+        ns.find((n) => n.id === "deep-drilling")!.prereqNodeIds.push("ghost-node");
+      }),
+    );
+    expect(problems.some((p) => p.includes('"ghost-node"') && p.includes("not a declared node"))).toBe(true);
+
+    // (2) prerequisite cycle (deep-drilling ↔ gold-smelting).
+    problems = validateMiningContent(
+      withNodes((ns) => {
+        ns.find((n) => n.id === "gold-smelting")!.prereqNodeIds.push("deep-drilling");
+        ns.find((n) => n.id === "deep-drilling")!.prereqNodeIds.push("gold-smelting");
+      }),
+    );
+    expect(problems.some((p) => p.includes("cycle"))).toBe(true);
+
+    // (3) self-prerequisite.
+    problems = validateMiningContent(
+      withNodes((ns) => {
+        ns.find((n) => n.id === "efficient-mining")!.prereqNodeIds.push("efficient-mining");
+      }),
+    );
+    expect(problems.some((p) => p.includes("must not list itself"))).toBe(true);
+
+    // (4) cost ≤ 0.
+    problems = validateMiningContent(
+      withNodes((ns) => {
+        ns.find((n) => n.id === "efficient-mining")!.cost = d(0);
+      }),
+    );
+    expect(problems.some((p) => p.includes("efficient-mining") && p.includes("cost must be > 0"))).toBe(true);
+
+    // (5) extractionBonus multiplier ≤ 0.
+    problems = validateMiningContent(
+      withNodes((ns) => {
+        ns.find((n) => n.id === "efficient-mining")!.effect = { kind: "extractionBonus", multiplier: d(0) };
+      }),
+    );
+    expect(problems.some((p) => p.includes("multiplier must be > 0"))).toBe(true);
+
+    // (6) conversion bundle values ≤ 0.
+    problems = validateMiningContent({
+      ...miningContent,
+      tuning: {
+        ...miningContent.tuning,
+        researchConversion: { creditsCost: d(0), pointsGain: d(25) },
+      },
+    });
+    expect(problems.some((p) => p.includes("creditsCost must be > 0"))).toBe(true);
+    problems = validateMiningContent({
+      ...miningContent,
+      tuning: {
+        ...miningContent.tuning,
+        researchConversion: { creditsCost: d(10_000), pointsGain: d(0) },
+      },
+    });
+    expect(problems.some((p) => p.includes("pointsGain must be > 0"))).toBe(true);
+
+    // (7) duplicate + non-kebab ids.
+    problems = validateMiningContent(
+      withNodes((ns) => {
+        ns.push({ ...ns[0], prereqNodeIds: [] });
+      }),
+    );
+    expect(problems.some((p) => p.includes("duplicate ids"))).toBe(true);
+    problems = validateMiningContent(
+      withNodes((ns) => {
+        ns.find((n) => n.id === "efficient-mining")!.id = "EfficientMining";
+      }),
+    );
+    expect(problems.some((p) => p.includes("must be lowercase kebab"))).toBe(true);
+
+    // (8) effect refs to unknown tool tier / recipe.
+    problems = validateMiningContent(
+      withNodes((ns) => {
+        ns.find((n) => n.id === "neutronium-forging")!.effect = { kind: "unlockToolTier", tierId: "ghost-pickaxe" };
+      }),
+    );
+    expect(problems.some((p) => p.includes('"ghost-pickaxe"') && p.includes("not in pickaxes"))).toBe(true);
+    problems = validateMiningContent(
+      withNodes((ns) => {
+        ns.find((n) => n.id === "gold-smelting")!.effect = { kind: "unlockRecipe", recipeId: "ghost-recipe" };
+      }),
+    );
+    expect(problems.some((p) => p.includes('"ghost-recipe"') && p.includes("not in smeltRecipes"))).toBe(true);
   });
 });

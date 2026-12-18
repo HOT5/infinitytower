@@ -42,6 +42,7 @@ function ctx(
       effectiveHitsPerSwing,
       eligibleOreIds: eligible,
       allowAutoRegen: true,
+      researchYieldFactor: d(1),
     },
     yields,
     rng: createRng(seed),

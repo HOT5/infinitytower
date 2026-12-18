@@ -30,6 +30,7 @@
   --ember: #e8873a;
   --em: #5ec98d;
   --lime: #a8e05f;
+  --res: #6ea8fe;
   --accent-danger: #f27d72;
 
   /* Legacy token aliases (untouched selectors keep working) */
@@ -2900,4 +2901,170 @@ body:has(
 
 .ops-mats {
   margin: 6px 0;
+}
+
+/* ─── Research (030) ──────────────────────────────────────────────
+   Signature: the status-tinted schematic rail — a 2px vertical bus on
+   each node row whose color encodes researched/available/locked. */
+
+.research-screen {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
+.research-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+}
+
+.research-header__label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--mut2);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.research-header__points {
+  font-family: var(--excali);
+  font-size: 16px;
+  color: var(--res);
+  font-variant-numeric: var(--num-features);
+}
+
+.research-header__rate {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.research-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.res-panel {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Conversion row */
+.res-convert-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surf);
+  border: 1px solid var(--edge);
+  border-left: 2px solid var(--res);
+}
+
+.res-convert-row__detail {
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.res-convert-row__btn {
+  white-space: nowrap;
+}
+
+/* Research-points wallet chip (App topbar) */
+.wallet-chip__glyph--res {
+  font-family: var(--excali);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--res);
+  letter-spacing: 0.04em;
+}
+
+.wallet-chip__value--res {
+  color: var(--res);
+}
+
+/* Node rows (US4) — status-tinted schematic rail */
+.res-node-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surf);
+  border: 1px solid var(--edge);
+  border-left: 2px solid var(--mut2);
+}
+
+.res-node-row--researched {
+  border-left-color: var(--em);
+}
+
+.res-node-row--available {
+  border-left-color: var(--res);
+}
+
+.res-node-row__name {
+  font-family: var(--excali);
+  font-size: 13px;
+  color: var(--txt);
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.res-node-row__detail {
+  font-size: 11px;
+  color: var(--mut);
+  display: block;
+}
+
+.res-node-row__cost {
+  font-family: var(--excali);
+  font-size: 12px;
+  color: var(--res);
+  font-variant-numeric: var(--num-features);
+  white-space: nowrap;
+}
+
+.res-node-row__badge {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.res-node-row__badge--researched {
+  color: var(--em);
+}
+
+.res-node-row__badge--available {
+  color: var(--res);
+}
+
+.res-node-row__badge--locked {
+  color: var(--mut2);
+}
+
+.res-node-row__btn {
+  white-space: nowrap;
+}
+
+.res-node-row__action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }

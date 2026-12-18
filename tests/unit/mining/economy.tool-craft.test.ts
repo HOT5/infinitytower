@@ -14,6 +14,7 @@ import { Decimal, d, ZERO } from "../../../src/lib/decimal";
 import { miningContent } from "../../../src/content/mining";
 import { craftPickaxe, repairPickaxe } from "../../../src/engine/economy";
 import { createInitialMiningState } from "../../../src/engine/state";
+import { researchUnlockState } from "../../../src/engine/research";
 import type { MiningState } from "../../../src/engine/model";
 
 const oreIds = miningContent.oreTypes.map((o) => o.id);
@@ -199,5 +200,55 @@ describe("repairPickaxe — reject paths: SAME reference, nothing consumed (§2)
     const next = repairPickaxe(state, miningContent, wood.id);
     expect(next).not.toBe(state);
     expect(next.mine.pickaxeDurability?.[wood.id]?.eq(wood.durabilityMax)).toBe(true);
+  });
+});
+
+/**
+ * 030 (contracts/research-engine.md §5.1, US3 sc.1): the research gate on
+ * craftPickaxe. Neutronium is declared by `neutronium-forging`; every other
+ * tier is ungated and byte-identical to 028 (FR-009).
+ */
+describe("craftPickaxe — 030 research gate (§5.1)", () => {
+  const ladderToQuantum = [
+    "wood",
+    "iron",
+    "steel",
+    "tungsten",
+    "diamond",
+    "plasma",
+    "quantum",
+  ];
+  const recipeStock = { gold: d(100), redstone: d(100) };
+
+  function stateWithResearch(researchedNodeIds: string[]): MiningState {
+    const s = withOwned(withChannels(base(), recipeStock), ladderToQuantum);
+    return { ...s, mine: { ...s.mine, research: { points: ZERO, researchedNodeIds } } };
+  }
+
+  it("locked tier → reject SAME reference, nothing consumed (research unresearched)", () => {
+    const state = stateWithResearch([]);
+    expect(craftPickaxe(state, miningContent, "neutronium")).toBe(state);
+    // Full stock present but untouched — the gate rejects before the drain.
+    expect(state.mine.inventory.gold.eq(d(100))).toBe(true);
+    expect(state.mine.inventory.redstone.eq(d(100))).toBe(true);
+  });
+
+  it("after researching neutronium-forging → craft succeeds with unchanged economics", () => {
+    const state = stateWithResearch(["neutronium-forging"]);
+    const next = craftPickaxe(state, miningContent, "neutronium");
+    expect(next).not.toBe(state);
+    expect(next.mine.inventory.gold.eq(0)).toBe(true);
+    expect(next.mine.inventory.redstone.eq(0)).toBe(true);
+    expect(next.mine.ownedPickaxeIds).toContain("neutronium");
+    // NO auto-equip; credits untouched — identical rules to 028.
+    expect(next.mine.equippedPickaxeId).toBe(wood.id);
+    expect(next.mine.credits.eq(state.mine.credits)).toBe(true);
+  });
+
+  it("FR-009 regression: every pre-030 tier is ungated — research never gates existing content", () => {
+    for (const tier of miningContent.pickaxes) {
+      if (tier.id === "neutronium") continue;
+      expect(researchUnlockState(miningContent, [], "unlockToolTier", tier.id)).toBe("ungated");
+    }
   });
 });

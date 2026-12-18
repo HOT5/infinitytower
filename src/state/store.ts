@@ -28,6 +28,7 @@
  * pure (Constitution IV).
  */
 import { content } from "../content";
+import { buyResearchNode, convertCreditsToResearch, researchYieldFactor } from "../engine/research";
 import {
   backpackUpgradeLevel,
   buyBackpackUpgrade,
@@ -78,6 +79,8 @@ export type Action =
   | { type: "queueBatch"; recipeId: string }
   | { type: "sellBars" }
   | { type: "upgradeFurnace" }
+  | { type: "convertCreditsToResearch" }
+  | { type: "buyResearchNode"; nodeId: string }
   | { type: "adminGrant"; grant: AdminGrant }
   | { type: "reset" };
 
@@ -288,6 +291,8 @@ function reduceSwing(state: MiningState): MiningState {
     mineId: state.mine.activeShaftId ?? state.mine.activeMineId,
     // 028: the equipped tool's live durability (undefined = full hits).
     toolDurability: state.mine.pickaxeDurability?.[state.mine.equippedPickaxeId],
+    // 030: researched extraction-bonus product (research R7: robots bypass this).
+    researchYieldFactor: researchYieldFactor(state.mine.research, content),
   };
   const result = resolve(action, site, content, state.rng);
   // Build adds in authored oreTypes order → deterministic headroom allocation.
@@ -561,6 +566,11 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       return sellBars(state, content);
     case "upgradeFurnace":
       return upgradeFurnace(state, content);
+    case "convertCreditsToResearch":
+      // 030: player-driven conversion only — no tick/settle wiring (data-model §4).
+      return convertCreditsToResearch(state, content);
+    case "buyResearchNode":
+      return buyResearchNode(state, content, action.nodeId);
     case "adminGrant":
       // Double gate: the UI never renders the panel off-localhost/off-dev
       // (src/lib/admin.ts), and any stray dispatch is dropped here.

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { content } from "../../content";
 import { store } from "../../state/store";
 import { HARDNESS_LABELS, DENSITY_LABELS } from "../../content/mining";
+import { researchUnlockState } from "../../engine/research";
 import { formatInt } from "../../lib/format";
 import { AutoMinerCard } from "../components/AutoMinerCard";
 import { LockIcon, MinerIcon } from "../components/icons";
@@ -12,7 +13,16 @@ import { coversCost } from "../components/toolChecks";
 export function EquipmentScreen() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const pick = content.pickaxes.find((p) => p.id === state.mine.equippedPickaxeId);
-  const nextPick = pick ? content.pickaxes.find((p) => p.prereqTierId === pick.id) : undefined;
+  // 030 (R5): a research-locked tier is not advertised as the next pick until
+  // its unlock node is researched; ungated/unlocked tiers behave as before.
+  const researchedIds = state.mine.research?.researchedNodeIds ?? [];
+  const nextPick = pick
+    ? content.pickaxes.find(
+        (p) =>
+          p.prereqTierId === pick.id &&
+          researchUnlockState(content, researchedIds, "unlockToolTier", p.id) !== "locked",
+      )
+    : undefined;
   // 028 (SC-002): crafting replaces credit purchase — Craft is enabled iff
   // the live stock covers the recipe (prereq is the equipped tier = owned).
   const canCraft = nextPick?.recipe ? coversCost(nextPick.recipe, state.mine.inventory) : false;

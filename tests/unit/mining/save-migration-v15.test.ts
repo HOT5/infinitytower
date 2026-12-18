@@ -133,8 +133,8 @@ describe("migrateV14toV15 — preservation table (contracts §3)", () => {
   it("remaps + value-preserves ore with the exact credit delta", () => {
     const out = migrate(envelope());
     const mine = out.state.mine as unknown as MigratedMine;
-    // 029: the walker now chains v14 → … → v17 (smelting).
-    expect(out.version).toBe(17);
+    // 030: the walker now chains v14 → … → v18 (smelting + research).
+    expect(out.version).toBe(18);
 
     // §2.5 — credits = retained 1000 + gains (5 × Σ midpoints) + robot voidstone.
     expect(d(mine.credits).eq(d(EXPECTED_CREDITS))).toBe(true);
@@ -364,7 +364,7 @@ describe("migrateV14toV15 — walker idempotence", () => {
   it("migrate on the walked output is a no-op at the current version", () => {
     const once = migrate(envelope());
     const twice = migrate(once as unknown as RawEnvelope);
-    expect(twice.version).toBe(17); // 029: walker chains v14 → … → v17
+    expect(twice.version).toBe(18); // 030: walker chains v14 → … → v18
     expect(JSON.stringify(twice)).toBe(JSON.stringify(once));
   });
 });
