@@ -32,6 +32,7 @@ import type { Decimal } from "../lib/decimal";
 import type { MiningState } from "./model";
 import type { MiningContent } from "../content/mining";
 import { expectedDeposit } from "./mining/veins";
+import { researchUnlockState } from "./research";
 
 /**
  * sellAll: convert every authored ore channel into credits at the CURRENT
@@ -128,6 +129,13 @@ export function craftPickaxe(
   if (tier.prereqTierId && !owned.includes(tier.prereqTierId)) return state;
   for (const entry of tier.recipe) {
     if (!(state.mine.inventory[entry.oreId] ?? ZERO).gte(entry.qty)) return state;
+  }
+  // 030 research gate (contracts/research-engine.md §5.1): a tier declared by
+  // an UNRESEARCHED node is rejected same-reference; every existing tier is
+  // "ungated" and byte-identical to today (FR-009).
+  const researchedIds = state.mine.research?.researchedNodeIds ?? [];
+  if (researchUnlockState(content, researchedIds, "unlockToolTier", tierId) === "locked") {
+    return state;
   }
   const inventory = { ...state.mine.inventory };
   for (const entry of tier.recipe) {

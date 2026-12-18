@@ -54,7 +54,7 @@ function freshYields(): Record<string, Decimal> {
 
 function ctxWith(site: SiteState, seed = "stage-test"): ExtractionContext {
   return {
-    extractable: { site, nodeType, pickaxe: wood, effectiveHitsPerSwing: wood.hitsPerSwing, eligibleOreIds: oreIds, allowAutoRegen: true },
+    extractable: { site, nodeType, pickaxe: wood, effectiveHitsPerSwing: wood.hitsPerSwing, eligibleOreIds: oreIds, allowAutoRegen: true, researchYieldFactor: d(1) },
     yields: freshYields(),
     rng: createRng(seed),
   };

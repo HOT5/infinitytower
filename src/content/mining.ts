@@ -52,6 +52,9 @@ export interface MiningTuning {
   /** 028 durability penalty: effective hits/swing while worn = hitsPerSwing × factor.
    *  Native bounded ratio ∈ (0, 1] — > 0 so mining is never blocked (FR-006). */
   wornHitsFactor: number;
+  /** 030: the fixed credits → research-points bundle (research R2 — one
+   *  bundle per conversion click; both values > 0, validated). */
+  researchConversion: { creditsCost: Decimal; pointsGain: Decimal };
 }
 
 /**
@@ -306,6 +309,29 @@ export interface FurnaceLevelDef {
   upgradeCost: Decimal;
 }
 
+/** What a researched node grants (030 — FR-006; data-model §1.1). One effect
+ *  per node; the engine interprets each kind generically (research R3/R5/R6). */
+export type ResearchEffect =
+  | { kind: "extractionBonus"; multiplier: Decimal } // folded via the researchBonus stage
+  | { kind: "unlockToolTier"; tierId: string } // must reference content.pickaxes[*].id
+  | { kind: "unlockRecipe"; recipeId: string }; // must reference content.smeltRecipes[*].id
+
+/** A declarative research node (030 — FR-003; data-model §1.1). */
+export interface ResearchNodeDef {
+  /** Unique id; lowercase kebab (validated). */
+  id: string;
+  displayName: string;
+  /** Player-facing effect description shown on the research screen. */
+  description: string;
+  /** Research-point cost. Decimal > 0 (validated, FR-012). */
+  cost: Decimal;
+  /** Prerequisite node ids — every one must be researched to buy (FR-004).
+   *  Each id must resolve to a declared node; the graph must be acyclic
+   *  (validated, FR-012). Empty array = root node. */
+  prereqNodeIds: string[];
+  effect: ResearchEffect;
+}
+
 /** The whole authoring surface for v6 mining content. */
 export interface MiningContent {
   tuning: MiningTuning;
@@ -323,6 +349,8 @@ export interface MiningContent {
   smeltRecipes: SmeltRecipeDef[];
   /** 029: furnace rungs, cheapest-first. ≥ 1 (validated). */
   furnaceLevels: FurnaceLevelDef[];
+  /** 030: declarative research nodes. Ordered = UI display order. */
+  researchNodes: ResearchNodeDef[];
 }
 
 // ============================================================================
@@ -349,6 +377,8 @@ export const miningContent: MiningContent = {
     // 028 durability penalty knobs (data-model §1.5 — first-pass tuning).
     wornThresholdFraction: 0.25,
     wornHitsFactor: 0.5,
+    // 030 (research R2/R8): one bundle per conversion click — 400 cr per RP.
+    researchConversion: { creditsCost: d(10_000), pointsGain: d(25) },
   },
   // 026 — the GTNH material universe: the 49 distinct materials of the 17
   // base Overworld veins' slot cells (data-model.md §1; every row traces to
@@ -1011,6 +1041,28 @@ export const miningContent: MiningContent = {
       durabilityMax: d(1500), wearPerSwing: d(1),
       prereqTierId: "plasma",
     },
+    {
+      // 030: research-gated (neutronium-forging) — hidden from the craftable
+      // set until the node is researched (contracts/research-engine.md §3.2).
+      id: "neutronium",
+      displayName: "Neutronium Pickaxe",
+      tier: 8,
+      maxHardnessTier: 8,
+      maxDensityTier: 8,
+      yieldMin: d(96),
+      yieldMax: d(120),
+      hitsPerSwing: 8,
+      recipe: [
+        { oreId: "gold", qty: d(100) },
+        { oreId: "redstone", qty: d(100) },
+      ],
+      repairCost: [
+        { oreId: "gold", qty: d(40) },
+        { oreId: "redstone", qty: d(40) },
+      ],
+      durabilityMax: d(2000), wearPerSwing: d(1),
+      prereqTierId: "quantum",
+    },
   ],
   marketTuning: {
     tickIntervalMs: 1_800_000, // 30 min, FR-003
@@ -1079,6 +1131,8 @@ export const miningContent: MiningContent = {
     { id: "cinnabar-bars",   displayName: "Cinnabar Bar",   sellPrice: d(70) },
     { id: "sulfur-bars",     displayName: "Sulfur Bar",     sellPrice: d(70) },
     { id: "ruby-bars",       displayName: "Ruby Bar",       sellPrice: d(130) },
+    { id: "gold-bars",       displayName: "Gold Bar",       sellPrice: d(1700) },
+    { id: "redstone-bars",   displayName: "Redstone Bar",   sellPrice: d(850) },
   ],
   smeltRecipes: [
     { id: "smelt-copper",      displayName: "Smelt Copper",      inputOreId: "copper",      inputQty: d(10), outputBarId: "copper-bars",     outputQty: d(1), durationMs: 60_000 },
@@ -1088,11 +1142,57 @@ export const miningContent: MiningContent = {
     { id: "smelt-cinnabar",    displayName: "Smelt Cinnabar",    inputOreId: "cinnabar",    inputQty: d(10), outputBarId: "cinnabar-bars",    outputQty: d(1), durationMs: 120_000 },
     { id: "smelt-sulfur",      displayName: "Smelt Sulfur",      inputOreId: "sulfur",      inputQty: d(10), outputBarId: "sulfur-bars",      outputQty: d(1), durationMs: 120_000 },
     { id: "smelt-ruby",        displayName: "Smelt Ruby",        inputOreId: "ruby",        inputQty: d(10), outputBarId: "ruby-bars",        outputQty: d(1), durationMs: 150_000 },
+    // 030: research-gated (gold-smelting / redstone-smelting) — hidden until researched.
+    { id: "smelt-gold",        displayName: "Smelt Gold",        inputOreId: "gold",        inputQty: d(10), outputBarId: "gold-bars",        outputQty: d(1), durationMs: 150_000 },
+    { id: "smelt-redstone",    displayName: "Smelt Redstone",    inputOreId: "redstone",    inputQty: d(10), outputBarId: "redstone-bars",    outputQty: d(1), durationMs: 150_000 },
   ],
   furnaceLevels: [
     { id: "basic",      displayName: "Basic Furnace",      queueCapacity: 1, speedFactor: d(1),   upgradeCost: d(0) },
     { id: "improved",   displayName: "Improved Furnace",   queueCapacity: 2, speedFactor: d(0.8), upgradeCost: d(500) },
     { id: "industrial", displayName: "Industrial Furnace", queueCapacity: 3, speedFactor: d(0.65), upgradeCost: d(5_000) },
+  ],
+  // 030: ordered = UI display order (data-model.md §1.3: EM, GS, DD, RS, NF).
+  researchNodes: [
+    {
+      id: "efficient-mining",
+      displayName: "Efficient Mining",
+      description: "Sharper techniques pay off — every swing yields 25% more ore.",
+      cost: d(25),
+      prereqNodeIds: [],
+      effect: { kind: "extractionBonus", multiplier: d(1.25) },
+    },
+    {
+      id: "gold-smelting",
+      displayName: "Gold Smelting",
+      description: "Unlock the Smelt Gold furnace recipe — gold bars sell far above raw ore.",
+      cost: d(50),
+      prereqNodeIds: ["efficient-mining"],
+      effect: { kind: "unlockRecipe", recipeId: "smelt-gold" },
+    },
+    {
+      id: "deep-drilling",
+      displayName: "Deep Drilling",
+      description: "Reinforced shafts reach richer seams — extraction +50%.",
+      cost: d(60),
+      prereqNodeIds: ["efficient-mining"],
+      effect: { kind: "extractionBonus", multiplier: d(1.5) },
+    },
+    {
+      id: "redstone-smelting",
+      displayName: "Redstone Smelting",
+      description: "Unlock the Smelt Redstone furnace recipe — redstone bars for the late chain.",
+      cost: d(80),
+      prereqNodeIds: ["gold-smelting"],
+      effect: { kind: "unlockRecipe", recipeId: "smelt-redstone" },
+    },
+    {
+      id: "neutronium-forging",
+      displayName: "Neutronium Forging",
+      description: "Forge the Neutronium Pickaxe — the strongest tool the shaft has ever seen.",
+      cost: d(150),
+      prereqNodeIds: ["deep-drilling", "gold-smelting"],
+      effect: { kind: "unlockToolTier", tierId: "neutronium" },
+    },
   ],
 };
 
@@ -1449,6 +1549,69 @@ export function validateMiningContent(content: MiningContent): string[] {
     }
   }
   if (levelIds.size !== content.furnaceLevels.length) problems.push(`furnaceLevels ids must be unique`);
+
+  // 030 — research tree (data-model §1.4 invariants 1–7).
+  const researchNodeIds = new Set(content.researchNodes.map((n) => n.id));
+  if (researchNodeIds.size !== content.researchNodes.length) {
+    problems.push(`researchNodes contains duplicate ids`);
+  }
+  for (const node of content.researchNodes) {
+    // (1) lowercase kebab id.
+    if (!/^[a-z][a-z0-9-]*$/.test(node.id)) {
+      problems.push(`researchNodes[${node.id}].id must be lowercase kebab`);
+    }
+    // (2) cost > 0 (FR-012).
+    if (node.cost.lte(0)) problems.push(`researchNodes[${node.id}].cost must be > 0`);
+    // (3) prereq refs resolve; no self-prerequisite.
+    for (const prereqId of node.prereqNodeIds) {
+      if (prereqId === node.id) {
+        problems.push(`researchNodes[${node.id}] must not list itself as a prerequisite`);
+      } else if (!researchNodeIds.has(prereqId)) {
+        problems.push(`researchNodes[${node.id}].prereqNodeIds "${prereqId}" not a declared node`);
+      }
+    }
+    // (5) effect refs resolve to existing tools / recipes.
+    if (node.effect.kind === "unlockToolTier" && !pickaxeIds.has(node.effect.tierId)) {
+      problems.push(`researchNodes[${node.id}].effect.tierId "${node.effect.tierId}" not in pickaxes`);
+    }
+    if (node.effect.kind === "unlockRecipe" && !recipeIds.has(node.effect.recipeId)) {
+      problems.push(`researchNodes[${node.id}].effect.recipeId "${node.effect.recipeId}" not in smeltRecipes`);
+    }
+    // (6) extraction bonus multiplier > 0.
+    if (node.effect.kind === "extractionBonus" && node.effect.multiplier.lte(0)) {
+      problems.push(`researchNodes[${node.id}].effect.multiplier must be > 0`);
+    }
+  }
+  // (4) the prerequisite graph is acyclic (DFS — a cycle fails loudly at load).
+  {
+    const GRAY = 1, BLACK = 2;
+    const color = new Map<string, number>();
+    const visit = (id: string): boolean => {
+      if (color.get(id) === GRAY) return false; // cycle
+      if (color.get(id) === BLACK) return true;
+      color.set(id, GRAY);
+      const node = content.researchNodes.find((n) => n.id === id);
+      if (!node) return true; // unresolved refs already reported in (3)
+      for (const prereqId of node.prereqNodeIds) {
+        if (!visit(prereqId)) return false;
+      }
+      color.set(id, BLACK);
+      return true;
+    };
+    for (const n of content.researchNodes) {
+      if (!visit(n.id)) {
+        problems.push(`researchNodes prerequisite graph contains a cycle`);
+        break;
+      }
+    }
+  }
+  // (7) conversion bundle values > 0.
+  if (content.tuning.researchConversion.creditsCost.lte(0)) {
+    problems.push(`tuning.researchConversion.creditsCost must be > 0`);
+  }
+  if (content.tuning.researchConversion.pointsGain.lte(0)) {
+    problems.push(`tuning.researchConversion.pointsGain must be > 0`);
+  }
 
   return problems;
 }

@@ -83,6 +83,8 @@ export function createInitialMiningState(content: MiningContent, nowMs: number):
     // 029: furnace slice + bar stock seeded fresh (data-model §2).
     furnace: { level: 0, queue: [] },
     bars: {},
+    // 030: research slice seeded fresh (data-model §2.2).
+    research: { points: ZERO, researchedNodeIds: [] },
   };
 
   // Initial empty market state: lastTickMs = nowMs, tickCount = 0, prices

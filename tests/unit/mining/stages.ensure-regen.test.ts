@@ -56,7 +56,7 @@ function withRemaining(oreId: string, amount: Decimal): SiteState {
 function ctx(site: SiteState, seed: string): ExtractionContext {
   const yields: Record<string, Decimal> = {};
   for (const id of oreIds) yields[id] = ZERO;
-  return { extractable: { site, nodeType, pickaxe, effectiveHitsPerSwing: pickaxe.hitsPerSwing, eligibleOreIds: oreIds, allowAutoRegen: true }, yields, rng: createRng(seed) };
+  return { extractable: { site, nodeType, pickaxe, effectiveHitsPerSwing: pickaxe.hitsPerSwing, eligibleOreIds: oreIds, allowAutoRegen: true, researchYieldFactor: d(1) }, yields, rng: createRng(seed) };
 }
 
 describe("ensureRegen — US2 (vein model)", () => {

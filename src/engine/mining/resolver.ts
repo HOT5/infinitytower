@@ -25,7 +25,7 @@
  *  - `rng.counter` advances by exactly the number of draws the registered
  *    stages performed.
  */
-import { ZERO } from "../../lib/decimal";
+import { ONE, ZERO } from "../../lib/decimal";
 import type { Decimal } from "../../lib/decimal";
 import type { KeyedYield, RngState, SiteState } from "../model";
 import type { MiningContent, NodeTypeDef, PickaxeTier } from "../../content/mining";
@@ -33,6 +33,7 @@ import type { EffectStage, ExtractionContext, Extractable } from "./extractable"
 import { veinMaterialIds } from "./veins";
 import { ensureRegen } from "./stages/ensure-regen";
 import { hitExtract } from "./stages/hitExtract";
+import { researchBonus } from "./stages/researchBonus";
 
 /**
  * The action the resolver dispatches on. The UI dispatches the bare intent
@@ -49,6 +50,10 @@ export type MiningAction = {
    *  §4). `undefined` = no durability context → full hits. Auto-miners never
    *  set it (FR-010: robots ignore durability). */
   toolDurability?: Decimal;
+  /** 030: researched extraction-bonus product (contracts/research-engine.md
+   *  §3.1). `undefined` = no bonus context → d(1). Auto-miners never set it
+   *  (research R7: robots don't route through `resolve`). */
+  researchYieldFactor?: Decimal;
 };
 
 export interface ResolveResult {
@@ -68,7 +73,8 @@ export interface ResolveResult {
  * add stages or action kinds; the fold below never changes (Principle XI).
  */
 const actionStages: Record<MiningAction["kind"], EffectStage[]> = {
-  swing: [ensureRegen, hitExtract],
+  // 030: `researchBonus` appended — the sanctioned registry seam (Principle XI).
+  swing: [ensureRegen, hitExtract, researchBonus],
 };
 
 /** Resolve content references for the equipped pickaxe + the site's node type. */
@@ -79,6 +85,7 @@ function buildExtractable(
   equippedPickaxeId: string,
   mineId: string,
   toolDurability?: Decimal,
+  researchYieldFactor?: Decimal,
 ): Extractable {
   const nodeType = content.nodeTypes.find((n: NodeTypeDef) => n.id === siteNodeTypeId);
   if (!nodeType) throw new Error(`Unknown nodeTypeId "${siteNodeTypeId}"`);
@@ -106,7 +113,16 @@ function buildExtractable(
   const effectiveHitsPerSwing = worn
     ? pickaxe.hitsPerSwing * content.tuning.wornHitsFactor
     : pickaxe.hitsPerSwing;
-  return { site, nodeType, pickaxe, eligibleOreIds, allowAutoRegen, effectiveHitsPerSwing };
+  return {
+    site,
+    nodeType,
+    pickaxe,
+    eligibleOreIds,
+    allowAutoRegen,
+    effectiveHitsPerSwing,
+    // 030: default d(1) — `undefined` action field means no bonus context.
+    researchYieldFactor: researchYieldFactor ?? ONE,
+  };
 }
 
 /**
@@ -128,7 +144,7 @@ export function resolve(
   );
 
   const initialCtx: ExtractionContext = {
-    extractable: buildExtractable(site, content, action.siteNodeTypeId, action.equippedPickaxeId, action.mineId, action.toolDurability),
+    extractable: buildExtractable(site, content, action.siteNodeTypeId, action.equippedPickaxeId, action.mineId, action.toolDurability, action.researchYieldFactor),
     yields: initialYields,
     rng,
   };

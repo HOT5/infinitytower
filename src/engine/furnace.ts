@@ -9,6 +9,7 @@ import { ZERO } from "../lib/decimal";
 import type { Decimal } from "../lib/decimal";
 import type { MiningContent, FurnaceLevelDef } from "../content/mining";
 import type { FurnaceState, MiningState, QueuedBatch } from "./model";
+import { researchUnlockState } from "./research";
 
 // ============================================================================
 // §1. Derived helpers (read-only)
@@ -137,6 +138,14 @@ export function queueBatch(
 
   const balance = state.mine.inventory[recipe.inputOreId] ?? ZERO;
   if (balance.lt(recipe.inputQty)) return state;
+
+  // 030 research gate (contracts/research-engine.md §5.2): a recipe declared
+  // by an UNRESEARCHED node is rejected same-reference; existing recipes are
+  // "ungated" and queue under the existing rules unchanged (FR-009).
+  const researchedIds = state.mine.research?.researchedNodeIds ?? [];
+  if (researchUnlockState(content, researchedIds, "unlockRecipe", recipeId) === "locked") {
+    return state;
+  }
 
   const speed = furnaceSpeedFactor(content, furnace.level);
   const batch: QueuedBatch = {

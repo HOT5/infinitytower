@@ -8,6 +8,7 @@
  * `data-model.md` §1 for the binding v6 shape (per-channel remaining +
  * keyed yields).
  */
+import type { Decimal } from "../../lib/decimal";
 import type { KeyedYield, RngState, SiteState } from "../model";
 import type { MiningContent, NodeTypeDef, PickaxeTier } from "../../content/mining";
 
@@ -33,6 +34,9 @@ export interface Extractable {
   eligibleOreIds: string[];
   /** false for percent-of-value mines — ensureRegen skips auto-regen, forcing a paid Resurvey. */
   allowAutoRegen: boolean;
+  /** 030: researched extraction-bonus product (contracts/research-engine.md
+   *  §3.1); `d(1)` when no bonus context (default — `researchBonus` no-ops). */
+  researchYieldFactor: Decimal;
 }
 
 /**

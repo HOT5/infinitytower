@@ -18,6 +18,7 @@ import {
   progressFraction,
   remainingMs,
 } from "../../engine/furnace";
+import { researchUnlockState } from "../../engine/research";
 import { formatCountdown } from "../components/MarketPanel";
 import { OreIcon } from "../components/OreIcon";
 
@@ -146,7 +147,19 @@ export function FurnaceScreen() {
           <div className="furn-section__head">
             <span className="furn-section__eyebrow eyebrow">Recipes</span>
           </div>
-          {content.smeltRecipes.map((recipe) => {
+          {content.smeltRecipes
+            .filter(
+              // 030 (R6): a research-locked recipe is not advertised until its
+              // unlock node is researched; ungated/unlocked rows behave as before.
+              (recipe) =>
+                researchUnlockState(
+                  content,
+                  state.mine.research?.researchedNodeIds ?? [],
+                  "unlockRecipe",
+                  recipe.id,
+                ) !== "locked",
+            )
+            .map((recipe) => {
             const ore = content.oreTypes.find((o) => o.id === recipe.inputOreId);
             const bar = content.bars.find((b) => b.id === recipe.outputBarId);
             const held = state.mine.inventory[recipe.inputOreId] ?? ZERO;

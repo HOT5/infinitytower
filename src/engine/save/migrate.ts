@@ -836,6 +836,38 @@ export function migrateV16toV17(env: RawEnvelope): RawEnvelope {
 }
 
 /**
+ * v17 → v18 (030 research tree): binding algorithm —
+ * contracts/save-migration-v18.md §2. Seeds `mine.research` when
+ * absent/non-object; everything else rides the spreads 1:1 (SC-002: zero
+ * delta to existing progress). The walker chains every pre-v17 save through
+ * this step automatically; no earlier step is edited (research R9).
+ */
+export function migrateV17toV18(env: RawEnvelope): RawEnvelope {
+  if (env.version !== 17) {
+    throw new Error(`migrateV17toV18 called with version ${env.version}`);
+  }
+  const mine = ((env.state as { mine?: Record<string, unknown> }).mine ?? {}) as Record<string, unknown>;
+
+  const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+    typeof v === "object" && v !== null && !Array.isArray(v);
+
+  return {
+    version: 18,
+    savedAt: env.savedAt,
+    state: {
+      ...(env.state as Record<string, unknown>),
+      mine: {
+        ...mine,
+        // Belt-and-braces seed: a save reaching this step never has this key
+        // (the guard is for hand-edited envelopes); deserialize owns shape
+        // validation (contracts/save-migration-v18.md §2–§3).
+        research: isPlainObject(mine.research) ? mine.research : { points: 0, researchedNodeIds: [] },
+      },
+    },
+  };
+}
+
+/**
  * Ordered migration steps keyed by the version they upgrade FROM. Each
  * step takes the envelope one version forward; the walker exits when
  * `version === CURRENT_SAVE_VERSION`.
@@ -857,6 +889,7 @@ const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
   14: migrateV14toV15,
   15: migrateV15toV16,
   16: migrateV16toV17,
+  17: migrateV17toV18,
 };
 
 /**

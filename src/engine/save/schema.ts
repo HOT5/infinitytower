@@ -29,12 +29,13 @@ import type {
   MiningState,
   OwnedMinerState,
   QueuedBatch,
+  ResearchState,
   RngState,
   SiteState,
 } from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 17;
+export const CURRENT_SAVE_VERSION = 18;
 
 export interface SerializedRngState {
   seed: string;
@@ -94,6 +95,10 @@ export interface SerializedMineState {
    *  OPTIONAL on the serialized shape (pre-v17 saves + hand-edited envelopes
    *  lack it); `migrateV16toV17` always writes it, deserialize seeds `{}`. */
   bars?: Record<string, string>;
+  /** v18 (030): research slice (data-model §2.3). Absent in pre-v18 saves —
+   *  `migrateV17toV18` always seeds it; deserialize degrades malformed input
+   *  gracefully (contracts/save-migration-v18.md §3 — never throws). */
+  research?: { points: string; researchedNodeIds: string[] };
 }
 
 /** v17 (029): serialized form of a queued/running smelt batch. */
@@ -378,6 +383,48 @@ function parseBars(raw: unknown): Record<string, Decimal> {
   return out;
 }
 
+/** v18 (030): research parse — contracts/save-migration-v18.md §3. Missing /
+ *  malformed slice → seed `{ points: 0, researchedNodeIds: [] }` + warn;
+ *  malformed/non-finite `points` → ZERO + warn; non-string entries dropped
+ *  + warn; ids NOT in `content.researchNodes` dropped + warn (029
+ *  unknown-`recipeId` precedent); duplicates collapse (FR-005). Never throws
+ *  — a bad research slice must not wipe the rest of the save (Constitution V). */
+function parseResearch(raw: unknown): ResearchState {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    console.warn("save: mine.research missing/malformed; seeding an empty research slice");
+    return { points: ZERO, researchedNodeIds: [] };
+  }
+  const obj = raw as Record<string, unknown>;
+  let points = ZERO;
+  if (obj.points !== undefined) {
+    try {
+      points = parseDecimal(obj.points, "mine.research.points");
+    } catch {
+      console.warn("save: mine.research.points malformed; defaulting to 0");
+    }
+  }
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  if (Array.isArray(obj.researchedNodeIds)) {
+    for (const entry of obj.researchedNodeIds) {
+      if (typeof entry !== "string") {
+        console.warn("save: mine.research.researchedNodeIds entry malformed; dropped");
+        continue;
+      }
+      if (!miningContent.researchNodes.some((n) => n.id === entry)) {
+        console.warn(`save: mine.research unknown node "${entry}"; dropped`);
+        continue;
+      }
+      if (seen.has(entry)) continue; // duplicates collapse (FR-005)
+      seen.add(entry);
+      ids.push(entry);
+    }
+  } else {
+    console.warn("save: mine.research.researchedNodeIds malformed; seeding an empty id list");
+  }
+  return { points, researchedNodeIds: ids };
+}
+
 function deserializeMine(raw: unknown): MineState {
   const mine = asObject(raw, "mine");
   const ownedMiners: OwnedMinerState[] = Array.isArray(mine.ownedMiners)
@@ -409,6 +456,7 @@ function deserializeMine(raw: unknown): MineState {
     backpackCapacity: parseBackpackCapacity(mine.backpackCapacity),
     furnace: parseFurnace(mine.furnace),
     bars: parseBars(mine.bars),
+    research: parseResearch(mine.research),
   };
 }
 
@@ -498,6 +546,14 @@ export function serialize(state: MiningState): SerializedState {
           }
         : undefined,
       bars: serializeDecimalMap(state.mine.bars ?? {}),
+      // v18 (030): explicit mapping — Decimal as string (the 024 ownedMiners
+      // lesson: never spread raw state into JSON).
+      research: state.mine.research
+        ? {
+            points: state.mine.research.points.toString(),
+            researchedNodeIds: [...state.mine.research.researchedNodeIds],
+          }
+        : undefined,
     },
     market: {
       prices: serializeDecimalMap(state.market.prices),

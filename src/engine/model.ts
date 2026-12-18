@@ -121,6 +121,17 @@ export interface FurnaceState {
   queue: QueuedBatch[];
 }
 
+/** Research progression (030 — FR-001/FR-008; data-model §2.1). OPTIONAL on
+ *  `MineState` so legacy fixtures and hand-edited saves degrade gracefully
+ *  (029 furnace/bars precedent); every runtime path seeds it. */
+export interface ResearchState {
+  /** Persistent research-point balance (FR-001, Constitution III). */
+  points: Decimal;
+  /** Ids of researched nodes — at most once each (FR-005). Strings, bounded
+   *  by the authored node count; not Decimal (identity set, not a quantity). */
+  researchedNodeIds: string[];
+}
+
 /** Player-side mine state — inventory, credits, equipped tool, per-site remaining. */
 export interface MineState {
   /** Currently-active mine id (matches `MineDef.id`). v6: "abandoned-mine". */
@@ -163,6 +174,11 @@ export interface MineState {
    *  fresh game, `migrateV16toV17`, and deserialize always write `{}` or a
    *  parsed map. Reads use `state.mine.bars ?? {}`. */
   bars?: Record<string, Decimal>;
+  /** 030: research slice — balance + researched node ids. OPTIONAL for
+   *  graceful old-save degradation (research R1): absent = the seeded empty
+   *  slice; every runtime path seeds it (fresh game, `migrateV17toV18`, and
+   *  deserialize). Reads use `state.mine.research ?? seeded`. */
+  research?: ResearchState;
 }
 
 /** The top-level v6 game state (saved verbatim via `src/engine/save/schema.ts`). */

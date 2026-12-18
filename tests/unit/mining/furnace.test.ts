@@ -27,6 +27,7 @@ import {
   settleFurnace,
   upgradeFurnace,
 } from "../../../src/engine/furnace";
+import { researchUnlockState } from "../../../src/engine/research";
 import type { MiningState } from "../../../src/engine/model";
 
 const T0 = 1_700_000_000_000;
@@ -309,5 +310,51 @@ describe("engine purity gate (Constitution IV)", () => {
     expect(furnaceSrc).not.toMatch(/Date\.now/);
     expect(furnaceSrc).not.toMatch(/Math\.random/);
     expect(furnaceSrc).not.toMatch(/localStorage|setTimeout|setInterval|fetch\(/);
+  });
+});
+
+/**
+ * 030 (contracts/research-engine.md §5.2, US3 sc.2): the research gate on
+ * queueBatch. Smelt Gold / Smelt Redstone are declared by `gold-smelting` /
+ * `redstone-smelting`; every 029 recipe is ungated and queues under the
+ * existing rules unchanged (FR-009).
+ */
+describe("queueBatch — 030 research gate (§5.2)", () => {
+  function withResearch(state: MiningState, researchedNodeIds: string[]): MiningState {
+    return { ...state, mine: { ...state.mine, research: { points: ZERO, researchedNodeIds } } };
+  }
+
+  it("locked recipe → reject SAME reference, nothing consumed", () => {
+    const state = withResearch(withOres({ gold: 10 }), []);
+    expect(queueBatch(state, miningContent, "smelt-gold", 1, T0)).toBe(state);
+    expect(state.mine.inventory.gold.eq(d(10))).toBe(true); // untouched
+  });
+
+  it("after researching the unlock → queues under the EXISTING rules unchanged", () => {
+    const state = withResearch(withOres({ gold: 10 }), ["gold-smelting"]);
+    const next = queueBatch(state, miningContent, "smelt-gold", 1, T0);
+    expect(next).not.toBe(state);
+    expect(next.mine.inventory.gold.eq(0)).toBe(true);
+    expect(next.mine.furnace!.queue).toHaveLength(1);
+    expect(next.mine.furnace!.queue[0].recipeId).toBe("smelt-gold");
+  });
+
+  it("FR-009 regression: every 029 recipe is ungated — research never gates existing recipes", () => {
+    for (const recipe of miningContent.smeltRecipes) {
+      if (recipe.id === "smelt-gold" || recipe.id === "smelt-redstone") continue;
+      expect(
+        researchUnlockState(miningContent, [], "unlockRecipe", recipe.id),
+      ).toBe("ungated");
+    }
+  });
+
+  it("settle/sell/upgrade paths untouched by the gate — copper smelt still settles at the authored duration", () => {
+    const state = withResearch(withOres({ copper: 20 }), []);
+    const queued = queueBatch(state, miningContent, "smelt-copper", 1, T0);
+    expect(queued).not.toBe(state);
+    // One settle pass stamps startMs; completion needs a second tick (§2).
+    const started = settleFurnace(queued, miningContent, T0);
+    const done = settleFurnace(started, miningContent, T0 + 60_000);
+    expect(done.mine.bars!["copper-bars"]!.eq(d(1))).toBe(true);
   });
 });

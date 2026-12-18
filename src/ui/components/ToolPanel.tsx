@@ -14,7 +14,9 @@
  */
 import { formatInt } from "../../lib/format";
 import type { Decimal } from "../../lib/decimal";
+import { content } from "../../content";
 import { HARDNESS_LABELS, DENSITY_LABELS, type PickaxeTier } from "../../content/mining";
+import { researchUnlockState } from "../../engine/research";
 import { DurabilityReadout, MaterialsRow } from "./ToolBits";
 import { coversCost } from "./toolChecks";
 
@@ -27,6 +29,8 @@ export interface ToolPanelProps {
   pickaxeDurability?: Record<string, Decimal>;
   /** Live inventory — drives craft/repair enablement + missing-materials lists. */
   inventory?: Record<string, Decimal>;
+  /** 030: researched research-node ids; a research-locked tier is never in the craftable set (R5). */
+  researchedIds?: string[];
   title?: string;
   /** When true: no sketch-card wrapper, no title/summary — just the list. */
   bare?: boolean;
@@ -57,6 +61,7 @@ export function ToolPanel({
   ownedPickaxeIds,
   pickaxeDurability,
   inventory = {},
+  researchedIds = [],
   onCraft,
   onRepair,
   onEquip,
@@ -86,7 +91,8 @@ export function ToolPanel({
             !tierEquipped &&
             !tierOwned &&
             tier.prereqTierId === equippedPickaxeId &&
-            tier.recipe !== undefined;
+            tier.recipe !== undefined &&
+            researchUnlockState(content, researchedIds, "unlockToolTier", tier.id) !== "locked";
           const locked = !tierEquipped && !tierOwned && !isNextUp;
           const craftable = isNextUp && coversCost(tier.recipe!, inventory);
           const durability = pickaxeDurability?.[tier.id] ?? tier.durabilityMax;

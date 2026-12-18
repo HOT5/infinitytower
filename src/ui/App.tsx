@@ -16,13 +16,15 @@ import { InventoryScreen } from "./screens/InventoryScreen";
 import { MarketScreen } from "./screens/MarketScreen";
 import { MineScreen } from "./screens/MineScreen";
 import { FurnaceScreen } from "./screens/FurnaceScreen";
+import { ResearchScreen } from "./screens/ResearchScreen";
 import { ShopScreen } from "./screens/ShopScreen";
 
 export type NavScreen = "mine" | "inventory" | "equipment" | "shop" | "market";
 
-// "furnace" (029) is a local widening, same precedent as "admin" below:
-// the exported union and legacy Sidebar.tsx's exhaustive switch stay untouched.
-type AppScreen = NavScreen | "furnace";
+// "furnace" (029) / "research" (030) are local widenings, same precedent as
+// "admin" below: the exported union and legacy Sidebar.tsx's exhaustive
+// switch stay untouched.
+type AppScreen = NavScreen | "furnace" | "research";
 
 const NAV_ENTRIES: Array<{ screen: AppScreen; label: string }> = [
   { screen: "mine",      label: "Mine"      },
@@ -31,6 +33,7 @@ const NAV_ENTRIES: Array<{ screen: AppScreen; label: string }> = [
   { screen: "shop",      label: "Shop"      },
   { screen: "market",    label: "Market"    },
   { screen: "furnace",   label: "Furnace"   },
+  { screen: "research",  label: "Research"  },
 ];
 
 type GameDialog =
@@ -200,6 +203,15 @@ export function App() {
                   {formatInt(state.mine.credits)}
                 </span>
               </span>
+              <span className="wallet-chip">
+                <span className="wallet-chip__glyph wallet-chip__glyph--res" aria-hidden="true">
+                  RP
+                </span>
+                <span className="wallet-chip__label">Research</span>
+                <span className="wallet-chip__value wallet-chip__value--res">
+                  {formatInt(state.mine.research?.points ?? ZERO)}
+                </span>
+              </span>
               {oreChips.map((ore) => (
                 <span key={ore.id} className="wallet-chip">
                   <OreIcon oreId={ore.id} size={20} />
@@ -237,6 +249,7 @@ export function App() {
             {activeScreen === "shop"      && <ShopScreen />}
             {activeScreen === "market"    && <MarketScreen />}
             {activeScreen === "furnace"   && <FurnaceScreen />}
+            {activeScreen === "research"  && <ResearchScreen />}
             {activeScreen === "admin"     && ADMIN_ENABLED && <AdminScreen onBack={() => setActiveScreen(adminReturnTo)} />}
           </div>
 
