@@ -2494,7 +2494,11 @@ body:has(
 
 .furn-recipe-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) 56px minmax(96px, 1fr) 152px;
+  /* Last column fixed at 176px: the longest disabled queue reason
+     ("Need 12 more Cassiterite" = 169px content + border at 12px) must fit.
+     Kept fixed — an auto column sizes per row and misaligns the buttons
+     between rows (same call as .mkt-row above). */
+  grid-template-columns: minmax(0, 1.6fr) 56px minmax(96px, 1fr) 176px;
   align-items: center;
   gap: 12px;
   padding: 8px 10px;
