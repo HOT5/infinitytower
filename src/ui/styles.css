@@ -2439,6 +2439,67 @@ body:has(
 }
 
 /* ============================================================
+   Market Ores/Bars tabs + bars rows (031, contracts/market-bars-ui.md §1).
+   The strip sits above the panel body, centered on the same 760px
+   column as the rows it controls. Active = gold text + underline; the
+   gold→ember gradient stays reserved for sell actions so the tabs never
+   compete with the sell-all button.
+   ============================================================ */
+.mkt-market {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
+.mkt-tabs {
+  display: flex;
+  gap: 18px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0 14px;
+}
+
+.mkt-tab {
+  padding: 4px 2px 6px;
+  border: none;
+  background: none;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mut);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+
+.mkt-tab:hover {
+  color: var(--txt);
+}
+
+.mkt-tab--active {
+  color: var(--gold);
+  border-bottom-color: var(--gold);
+}
+
+/* Bars branch of .mkt-screen: 2 rows (list + sell-all) — no ore header,
+   so the ore-market 3-row template must not apply. */
+.mkt-screen--bars {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+/* Bars rows variant: 4 columns (name+held · flat price · value · sell) —
+   no trend cell, since a trend dash would lie about a fixed price. Both
+   .mkt-head and .mkt-row read --mkt-cols, so the strip and rows cannot
+   drift apart. */
+.mkt-rows--bars {
+  --mkt-cols: minmax(0, 2.6fr) minmax(84px, 1fr) minmax(92px, 1.2fr) 152px;
+}
+
+/* ============================================================
    Furnace screen (029-smelting) — Market idioms: header strip,
    scrollable row stack, gold→ember footer. The ember→gold melt
    bar (.bar/.bar-fill, reused) is the signature element.
