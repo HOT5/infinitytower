@@ -2691,6 +2691,42 @@ body:has(
   color: var(--mut);
 }
 
+/* 033 pure-A flow row: the main line is an icon flow (ore → arrow → ingot),
+   the written conversion demoted below, no title block (FR-001–FR-003).
+   The grid template stays as-is — the first column already absorbs the
+   wider flow block (contracts/ui-contract.md §3). */
+.furn-recipe-row--flow .furn-recipe-row__who {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.furn-flow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.furn-flow__arrow {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--ember);
+}
+
+.furn-flow__sub {
+  font-size: 12px;
+  color: var(--mut);
+}
+
+/* Ingot floats like the ore icon (R3 drop-shadow idiom) — same treatment
+   so the pair reads as one flow, not sticker-on-surface. */
+.ingot-icon {
+  display: block;
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6));
+}
+
 /* ============================================================
    Shipped-but-unmounted components (ToolPanel, Sidebar) —
    CSS kept verbatim; tokens retint them to the new theme.

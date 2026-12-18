@@ -3,6 +3,8 @@
  *  - the nav entry renders the screen;
  *  - queue rows show progress + remaining time;
  *  - recipe affordability disables Queue (FR-012);
+ *  - the copper row is the pure-A icon flow (033 FR-001–FR-003) while other
+ *    rows keep the classic icon + name + detail layout (033 FR-007);
  *  - zero bar-selling controls AND no passive held-bars display even when
  *    bars are held (031 FR-008 + 031 follow-up FR-001 — the passive display
  *    was removed; selling and the bars balance live on the Market Bars tab);
@@ -68,7 +70,7 @@ describe("FurnaceScreen", () => {
     grantOre("copper", 25);
 
     // Queue one copper batch → pending until the next tick settles it.
-    fireEvent.click(screen.getByRole("button", { name: "Queue Smelt Copper" }));
+    fireEvent.click(screen.getByRole("button", { name: "Queue Copper" }));
     expect(store.getState().mine.furnace!.queue).toHaveLength(1);
 
     // One frame: App's ticker dispatches tick → settleFurnace starts the head.
@@ -92,14 +94,35 @@ describe("FurnaceScreen", () => {
   it("recipe affordability disables Queue with a held-vs-needed reason (FR-012)", () => {
     renderFurnace();
     // Fresh save has 0 copper — the smelt-copper Queue button is disabled.
-    const copperRow = screen.getByLabelText(/Smelt Copper/).closest(".furn-recipe-row")!;
+    const copperRow = screen.getByLabelText(/Copper/).closest(".furn-recipe-row")!;
     const queueBtn = within(copperRow as HTMLElement).getByRole("button", { name: /Need .* more/ });
     expect(queueBtn).toBeDisabled();
 
     // Granting stock re-enables it.
     grantOre("copper", 10);
-    const enabled = screen.getByRole("button", { name: "Queue Smelt Copper" });
+    const enabled = screen.getByRole("button", { name: "Queue Copper" });
     expect(enabled).toBeEnabled();
+  });
+
+  it("copper row is the pure-A icon flow — ore → arrow → ingot, demoted conversion, no title (033 FR-001–FR-003)", () => {
+    renderFurnace();
+    const copperRow = screen.getByLabelText(/Copper/).closest(".furn-recipe-row")!;
+    const flow = copperRow.querySelector(".furn-flow")!;
+    expect(flow.querySelector(".ore-icon")).not.toBeNull();
+    expect(flow.querySelector(".furn-flow__arrow")).not.toBeNull();
+    expect(flow.querySelector(".ingot-icon")).not.toBeNull();
+    // FR-002 — the flow row carries no recipe title.
+    expect(copperRow.querySelector(".furn-recipe-row__name")).toBeNull();
+    // FR-003 — the written conversion is demoted under the flow.
+    expect(copperRow.querySelector(".furn-flow__sub")?.textContent).toBe("10 Copper → 1 Copper Bar");
+  });
+
+  it("non-copper rows keep the classic icon + name + detail layout (033 FR-007)", () => {
+    renderFurnace();
+    const ironRow = screen.getByLabelText(/Iron/).closest(".furn-recipe-row")!;
+    expect(ironRow.querySelector(".furn-recipe-row__name")?.textContent).toBe("Iron");
+    expect(ironRow.querySelector(".furn-recipe-row__detail")).not.toBeNull();
+    expect(ironRow.querySelector(".furn-flow, .furn-flow__arrow, .furn-flow__sub")).toBeNull();
   });
 
   it("offers zero bar-selling controls and no passive bars display even when bars are held (031 follow-up FR-001)", () => {

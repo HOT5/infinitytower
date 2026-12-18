@@ -19,6 +19,7 @@ import {
   remainingMs,
 } from "../../engine/furnace";
 import { researchUnlockState } from "../../engine/research";
+import { IngotIcon } from "../components/IngotIcon";
 import { formatCountdown } from "../components/MarketPanel";
 import { OreIcon } from "../components/OreIcon";
 
@@ -165,17 +166,32 @@ export function FurnaceScreen() {
                 ? `Need ${formatInt(recipe.inputQty.sub(held))} more ${ore?.displayName ?? ""}`
                 : "";
             const enabled = reason === "";
+            // 033: the written conversion — one string, shared by the classic
+            // __detail line and the flow row's demoted .furn-flow__sub.
+            const conversion = `${formatInt(recipe.inputQty)} ${ore?.displayName} → ${formatInt(recipe.outputQty)} ${bar?.displayName}`;
             return (
-              <div key={recipe.id} className="furn-recipe-row">
+              <div key={recipe.id} className={`furn-recipe-row${recipe.iconFlow ? " furn-recipe-row--flow" : ""}`}>
                 <div className="furn-recipe-row__who">
-                  <OreIcon oreId={recipe.inputOreId} size={40} />
-                  <div>
-                    <span className="furn-recipe-row__name">{recipe.displayName}</span>
-                    <span className="furn-recipe-row__detail">
-                      {formatInt(recipe.inputQty)} {ore?.displayName} → {formatInt(recipe.outputQty)}{" "}
-                      {bar?.displayName}
-                    </span>
-                  </div>
+                  {recipe.iconFlow ? (
+                    // Pure-A flow row (033 FR-001–FR-003): icon-flow main line,
+                    // conversion demoted below, no title block.
+                    <>
+                      <div className="furn-flow">
+                        <OreIcon oreId={recipe.inputOreId} size={40} />
+                        <span className="furn-flow__arrow" aria-hidden="true">→</span>
+                        <IngotIcon barId={recipe.outputBarId} size={40} />
+                      </div>
+                      <span className="furn-flow__sub">{conversion}</span>
+                    </>
+                  ) : (
+                    <>
+                      <OreIcon oreId={recipe.inputOreId} size={40} />
+                      <div>
+                        <span className="furn-recipe-row__name">{recipe.displayName}</span>
+                        <span className="furn-recipe-row__detail">{conversion}</span>
+                      </div>
+                    </>
+                  )}
                 </div>
                 <span className="furn-recipe-row__duration">{formatCountdown(durationMs)}</span>
                 <span className="furn-recipe-row__held">

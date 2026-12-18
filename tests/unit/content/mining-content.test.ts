@@ -146,6 +146,8 @@ describe("mining content — 029 smelting validator invariants (data-model §4)"
     const barIds = new Set(miningContent.bars.map((b) => b.id));
     expect(miningContent.smeltRecipes.length).toBeGreaterThanOrEqual(1);
     for (const recipe of miningContent.smeltRecipes) {
+      // 033 (SC-002/FR-005): display names are bare ore names — no "Smelt" prefix.
+      expect(recipe.displayName.startsWith("Smelt"), `${recipe.id}.displayName`).toBe(false);
       expect(oreById.has(recipe.inputOreId), `${recipe.id}.inputOreId`).toBe(true);
       expect(barIds.has(recipe.outputBarId), `${recipe.id}.outputBarId`).toBe(true);
       expect(recipe.inputQty.gt(0), `${recipe.id}.inputQty`).toBe(true);
