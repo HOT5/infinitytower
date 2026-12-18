@@ -32,7 +32,7 @@ const bundle = miningContent.tuning.researchConversion; // 10,000 cr → 25 RP
 const oreIds = miningContent.oreTypes.map((o) => o.id);
 
 /** A fresh state whose credit balance is overridden for the fixture. */
-function stateWithCredits(credits: string): MiningState {
+function stateWithCredits(credits: number | string): MiningState {
   const base = createInitialMiningState(miningContent, NOW);
   return { ...base, mine: { ...base.mine, credits: d(credits) } };
 }
@@ -45,7 +45,7 @@ function stateWithResearch(points: string, researchedNodeIds: string[] = []): Mi
 
 describe("§1 convertCreditsToResearch (FR-002, US1)", () => {
   it("affordable convert moves the exact bundle amounts (credits −10,000, points +25)", () => {
-    const state = stateWithCredits("10,000");
+    const state = stateWithCredits(10_000);
     const next = convertCreditsToResearch(state, miningContent);
     expect(next).not.toBe(state);
     expect(next.mine.credits.eq(d(0))).toBe(true);
@@ -60,13 +60,13 @@ describe("§1 convertCreditsToResearch (FR-002, US1)", () => {
   });
 
   it("unaffordable convert returns the SAME reference and consumes nothing (US1 sc.2)", () => {
-    const state = stateWithCredits("9,999");
+    const state = stateWithCredits(9_999);
     const next = convertCreditsToResearch(state, miningContent);
     expect(next).toBe(state);
   });
 
   it("two converts stack; the balance never goes negative", () => {
-    const first = convertCreditsToResearch(stateWithCredits("30,000"), miningContent);
+    const first = convertCreditsToResearch(stateWithCredits(30_000), miningContent);
     const second = convertCreditsToResearch(first, miningContent);
     expect(second.mine.credits.eq(d(10_000))).toBe(true);
     expect(second.mine.research!.points.eq(d(50))).toBe(true);
@@ -79,7 +79,7 @@ describe("§1 convertCreditsToResearch (FR-002, US1)", () => {
   });
 
   it("absent research slice is treated as the seeded empty slice (research R1)", () => {
-    const legacy = stateWithCredits("10,000");
+    const legacy = stateWithCredits(10_000);
     const state: MiningState = {
       ...legacy,
       mine: { ...legacy.mine, research: undefined },

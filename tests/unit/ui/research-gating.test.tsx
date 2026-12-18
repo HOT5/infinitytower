@@ -60,7 +60,9 @@ describe("gated recipes — FurnaceScreen (R6)", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Furnace" }));
     // Existing recipes are ungated — still there.
-    expect(screen.getByRole("button", { name: /Queue Smelt Copper/ })).toBeInTheDocument();
+    // Fresh save has no copper stock — the disabled row's aria-label is the
+    // reason string ("Smelt Copper: Need …"), not "Queue Smelt Copper".
+    expect(screen.getByRole("button", { name: /Smelt Copper/ })).toBeInTheDocument();
     // The two research-gated recipes are not advertised.
     expect(screen.queryByRole("button", { name: /Smelt Gold/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Smelt Redstone/ })).toBeNull();
@@ -70,7 +72,7 @@ describe("gated recipes — FurnaceScreen (R6)", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Furnace" }));
     researchNodes("efficient-mining", "gold-smelting");
-    expect(screen.getByRole("button", { name: /Queue Smelt Gold/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Smelt Gold/ })).toBeInTheDocument();
     // redstone-smelting is still unresearched → still hidden.
     expect(screen.queryByRole("button", { name: /Smelt Redstone/ })).toBeNull();
   });

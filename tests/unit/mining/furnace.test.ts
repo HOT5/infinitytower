@@ -352,7 +352,9 @@ describe("queueBatch — 030 research gate (§5.2)", () => {
     const state = withResearch(withOres({ copper: 20 }), []);
     const queued = queueBatch(state, miningContent, "smelt-copper", 1, T0);
     expect(queued).not.toBe(state);
-    const done = settleFurnace(queued, miningContent, T0 + 10 ** 9);
+    // One settle pass stamps startMs; completion needs a second tick (§2).
+    const started = settleFurnace(queued, miningContent, T0);
+    const done = settleFurnace(started, miningContent, T0 + 60_000);
     expect(done.mine.bars!["copper-bars"]!.eq(d(1))).toBe(true);
   });
 });

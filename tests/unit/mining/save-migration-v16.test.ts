@@ -131,7 +131,12 @@ describe("migrateV15toV16 — scenario 2: iron…quantum preserved at full durab
       "quantum",
     ]);
     // Authored-ladder order + full durability for EVERY owned id (§2.2).
-    expect(mine.pickaxeDurability).toEqual(FULL_DURABILITY);
+    // 030 appended the neutronium tier to content.pickaxes; this scenario
+    // only owns up to quantum, so compare against the owned entries only.
+    const ownedIds = ["wood", "iron", "steel", "tungsten", "diamond", "plasma", "quantum"];
+    expect(mine.pickaxeDurability).toEqual(
+      Object.fromEntries(ownedIds.map((id) => [id, FULL_DURABILITY[id]])),
+    );
   });
 });
 
