@@ -28,7 +28,7 @@ Single web project at repo root: `src/`, `tests/`. Branch: `031-furnace-market-b
 
 **Purpose**: Verify the working state before any code change. No new dependencies (plan: ladder rung 4 — nothing new needed).
 
-- [ ] T001 Verify branch `031-furnace-market-bars` is at plan commit `95d3dcd` and in sync with origin; run `npm install` if `node_modules` is missing (npm — pnpm is not installed on this machine); confirm baseline `npm run typecheck` and lint are green before any edit
+- [X] T001 Verify branch `031-furnace-market-bars` is at plan commit `95d3dcd` and in sync with origin; run `npm install` if `node_modules` is missing (npm — pnpm is not installed on this machine); confirm baseline `npm run typecheck` and lint are green before any edit
 
 ---
 
@@ -38,7 +38,7 @@ Single web project at repo root: `src/`, `tests/`. Branch: `031-furnace-market-b
 
 **⚠️ CRITICAL**: Constitution XII — the `/frontend-design` gate MUST complete before T006, T007, T008, T009 (all UI tasks). Its output is binding. T002–T005 (engine, store, tests) may proceed in parallel with the gate.
 
-- [ ] T002 Invoke the `/frontend-design` skill for the three UI surfaces of this feature — Market Ores/Bars tab strip, Inventory held-bars chip strip, Furnace sell-all removal — per contracts/market-bars-ui.md and research.md R3/R4/R5; record the binding design decisions (tab-strip placement/spacing, chip treatment, emphasis) at the top of the implement PR description
+- [X] T002 Invoke the `/frontend-design` skill for the three UI surfaces of this feature — Market Ores/Bars tab strip, Inventory held-bars chip strip, Furnace sell-all removal — per contracts/market-bars-ui.md and research.md R3/R4/R5; record the binding design decisions (tab-strip placement/spacing, chip treatment, emphasis) at the top of the implement PR description
 
 **Checkpoint**: Foundation ready — engine tasks (T003–T005) and UI tasks (after T002) can proceed.
 
@@ -54,12 +54,12 @@ Single web project at repo root: `src/`, `tests/`. Branch: `031-furnace-market-b
 
 > **NOTE: Write these tests before the implementation. Do NOT run them locally (owner policy); CI is the only runner.**
 
-- [ ] T003 [P] [US1] Extend tests/unit/mining/sell-bars.test.ts with per-type `sellBar` cases per contracts/bar-sales.md §4: (a) held 3 × sellPrice 45 → credits +135, that type `d(0)`, all other bar types and `inventory` reference-equal to before; (b) unknown `barId` → `next === state` (same reference); (c) zero holding → `next === state`; (d) existing `sellBars` sell-everything cases stay green (regression, contracts/bar-sales.md §2)
+- [X] T003 [P] [US1] Extend tests/unit/mining/sell-bars.test.ts with per-type `sellBar` cases per contracts/bar-sales.md §4: (a) held 3 × sellPrice 45 → credits +135, that type `d(0)`, all other bar types and `inventory` reference-equal to before; (b) unknown `barId` → `next === state` (same reference); (c) zero holding → `next === state`; (d) existing `sellBars` sell-everything cases stay green (regression, contracts/bar-sales.md §2)
 
 ### Implementation for User Story 1
 
-- [ ] T004 [US1] Implement `sellBar(state, content, barId)` in src/engine/furnace.ts next to `sellBars`, per contracts/bar-sales.md §1: price is flat `BarDef.sellPrice` (data-model.md Entity `BarDef.sellPrice` — Decimal, > 0, NEVER varies with market ticks, FR-007); `state.market` is never read, no settle step; success = `credits' = credits + held × sellPrice`, `bars'[barId] = d(0)`, all other entries carried through unchanged (shallow spread); same-reference rejects for unknown `barId` and held ≤ 0 (data-model.md Entity `state.mine.bars` — `Record<string, Decimal>`, never negative, reads use `bars ?? {}`); pure — no `Date.now()`, no `Math.random()`, no I/O
-- [ ] T005 [US1] Add store action `{ type: "sellBar"; barId: string }` in src/state/store.ts per contracts/bar-sales.md §3: case dispatches `sellBar(state, content, action.barId)` with NO `settleMarket` call (flat prices — contrast the ore sells' settle-then-sell ordering, which exists only for dynamic ore prices); existing `{ type: "sellBars" }`, `{ type: "sellOre"; oreId }`, `{ type: "sellAll" }` actions stay untouched (SC-006)
+- [X] T004 [US1] Implement `sellBar(state, content, barId)` in src/engine/furnace.ts next to `sellBars`, per contracts/bar-sales.md §1: price is flat `BarDef.sellPrice` (data-model.md Entity `BarDef.sellPrice` — Decimal, > 0, NEVER varies with market ticks, FR-007); `state.market` is never read, no settle step; success = `credits' = credits + held × sellPrice`, `bars'[barId] = d(0)`, all other entries carried through unchanged (shallow spread); same-reference rejects for unknown `barId` and held ≤ 0 (data-model.md Entity `state.mine.bars` — `Record<string, Decimal>`, never negative, reads use `bars ?? {}`); pure — no `Date.now()`, no `Math.random()`, no I/O
+- [X] T005 [US1] Add store action `{ type: "sellBar"; barId: string }` in src/state/store.ts per contracts/bar-sales.md §3: case dispatches `sellBar(state, content, action.barId)` with NO `settleMarket` call (flat prices — contrast the ore sells' settle-then-sell ordering, which exists only for dynamic ore prices); existing `{ type: "sellBars" }`, `{ type: "sellOre"; oreId }`, `{ type: "sellAll" }` actions stay untouched (SC-006)
 - [ ] T006 [US1] Implement Market tabs + Bars rows in src/ui/screens/MarketScreen.tsx per contracts/market-bars-ui.md §1 and the T002 design decision: tab state `useState<"ores" | "bars">` defaulting to `"ores"` (data-model.md Entity 1.3 — transient, never dispatched, never persisted); Ores branch renders `<MarketPanel>` with the exact same props as today and MarketPanel.tsx is NOT edited (FR-003, SC-006); Bars branch iterates `content.bars` — content-driven row count (9 today, NEVER hardcoded, Principle II); each row shows held amount, flat `formatInt(bar.sellPrice)` + " cr", per-type Sell button dispatching `{ type: "sellBar", barId }` (label `Sell · +<held × price> cr` when held > 0, else disabled plain "Sell" per FR-009), `aria-label` `Sell all <displayName>`; one Sell-everything button (`mkt-sellall` idiom) dispatching the existing `{ type: "sellBars" }`, disabled when nothing held anywhere; tab controls are real buttons with `aria-pressed`; reuse existing `mkt-row` / `mkt-row__sell` classes; header (countdown + haul value) unchanged
 
 **Checkpoint**: US1 fully functional — bars sellable from the Market, independently testable. MVP complete here.

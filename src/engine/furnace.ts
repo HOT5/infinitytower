@@ -192,6 +192,27 @@ export function sellBars(state: MiningState, content: MiningContent): MiningStat
   };
 }
 
+/**
+ * Sell ONE bar type's entire holding at its flat price (031,
+ * contracts/bar-sales.md §1). Same-reference rejects on an unknown `barId`
+ * or a held amount ≤ 0. `state.market` is NEVER read — bar prices are the
+ * authored fixed price (FR-007), so there is no settle step.
+ */
+export function sellBar(state: MiningState, content: MiningContent, barId: string): MiningState {
+  const bar = content.bars.find((b) => b.id === barId);
+  if (!bar) return state;
+  const held = (state.mine.bars ?? {})[barId] ?? ZERO;
+  if (held.lte(ZERO)) return state;
+  return {
+    ...state,
+    mine: {
+      ...state.mine,
+      credits: state.mine.credits.add(held.mul(bar.sellPrice)),
+      bars: { ...(state.mine.bars ?? {}), [barId]: ZERO },
+    },
+  };
+}
+
 // ============================================================================
 // §5. upgradeFurnace (contract §5)
 // ============================================================================

@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { d, ZERO } from "../../../src/lib/decimal";
 import { miningContent } from "../../../src/content/mining";
 import { createInitialMiningState } from "../../../src/engine/state";
-import { sellBars } from "../../../src/engine/furnace";
+import { sellBar, sellBars } from "../../../src/engine/furnace";
 import type { MiningState } from "../../../src/engine/model";
 
 const T0 = 1_700_000_000_000;
@@ -48,6 +48,36 @@ describe("sellBars (US2 sc.1/3)", () => {
     const state = withBars({ "copper-bars": 5 });
     const sold = sellBars(state, miningContent);
     expect(sold.mine.inventory).toEqual(state.mine.inventory);
+  });
+});
+
+describe("sellBar (031 per-type; contracts/bar-sales.md §1/§4)", () => {
+  it("held 3 × sellPrice 45 → credits +135, that type d(0), others + inventory reference-equal", () => {
+    // iron-bars sellPrice = 45 (content-driven; 3 × 45 = 135 per §4.1).
+    const state = withBars({ "iron-bars": 3, "copper-bars": 2 });
+    const sold = sellBar(state, miningContent, "iron-bars");
+    expect(sold.mine.credits.sub(state.mine.credits).eq(d(135))).toBe(true);
+    expect(sold.mine.bars!["iron-bars"]!.eq(ZERO)).toBe(true);
+    // Scope guarantee (FR-005): every other entry carried through by reference.
+    expect(sold.mine.bars!["copper-bars"]).toBe(state.mine.bars!["copper-bars"]);
+    expect(sold.mine.inventory).toBe(state.mine.inventory);
+    for (const bar of miningContent.bars) {
+      if (bar.id !== "iron-bars") {
+        expect(sold.mine.bars![bar.id]).toBe(state.mine.bars![bar.id]);
+      }
+    }
+  });
+
+  it("unknown barId → same-reference no-op", () => {
+    const state = withBars({ "iron-bars": 1 });
+    expect(sellBar(state, miningContent, "not-a-bar")).toBe(state);
+  });
+
+  it("zero holding → same-reference no-op", () => {
+    const state = withBars({ "iron-bars": 0 });
+    expect(sellBar(state, miningContent, "iron-bars")).toBe(state);
+    const missing = createInitialMiningState(miningContent, T0);
+    expect(sellBar(missing, miningContent, "copper-bars")).toBe(missing);
   });
 });
 
