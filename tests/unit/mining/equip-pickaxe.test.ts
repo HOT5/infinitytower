@@ -15,12 +15,12 @@ function withOwned(state: MiningState, ids: string[]): MiningState {
 describe("equipPickaxe action", () => {
   it("equips an owned pickaxe for free", () => {
     const base = createInitialMiningState(content, 1000);
-    const state = withOwned(base, ["rusty", "iron", "steel"]);
+    const state = withOwned(base, ["wood", "iron", "steel"]);
     const next = reduceAction(state, { type: "equipPickaxe", pickaxeId: "steel" });
     expect(next.mine.equippedPickaxeId).toBe("steel");
     // No cost: credits untouched, ownership untouched.
     expect(next.mine.credits.eq(state.mine.credits)).toBe(true);
-    expect(next.mine.ownedPickaxeIds).toEqual(["rusty", "iron", "steel"]);
+    expect(next.mine.ownedPickaxeIds).toEqual(["wood", "iron", "steel"]);
   });
 
   it("rejects unowned, unknown, and already-equipped ids (same state reference)", () => {
@@ -30,13 +30,13 @@ describe("equipPickaxe action", () => {
     // Unknown id never equips, even though the reducer is UI-facing.
     expect(reduceAction(base, { type: "equipPickaxe", pickaxeId: "not-a-pickaxe" })).toBe(base);
     // Equipping what is already equipped is a no-op.
-    expect(reduceAction(base, { type: "equipPickaxe", pickaxeId: "rusty" })).toBe(base);
+    expect(reduceAction(base, { type: "equipPickaxe", pickaxeId: "wood" })).toBe(base);
   });
 
   it("switching to a lower tier does not touch unlocks (they key off ownership)", () => {
     const base = createInitialMiningState(content, 1000);
     const steelEquipped = evaluateShaftUnlocks(
-      reduceAction(withOwned(base, ["rusty", "iron", "steel"]), {
+      reduceAction(withOwned(base, ["wood", "iron", "steel"]), {
         type: "equipPickaxe",
         pickaxeId: "steel",
       }),
@@ -51,16 +51,16 @@ describe("pickaxe-tier shaft unlock keys off ever-owned", () => {
   // Redstone is the diamond-gated shaft in the 026 content roster.
   it("unlocks redstone when diamond is owned but NOT equipped", () => {
     const base = createInitialMiningState(content, 1000);
-    const state = withOwned(base, ["rusty", "iron", "diamond"]);
-    // Equipped stays the starter rusty — ownership alone must unlock.
-    expect(state.mine.equippedPickaxeId).toBe("rusty");
+    const state = withOwned(base, ["wood", "iron", "diamond"]);
+    // Equipped stays the starter wood — ownership alone must unlock.
+    expect(state.mine.equippedPickaxeId).toBe("wood");
     const next = evaluateShaftUnlocks(state);
     expect(next.mine.unlockedShaftIds).toContain("redstone");
   });
 
   it("keeps the shaft unlocked after equipping a lower tier (sticks once owned)", () => {
     const base = createInitialMiningState(content, 1000);
-    const diamondEquipped = reduceAction(withOwned(base, ["rusty", "iron", "diamond"]), {
+    const diamondEquipped = reduceAction(withOwned(base, ["wood", "iron", "diamond"]), {
       type: "equipPickaxe",
       pickaxeId: "diamond",
     });
@@ -78,7 +78,7 @@ describe("pickaxe-tier shaft unlock keys off ever-owned", () => {
     const base = createInitialMiningState(content, 1000);
     const state: MiningState = {
       ...base,
-      mine: { ...base.mine, equippedPickaxeId: "diamond", ownedPickaxeIds: ["rusty"] },
+      mine: { ...base.mine, equippedPickaxeId: "diamond", ownedPickaxeIds: ["wood"] },
     };
     expect(evaluateShaftUnlocks(state).mine.unlockedShaftIds).toContain("redstone");
   });

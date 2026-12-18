@@ -26,6 +26,7 @@
  *    stages performed.
  */
 import { ZERO } from "../../lib/decimal";
+import type { Decimal } from "../../lib/decimal";
 import type { KeyedYield, RngState, SiteState } from "../model";
 import type { MiningContent, NodeTypeDef, PickaxeTier } from "../../content/mining";
 import type { EffectStage, ExtractionContext, Extractable } from "./extractable";
@@ -44,6 +45,10 @@ export type MiningAction = {
   equippedPickaxeId: string;
   siteNodeTypeId: string;
   mineId: string;
+  /** 028: the equipped tool's current durability (contracts/tool-economy.md
+   *  §4). `undefined` = no durability context → full hits. Auto-miners never
+   *  set it (FR-010: robots ignore durability). */
+  toolDurability?: Decimal;
 };
 
 export interface ResolveResult {
@@ -73,6 +78,7 @@ function buildExtractable(
   siteNodeTypeId: string,
   equippedPickaxeId: string,
   mineId: string,
+  toolDurability?: Decimal,
 ): Extractable {
   const nodeType = content.nodeTypes.find((n: NodeTypeDef) => n.id === siteNodeTypeId);
   if (!nodeType) throw new Error(`Unknown nodeTypeId "${siteNodeTypeId}"`);
@@ -91,7 +97,16 @@ function buildExtractable(
         pickaxe.maxDensityTier >= ore.densityTier,
     )
     .map((ore) => ore.id);
-  return { site, nodeType, pickaxe, eligibleOreIds, allowAutoRegen };
+  // 028 penalty seam (contracts/tool-economy.md §4): inside the worn band the
+  // swing lands `wornHitsFactor × hitsPerSwing` hits — soft penalty, mining is
+  // never hard-blocked (FR-006: even at durability 0 the hits still land).
+  const worn =
+    toolDurability !== undefined &&
+    toolDurability.lt(pickaxe.durabilityMax.mul(content.tuning.wornThresholdFraction));
+  const effectiveHitsPerSwing = worn
+    ? pickaxe.hitsPerSwing * content.tuning.wornHitsFactor
+    : pickaxe.hitsPerSwing;
+  return { site, nodeType, pickaxe, eligibleOreIds, allowAutoRegen, effectiveHitsPerSwing };
 }
 
 /**
@@ -113,7 +128,7 @@ export function resolve(
   );
 
   const initialCtx: ExtractionContext = {
-    extractable: buildExtractable(site, content, action.siteNodeTypeId, action.equippedPickaxeId, action.mineId),
+    extractable: buildExtractable(site, content, action.siteNodeTypeId, action.equippedPickaxeId, action.mineId, action.toolDurability),
     yields: initialYields,
     rng,
   };

@@ -38,7 +38,7 @@ import { Decimal, d } from "../lib/decimal";
 
 /** Global tuning knobs that span multiple content entries (v6: `sellPrice` removed). */
 export interface MiningTuning {
-  /** Default starter pickaxe id (must match a `PickaxeTier.id`). */
+  /** Default starter pickaxe id (must match a `PickaxeTier.id`). 028: "wood". */
   starterPickaxeId: string;
   /** Default active mine id (must match a `MineDef.id`). */
   starterMineId: string;
@@ -46,6 +46,12 @@ export interface MiningTuning {
   hitsPerDensityTier: number;
   /** Backpack carry capacity for a fresh player (023). Must be > 0. */
   backpackStarterCapacity: Decimal;
+  /** 028 durability penalty: active when durability < fraction × durabilityMax.
+   *  Native bounded ratio ∈ (0, 1] (precedent `rareFreq`). */
+  wornThresholdFraction: number;
+  /** 028 durability penalty: effective hits/swing while worn = hitsPerSwing × factor.
+   *  Native bounded ratio ∈ (0, 1] — > 0 so mining is never blocked (FR-006). */
+  wornHitsFactor: number;
 }
 
 /**
@@ -156,7 +162,17 @@ export interface NodeTypeDef {
   veins: VeinDef[];
 }
 
-/** One rung of the pickaxe upgrade ladder. Chain is by `prereqTierId`. */
+/** One material line of a craft recipe or repair cost (028 — research R3). */
+export interface OreCost {
+  /** Must reference `content.oreTypes[*].id` (validated at load, FR-012). */
+  oreId: string;
+  /** Amount consumed at craft/repair time. Decimal > 0 (validated). */
+  qty: Decimal;
+}
+
+/** One rung of the pickaxe upgrade ladder. Chain is by `prereqTierId`.
+ *  028: credit purchase is GONE (`upgradeCost` removed) — every non-starter
+ *  tier is crafted from `recipe`; durability fields added. */
 export interface PickaxeTier {
   id: string;
   displayName: string;
@@ -168,8 +184,17 @@ export interface PickaxeTier {
   yieldMax: Decimal;
   /** Hits this pickaxe delivers per swing (020 hit-based mining). */
   hitsPerSwing: number;
-  /** Cost in credits to buy this tier. Absent for the starter tier. */
-  upgradeCost?: Decimal;
+  /** 028: materials to craft this tier. ABSENT (validated) for the starter;
+   *  ≥ 1 entry for every non-starter (FR-012). */
+  recipe?: OreCost[];
+  /** 028: FLAT material cost per repair attempt (research R7). Required on
+   *  every tier, starter included. */
+  repairCost: OreCost[];
+  /** 028: full durability. > 0 (validated). */
+  durabilityMax: Decimal;
+  /** 028: durability lost per PLAYER swing. > 0 (validated). Auto-miners
+   *  never wear (FR-010). */
+  wearPerSwing: Decimal;
   /** Tier whose ownership unlocks this one. Absent for the starter tier. */
   prereqTierId?: string;
 }
@@ -259,7 +284,7 @@ export interface MiningContent {
 // Same engine data path; the flip is content-only (R4).
 //
 // 025: starter-shaft vein deposit totals (Σ midpoints of always-present
-// materials) keep the rusty pickaxe inside the SC-004 50–100 swing depletion
+// materials) keep the starter pickaxe inside the SC-004 50–100 swing depletion
 // band. 026: the starter Copper vein totals ≈ 128 (template A midpoint),
 // matching the ~125-ore pacing (FR-006). Per-vein derivation lives in the
 // docs §5 adaptation notes + specs/026-gtnh-vein-rework/data-model.md §2.
@@ -267,11 +292,14 @@ export interface MiningContent {
 
 export const miningContent: MiningContent = {
   tuning: {
-    starterPickaxeId: "rusty",
+    starterPickaxeId: "wood",
     starterMineId: "copper",
     hitsPerDensityTier: 3,
-    // 023: ~60–80 rusty swings to fill (vein ≈ 125 ore, avg yield 1.5).
+    // 023: ~60–80 starter swings to fill (vein ≈ 125 ore, avg yield 1.5).
     backpackStarterCapacity: d(100),
+    // 028 durability penalty knobs (data-model §1.5 — first-pass tuning).
+    wornThresholdFraction: 0.25,
+    wornHitsFactor: 0.5,
   },
   // 026 — the GTNH material universe: the 49 distinct materials of the 17
   // base Overworld veins' slot cells (data-model.md §1; every row traces to
@@ -803,8 +831,17 @@ export const miningContent: MiningContent = {
       ],
     },
   ],
+  // 028 tool rework (data-model.md §1.5 — first-pass tuning, retunable without
+  // engine changes per FR-013): the wood pickaxe is the free tier-1 starter
+  // (no recipe); every non-starter tier is CRAFTED from mined materials
+  // (credit purchase removed — FR-003). Pacing rules: a recipe's materials are
+  // mineable by the PREREQUISITE tier; repair ≈ ⅓ of the craft recipe, rounded.
   pickaxes: [
-    { id: "rusty", displayName: "Rusty Pickaxe", tier: 1, maxHardnessTier: 2, maxDensityTier: 2, yieldMin: d(1), yieldMax: d(2), hitsPerSwing: 1 },
+    {
+      id: "wood", displayName: "Wooden Pickaxe", tier: 1, maxHardnessTier: 2, maxDensityTier: 2, yieldMin: d(1), yieldMax: d(2), hitsPerSwing: 1,
+      repairCost: [{ oreId: "lignite", qty: d(5) }],
+      durabilityMax: d(200), wearPerSwing: d(1),
+    },
     {
       id: "iron",
       displayName: "Iron Pickaxe",
@@ -814,8 +851,16 @@ export const miningContent: MiningContent = {
       yieldMin: d(3),
       yieldMax: d(5),
       hitsPerSwing: 2,
-      upgradeCost: d(15),
-      prereqTierId: "rusty",
+      recipe: [
+        { oreId: "chalcopyrite", qty: d(30) },
+        { oreId: "coal", qty: d(15) },
+      ],
+      repairCost: [
+        { oreId: "copper", qty: d(10) },
+        { oreId: "coal", qty: d(5) },
+      ],
+      durabilityMax: d(400), wearPerSwing: d(1),
+      prereqTierId: "wood",
     },
     {
       id: "steel",
@@ -826,7 +871,15 @@ export const miningContent: MiningContent = {
       yieldMin: d(8),
       yieldMax: d(12),
       hitsPerSwing: 3,
-      upgradeCost: d(300),
+      recipe: [
+        { oreId: "iron", qty: d(40) },
+        { oreId: "coal", qty: d(25) },
+      ],
+      repairCost: [
+        { oreId: "iron", qty: d(15) },
+        { oreId: "coal", qty: d(8) },
+      ],
+      durabilityMax: d(600), wearPerSwing: d(1),
       prereqTierId: "iron",
     },
     {
@@ -838,7 +891,15 @@ export const miningContent: MiningContent = {
       yieldMin: d(14),
       yieldMax: d(20),
       hitsPerSwing: 4,
-      upgradeCost: d(4000),
+      recipe: [
+        { oreId: "magnetite", qty: d(40) },
+        { oreId: "vanadium-magnetite", qty: d(20) },
+      ],
+      repairCost: [
+        { oreId: "magnetite", qty: d(15) },
+        { oreId: "vanadium-magnetite", qty: d(8) },
+      ],
+      durabilityMax: d(800), wearPerSwing: d(1),
       prereqTierId: "steel",
     },
     {
@@ -850,7 +911,15 @@ export const miningContent: MiningContent = {
       yieldMin: d(24),
       yieldMax: d(32),
       hitsPerSwing: 5,
-      upgradeCost: d(60000),
+      recipe: [
+        { oreId: "ruby", qty: d(40) },
+        { oreId: "vanadium-magnetite", qty: d(40) },
+      ],
+      repairCost: [
+        { oreId: "ruby", qty: d(15) },
+        { oreId: "vanadium-magnetite", qty: d(15) },
+      ],
+      durabilityMax: d(1000), wearPerSwing: d(1),
       prereqTierId: "tungsten",
     },
     {
@@ -862,7 +931,15 @@ export const miningContent: MiningContent = {
       yieldMin: d(40),
       yieldMax: d(52),
       hitsPerSwing: 6,
-      upgradeCost: d(1000000),
+      recipe: [
+        { oreId: "gold", qty: d(30) },
+        { oreId: "redstone", qty: d(30) },
+      ],
+      repairCost: [
+        { oreId: "gold", qty: d(12) },
+        { oreId: "redstone", qty: d(12) },
+      ],
+      durabilityMax: d(1200), wearPerSwing: d(1),
       prereqTierId: "diamond",
     },
     {
@@ -874,7 +951,15 @@ export const miningContent: MiningContent = {
       yieldMin: d(64),
       yieldMax: d(80),
       hitsPerSwing: 7,
-      upgradeCost: d(20000000),
+      recipe: [
+        { oreId: "gold", qty: d(80) },
+        { oreId: "redstone", qty: d(80) },
+      ],
+      repairCost: [
+        { oreId: "gold", qty: d(30) },
+        { oreId: "redstone", qty: d(30) },
+      ],
+      durabilityMax: d(1500), wearPerSwing: d(1),
       prereqTierId: "plasma",
     },
   ],
@@ -884,7 +969,7 @@ export const miningContent: MiningContent = {
   },
   autoMiners: [
     {
-      id: "crawler", displayName: "Crawler Drone", swingIntervalMs: 10_000, pickaxeId: "rusty",
+      id: "crawler", displayName: "Crawler Drone", swingIntervalMs: 10_000, pickaxeId: "wood",
       cost: d(50),
       // 024: fills in ≈ 33 swings ≈ 5.5 min at 10s/swing (research §R8).
       baseBackpackCapacity: d(50),
@@ -1035,13 +1120,13 @@ export function validateMiningContent(content: MiningContent): string[] {
       }
     }
   }
-  // (4) yieldMin ≤ yieldMax per tier; (5) upgradeCost > 0 when present
+  // (4) yieldMin ≤ yieldMax per tier. 028 (FR-012): recipe/repairCost entries
+  //      resolve + qty > 0; starter carries NO recipe; every non-starter has a
+  //      recipe; durabilityMax/wearPerSwing > 0. (Old invariants (5) upgradeCost
+  //      and (7) credit-cost monotonic/ratio REMOVED with the field — research R9.)
   for (const tier of content.pickaxes) {
     if (tier.yieldMin.gt(tier.yieldMax)) {
       problems.push(`pickaxes[${tier.id}] yieldMin > yieldMax`);
-    }
-    if (tier.upgradeCost && tier.upgradeCost.lte(0)) {
-      problems.push(`pickaxes[${tier.id}].upgradeCost must be > 0 when present`);
     }
     if (tier.tier < 1 || tier.maxHardnessTier < 1 || tier.maxDensityTier < 1) {
       problems.push(`pickaxes[${tier.id}] tier thresholds must be >= 1`);
@@ -1049,6 +1134,43 @@ export function validateMiningContent(content: MiningContent): string[] {
     if (!Number.isInteger(tier.hitsPerSwing) || tier.hitsPerSwing < 1) {
       problems.push(`pickaxes[${tier.id}].hitsPerSwing must be an integer >= 1`);
     }
+    // FR-012 (1): the starter tier has NO craft recipe.
+    if (!tier.prereqTierId && tier.recipe !== undefined) {
+      problems.push(`pickaxes[${tier.id}] starter tier must not declare a recipe`);
+    }
+    // FR-012 (2): every non-starter tier has a recipe with ≥ 1 entry.
+    if (tier.prereqTierId && (!tier.recipe || tier.recipe.length < 1)) {
+      problems.push(`pickaxes[${tier.id}] non-starter tier requires a recipe with ≥ 1 entry`);
+    }
+    // FR-012 (3): every recipe/repairCost entry references a known ore channel
+    //             with qty > 0.
+    for (const [field, entries] of [
+      ["recipe", tier.recipe ?? []],
+      ["repairCost", tier.repairCost],
+    ] as const) {
+      for (const entry of entries) {
+        if (!oreTypeIds.has(entry.oreId)) {
+          problems.push(`pickaxes[${tier.id}].${field} oreId "${entry.oreId}" not in oreTypes`);
+        }
+        if (entry.qty.lte(0)) {
+          problems.push(`pickaxes[${tier.id}].${field}[${entry.oreId}].qty must be > 0`);
+        }
+      }
+    }
+    // FR-012 (4): durability bounds.
+    if (tier.durabilityMax.lte(0)) {
+      problems.push(`pickaxes[${tier.id}].durabilityMax must be > 0`);
+    }
+    if (tier.wearPerSwing.lte(0)) {
+      problems.push(`pickaxes[${tier.id}].wearPerSwing must be > 0`);
+    }
+  }
+  // FR-012 (5): penalty knobs are bounded ratios ∈ (0, 1].
+  if (!(content.tuning.wornThresholdFraction > 0) || content.tuning.wornThresholdFraction > 1) {
+    problems.push(`tuning.wornThresholdFraction must be within (0, 1]`);
+  }
+  if (!(content.tuning.wornHitsFactor > 0) || content.tuning.wornHitsFactor > 1) {
+    problems.push(`tuning.wornHitsFactor must be within (0, 1]`);
   }
   // hitsPerDensityTier tuning sanity
   if (!Number.isInteger(content.tuning.hitsPerDensityTier) || content.tuning.hitsPerDensityTier < 1) {
@@ -1097,24 +1219,8 @@ export function validateMiningContent(content: MiningContent): string[] {
       problems.push(`orphan pickaxe tiers not in chain: ${missing.join(",")}`);
     }
   }
-  // (7) adjacent upgradeCosts monotonic increasing with ratio >= 4 (SC-007).
-  for (let i = 1; i < chain.length; i++) {
-    const prev = chain[i - 1];
-    const curr = chain[i];
-    if (prev.upgradeCost && curr.upgradeCost) {
-      if (curr.upgradeCost.lte(prev.upgradeCost)) {
-        problems.push(
-          `pickaxes[${curr.id}].upgradeCost must exceed pickaxes[${prev.id}].upgradeCost (monotone)`,
-        );
-      }
-      const ratio = curr.upgradeCost.div(prev.upgradeCost).toNumber();
-      if (ratio < 4) {
-        problems.push(
-          `cost ratio ${prev.id}→${curr.id} = ${ratio} is below 4.0 (SC-007)`,
-        );
-      }
-    }
-  }
+  // (7) [REMOVED in 028 — was: adjacent upgradeCosts monotonic + ratio ≥ 4 (SC-007);
+  //      credit purchase is gone, the field no longer exists. Research R9.]
   // (8) [REMOVED in v6 — was: every SiteDef.startingRemaining > 0; subsumed by validator 13.]
 
   // (9) at least one OreType authored

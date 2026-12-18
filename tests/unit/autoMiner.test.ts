@@ -21,7 +21,7 @@
  * assignMinerShaft.
  *
  * Rate sanity for the fixtures below (crawler on the starter Copper shaft):
- * rusty avg yield 1.5; chalcopyrite + copper eligible (H2/D2 ≤ rusty 2/2;
+ * wood avg yield 1.5; chalcopyrite + copper eligible (H2/D2 ≤ wood 2/2;
  * iron/pyrite gated at H3); both D2 → weighted block window 6 × 10 s = 60 s
  * → total rate 1.5/60 s = 2.5e-5 ore/ms = 1.5 ore/min → capacity 50 fills in
  * ≈ 33 min. Assertions are structural (saturation via clamp, monotonic

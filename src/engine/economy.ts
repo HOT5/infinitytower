@@ -1,11 +1,17 @@
 /**
  * Economy reducers (Constitution III + IV — pure, Decimal-only, RNG-free).
  *
- * The two state transitions that turn ore into upgrades:
+ * The state transitions that turn ore into upgrades:
  *
  *   sellAll(state, content)     Σ inventory[c] × market.prices[c] → credits;
  *                               every authored channel cleared to d(0).
- *   buyUpgrade(state, content)  credits ↓ cost, equippedPickaxeId → nextTier.
+ *   craftPickaxe(state, content, tierId)
+ *                               028: recipe materials ↓, tierId appended to
+ *                               ownedPickaxeIds — NO auto-equip, credits NOT
+ *                               touched (crafting replaces credit purchase).
+ *   repairPickaxe(state, content, tierId)
+ *                               028: flat repairCost materials ↓, durability
+ *                               restored to `durabilityMax`.
  *
  * Both reject invalid inputs by returning state unchanged — no throws, no
  * partial application. The store/UI relies on reference equality (`next ===
@@ -24,7 +30,7 @@
 import { ZERO, d } from "../lib/decimal";
 import type { Decimal } from "../lib/decimal";
 import type { MiningState } from "./model";
-import type { MiningContent, PickaxeTier } from "../content/mining";
+import type { MiningContent } from "../content/mining";
 import { expectedDeposit } from "./mining/veins";
 
 /**
@@ -66,15 +72,6 @@ export function sellAll(state: MiningState, content: MiningContent): MiningState
 }
 
 /**
- * buyUpgrade: swap the equipped pickaxe for the next one in the chain, spending
- * its `upgradeCost` in credits. Reject paths (all return state unchanged):
- *  - No next tier (current is top-tier) → FR-013 / US2.5 from spec 012
- *  - Insufficient credits → FR-012 / US2.4 from spec 012
- * Exact-cost purchase succeeds (Edge case: `credits.gte(cost)`).
- *
- * v6: UNCHANGED from v5.
- */
-/**
  * sellOre: convert ONE authored ore channel into credits at the CURRENT
  * `state.market.prices[oreId]`. Mirrors `sellAll` scoped to a single ore id.
  *
@@ -107,23 +104,80 @@ export function sellOre(
   };
 }
 
-export function buyUpgrade(state: MiningState, content: MiningContent): MiningState {
-  const nextTier: PickaxeTier | undefined = content.pickaxes.find(
-    (t) => t.prereqTierId === state.mine.equippedPickaxeId,
-  );
-  if (!nextTier || !nextTier.upgradeCost) return state;
-  if (state.mine.credits.lt(nextTier.upgradeCost)) return state;
-  const ownedPickaxeIds = state.mine.ownedPickaxeIds ?? [state.mine.equippedPickaxeId];
-  const owned = ownedPickaxeIds.includes(nextTier.id)
-    ? ownedPickaxeIds
-    : [...ownedPickaxeIds, nextTier.id];
+/**
+ * craftPickaxe (028, contracts/tool-economy.md §1): consume a tier's recipe
+ * materials, append the tier to ownedPickaxeIds. NO auto-equip (the existing
+ * Equip flow equips) and credits are NOT touched — crafting replaces credit
+ * purchase entirely (owner decision 2).
+ *
+ * Reject paths (return state unchanged, SAME REFERENCE — nothing consumed):
+ *  - unknown tierId, or the tier has no recipe (the starter)
+ *  - tier already owned (`ownedPickaxeIds ?? [equipped]`)
+ *  - prerequisite tier not owned
+ *  - live inventory short on ANY recipe entry (exact stock succeeds)
+ */
+export function craftPickaxe(
+  state: MiningState,
+  content: MiningContent,
+  tierId: string,
+): MiningState {
+  const tier = content.pickaxes.find((t) => t.id === tierId);
+  if (!tier || !tier.recipe) return state;
+  const owned = state.mine.ownedPickaxeIds ?? [state.mine.equippedPickaxeId];
+  if (owned.includes(tierId)) return state;
+  if (tier.prereqTierId && !owned.includes(tier.prereqTierId)) return state;
+  for (const entry of tier.recipe) {
+    if (!(state.mine.inventory[entry.oreId] ?? ZERO).gte(entry.qty)) return state;
+  }
+  const inventory = { ...state.mine.inventory };
+  for (const entry of tier.recipe) {
+    inventory[entry.oreId] = (inventory[entry.oreId] ?? ZERO).sub(entry.qty);
+  }
   return {
     ...state,
     mine: {
       ...state.mine,
-      credits: state.mine.credits.sub(nextTier.upgradeCost),
-      equippedPickaxeId: nextTier.id,
-      ownedPickaxeIds: owned,
+      inventory,
+      ownedPickaxeIds: [...owned, tierId],
+    },
+  };
+}
+
+/**
+ * repairPickaxe (028, contracts/tool-economy.md §2): restore an owned tier's
+ * durability to `durabilityMax` for its FLAT repairCost (R7 — partial
+ * durability costs the same as full).
+ *
+ * Reject paths (return state unchanged, SAME REFERENCE — nothing consumed):
+ *  - unknown tierId, or the tier is not owned
+ *  - durability (`pickaxeDurability[id] ?? durabilityMax`) is already max
+ *    (FR-007 / US3 scenario 4)
+ *  - live inventory short on ANY repairCost entry
+ */
+export function repairPickaxe(
+  state: MiningState,
+  content: MiningContent,
+  tierId: string,
+): MiningState {
+  const tier = content.pickaxes.find((t) => t.id === tierId);
+  if (!tier) return state;
+  const owned = state.mine.ownedPickaxeIds ?? [state.mine.equippedPickaxeId];
+  if (!owned.includes(tierId)) return state;
+  const current = state.mine.pickaxeDurability?.[tierId] ?? tier.durabilityMax;
+  if (!current.lt(tier.durabilityMax)) return state;
+  for (const entry of tier.repairCost) {
+    if (!(state.mine.inventory[entry.oreId] ?? ZERO).gte(entry.qty)) return state;
+  }
+  const inventory = { ...state.mine.inventory };
+  for (const entry of tier.repairCost) {
+    inventory[entry.oreId] = (inventory[entry.oreId] ?? ZERO).sub(entry.qty);
+  }
+  return {
+    ...state,
+    mine: {
+      ...state.mine,
+      inventory,
+      pickaxeDurability: { ...state.mine.pickaxeDurability, [tierId]: tier.durabilityMax },
     },
   };
 }

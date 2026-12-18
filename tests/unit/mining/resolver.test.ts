@@ -28,12 +28,12 @@ import { createInitialMiningState } from "../../../src/engine/state";
 
 const SWING: MiningAction = {
   kind: "swing",
-  equippedPickaxeId: "rusty",
+  equippedPickaxeId: "wood",
   siteNodeTypeId: "copper-vein",
   mineId: "copper",
 };
 
-const rusty = miningContent.pickaxes.find((p) => p.id === "rusty")!;
+const wood = miningContent.pickaxes.find((p) => p.id === "wood")!;
 const oreIds = miningContent.oreTypes.map((o) => o.id);
 
 /** Σremaining across all channels of a site. */
@@ -58,15 +58,15 @@ describe("resolve(swing) — v6 channel-aware", () => {
     let state = createInitialMiningState(miningContent, 1700000000000);
     const siteId = miningContent.mines[0].sites[0].id;
     let breakCount = 0;
-    // 60 swings — Copper vein (chalcopyrite/copper H2/D2 ≤ rusty 2/2;
+    // 60 swings — Copper vein (chalcopyrite/copper H2/D2 ≤ wood 2/2;
     // threshold = hitsPerDensityTier 3 × D2 = 6 hits) → ~10 breaks expected.
     for (let i = 0; i < 60; i++) {
       const result = resolve(SWING, state.mine.sites[siteId], miningContent, state.rng);
       const total = totalYield(result.yields);
       if (total.gt(0)) {
         // Block broke — yield on exactly one channel, bounded by pickaxe range.
-        expect(total.gte(rusty.yieldMin)).toBe(true);
-        expect(total.lte(rusty.yieldMax)).toBe(true);
+        expect(total.gte(wood.yieldMin)).toBe(true);
+        expect(total.lte(wood.yieldMax)).toBe(true);
         const positiveChannels = Object.values(result.yields).filter((y) => y.gt(0));
         expect(positiveChannels.length).toBe(1);
         breakCount++;
@@ -112,7 +112,7 @@ describe("resolve(swing) — v6 channel-aware", () => {
     let state = createInitialMiningState(miningContent, 1700000000000);
     const siteId = miningContent.mines[0].sites[0].id;
     let totalExtracted = ZERO;
-    // 100 swings: Copper vein (threshold 6 with Rusty on H2/D2) → ~16 breaks expected.
+    // 100 swings: Copper vein (threshold 6 with Wood on H2/D2) → ~16 breaks expected.
     for (let i = 0; i < 100; i++) {
       const result = resolve(SWING, state.mine.sites[siteId], miningContent, state.rng);
       totalExtracted = totalExtracted.add(totalYield(result.yields));
@@ -173,7 +173,7 @@ describe("resolve(swing) — v6 channel-aware", () => {
   it("pickaxe that cannot mine any material of the shaft's veins → no eligible channels (026 / US3 scenario 3)", () => {
     // redstone is a paid shaft (percent-of-value → allowAutoRegen=false) and
     // EVERY redstone vein material (redstone H6, ruby H4, cinnabar H3) exceeds
-    // rusty's hardness/density tier 2, so eligibleOreIds = ∅.
+    // wood's hardness/density tier 2, so eligibleOreIds = ∅.
     const redstoneNodeType = miningContent.nodeTypes.find((n) => n.id === "redstone-vein")!;
     const remaining: Record<string, Decimal> = {};
     for (const id of oreIds) remaining[id] = ZERO;
@@ -183,7 +183,7 @@ describe("resolve(swing) — v6 channel-aware", () => {
     const result = resolve(
       {
         kind: "swing",
-        equippedPickaxeId: "rusty",
+        equippedPickaxeId: "wood",
         siteNodeTypeId: "redstone-vein",
         mineId: "redstone",
       },
@@ -199,5 +199,57 @@ describe("resolve(swing) — v6 channel-aware", () => {
     // Every material of the redstone vein is reported as missing-threshold.
     const redstoneIds = [...new Set(veinMaterialIds(redstoneNodeType.veins))];
     expect(Object.keys(result.missingThresholds).sort()).toEqual(redstoneIds.sort());
+  });
+});
+
+describe("resolve(swing) — 028 durability seam (contracts/tool-economy.md §4)", () => {
+  const wornFactor = miningContent.tuning.wornHitsFactor;
+
+  it("worn band (durability < threshold × max) lands factor × hitsPerSwing; RNG draws unchanged", () => {
+    const state = createInitialMiningState(miningContent, 1700000000000);
+    const siteId = miningContent.mines[0].sites[0].id;
+    const worn: MiningAction = { ...SWING, toolDurability: wood.durabilityMax.mul(0.2) }; // 40 < 50 → worn
+    const before = state.rng.counter;
+    const result = resolve(worn, state.mine.sites[siteId], miningContent, state.rng);
+    expect(result.nextSite.blockProgress!.hitsLanded).toBe(wood.hitsPerSwing * wornFactor);
+    // NO new RNG draws — the penalty is purely arithmetic (§4).
+    expect(result.rng.counter).toBe(before + 1); // channel pick only
+  });
+
+  it("durability 0 still lands hits and breaks blocks — soft penalty, never hard-blocked (FR-006)", () => {
+    const state = createInitialMiningState(miningContent, 1700000000000);
+    const siteId = miningContent.mines[0].sites[0].id;
+    let site = state.mine.sites[siteId];
+    let rng = state.rng;
+    let breaks = 0;
+    // 12 swings at 0.5 hits → exactly 6 hits on the 12th → one D2 break.
+    for (let i = 0; i < 12; i++) {
+      const result = resolve({ ...SWING, toolDurability: ZERO }, site, miningContent, rng);
+      site = result.nextSite;
+      rng = result.rng;
+      if (totalYield(result.yields).gt(0)) breaks++;
+    }
+    expect(breaks).toBe(1);
+  });
+
+  it("healthy durability (≥ threshold, or undefined) lands full hits — boundary is strict <", () => {
+    const state = createInitialMiningState(miningContent, 1700000000000);
+    const siteId = miningContent.mines[0].sites[0].id;
+    const healthy = resolve(SWING, state.mine.sites[siteId], miningContent, state.rng);
+    const atMax = resolve(
+      { ...SWING, toolDurability: wood.durabilityMax },
+      state.mine.sites[siteId],
+      miningContent,
+      state.rng,
+    );
+    // Exactly AT the threshold (0.25 × max) → NOT worn (strict <).
+    const atThreshold = resolve(
+      { ...SWING, toolDurability: wood.durabilityMax.mul(miningContent.tuning.wornThresholdFraction) },
+      state.mine.sites[siteId],
+      miningContent,
+      state.rng,
+    );
+    expect(atMax.nextSite.blockProgress!.hitsLanded).toBe(healthy.nextSite.blockProgress!.hitsLanded);
+    expect(atThreshold.nextSite.blockProgress!.hitsLanded).toBe(healthy.nextSite.blockProgress!.hitsLanded);
   });
 });

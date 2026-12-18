@@ -2,7 +2,9 @@
  * sellAll — multi-channel coverage (contracts/economy.md §4.1–§4.2).
  *
  * Companion to `economy.test.ts`. That file pins the v5→v6 single-channel
- * regression + the buyUpgrade/cost-curve invariants. THIS file owns the
+ * regression. (028: the buyUpgrade/cost-curve invariants left economy.test.ts
+ * with the credit-purchase tier; tool crafting coverage lives in
+ * economy.tool-craft.test.ts.) THIS file owns the
  * multi-channel binding promises T021 calls out and that economy.test.ts
  * does NOT exhaustively cover:
  *  - per-channel magnitude no-drift at `N ∈ {d(0), d(1), d(10), d(1e9),
@@ -157,7 +159,7 @@ describe("sellAll — market slice is untouched (settlement is the store's job)"
  * the full chain on the 49-channel GTNH universe — swing → inventory →
  * backpack capacity count → sellOre + sellAll → robot fill contribution.
  * Coal is the bulk channel: always-present primary slot (band 108–132),
- * minable with the STARTER rusty pickaxe (H2/D2 ≤ 2/2).
+ * minable with the STARTER wood pickaxe (H2/D2 ≤ 2/2).
  */
 describe("026 V7 — bulk channel end-to-end: Coal", () => {
   const coalMine = miningContent.mines.find((m) => m.id === "coal")!;
@@ -168,7 +170,7 @@ describe("026 V7 — bulk channel end-to-end: Coal", () => {
     const siteId = coalMine.sites[0].id;
     const swing: MiningAction = {
       kind: "swing",
-      equippedPickaxeId: "rusty",
+      equippedPickaxeId: "wood",
       siteNodeTypeId: coalMine.sites[0].nodeTypeId,
       mineId: "coal",
     };
@@ -233,7 +235,7 @@ describe("026 V7 — bulk channel end-to-end: Coal", () => {
 
   it("robot fill contributes to the Coal shaft and sells independently of the player backpack", () => {
     let state = createInitialMiningState(miningContent, NOW);
-    // Own a Crawler Drone (rusty pickaxe → can break Coal H2/D2) and assign
+    // Own a Crawler Drone (wood pickaxe → can break Coal H2/D2) and assign
     // it to the Coal shaft through the real unlock gate.
     state = {
       ...state,

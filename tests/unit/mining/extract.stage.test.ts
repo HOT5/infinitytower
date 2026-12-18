@@ -24,7 +24,7 @@ import type { ExtractionContext } from "../../../src/engine/mining/extractable";
 import type { SiteState } from "../../../src/engine/model";
 
 const nodeType = miningContent.nodeTypes[0]; // "copper-vein" (starter shaft)
-const rusty = miningContent.pickaxes.find((p) => p.id === "rusty")!;
+const wood = miningContent.pickaxes.find((p) => p.id === "wood")!;
 
 /** All authored channels (49); the fixture puts stock on oreTypes[0] only. */
 const oreIds = miningContent.oreTypes.map((o) => o.id);
@@ -54,7 +54,7 @@ function freshYields(): Record<string, Decimal> {
 
 function ctxWith(site: SiteState, seed = "stage-test"): ExtractionContext {
   return {
-    extractable: { site, nodeType, pickaxe: rusty, eligibleOreIds: oreIds, allowAutoRegen: true },
+    extractable: { site, nodeType, pickaxe: wood, effectiveHitsPerSwing: wood.hitsPerSwing, eligibleOreIds: oreIds, allowAutoRegen: true },
     yields: freshYields(),
     rng: createRng(seed),
   };
@@ -85,8 +85,8 @@ describe("extract stage (v6 channel-aware)", () => {
     for (let i = 0; i < 20; i++) {
       const next = extract(ctx, miningContent);
       const delta = next.yields[firstId].sub(ctx.yields[firstId]);
-      expect(delta.gte(rusty.yieldMin)).toBe(true);
-      expect(delta.lte(rusty.yieldMax)).toBe(true);
+      expect(delta.gte(wood.yieldMin)).toBe(true);
+      expect(delta.lte(wood.yieldMax)).toBe(true);
       ctx = next;
     }
   });

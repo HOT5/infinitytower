@@ -4,11 +4,16 @@ import { store } from "../../state/store";
 import { formatInt } from "../../lib/format";
 import { OreIcon } from "./OreIcon";
 import { MinerIcon } from "./icons";
+import { MaterialsRow } from "./ToolBits";
 
 /**
- * Right-hand operations column: haul summary, next-pickaxe progress,
+ * Right-hand operations column: haul summary, next-pickaxe recipe preview,
  * automation status. Shared by the Mine and Shop screens (spec 022 US1).
  * Read-only presentation over store state; dispatches nothing.
+ *
+ * 028 (SC-002): the credit-price progress bar is gone — the panel previews
+ * the next tier's recipe materials (have/need coloring) and points at
+ * Equipment for crafting.
  */
 export function OpsColumn() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
@@ -22,8 +27,6 @@ export function OpsColumn() {
 
   const equippedTier = content.pickaxes.find((p) => p.id === mine.equippedPickaxeId)?.tier ?? 1;
   const nextPick = content.pickaxes.find((p) => p.tier === equippedTier + 1) ?? null;
-  const cost = nextPick?.upgradeCost ?? null;
-  const pct = cost && cost.gt(0) ? Math.min(Number(mine.credits.div(cost).toNumber()) * 100, 100) : 0;
 
   const miners = mine.ownedMiners
     .map((owned) => ({ owned, tier: content.autoMiners.find((t) => t.id === owned.tierId) }))
@@ -52,21 +55,18 @@ export function OpsColumn() {
           <span className="eyebrow">Next pickaxe</span>
         </header>
         <div className="panel-face__body">
-          {nextPick && cost ? (
+          {nextPick ? (
             <>
               <div className="ops-value-line">
                 <span>{nextPick.displayName}</span>
-                <b>{formatInt(cost)} cr</b>
               </div>
-              <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-label="Credits toward next pickaxe">
-                <span className="bar-fill" style={{ width: `${pct}%` }} />
-              </div>
+              <MaterialsRow entries={nextPick.recipe ?? []} inventory={mine.inventory} className="ops-mats" />
               <p className="ops-hint">
-                Yield {formatInt(nextPick.yieldMin)}–{formatInt(nextPick.yieldMax)} per swing · hits {nextPick.hitsPerSwing}
+                Yield {formatInt(nextPick.yieldMin)}–{formatInt(nextPick.yieldMax)} per swing · craft it in Equipment.
               </p>
             </>
           ) : (
-            <p className="ops-hint">Ladder complete — top-tier steel in hand.</p>
+            <p className="ops-hint">Ladder complete — top tier in hand.</p>
           )}
         </div>
       </section>

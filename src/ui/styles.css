@@ -2528,3 +2528,132 @@ body:has(
   height: 22px;
 }
 
+
+/* ==========================================================================
+   028 tool rework — durability readout, worn chip, craft materials rows
+   (T002 frontend-design gate: reuse the .bar/.bar-fill progress idiom and
+   the .eq-slot-label chip pattern; two discrete fill states, tokens only.)
+   ========================================================================== */
+.dur-readout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dur-readout .bar {
+  flex: 1;
+  min-width: 48px;
+}
+
+.dur-bar__fill {
+  background: var(--em);
+}
+
+.dur-bar__fill--worn {
+  background: var(--ember);
+}
+
+.dur-readout__pair {
+  font-size: 11px;
+  color: var(--mut);
+  font-variant-numeric: var(--num-features);
+  white-space: nowrap;
+}
+
+.dur-chip {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(232, 135, 58, 0.14);
+  color: var(--ember);
+  white-space: nowrap;
+}
+
+.mat-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mat-row__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-variant-numeric: var(--num-features);
+}
+
+.mat-row__item--ok {
+  color: var(--em);
+}
+
+.mat-row__item--short {
+  color: var(--accent-danger);
+}
+
+/* ToolPanel rows: durability under the meta line, craft column on the right */
+.mine-tools__dur-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.mine-tools__repair {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+
+.mine-tools__craft {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.mine-tools__missing {
+  justify-content: flex-end;
+}
+
+/* EquipmentScreen: hero durability strip + next-tier craft hints */
+.eq-hero__dur {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.eq-hero__repair {
+  padding: 4px 12px;
+  font-size: 11px;
+}
+
+.eq-ladder-card__dur {
+  margin-top: 6px;
+}
+
+.eq-ladder-card__repair {
+  padding: 4px 12px;
+  font-size: 11px;
+}
+
+.eq-craft-owned {
+  font-size: 11px;
+  color: var(--em);
+}
+
+.eq-craft-missing {
+  margin-top: 6px;
+}
+
+.ops-mats {
+  margin: 6px 0;
+}

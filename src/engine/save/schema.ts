@@ -25,7 +25,7 @@ import { miningContent } from "../../content/mining";
 import type { MarketState, MineState, MiningState, OwnedMinerState, RngState, SiteState } from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 15;
+export const CURRENT_SAVE_VERSION = 16;
 
 export interface SerializedRngState {
   seed: string;
@@ -61,6 +61,11 @@ export interface SerializedMineState {
   sites: Record<string, SerializedSiteState>;
   equippedPickaxeId: string;
   ownedPickaxeIds?: string[];
+  /** 028 (v16): durability per owned pickaxe id (Decimal → string). OPTIONAL
+   *  like `ownedPickaxeIds`; `migrateV15toV16` always writes it. Absent/malformed
+   *  on deserialize → seeded FULL for owned ∪ equipped ids with a console.warn
+   *  (contracts/save-migration-v16.md §3 — never throws). */
+  pickaxeDurability?: Record<string, string>;
   /** v6: per-channel inventory (keyed per oreId; Decimal → string).
    *  Every authored `oreType.id` MUST be a key (zero is explicit "0"). */
   inventory: Record<string, string>;
@@ -227,11 +232,61 @@ function deserializeOwnedMiner(raw: unknown, idx: number): OwnedMinerState {
   };
 }
 
+/** 028 (v16): pickaxe durability map parse — contracts/save-migration-v16.md §3.
+ *  Absent or malformed (non-object) → seed FULL for owned ∪ equipped ids with a
+ *  warn. Well-formed → parsed entry-by-entry; a malformed or negative value falls back to
+ *  full for that id with a warn; values above `durabilityMax` clamp to max;
+ *  keys that are not owned are kept as-is (dead state degrades gracefully).
+ *  Never throws (Constitution V). */
+function parsePickaxeDurability(
+  raw: unknown,
+  ownedIds: string[],
+  equippedId: string,
+): Record<string, Decimal> {
+  const durabilityMaxOf = (id: string): Decimal | undefined =>
+    miningContent.pickaxes.find((p) => p.id === id)?.durabilityMax;
+  if (raw === undefined || raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    console.warn(
+      "save: mine.pickaxeDurability missing/malformed; seeding full durability for owned tools",
+    );
+    const seeded: Record<string, Decimal> = {};
+    for (const id of new Set([...ownedIds, equippedId])) {
+      const max = durabilityMaxOf(id);
+      if (max) seeded[id] = max;
+    }
+    return seeded;
+  }
+  const out: Record<string, Decimal> = {};
+  for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
+    const max = durabilityMaxOf(id);
+    let parsed: Decimal | null = null;
+    try {
+      parsed = parseDecimal(value, `mine.pickaxeDurability.${id}`);
+    } catch {
+      // fall through to the full-durability fallback below
+    }
+    if (parsed === null || parsed.lt(ZERO)) {
+      if (max) {
+        console.warn(`save: mine.pickaxeDurability.${id} malformed; seeding full durability`);
+        out[id] = max;
+      }
+      // unknown id + malformed value → dropped (dead state, nothing to seed)
+      continue;
+    }
+    out[id] = max && parsed.gt(max) ? max : parsed;
+  }
+  return out;
+}
+
 function deserializeMine(raw: unknown): MineState {
   const mine = asObject(raw, "mine");
   const ownedMiners: OwnedMinerState[] = Array.isArray(mine.ownedMiners)
     ? mine.ownedMiners.map((m, i) => deserializeOwnedMiner(m, i))
     : [];
+  const equippedPickaxeId = asString(mine.equippedPickaxeId, "mine.equippedPickaxeId");
+  const ownedPickaxeIds = Array.isArray(mine.ownedPickaxeIds)
+    ? mine.ownedPickaxeIds.map((x, i) => asString(x, `mine.ownedPickaxeIds[${i}]`))
+    : [equippedPickaxeId];
   return {
     activeMineId: asString(mine.activeMineId, "mine.activeMineId"),
     activeShaftId: asString(mine.activeShaftId, "mine.activeShaftId"),
@@ -241,10 +296,9 @@ function deserializeMine(raw: unknown): MineState {
           throw new Error("Expected array for mine.unlockedShaftIds");
         })(),
     sites: deserializeSites(mine.sites),
-    equippedPickaxeId: asString(mine.equippedPickaxeId, "mine.equippedPickaxeId"),
-    ownedPickaxeIds: Array.isArray(mine.ownedPickaxeIds)
-      ? mine.ownedPickaxeIds.map((x, i) => asString(x, `mine.ownedPickaxeIds[${i}]`))
-      : [asString(mine.equippedPickaxeId, "mine.equippedPickaxeId")],
+    equippedPickaxeId,
+    ownedPickaxeIds,
+    pickaxeDurability: parsePickaxeDurability(mine.pickaxeDurability, ownedPickaxeIds, equippedPickaxeId),
     inventory: deserializeInventory(mine.inventory),
     credits: parseDecimal(mine.credits, "mine.credits"),
     lastRefreshCostByMine: deserializeDecimalMap(
@@ -310,6 +364,11 @@ export function serialize(state: MiningState): SerializedState {
       sites,
       equippedPickaxeId: state.mine.equippedPickaxeId,
       ownedPickaxeIds: state.mine.ownedPickaxeIds,
+      // 028 (v16): absent map stays absent (absent key = FULL durability);
+      // the migration always seeds it for migrated saves.
+      pickaxeDurability: state.mine.pickaxeDurability
+        ? serializeDecimalMap(state.mine.pickaxeDurability)
+        : undefined,
       inventory: serializeDecimalMap(state.mine.inventory),
       credits: state.mine.credits.toString(),
       lastRefreshCostByMine: serializeDecimalMap(state.mine.lastRefreshCostByMine ?? {}),

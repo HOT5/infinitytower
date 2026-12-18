@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ore icons preview v2 — 49 ores</title>
+<style>
+  body { background:#0f172a; color:#e2e8f0; font-family:system-ui,sans-serif; margin:0; }
+  h1 { padding:16px 20px 4px; font-size:20px; }
+  p.sub { padding:0 20px; color:#94a3b8; font-size:13px; margin-top:0; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(112px,1fr)); gap:10px; padding:12px 20px 24px; }
+  .card { background:#1e293b; border-radius:8px; padding:10px 6px; text-align:center; }
+  .card svg { width:48px; height:48px; }
+  .name { font-size:12px; margin-top:6px; }
+  .id { font-size:10px; color:#64748b; }
+  .tag { display:inline-block; font-size:9px; padding:1px 5px; border-radius:4px; margin-top:4px; }
+  .tag.new { background:#14532d; color:#86efac; }
+  .tag.keep { background:#1e3a8a; color:#93c5fd; }
+  .tag.reuse { background:#713f12; color:#fde047; }
+  .tag.redrawn { background:#7c2d12; color:#fdba74; }
+</style>
+</head>
+<body>
+<h1>Unique ore icons — preview v2 (all 49 ores)</h1>
+<p class="sub">v2: distinct silhouette per ore — no two share a shape family.
+Tags: <span class="tag keep">keep</span> existing art · <span class="tag reuse">reuse</span> borrowed for renamed ore · <span class="tag new">new</span> drawn in v1 · <span class="tag redrawn">redrawn</span> changed in v2 for a distinct shape.</p>
+<div id="grid" class="grid"></div>
+<script>
+const ROCK_BODY="M3.2 10.2 L7.6 3.4 L16.2 2.2 L21.8 8.4 L19.6 17.8 L10.4 21.8 L3.8 16.8 Z";
+const ROCK_LIGHT="M7.6 3.4 L16.2 2.2 L21.8 8.4 L12.4 10.2 Z";
+const ROCK_SHADE="M12.4 10.2 L21.8 8.4 L19.6 17.8 L10.4 21.8 Z";
+const ROCK=["#39414f","#4d5668","#272d3a"];
+const R='fill="none" stroke-linecap="round" stroke-linejoin="round"';
+
+// [id, displayName, [m0,m1,m2], motif(m0,m1,m2)=>svg, tag]
+const ORES=[
+["lignite","Lignite",["#7c5a3a","#5d4027","#3f2c1a"],(a,b,c)=>`<path d="M8 9 L11.4 8.2 L12.2 11 L9 12 Z" fill="${b}"/><path d="M14 13.4 L16.6 12.8 L17.2 15.4 L14.6 16 Z" fill="${c}" stroke="${b}" stroke-width="0.6"/><path d="M6.6 15 L8.6 16" stroke="${b}" stroke-width="1.1" ${R}/>`, "new"],
+["coal","Coal",["#9ca3af","#4b5563","#1f2937"],(a,b,c)=>`<path d="M8.6 8 L12 7 L13.6 10.4 L10 12 Z" fill="#111827" stroke="${b}" stroke-width="0.7"/><path d="M13.8 13 L17 12.2 L17.8 15.4 L14.8 16.2 Z" fill="#0b0f19" stroke="${b}" stroke-width="0.7"/><path d="M9.4 8.8 L11.4 8.2" stroke="#9ca3af" stroke-width="0.8" ${R}/>`, "new"],
+["chalcopyrite","Chalcopyrite",["#fcd34d","#eab308","#a16207"],(a,b,c)=>`<path d="M7.8 10.6 L11.6 8.4 L14.8 10.4 L13.4 13.8 L9.2 14 Z" fill="${b}"/><path d="M8.8 11.6 Q11.4 9.4 14.4 10.8" stroke="${a}" stroke-width="0.9" ${R}/><path d="M9.6 13 Q12 11.6 14 12.6" stroke="${c}" stroke-width="0.7" ${R}/>`, "redrawn"],
+["copper","Copper",["#fdba74","#fb923c","#c2410c"],(a,b,c)=>`<circle cx="9.4" cy="10.8" r="2.7" fill="${b}"/><circle cx="8.5" cy="9.9" r="0.9" fill="${a}"/><circle cx="15.3" cy="14.8" r="2.1" fill="${b}"/><circle cx="14.6" cy="14.1" r="0.7" fill="${a}"/><circle cx="14.6" cy="7.4" r="1.4" fill="${b}"/><path d="M6.2 15.2 L8.8 16.6" stroke="${b}" stroke-width="1.3" ${R}/>`, "keep"],
+["iron","Iron",["#e8b483","#b45309","#7c2d12"],(a,b,c)=>`<path d="M8.2 8.6 L11.2 7.8 L12.4 10.6 L9.4 12.1 Z" fill="${b}"/><path d="M14.4 13 L17 12.3 L17.9 15 L15 15.9 Z" fill="${b}"/><circle cx="7.2" cy="15.6" r="0.85" fill="${b}"/><circle cx="13.8" cy="6.6" r="0.75" fill="${a}"/><circle cx="18" cy="9.6" r="0.7" fill="${a}"/>`, "reuse"],
+["pyrite","Pyrite",["#fde047","#ca8a04","#854d0e"],(a,b,c)=>`<path d="M8.4 9.6 L11.6 8 L14.8 9.6 L11.6 11.2 Z" fill="${a}"/><path d="M8.4 9.6 L11.6 11.2 L11.6 15.6 L8.4 14 Z" fill="${b}"/><path d="M14.8 9.6 L11.6 11.2 L11.6 15.6 L14.8 14 Z" fill="${c}"/><path d="M9 10.8 L11 12.2 M9 12.6 L11 14 M12.4 12.2 L14.2 11.2 M12.4 13.8 L14.2 12.8" stroke="${c}" stroke-width="0.5" ${R}/>`, "redrawn"],
+["magnetite","Magnetite",["#a1a1aa","#52525b","#27272a"],(a,b,c)=>`<path d="M10 7.6 L12.8 11.4 L10 16.4 L7.2 11.4 Z" fill="#27272a" stroke="${b}" stroke-width="0.7"/><path d="M7.2 11.4 L12.8 11.4" stroke="${b}" stroke-width="0.6"/><path d="M10 7.6 L10 16.4" stroke="${b}" stroke-width="0.5" opacity="0.7"/><path d="M15 12 L17 14 L16.2 17 L14 15 Z" fill="#18181b" stroke="${b}" stroke-width="0.6"/>`, "redrawn"],
+["rock-salt","Rock Salt",["#e7e5e4","#a8a29e","#78716c"],(a,b,c)=>`<path d="M7.8 10.8 L10.6 8.4 L14.4 9 L16.4 12 L14.8 15.6 L10.2 16.2 L7.4 13.4 Z" fill="${b}"/><path d="M10.6 8.4 L14.4 9 L12.6 12 L9.4 11.4 Z" fill="${a}"/><path d="M12.6 12 L16.4 12 L14.8 15.6 Z" fill="${c}"/><path d="M9 14.4 L11.4 13.4" stroke="${c}" stroke-width="0.8" ${R}/>`, "redrawn"],
+["salt","Salt",["#fafaf9","#d6d3d1","#a8a29e"],(a,b,c)=>`<path d="M8.6 9.4 L10.6 8.4 L12.6 9.4 L10.6 10.4 Z" fill="${a}"/><path d="M8.6 9.4 L10.6 10.4 L10.6 13 L8.6 12 Z" fill="${b}"/><path d="M12.6 9.4 L10.6 10.4 L10.6 13 L12.6 12 Z" fill="${c}"/><path d="M13 12.6 L15 11.6 L17 12.6 L15 13.6 Z" fill="${a}"/><path d="M13 12.6 L15 13.6 L15 16.2 L13 15.2 Z" fill="${b}"/><path d="M17 12.6 L15 13.6 L15 16.2 L17 15.2 Z" fill="${c}"/><path d="M7.4 15 L9 14.2 L10.6 15 L9 15.8 Z" fill="${a}"/><path d="M7.4 15 L9 15.8 L9 17.8 L7.4 17 Z" fill="${b}"/><path d="M10.6 15 L9 15.8 L9 17.8 L10.6 17 Z" fill="${c}"/>`, "redrawn"],
+["lepidolite","Lepidolite",["#fbcfe8","#f472b6","#db2777"],(a,b,c)=>`<path d="M7.8 11.6 L12.2 9.4 L16.6 11.4 L12.4 13.6 Z" fill="${b}"/><path d="M9 14.2 L12.8 12.4 L16.2 14 L12.6 15.8 Z" fill="${a}"/><path d="M16.8 7.8 L17.3 8.9 L18.4 9.4 L17.3 9.9 L16.8 11 L16.3 9.9 L15.2 9.4 L16.3 8.9 Z" fill="${a}"/>`, "redrawn"],
+["spodumene","Spodumene",["#fdf2f8","#fbcfe8","#f472b6"],(a,b,c)=>`<path d="M9.4 6.8 L11 7.4 L10.4 16 L8.8 15.2 Z" fill="${b}"/><path d="M13.4 8.6 L15 9.4 L14.2 16.8 L12.6 16 Z" fill="${a}"/><path d="M9.8 7.4 L10.6 7.8" stroke="#ffffff" stroke-width="0.7" ${R}/>`, "new"],
+["cinnabar","Cinnabar",["#fca5a5","#dc2626","#991b1b"],(a,b,c)=>`<circle cx="9.6" cy="10.4" r="2.4" fill="${b}"/><circle cx="8.8" cy="9.6" r="0.8" fill="${a}"/><circle cx="15" cy="14.6" r="1.8" fill="${b}"/><circle cx="16.4" cy="8.6" r="1.2" fill="${c}"/>`, "new"],
+["soapstone","Soapstone",["#cbd5cf","#94a39a","#647a6e"],(a,b,c)=>`<path d="M8 11.6 Q8.4 9 11.6 8.8 Q15.2 8.6 16 11.4 Q16.8 14.4 13.4 15.4 Q9.6 16.2 8 11.6 Z" fill="${b}"/><path d="M9.2 11.4 Q11.6 10 14.6 11" stroke="${a}" stroke-width="0.9" ${R}/><path d="M9.8 13.6 Q12.4 12.4 15 13.4" stroke="${c}" stroke-width="0.8" ${R}/>`, "redrawn"],
+["talc","Talc",["#f8fafc","#e2e8f0","#94a3b8"],(a,b,c)=>`<path d="M7.4 10.6 L12 8.4 L16.6 10.6 L12 12.8 Z" fill="${a}"/><path d="M7.4 13.4 L12 11.2 L16.6 13.4 L12 15.6 Z" fill="${b}"/><path d="M7.4 16.2 L12 14 L16.6 16.2 L12 18.4 Z" fill="${c}"/>`, "new"],
+["glauconite","Glauconite",["#86efac","#22c55e","#15803d"],(a,b,c)=>`<circle cx="9" cy="10" r="1.5" fill="${b}"/><circle cx="13.4" cy="8.8" r="1.2" fill="${a}"/><circle cx="15.6" cy="12.6" r="1.5" fill="${b}"/><circle cx="11.4" cy="14.8" r="1.3" fill="${c}"/><circle cx="8.2" cy="16" r="1" fill="${b}"/>`, "new"],
+["pentlandite","Pentlandite",["#fbbf24","#b45309","#78350f"],(a,b,c)=>`<g fill="${b}"><circle cx="9" cy="10.4" r="1.3"/><circle cx="11.8" cy="9.2" r="1.1"/><circle cx="14.4" cy="10.6" r="1.3"/><circle cx="10.2" cy="13.2" r="1.2"/><circle cx="13" cy="12.6" r="1.1"/><circle cx="15.4" cy="13.8" r="1"/><circle cx="11.6" cy="15.4" r="1"/></g><circle cx="9" cy="10" r="0.5" fill="${a}"/><circle cx="14.4" cy="10.2" r="0.4" fill="${a}"/>`, "redrawn"],
+["oilsands","Oilsands",["#a8a29e","#57534e","#1c1917"],(a,b,c)=>`<circle cx="8.4" cy="10.6" r="0.8" fill="${a}"/><circle cx="15.6" cy="10" r="0.7" fill="${a}"/><circle cx="12" cy="17" r="0.7" fill="${a}"/><path d="M10.6 11.4 Q13.4 9.8 15.4 12 Q14 14.6 11 14 Z" fill="${c}"/>`, "new"],
+["vermiculite","Vermiculite",["#fde68a","#d97706","#92400e"],(a,b,c)=>`<path d="M7.4 14.6 L9.4 11.8 L11 14.2 L13 11.4 L14.6 13.8 L16.6 11" stroke="${b}" stroke-width="1.4" ${R}/><path d="M7.8 16.6 L9.8 13.8 L11.4 16.2 L13.4 13.4 L15 15.8 L17 13" stroke="${c}" stroke-width="1.2" ${R}/><path d="M16.8 7.4 L17.3 8.5 L18.4 9 L17.3 9.5 L16.8 10.6 L16.3 9.5 L15.2 9 L16.3 8.5 Z" fill="${a}"/>`, "redrawn"],
+["cassiterite","Cassiterite",["#cbd5e1","#64748b","#334155"],(a,b,c)=>`<path d="M9 8.4 L11.4 7.4 L12.6 9.8 L10.2 11 Z" fill="${b}"/><path d="M13.6 11.6 L16.4 10.6 L17.4 13.4 L14.6 14.6 Z" fill="${b}"/><path d="M7.6 14 L9.8 13.2 L10.6 15.6 L8.4 16.4 Z" fill="${a}"/>`, "new"],
+["alunite","Alunite",["#f1f5f9","#cbd5e1","#94a3b8"],(a,b,c)=>`<circle cx="12" cy="12" r="2.6" fill="${b}"/><path d="M12 6.8 L12 9 M12 15 L12 17.4 M6.8 12 L9 12 M15 12 L17.4 12 M8.4 8.4 L10 10 M15.6 8.4 L14 10 M8.4 15.6 L10 14 M15.6 15.6 L14 14" stroke="${a}" stroke-width="0.9" ${R}/>`, "new"],
+["basaltic-mineral-sand","Basaltic Mineral Sand",["#78716c","#44403c","#1c1917"],(a,b,c)=>`<path d="M6.4 11 L17.6 9.4" stroke="${b}" stroke-width="1.6" ${R}/><path d="M6.8 14 L17.2 12.6" stroke="${c}" stroke-width="1.6" ${R}/><circle cx="9" cy="12.4" r="0.6" fill="${a}"/><circle cx="14.6" cy="14.6" r="0.6" fill="${a}"/>`, "new"],
+["granitic-mineral-sand","Granitic Mineral Sand",["#fecdd3","#fb7185","#e11d48"],(a,b,c)=>`<circle cx="8.8" cy="10.2" r="0.9" fill="${a}"/><circle cx="12.6" cy="8.8" r="0.8" fill="${c}"/><circle cx="15.8" cy="11" r="0.9" fill="${a}"/><circle cx="10.4" cy="13.8" r="0.8" fill="${c}"/><circle cx="14.2" cy="15.4" r="0.9" fill="${b}"/><circle cx="8" cy="15.8" r="0.7" fill="${c}"/><circle cx="16.6" cy="15" r="0.7" fill="${b}"/>`, "redrawn"],
+["fullers-earth","Fullers Earth",["#d6d3d1","#a8a29e","#78716c"],(a,b,c)=>`<path d="M8.4 11 Q10 8.6 13 9.4 Q16.4 10.2 16 13.4 Q15.6 16.4 12.2 16.2 Q8.8 16 8.4 13 Z" fill="${b}"/><ellipse cx="12" cy="12.6" rx="2.4" ry="1.4" fill="${c}" opacity="0.5"/>`, "redrawn"],
+["gypsum","Gypsum",["#fafaf9","#e7e5e4","#a8a29e"],(a,b,c)=>`<path d="M10.8 6.6 L12.6 7.2 L11.4 17 L9.6 16.2 Z" fill="${b}"/><path d="M13.4 8 L15.2 8.8 L14 15.6 L12.4 14.8 Z" fill="${a}"/><path d="M8.4 11.6 L16 13" stroke="${c}" stroke-width="0.8" ${R}/>`, "new"],
+["cassiterite-sand","Cassiterite Sand",["#e2e8f0","#94a3b8","#475569"],(a,b,c)=>`<path d="M6.4 11.6 L17.6 10" stroke="${b}" stroke-width="1.5" ${R}/><path d="M6.8 14.6 L17.2 13" stroke="${c}" stroke-width="1.5" ${R}/><path d="M11.6 7.6 L12.1 8.7 L13.2 9.2 L12.1 9.7 L11.6 10.8 L11.1 9.7 L10 9.2 L11.1 8.7 Z" fill="${a}"/>`, "new"],
+["garnet-sand","Garnet Sand",["#f87171","#b91c1c","#7f1d1d"],(a,b,c)=>`<path d="M8.4 10.6 L10.2 9.4 L10.8 11.4 L9 12 Z" fill="${b}"/><path d="M13.4 9 L15.4 8.4 L15.8 10.4 L13.8 10.8 Z" fill="${a}"/><path d="M15 13 L17 12.4 L17.4 14.4 L15.4 15 Z" fill="${b}"/><path d="M10.4 14 L12.2 13.4 L12.6 15.4 L10.8 15.8 Z" fill="${c}"/><path d="M7.4 14.6 L8.8 14 L9.2 15.6 L7.8 16 Z" fill="${a}"/>`, "redrawn"],
+["asbestos","Asbestos",["#e7e5e4","#a8a29e","#71717a"],(a,b,c)=>`<path d="M6.8 10 Q12 8.4 17.2 10.4" stroke="${b}" stroke-width="1" ${R}/><path d="M6.6 12.6 Q12 11 17.4 13" stroke="${a}" stroke-width="1" ${R}/><path d="M6.8 15.2 Q12 13.6 17.2 15.6" stroke="${b}" stroke-width="1" ${R}/><path d="M6.8 17.8 Q12 16.2 17.2 18" stroke="${c}" stroke-width="0.9" ${R}/>`, "new"],
+["diatomite","Diatomite",["#f5f5f4","#d6d3d1","#a8a29e"],(a,b,c)=>`<path d="M8 10.6 L12.6 8.8 L16.4 11.4 L14.8 15.6 L9.6 15 Z" fill="${b}"/><g fill="${c}"><circle cx="10.4" cy="11.6" r="0.7"/><circle cx="13.4" cy="11" r="0.6"/><circle cx="12.4" cy="13.8" r="0.7"/><circle cx="14.6" cy="13.4" r="0.5"/></g>`, "new"],
+["kaolinite","Kaolinite",["#f1f5f9","#cbd5e1","#94a3b8"],(a,b,c)=>`<path d="M7.8 11.8 L11.6 10 L12.6 13.4 L8.8 15 Z" fill="${b}"/><path d="M13.4 9.4 L16.8 8.4 L17.6 11.4 L14.2 12.4 Z" fill="${a}"/><path d="M12.8 14.6 L16 13.8 L16.8 16.6 L13.6 17.4 Z" fill="${c}"/><path d="M9.4 11.2 L11 12.6 M14.4 9.6 L16 10.8" stroke="${c}" stroke-width="0.5" ${R}/>`, "redrawn"],
+["zeolite","Zeolite",["#e0f2fe","#7dd3fc","#0284c7"],(a,b,c)=>`<path d="M8 9.6 L12 7.6 L16 9.6 L16 14 L12 16.4 L8 14 Z" fill="none" stroke="${b}" stroke-width="1.2" ${R}/><path d="M12 7.6 L12 12 L16 14 M12 12 L8 14" stroke="${a}" stroke-width="0.9"/><circle cx="12" cy="12" r="1" fill="${c}"/>`, "new"],
+["glauconite-sand","Glauconite Sand",["#86efac","#4ade80","#166534"],(a,b,c)=>`<path d="M6.4 11.4 L17.6 9.8" stroke="${b}" stroke-width="1.5" ${R}/><path d="M6.8 14.4 L17.2 12.8" stroke="${c}" stroke-width="1.5" ${R}/><circle cx="9.4" cy="12.8" r="0.6" fill="${a}"/><circle cx="15" cy="14" r="0.6" fill="${a}"/>`, "new"],
+["kyanite","Kyanite",["#93c5fd","#3b82f6","#1d4ed8"],(a,b,c)=>`<path d="M8.6 7.4 L10.4 8 L9 16.6 L7.4 15.8 Z" fill="${b}"/><path d="M12.8 6.6 L14.6 7.4 L13.4 15.4 L11.8 14.6 Z" fill="${a}"/><path d="M16.4 9.4 L17.8 10.2 L17 14.6 L15.6 13.8 Z" fill="${b}"/>`, "new"],
+["mica","Mica",["#fde68a","#f59e0b","#b45309"],(a,b,c)=>`<path d="M7.6 15.4 Q9.8 9.6 15.8 8.8 Q18.4 8.6 18 11.4 Q17.6 14.4 13.4 15.8 Q10 16.8 7.6 15.4 Z" fill="${b}"/><path d="M15.8 8.8 Q18.4 8.6 18 11.4 Q16.2 12.6 14.4 11.4 Q14.8 9.4 15.8 8.8 Z" fill="${a}"/><path d="M9.4 13.8 Q11.4 11 14.6 10.4" stroke="${a}" stroke-width="0.8" ${R}/>`, "redrawn"],
+["pollucite","Pollucite",["#fce7f3","#f9a8d4","#db2777"],(a,b,c)=>`<path d="M9.6 9.4 Q12 8 14.4 9.4 Q16 11.8 14.4 14.4 Q12 16 9.6 14.4 Q8 11.8 9.6 9.4 Z" fill="${b}"/><path d="M9.6 9.4 Q12 8 14.4 9.4 L12 11.6 Z" fill="${a}"/><path d="M14.4 9.4 Q16 11.8 14.4 14.4 L12 11.6 Z" fill="${c}"/>`, "redrawn"],
+["dolomite","Dolomite",["#f5f5f4","#d6d3d1","#a8a29e"],(a,b,c)=>`<path d="M8.2 9.8 Q11 7.4 13.4 10.2 Q12.4 13.6 9 12.8 Z" fill="${b}"/><path d="M13 12.6 Q15.8 10.8 17.4 13.4 Q16.4 16.4 13.4 15.6 Z" fill="${a}"/>`, "new"],
+["wollastonite","Wollastonite",["#f8fafc","#e2e8f0","#94a3b8"],(a,b,c)=>`<path d="M12 12.6 L7.4 9 M12 12.6 L16.8 9.4 M12 12.6 L8 16.4 M12 12.6 L16.4 16" stroke="${b}" stroke-width="1.1" ${R}/><circle cx="12" cy="12.6" r="1" fill="${a}"/>`, "new"],
+["trona","Trona",["#e0f2fe","#bae6fd","#7dd3fc"],(a,b,c)=>`<path d="M8.8 9.8 L12.2 8.4 L13.8 11.4 L10.4 12.8 Z" fill="${b}"/><path d="M13.6 13 L16.6 12 L17.2 15 L14.2 16 Z" fill="${a}"/><path d="M9.6 9.6 L11.6 8.9" stroke="#ffffff" stroke-width="0.8" ${R}/>`, "new"],
+["andradite","Andradite",["#e0a06a","#b45309","#7c2d12"],(a,b,c)=>`<path d="M9.4 8 L14.6 8.6 L16.8 12.6 L14.4 16.4 L9.6 16 L7.4 12 Z" fill="${b}"/><path d="M9.4 8 L14.6 8.6 L12.4 11.8 Z" fill="${a}"/><path d="M14.6 8.6 L16.8 12.6 L12.4 11.8 Z" fill="${c}"/><path d="M7.4 12 L12.4 11.8 L9.6 16 Z" fill="${c}" opacity="0.7"/>`, "redrawn"],
+["magnesite","Magnesite",["#f5f5f4","#d6d3d1","#a8a29e"],(a,b,c)=>`<path d="M8.4 12 Q8.8 9.2 11.8 9 Q14.8 8.8 15.4 11.6 Q15.8 14.4 12.6 15 Q9.4 15.6 8.4 12 Z" fill="${b}"/><path d="M9.6 11 Q10.8 13.4 13.4 14" stroke="${c}" stroke-width="0.8" ${R}/><path d="M11 9.8 Q12.6 11.6 15 12" stroke="${c}" stroke-width="0.7" ${R}/>`, "redrawn"],
+["sulfur","Sulfur",["#fef08a","#facc15","#ca8a04"],(a,b,c)=>`<path d="M8.4 15.6 L9.8 9.8 L11.4 15.2 Z" fill="${b}"/><path d="M11 15.4 L12.8 8.6 L14.4 15 Z" fill="${a}"/><path d="M14 15.6 L15.6 10.6 L16.8 15.4 Z" fill="${c}"/><path d="M7.6 16.4 L17.2 16.8" stroke="${c}" stroke-width="1" ${R}/>`, "redrawn"],
+["opal","Opal",["#67e8f9","#e879f9","#4ade80"],(a,b,c)=>`<path d="M8.6 11.4 Q9.4 8.6 12.4 9 Q15.6 9.4 15.4 12.4 Q15.2 15.2 12 15 Q8.8 14.8 8.6 11.4 Z" fill="${a}"/><circle cx="11" cy="11.6" r="1.4" fill="${b}"/><circle cx="13.8" cy="13.2" r="1.1" fill="${c}"/>`, "new"],
+["brown-limonite","Brown Limonite",["#d6a35c","#a16207","#713f12"],(a,b,c)=>`<path d="M6.6 10.6 Q12 8.8 17.4 10.2" stroke="${b}" stroke-width="1.7" ${R}/><path d="M6.8 13.2 Q12 11.4 17.2 12.8" stroke="${c}" stroke-width="1.7" ${R}/><path d="M7 15.8 Q12 14.2 17 15.4" stroke="${a}" stroke-width="1.1" ${R}/>`, "redrawn"],
+["yellow-limonite","Yellow Limonite",["#fde047","#eab308","#a16207"],(a,b,c)=>`<circle cx="10" cy="12.4" r="2.6" fill="${b}"/><circle cx="14.6" cy="11" r="2.1" fill="${a}"/><circle cx="13.4" cy="15" r="1.8" fill="${c}"/><circle cx="9.2" cy="11.4" r="0.8" fill="${a}"/>`, "redrawn"],
+["banded-iron","Banded Iron",["#e5e7eb","#dc2626","#4b5563"],(a,b,c)=>`<path d="M6.4 10.2 L17.6 8.8" stroke="${a}" stroke-width="1.6" ${R}/><path d="M6.6 12.8 L17.4 11.4" stroke="${b}" stroke-width="1.6" ${R}/><path d="M6.8 15.4 L17.2 14" stroke="${c}" stroke-width="1.6" ${R}/>`, "new"],
+["malachite","Malachite",["#86efac","#16a34a","#166534"],(a,b,c)=>`<circle cx="12" cy="12" r="4.6" fill="${c}"/><circle cx="12" cy="12" r="3.2" fill="${b}"/><circle cx="12" cy="12" r="1.8" fill="${a}"/>`, "new"],
+["vanadium-magnetite","Vanadium Magnetite",["#60a5fa","#334155","#0f172a"],(a,b,c)=>`<path d="M8.2 11.4 Q8.8 8.8 12 9 Q15.4 9.2 16 12 Q16.4 14.8 13 15.6 Q9.4 16.2 8.2 11.4 Z" fill="${b}"/><path d="M9.4 11 Q11.4 9.6 14 10.4" stroke="${a}" stroke-width="1" ${R}/><path d="M10 13.4 Q12.4 12.2 15 13" stroke="${a}" stroke-width="0.8" ${R}/>`, "redrawn"],
+["ruby","Ruby",["#fb7185","#e11d48","#9f1239"],(a,b,c)=>`<path d="M10.8 6.6 L13.6 8.2 L13.6 15.4 L10.8 17 L8 15.4 L8 8.2 Z" fill="${b}"/><path d="M10.8 6.6 L13.6 8.2 L10.8 9.8 L8 8.2 Z" fill="${a}"/><path d="M10.8 9.8 L13.6 8.2 L13.6 15.4 L10.8 17 Z" fill="${c}"/>`, "redrawn"],
+["gold","Gold",["#fde68a","#fbbf24","#d97706"],(a,b,c)=>`<circle cx="10.1" cy="11.2" r="3" fill="${b}"/><circle cx="9" cy="10.1" r="1" fill="${a}"/><circle cx="15.7" cy="15.1" r="2.2" fill="${b}"/><circle cx="15" cy="14.4" r="0.75" fill="${a}"/><circle cx="15.9" cy="7.6" r="1.4" fill="${b}"/><path d="M6.4 16.6 L8.9 17.7" stroke="${b}" stroke-width="1.3" ${R}/>`, "keep"],
+["redstone","Redstone",["#fca5a5","#ef4444","#991b1b"],(a,b,c)=>`<circle cx="9.4" cy="10.8" r="2.6" fill="${b}" opacity="0.3"/><circle cx="9.4" cy="10.8" r="1.6" fill="${b}"/><circle cx="14.6" cy="14.4" r="2.2" fill="${b}" opacity="0.3"/><circle cx="14.6" cy="14.4" r="1.3" fill="${b}"/><circle cx="15.6" cy="8.4" r="0.9" fill="${a}"/><circle cx="8.6" cy="16.4" r="0.8" fill="${a}"/>`, "new"],
+];
+
+const grid=document.getElementById("grid");
+for(const [id,name,[m0,m1,m2],motif,tag] of ORES){
+  const card=document.createElement("div");
+  card.className="card";
+  const tagCls=tag==="keep"?"keep":tag==="reuse"?"reuse":tag==="redrawn"?"redrawn":"new";
+  card.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ROCK_BODY}" fill="${ROCK[0]}"/><path d="${ROCK_LIGHT}" fill="${ROCK[1]}"/><path d="${ROCK_SHADE}" fill="${ROCK[2]}"/>${motif(m0,m1,m2)}</svg><div class="name">${name}</div><div class="id">${id}</div><span class="tag ${tagCls}">${tag}</span>`;
+  grid.appendChild(card);
+}
+</script>
+</body>
+</html>

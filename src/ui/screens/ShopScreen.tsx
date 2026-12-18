@@ -1,89 +1,19 @@
 import { useSyncExternalStore } from "react";
 import { content } from "../../content";
-import { HARDNESS_LABELS, DENSITY_LABELS } from "../../content/mining";
 import { store } from "../../state/store";
 import { formatInt } from "../../lib/format";
-import { MinerIcon, PickaxeIcon } from "../components/icons";
+import { MinerIcon } from "../components/icons";
 import { OpsColumn } from "../components/OpsColumn";
-import { minerRarity, pickaxeRarity, rarClass } from "../components/rarity";
+import { minerRarity, rarClass } from "../components/rarity";
 
 export function ShopScreen() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const ownedMinerIds = new Set(state.mine.ownedMiners.map((m) => m.tierId));
-  const equippedId = state.mine.equippedPickaxeId;
-  const equippedTier = content.pickaxes.find((p) => p.id === equippedId)?.tier ?? 1;
-  const shopPickaxes = content.pickaxes;
 
   return (
     <div className="shop-screen">
-      {/* ---- Pickaxes ---- */}
-      <section className="panel-face shop-col" aria-label="Pickaxe shop">
-        <header className="panel-face__head shop-col__header">
-          <span className="shop-col__title">Pickaxes</span>
-          <span className="shop-col__summary">tier {equippedTier} / {shopPickaxes.length}</span>
-        </header>
-        <div className="shop-col__body">
-          {shopPickaxes.length === 0 ? (
-            <p className="shop-empty">All pickaxes owned.</p>
-          ) : (
-            shopPickaxes.map((pick) => {
-              const isEquipped = pick.id === equippedId;
-              const isNext = pick.prereqTierId === equippedId;
-              const isLocked = !isEquipped && !isNext;
-              const canBuy = isNext && pick.upgradeCost !== undefined && state.mine.credits.gte(pick.upgradeCost);
-
-              return (
-                <div
-                  key={pick.id}
-                  className={`item-card shop-row ${rarClass(pickaxeRarity(pick.tier))}`}
-                  tabIndex={0}
-                >
-                  <span className="shop-row__icon" aria-hidden="true">
-                    <PickaxeIcon size={20} />
-                  </span>
-                  <div className="shop-row__info">
-                    <span className="shop-row__name">{pick.displayName}</span>
-                    <span className="shop-row__desc">
-                      {formatInt(pick.yieldMin)}–{formatInt(pick.yieldMax)} ore/hit
-                    </span>
-                  </div>
-                  {/* Always rendered (empty when N/A) so the fixed price column
-                      keeps buy buttons aligned on equipped rows. */}
-                  <span className="shop-row__price">
-                    {pick.upgradeCost && !isEquipped ? `${formatInt(pick.upgradeCost)} cr` : ""}
-                  </span>
-                  {isEquipped ? (
-                    <span className="shop-row__buy shop-row__buy--owned">Equipped</span>
-                  ) : isLocked ? (
-                    <button type="button" className="shop-row__buy shop-row__buy--no" disabled>
-                      Locked
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className={`shop-row__buy ${canBuy ? "shop-row__buy--ok" : "shop-row__buy--no"}`}
-                      onClick={() => store.dispatch({ type: "buyUpgrade" })}
-                      disabled={!canBuy}
-                      aria-label={`Buy ${pick.displayName}`}
-                    >
-                      {canBuy ? "Buy" : "Locked"}
-                    </button>
-                  )}
-                  <span className="tip tip--below" role="tooltip">
-                    <span className="tip__title">{pick.displayName}</span>
-                    <span className="tip__row"><span>Yield</span><b>{formatInt(pick.yieldMin)}–{formatInt(pick.yieldMax)} ore</b></span>
-                    <span className="tip__row"><span>Hardness</span><b>{HARDNESS_LABELS[pick.maxHardnessTier] ?? `H${pick.maxHardnessTier}`}</b></span>
-                    <span className="tip__row"><span>Density</span><b>{DENSITY_LABELS[pick.maxDensityTier] ?? `D${pick.maxDensityTier}`}</b></span>
-                    <span className="tip__row"><span>Hits / swing</span><b>{pick.hitsPerSwing}</b></span>
-                  </span>
-                </div>
-              );
-            })
-          )}
-          <p className="ops-hint">Each pickaxe unlocks the next tier — buy them in order.</p>
-        </div>
-      </section>
-
+      {/* 028 (SC-002): the Pickaxes purchase section is GONE — crafting
+          replaces credit purchase entirely; tool tiers live in Equipment. */}
       {/* ---- Auto Miners ---- */}
       <section className="panel-face shop-col" aria-label="Auto-miner shop">
         <header className="panel-face__head shop-col__header">

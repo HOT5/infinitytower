@@ -232,7 +232,7 @@ describe("migrateV13toV14 (contracts/save-migration.md §5)", () => {
   });
 });
 
-describe("migrate walker — v13 chains through v15 (026)", () => {
+describe("migrate walker — v13 chains through the current version (026; 028 extends to v16)", () => {
   it("is idempotent at the current version: migrate on the walked output is a no-op", () => {
     const once = migrate(v13Envelope());
     expect(once.version).toBe(CURRENT_SAVE_VERSION);

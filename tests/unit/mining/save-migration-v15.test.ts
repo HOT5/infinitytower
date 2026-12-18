@@ -133,7 +133,8 @@ describe("migrateV14toV15 — preservation table (contracts §3)", () => {
   it("remaps + value-preserves ore with the exact credit delta", () => {
     const out = migrate(envelope());
     const mine = out.state.mine as unknown as MigratedMine;
-    expect(out.version).toBe(15);
+    // 028: the walker now chains v14 → v15 → v16 (tool rework).
+    expect(out.version).toBe(16);
 
     // §2.5 — credits = retained 1000 + gains (5 × Σ midpoints) + robot voidstone.
     expect(d(mine.credits).eq(d(EXPECTED_CREDITS))).toBe(true);
@@ -157,7 +158,7 @@ describe("migrateV14toV15 — preservation table (contracts §3)", () => {
     // ghost would be dropped with a warning — see the malformed test below).
   });
 
-  it("preserves pickaxes, backpack, robots, rng seed, lastTick, market anchors 1:1", () => {
+  it("preserves backpack, robots, rng seed, lastTick, market anchors 1:1; pickaxes ride the 028 rusty→wood remap", () => {
     const out = migrate(envelope());
     const state = out.state as unknown as {
       rng: { seed: string; counter: number };
@@ -167,7 +168,9 @@ describe("migrateV14toV15 — preservation table (contracts §3)", () => {
     };
     const mine = state.mine;
     expect(mine.equippedPickaxeId).toBe("steel");
-    expect(mine.ownedPickaxeIds).toEqual(["rusty", "iron", "steel", "diamond"]);
+    // 028 v16 step: rusty → wood remap, ladder order (v14-era "rusty" ownership
+    // survives the chain as the starter tier; equipped steel is untouched).
+    expect(mine.ownedPickaxeIds).toEqual(["wood", "iron", "steel", "diamond"]);
     expect(mine.backpackCapacity).toBe("400");
     expect(out.state.lastTick).toBe(NOW);
 
@@ -358,10 +361,10 @@ describe("migrateV14toV15 — failure policy (Constitution V: never throws)", ()
 });
 
 describe("migrateV14toV15 — walker idempotence", () => {
-  it("migrate on a v15 envelope is a no-op", () => {
+  it("migrate on the walked output is a no-op at the current version", () => {
     const once = migrate(envelope());
     const twice = migrate(once as unknown as RawEnvelope);
-    expect(twice.version).toBe(15);
+    expect(twice.version).toBe(16); // 028: walker chains v14 → v15 → v16
     expect(JSON.stringify(twice)).toBe(JSON.stringify(once));
   });
 });

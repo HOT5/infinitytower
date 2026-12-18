@@ -46,7 +46,9 @@ export const hitExtract: EffectStage = (ctx, content) => {
     block = { oreId: pick.picked, hitsLanded: 0 };
   }
 
-  const hitsLanded = block.hitsLanded + pickaxe.hitsPerSwing;
+  // 028: wear-adjusted hits (contracts/tool-economy.md §4) — full hits at
+  // healthy durability, `wornHitsFactor × hitsPerSwing` inside the worn band.
+  const hitsLanded = block.hitsLanded + ctx.extractable.effectiveHitsPerSwing;
   const ore = content.oreTypes.find((o) => o.id === block!.oreId);
   if (!ore) return ctx; // defensive: unknown oreId — should not occur in valid authored state
 
