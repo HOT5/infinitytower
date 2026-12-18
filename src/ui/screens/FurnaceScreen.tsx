@@ -43,18 +43,13 @@ export function FurnaceScreen() {
   const nowMs = useNowMs();
 
   const furnace = state.mine.furnace ?? { level: 0, queue: [] };
-  const bars = state.mine.bars ?? {};
   const level = furnace.level;
   const cur = furnaceLevelDef(content, level);
   const next = level + 1 < content.furnaceLevels.length ? content.furnaceLevels[level + 1] : null;
   const capacityFull = furnace.queue.length >= cur.queueCapacity;
 
-  // 031: selling moved to the Market Bars tab — the furnace is a pure
-  // production view (FR-008). heldRows still feeds the passive Bars display.
-  const heldRows = content.bars
-    .map((bar) => ({ bar, bal: bars[bar.id] ?? ZERO }))
-    .filter((row) => row.bal.gt(0));
-
+  // 031 + 031 follow-up: selling and the passive bars display both live on
+  // the Market Bars tab — the furnace is a pure production view (FR-001/FR-008).
   const canUpgrade = next !== null && state.mine.credits.gte(next.upgradeCost);
 
   return (
@@ -84,7 +79,7 @@ export function FurnaceScreen() {
         )}
       </div>
 
-      {/* Scrollable stack: queue → recipes → bars */}
+      {/* Scrollable stack: queue → recipes */}
       <div className="furnace-body">
         {/* Queue */}
         <div className="furn-panel panel-face">
@@ -199,23 +194,6 @@ export function FurnaceScreen() {
               </div>
             );
           })}
-        </div>
-
-        {/* Bars */}
-        <div className="furn-panel panel-face">
-          <div className="furn-section__head">
-            <span className="furn-section__eyebrow eyebrow">Bars</span>
-          </div>
-          {heldRows.length === 0 && (
-            <p className="furn-empty">No bars held — smelted metal sells above raw ore.</p>
-          )}
-          {heldRows.map(({ bar, bal }) => (
-            <div key={bar.id} className="furn-bars-row">
-              <span className="furn-bars-row__name">{bar.displayName}</span>
-              <span className="furn-bars-row__bal">{formatInt(bal)}</span>
-              <span className="furn-bars-row__value">{formatInt(bal.mul(bar.sellPrice))} cr</span>
-            </div>
-          ))}
         </div>
       </div>
     </section>

@@ -3,8 +3,9 @@
  *  - the nav entry renders the screen;
  *  - queue rows show progress + remaining time;
  *  - recipe affordability disables Queue (FR-012);
- *  - zero bar-selling controls on the screen; the passive held-bars display
- *    remains (031 FR-008 — selling moved to the Market Bars tab);
+ *  - zero bar-selling controls AND no passive held-bars display even when
+ *    bars are held (031 FR-008 + 031 follow-up FR-001 — the passive display
+ *    was removed; selling and the bars balance live on the Market Bars tab);
  *  - Upgrade is disabled when unaffordable (US3 sc.2).
  *
  * Seeding uses the established smoke idioms: singleton store + adminGrant
@@ -16,9 +17,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "../../../src/ui/App";
 import { store } from "../../../src/state/store";
-import { content } from "../../../src/content";
-import { d } from "../../../src/lib/decimal";
-import { formatInt } from "../../../src/lib/format";
 
 const ANCHOR = 1_700_000_000_000;
 
@@ -61,9 +59,8 @@ describe("FurnaceScreen", () => {
   it("the nav entry renders the furnace screen with its ARIA-labelled surface", () => {
     renderFurnace();
     expect(screen.getByLabelText("Furnace")).toBeInTheDocument();
-    // Fresh save: empty queue + no bars held.
+    // Fresh save: empty queue.
     expect(screen.getByText(/Nothing smelting/)).toBeInTheDocument();
-    expect(screen.getByText(/No bars held/)).toBeInTheDocument();
   });
 
   it("queue rows show progress + remaining time as batches run", () => {
@@ -105,19 +102,18 @@ describe("FurnaceScreen", () => {
     expect(enabled).toBeEnabled();
   });
 
-  it("offers zero bar-selling controls; the passive held-bars display remains (031 FR-008)", () => {
-    renderFurnace();
+  it("offers zero bar-selling controls and no passive bars display even when bars are held (031 follow-up FR-001)", () => {
+    const container = renderFurnace();
     // 031: the sell-all footer is gone — selling lives only on the Market.
     expect(screen.queryByRole("button", { name: /Sell all bars/ })).toBeNull();
 
-    // Granting bars still feeds the passive display (name + amount + value).
+    // 031 follow-up: the passive held-bars section was removed — held bars
+    // stay visible only in the Inventory strip and the Market Bars tab.
     act(() => {
       store.dispatch({ type: "adminGrant", grant: { kind: "bars", barId: "copper-bars", amount: 2 } });
     });
-    const row = screen.getByText("Copper Bar").closest(".furn-bars-row")!;
-    expect(row.textContent).toContain(formatInt(d(2)));
-    const copperBars = content.bars.find((b) => b.id === "copper-bars")!;
-    expect(row.textContent).toContain(`${formatInt(d(2).mul(copperBars.sellPrice))} cr`);
+    expect(container.querySelector(".furn-bars-row")).toBeNull();
+    expect(screen.queryByText("Bars")).toBeNull();
   });
 
   it("Upgrade is disabled when unaffordable and applies when affordable (US3 sc.2)", () => {
