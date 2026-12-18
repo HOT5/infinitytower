@@ -22,10 +22,19 @@
  */
 import { Decimal, d, ZERO } from "../../lib/decimal";
 import { miningContent } from "../../content/mining";
-import type { MarketState, MineState, MiningState, OwnedMinerState, RngState, SiteState } from "../model";
+import type {
+  FurnaceState,
+  MarketState,
+  MineState,
+  MiningState,
+  OwnedMinerState,
+  QueuedBatch,
+  RngState,
+  SiteState,
+} from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 16;
+export const CURRENT_SAVE_VERSION = 17;
 
 export interface SerializedRngState {
   seed: string;
@@ -77,6 +86,22 @@ export interface SerializedMineState {
    *  deserialize falls back to the authored starter default with a warning
    *  (never throws; Constitution V). */
   backpackCapacity: string;
+  /** v17 (029): furnace slice. Absent in pre-v17 saves — `migrateV16toV17`
+   *  always seeds it; deserialize degrades malformed input gracefully
+   *  (contracts/save-migration-v17.md §3 — never throws). */
+  furnace?: { level: number; queue: SerializedQueuedBatch[] };
+  /** v17 (029): per-bar stock (keyed per `BarDef.id`; Decimal → string).
+   *  OPTIONAL on the serialized shape (pre-v17 saves + hand-edited envelopes
+   *  lack it); `migrateV16toV17` always writes it, deserialize seeds `{}`. */
+  bars?: Record<string, string>;
+}
+
+/** v17 (029): serialized form of a queued/running smelt batch. */
+export interface SerializedQueuedBatch {
+  uid: string;
+  recipeId: string;
+  startMs: number;
+  durationMs: number;
 }
 
 export interface SerializedMarketState {
@@ -278,6 +303,81 @@ function parsePickaxeDurability(
   return out;
 }
 
+/** v17 (029): furnace parse — contracts/save-migration-v17.md §3. Missing /
+ *  malformed → seed `{ level: 0, queue: [] }` + warn. Malformed queue entries
+ *  (bad uid/recipeId/times, or an unknown `recipeId`) are dropped with a warn;
+ *  an out-of-range `level` clamps to 0 + warn. Never throws (Constitution V). */
+function parseFurnace(raw: unknown): FurnaceState {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    console.warn("save: mine.furnace missing/malformed; seeding a fresh furnace");
+    return { level: 0, queue: [] };
+  }
+  const obj = raw as Record<string, unknown>;
+  let level = 0;
+  if (typeof obj.level !== "number" || !Number.isFinite(obj.level)) {
+    console.warn("save: mine.furnace.level malformed; seeding level 0");
+  } else if (obj.level < 0 || obj.level > miningContent.furnaceLevels.length - 1) {
+    console.warn(`save: mine.furnace.level ${obj.level} out of range; clamping to 0`);
+  } else {
+    level = obj.level;
+  }
+  const queue: QueuedBatch[] = [];
+  if (Array.isArray(obj.queue)) {
+    for (const entry of obj.queue) {
+      if (
+        typeof entry !== "object" ||
+        entry === null ||
+        Array.isArray(entry)
+      ) {
+        console.warn("save: mine.furnace.queue entry malformed; dropped");
+        continue;
+      }
+      const b = entry as Record<string, unknown>;
+      if (
+        typeof b.uid !== "string" ||
+        typeof b.recipeId !== "string" ||
+        typeof b.startMs !== "number" ||
+        !Number.isFinite(b.startMs) ||
+        typeof b.durationMs !== "number" ||
+        !Number.isFinite(b.durationMs)
+      ) {
+        console.warn("save: mine.furnace.queue entry malformed; dropped");
+        continue;
+      }
+      if (!miningContent.smeltRecipes.some((r) => r.id === b.recipeId)) {
+        console.warn(`save: mine.furnace.queue entry references unknown recipe "${b.recipeId}"; dropped`);
+        continue;
+      }
+      queue.push({ uid: b.uid, recipeId: b.recipeId, startMs: b.startMs, durationMs: b.durationMs });
+    }
+  } else {
+    console.warn("save: mine.furnace.queue malformed; seeding an empty queue");
+  }
+  return { level, queue };
+}
+
+/** v17 (029): bar stock parse — non-object → `{}` + warn; a non-finite value
+ *  drops that key + warn; keys not authored in `content.bars` are dropped. */
+function parseBars(raw: unknown): Record<string, Decimal> {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    console.warn("save: mine.bars missing/malformed; seeding an empty bar stock");
+    return {};
+  }
+  const out: Record<string, Decimal> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!miningContent.bars.some((b) => b.id === key)) {
+      console.warn(`save: mine.bars unknown bar "${key}"; dropped`);
+      continue;
+    }
+    try {
+      out[key] = parseDecimal(value, `mine.bars.${key}`);
+    } catch {
+      console.warn(`save: mine.bars.${key} malformed; dropped`);
+    }
+  }
+  return out;
+}
+
 function deserializeMine(raw: unknown): MineState {
   const mine = asObject(raw, "mine");
   const ownedMiners: OwnedMinerState[] = Array.isArray(mine.ownedMiners)
@@ -307,6 +407,8 @@ function deserializeMine(raw: unknown): MineState {
     ),
     ownedMiners,
     backpackCapacity: parseBackpackCapacity(mine.backpackCapacity),
+    furnace: parseFurnace(mine.furnace),
+    bars: parseBars(mine.bars),
   };
 }
 
@@ -382,6 +484,20 @@ export function serialize(state: MiningState): SerializedState {
         inventory: serializeDecimalMap(m.inventory),
       })),
       backpackCapacity: state.mine.backpackCapacity.toString(),
+      // v17 (029): explicit mapping — Decimals as strings, queue entries
+      // field-by-field (the 024 ownedMiners lesson: never spread raw state).
+      furnace: state.mine.furnace
+        ? {
+            level: state.mine.furnace.level,
+            queue: state.mine.furnace.queue.map((b) => ({
+              uid: b.uid,
+              recipeId: b.recipeId,
+              startMs: b.startMs,
+              durationMs: b.durationMs,
+            })),
+          }
+        : undefined,
+      bars: serializeDecimalMap(state.mine.bars ?? {}),
     },
     market: {
       prices: serializeDecimalMap(state.market.prices),

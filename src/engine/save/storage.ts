@@ -18,6 +18,7 @@ import { createInitialMiningState } from "../state";
 import type { MiningState } from "../model";
 import type { MiningContent } from "../../content/mining";
 import { settleMarket } from "../market";
+import { settleFurnace } from "../furnace";
 import { offlineCatchUpMiner } from "../autoMiner";
 import { migrate } from "./migrate";
 import { SAVE_KEY, deserialize, toEnvelope, validateEnvelope } from "./schema";
@@ -63,7 +64,10 @@ export function loadGame(content: MiningContent, nowMs: number): MiningState {
         },
       };
     }
-    return settled;
+    // 029: ONE furnace settle after the miner catch-up — offline credit for
+    // completed batches; pending batches start immediately if a slot is free
+    // (contracts/furnace-engine.md §2; one pass suffices, research R5).
+    return settleFurnace(settled, content, nowMs);
   } catch (err) {
     console.warn("[save] load failed, starting fresh:", err);
     return createInitialMiningState(content, nowMs);
@@ -151,5 +155,6 @@ export function importSave(text: string, content: MiningContent): MiningState {
   if (!validation.ok) throw new Error(`Invalid save: ${validation.error}`);
   const migrated = migrate(validation.value);
   const state = deserialize(migrated.state);
-  return settleMarket(state, content, Date.now());
+  // 029: furnace offline settle, same one-pass rule as loadGame.
+  return settleFurnace(settleMarket(state, content, Date.now()), content, Date.now());
 }

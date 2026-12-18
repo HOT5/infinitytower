@@ -263,6 +263,49 @@ export interface BackpackUpgradeDef {
   maxLevel: number;
 }
 
+/** One smelted bar type — the furnace's output channel (029, data-model §1.1). */
+export interface BarDef {
+  /** Stable id; lowercase kebab. Matches `/^[a-z][a-z0-9-]*$/`. */
+  id: string;
+  /** Human-readable name for the UI (e.g. "Copper Bar"). */
+  displayName: string;
+  /** Credits per unit on sell (029 §4 — flat price, no market walk). > 0. */
+  sellPrice: Decimal;
+}
+
+/** One smelting recipe — ore in, bar out, timed (029, data-model §1.1). */
+export interface SmeltRecipeDef {
+  /** Stable id; lowercase kebab. */
+  id: string;
+  displayName: string;
+  /** Must reference `content.oreTypes[*].id` (validated). */
+  inputOreId: string;
+  /** Ore consumed per batch. Decimal > 0 (validated). */
+  inputQty: Decimal;
+  /** Must reference `content.bars[*].id` (validated). */
+  outputBarId: string;
+  /** Bars produced per batch. Decimal > 0 (validated). */
+  outputQty: Decimal;
+  /** Base smelt duration in ms at speedFactor 1. Native `number` (R9 —
+   *  bounded, ≤ 15 min). > 0 finite (validated). */
+  durationMs: number;
+}
+
+/** One rung of the furnace upgrade ladder (029, data-model §1.1).
+ *  Ordered cheapest-first; `upgradeCost` is 0 on the FIRST entry ONLY. */
+export interface FurnaceLevelDef {
+  id: string;
+  displayName: string;
+  /** Concurrent running batches. Native `number` (R9 — bounded, ≥ 1). */
+  queueCapacity: number;
+  /** Batch-duration multiplier at this rung. Decimal ∈ (0, 1] — lower =
+   *  faster (data-model §1.1; validator-enforced). */
+  speedFactor: Decimal;
+  /** Credits to upgrade INTO this rung (from the previous one). 0 on the
+   *  first entry only (validated). */
+  upgradeCost: Decimal;
+}
+
 /** The whole authoring surface for v6 mining content. */
 export interface MiningContent {
   tuning: MiningTuning;
@@ -274,6 +317,12 @@ export interface MiningContent {
   autoMiners: AutoMinerTier[];
   /** Backpack capacity upgrades (023), ordered by ascending cost. */
   backpackUpgrades: BackpackUpgradeDef[];
+  /** 029: smelted bar types. ≥ 1 (validated). */
+  bars: BarDef[];
+  /** 029: smelting recipes. ≥ 1 (validated). */
+  smeltRecipes: SmeltRecipeDef[];
+  /** 029: furnace rungs, cheapest-first. ≥ 1 (validated). */
+  furnaceLevels: FurnaceLevelDef[];
 }
 
 // ============================================================================
@@ -1019,6 +1068,32 @@ export const miningContent: MiningContent = {
     // pickaxe yieldMax (80), so the player can never be stuck full-and-unmineable (FR-011).
     { id: "backpack-capacity", displayName: "Backpack Capacity", capacityDelta: d(150), baseCost: d(75), costGrowth: 2.5, maxLevel: 20 },
   ],
+  // 029 — smelting: 7 bars / 7 recipes / 3 furnace rungs (data-model §1.3).
+  // SC-003 margin holds against the ore band MAX for every recipe, e.g.
+  // copper: 30 × 1 > 10 × 2; ruby: 130 × 1 > 10 × 12 (validator-enforced).
+  bars: [
+    { id: "copper-bars",     displayName: "Copper Bar",     sellPrice: d(30) },
+    { id: "iron-bars",       displayName: "Iron Bar",       sellPrice: d(45) },
+    { id: "magnetite-bars",  displayName: "Magnetite Bar",  sellPrice: d(45) },
+    { id: "cassiterite-bars", displayName: "Cassiterite Bar", sellPrice: d(45) },
+    { id: "cinnabar-bars",   displayName: "Cinnabar Bar",   sellPrice: d(70) },
+    { id: "sulfur-bars",     displayName: "Sulfur Bar",     sellPrice: d(70) },
+    { id: "ruby-bars",       displayName: "Ruby Bar",       sellPrice: d(130) },
+  ],
+  smeltRecipes: [
+    { id: "smelt-copper",      displayName: "Smelt Copper",      inputOreId: "copper",      inputQty: d(10), outputBarId: "copper-bars",     outputQty: d(1), durationMs: 60_000 },
+    { id: "smelt-iron",        displayName: "Smelt Iron",        inputOreId: "iron",        inputQty: d(12), outputBarId: "iron-bars",        outputQty: d(1), durationMs: 90_000 },
+    { id: "smelt-magnetite",   displayName: "Smelt Magnetite",   inputOreId: "magnetite",   inputQty: d(12), outputBarId: "magnetite-bars",   outputQty: d(1), durationMs: 90_000 },
+    { id: "smelt-cassiterite", displayName: "Smelt Cassiterite", inputOreId: "cassiterite", inputQty: d(12), outputBarId: "cassiterite-bars", outputQty: d(1), durationMs: 90_000 },
+    { id: "smelt-cinnabar",    displayName: "Smelt Cinnabar",    inputOreId: "cinnabar",    inputQty: d(10), outputBarId: "cinnabar-bars",    outputQty: d(1), durationMs: 120_000 },
+    { id: "smelt-sulfur",      displayName: "Smelt Sulfur",      inputOreId: "sulfur",      inputQty: d(10), outputBarId: "sulfur-bars",      outputQty: d(1), durationMs: 120_000 },
+    { id: "smelt-ruby",        displayName: "Smelt Ruby",        inputOreId: "ruby",        inputQty: d(10), outputBarId: "ruby-bars",        outputQty: d(1), durationMs: 150_000 },
+  ],
+  furnaceLevels: [
+    { id: "basic",      displayName: "Basic Furnace",      queueCapacity: 1, speedFactor: d(1),   upgradeCost: d(0) },
+    { id: "improved",   displayName: "Improved Furnace",   queueCapacity: 2, speedFactor: d(0.8), upgradeCost: d(500) },
+    { id: "industrial", displayName: "Industrial Furnace", queueCapacity: 3, speedFactor: d(0.65), upgradeCost: d(5_000) },
+  ],
 };
 
 // ============================================================================
@@ -1328,6 +1403,52 @@ export function validateMiningContent(content: MiningContent): string[] {
       }
     }
   }
+
+  // 029 — smelting (data-model §4 invariants 1–4).
+  const barIds = new Set(content.bars.map((b) => b.id));
+  if (content.bars.length < 1) problems.push(`bars must contain ≥ 1 entry`);
+  for (const bar of content.bars) {
+    if (!/^[a-z][a-z0-9-]*$/.test(bar.id)) problems.push(`bars[${bar.id}].id must be lowercase kebab`);
+    if (bar.sellPrice.lte(0)) problems.push(`bars[${bar.id}].sellPrice must be > 0`);
+  }
+  if (barIds.size !== content.bars.length) problems.push(`bars ids must be unique`);
+
+  if (content.smeltRecipes.length < 1) problems.push(`smeltRecipes must contain ≥ 1 entry`);
+  const recipeIds = new Set(content.smeltRecipes.map((r) => r.id));
+  for (const recipe of content.smeltRecipes) {
+    if (!/^[a-z][a-z0-9-]*$/.test(recipe.id)) problems.push(`smeltRecipes[${recipe.id}].id must be lowercase kebab`);
+    if (!oreTypeIds.has(recipe.inputOreId)) problems.push(`smeltRecipes[${recipe.id}].inputOreId "${recipe.inputOreId}" not found in oreTypes`);
+    if (!barIds.has(recipe.outputBarId)) problems.push(`smeltRecipes[${recipe.id}].outputBarId "${recipe.outputBarId}" not found in bars`);
+    if (recipe.inputQty.lte(0)) problems.push(`smeltRecipes[${recipe.id}].inputQty must be > 0`);
+    if (recipe.outputQty.lte(0)) problems.push(`smeltRecipes[${recipe.id}].outputQty must be > 0`);
+    if (!Number.isFinite(recipe.durationMs) || recipe.durationMs <= 0) problems.push(`smeltRecipes[${recipe.id}].durationMs must be > 0 finite`);
+    // SC-003 (research R9): the bar must out-earn the ore at its band MAX —
+    // the strongest ore-side case, so smelting is never value-destructive.
+    const ore = content.oreTypes.find((o) => o.id === recipe.inputOreId);
+    const bar = content.bars.find((b) => b.id === recipe.outputBarId);
+    if (ore && bar && bar.sellPrice.mul(recipe.outputQty).lte(recipe.inputQty.mul(ore.sellPriceMax))) {
+      problems.push(`smeltRecipes[${recipe.id}]: SC-003 margin violated (bar value ≤ ore value at band max)`);
+    }
+  }
+  if (recipeIds.size !== content.smeltRecipes.length) problems.push(`smeltRecipes ids must be unique`);
+
+  if (content.furnaceLevels.length < 1) problems.push(`furnaceLevels must contain ≥ 1 entry`);
+  const levelIds = new Set(content.furnaceLevels.map((l) => l.id));
+  for (const [i, rung] of content.furnaceLevels.entries()) {
+    if (rung.upgradeCost.lt(0)) problems.push(`furnaceLevels[${rung.id}].upgradeCost must be ≥ 0`);
+    if (i === 0 && rung.upgradeCost.gt(0)) problems.push(`furnaceLevels[0].upgradeCost must be 0`);
+    if (i > 0 && rung.upgradeCost.lte(0)) problems.push(`furnaceLevels[${rung.id}].upgradeCost must be > 0`);
+    if (i > 0 && rung.upgradeCost.lt(content.furnaceLevels[i - 1].upgradeCost)) {
+      problems.push(`furnaceLevels[${rung.id}].upgradeCost must ascend`);
+    }
+    if (!Number.isInteger(rung.queueCapacity) || rung.queueCapacity < 1) {
+      problems.push(`furnaceLevels[${rung.id}].queueCapacity must be an integer ≥ 1`);
+    }
+    if (rung.speedFactor.lte(0) || rung.speedFactor.gt(1)) {
+      problems.push(`furnaceLevels[${rung.id}].speedFactor must be in (0, 1]`);
+    }
+  }
+  if (levelIds.size !== content.furnaceLevels.length) problems.push(`furnaceLevels ids must be unique`);
 
   return problems;
 }
