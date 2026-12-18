@@ -2731,33 +2731,6 @@ body:has(
   font-variant-numeric: var(--num-features);
 }
 
-.furn-sellall {
-  height: 46px;
-  width: 100%;
-  border: none;
-  border-radius: 10px;
-  font-family: var(--excali);
-  font-size: 17px;
-  color: #141005;
-  background: linear-gradient(135deg, var(--gold), var(--ember));
-  cursor: pointer;
-  box-shadow: 0 10px 30px -10px rgba(232, 135, 58, 0.5);
-  transition: filter 0.15s;
-}
-
-.furn-sellall:hover {
-  filter: brightness(1.06);
-}
-
-.furn-sellall:disabled {
-  color: var(--mut);
-  background: var(--panel-2);
-  border: 1px solid var(--edge);
-  box-shadow: none;
-  cursor: not-allowed;
-  filter: none;
-}
-
 /* ============================================================
    Shipped-but-unmounted components (ToolPanel, Sidebar) —
    CSS kept verbatim; tokens retint them to the new theme.

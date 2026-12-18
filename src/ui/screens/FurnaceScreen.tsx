@@ -49,14 +49,11 @@ export function FurnaceScreen() {
   const next = level + 1 < content.furnaceLevels.length ? content.furnaceLevels[level + 1] : null;
   const capacityFull = furnace.queue.length >= cur.queueCapacity;
 
-  // Sell-all total: Σ bar balances × flat sell price (fixed price — no market).
-  let sellTotal = ZERO;
+  // 031: selling moved to the Market Bars tab — the furnace is a pure
+  // production view (FR-008). heldRows still feeds the passive Bars display.
   const heldRows = content.bars
     .map((bar) => ({ bar, bal: bars[bar.id] ?? ZERO }))
     .filter((row) => row.bal.gt(0));
-  for (const { bar, bal } of heldRows) {
-    sellTotal = sellTotal.add(bal.mul(bar.sellPrice));
-  }
 
   const canUpgrade = next !== null && state.mine.credits.gte(next.upgradeCost);
 
@@ -221,17 +218,6 @@ export function FurnaceScreen() {
           ))}
         </div>
       </div>
-
-      {/* Sell footer */}
-      <button
-        type="button"
-        className="furn-sellall"
-        onClick={() => store.dispatch({ type: "sellBars" })}
-        disabled={sellTotal.lte(0)}
-        aria-label="Sell all bars"
-      >
-        {sellTotal.gt(0) ? `Sell all bars · +${formatInt(sellTotal)} cr` : "Sell all bars"}
-      </button>
     </section>
   );
 }

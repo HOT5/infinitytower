@@ -89,7 +89,7 @@ Single web project at repo root: `src/`, `tests/`. Branch: `031-furnace-market-b
 
 ### Implementation for User Story 3
 
-- [ ] T009 [US3] Delete the sell-all footer button and the `sellTotal` accumulation in src/ui/screens/FurnaceScreen.tsx (`heldRows` computation STAYS — the passive Bars display uses it), and delete the now-dead `.furn-sellall` CSS rules in src/ui/styles.css, per contracts/market-bars-ui.md §3 and research.md R5; engine `sellBars` reducer and store `sellBars` action REMAIN (Market Sell everything uses them); queue panel, recipe list, and held-bars display untouched (FR-008, SC-004)
+- [X] T009 [US3] Delete the sell-all footer button and the `sellTotal` accumulation in src/ui/screens/FurnaceScreen.tsx (`heldRows` computation STAYS — the passive Bars display uses it), and delete the now-dead `.furn-sellall` CSS rules in src/ui/styles.css, per contracts/market-bars-ui.md §3 and research.md R5; engine `sellBars` reducer and store `sellBars` action REMAIN (Market Sell everything uses them); queue panel, recipe list, and held-bars display untouched (FR-008, SC-004)
 
 **Checkpoint**: All user stories independently functional; selling lives only in the Market.
 
