@@ -3,7 +3,8 @@
  *  - the nav entry renders the screen;
  *  - queue rows show progress + remaining time;
  *  - recipe affordability disables Queue (FR-012);
- *  - Sell all is disabled at zero bars (US2 sc.3);
+ *  - zero bar-selling controls on the screen; the passive held-bars display
+ *    remains (031 FR-008 — selling moved to the Market Bars tab);
  *  - Upgrade is disabled when unaffordable (US3 sc.2).
  *
  * Seeding uses the established smoke idioms: singleton store + adminGrant
@@ -104,18 +105,19 @@ describe("FurnaceScreen", () => {
     expect(enabled).toBeEnabled();
   });
 
-  it("Sell all is disabled at zero bars (US2 sc.3)", () => {
+  it("offers zero bar-selling controls; the passive held-bars display remains (031 FR-008)", () => {
     renderFurnace();
-    expect(screen.getByRole("button", { name: "Sell all bars" })).toBeDisabled();
+    // 031: the sell-all footer is gone — selling lives only on the Market.
+    expect(screen.queryByRole("button", { name: /Sell all bars/ })).toBeNull();
 
-    // Granting bars enables it and shows the payout.
+    // Granting bars still feeds the passive display (name + amount + value).
     act(() => {
       store.dispatch({ type: "adminGrant", grant: { kind: "bars", barId: "copper-bars", amount: 2 } });
     });
-    const sell = screen.getByRole("button", { name: "Sell all bars" });
-    expect(sell).toBeEnabled();
+    const row = screen.getByText("Copper Bar").closest(".furn-bars-row")!;
+    expect(row.textContent).toContain(formatInt(d(2)));
     const copperBars = content.bars.find((b) => b.id === "copper-bars")!;
-    expect(sell.textContent).toContain(`+${formatInt(d(2).mul(copperBars.sellPrice))} cr`);
+    expect(row.textContent).toContain(`${formatInt(d(2).mul(copperBars.sellPrice))} cr`);
   });
 
   it("Upgrade is disabled when unaffordable and applies when affordable (US3 sc.2)", () => {
