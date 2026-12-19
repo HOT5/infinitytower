@@ -15,26 +15,40 @@ import { formatInt, formatPair, xpFillPercent } from "../../lib/format";
 import type { OreCost, PickaxeTier } from "../../content/mining";
 import { OreIcon } from "./OreIcon";
 
-/** Durability readout: fill bar + `current / max` + "Worn" chip in the band. */
-export function DurabilityReadout({ tier, current }: { tier: PickaxeTier; current: Decimal }) {
+/**
+ * Durability readout: fill bar + `current / max` + "Worn" chip in the band.
+ * `compact` (037 design-notes D1): omit the bar — pair + chip only, for the
+ * dense mine-screen equipped row. Same worn rule, same classes.
+ */
+export function DurabilityReadout({
+  tier,
+  current,
+  compact = false,
+}: {
+  tier: PickaxeTier;
+  current: Decimal;
+  compact?: boolean;
+}) {
   // Worn band = resolver §4 mirror: below `wornThresholdFraction × max`.
   const worn = current.lt(tier.durabilityMax.mul(content.tuning.wornThresholdFraction));
   const pct = xpFillPercent(current, tier.durabilityMax);
   return (
     <div className="dur-readout">
-      <div
-        className="bar"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(pct)}
-        aria-label={`${tier.displayName} durability`}
-      >
-        <span
-          className={`bar-fill dur-bar__fill${worn ? " dur-bar__fill--worn" : ""}`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
+      {!compact && (
+        <div
+          className="bar"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(pct)}
+          aria-label={`${tier.displayName} durability`}
+        >
+          <span
+            className={`bar-fill dur-bar__fill${worn ? " dur-bar__fill--worn" : ""}`}
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+      )}
       <span className="dur-readout__pair">{formatPair(current, tier.durabilityMax)}</span>
       {worn && <span className="dur-chip">Worn</span>}
     </div>

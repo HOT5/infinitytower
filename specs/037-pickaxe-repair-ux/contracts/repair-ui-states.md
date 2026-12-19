@@ -1,10 +1,23 @@
 # UI-State Contract: Pickaxe Repair Discoverability (037)
 
 **Feature**: 037-pickaxe-repair-ux | **Date**: 2026-12-19
-**Status**: draft — class names for the new Mine-screen indication and the
-disabled-reason affordance are finalized by the `/frontend-design` gate (research
-R8) and recorded here in the implement pass; the invariants below are binding
-regardless of the gate's naming choices.
+**Status**: FINAL — the `/frontend-design` gate (research R8, design record
+`../design-notes.md`) ran in the implement pass and finalized the class names
+and the two open decisions (D1 compact form, D3 no disabled-reason string);
+the invariants below are binding.
+
+## Gate-recorded class names (design-notes D1–D5)
+
+- Mine-screen indication: the existing `DurabilityReadout` in **compact form**
+  (`compact` prop — `.bar` node omitted): `.dur-readout` container →
+  `.dur-readout__pair` + `.dur-chip` (worn only), right-aligned in the
+  `.mine-vein__equipped` row via `margin-left: auto` (D1).
+- Disabled-reason affordance: **NONE** — no `title`/aria reason string; the
+  always-visible pair-at-max / red `--short` chips carry the reason (D3).
+- Materials-row placement: chips immediately LEFT of the Repair button on both
+  surfaces — hero: inside the existing `.eq-hero__dur` row between the
+  readout and the button; ladder: new `.eq-ladder-card__repair-row`
+  (space-between → chips left, button right) below `.eq-ladder-card__dur` (D4).
 
 ## §1 — Mine screen: equipped-pickaxe durability indication (US1, FR-001–FR-003)
 
@@ -47,8 +60,10 @@ Both owned-tool surfaces follow the same three rules:
 3. The disabled reason is legible **without a click** (FR-005 / SC-002),
    composed from existing surfaces: full state → `current / max` pair at max
    with no Worn chip; shortfall → red `--short` chips in the materials row
-   (item 4). The gate MAY add a `title`/aria reason string to the button; if so
-   it is recorded here at implement time.
+   (item 4). Gate decision (D3): **no** `title`/aria reason string is added —
+   hover-only tooltips are banned for primary info (019 gate) and unreliable
+   on disabled controls; the button keeps its existing
+   `aria-label={Repair <tier>}`.
 4. Activation dispatches the **unchanged** action
    `{ type: "repairPickaxe", tierId }` (US2 scenario 5 — restore-to-max + flat
    cost + reject paths consume nothing, per `contracts/tool-economy.md` §2).
