@@ -70,9 +70,14 @@ describe("resolver thresholds (036 tier-1 pool)", () => {
     remaining.copper = d(12);
     const site = { remaining, regenCount: 0, blockProgress: null };
     const result = resolve(SWING, site, miningContent, state.rng);
-    // Exactly the H3 materials exceed wood (H2/D2); the gap is 1/1 each.
-    expect(Object.keys(result.missingThresholds).sort()).toEqual(["iron", "pyrite"]);
-    expect(result.missingThresholds.iron).toEqual({ hardness: 1, density: 1 });
-    expect(result.missingThresholds.pyrite).toEqual({ hardness: 1, density: 1 });
+    // missingThresholds covers the FULL pool union (resolver.ts: every
+    // tier-1-veins material above wood's H2/D2), not just the pinned
+    // remaining — all five are H3/D3, so the gap is 1/1 each. The pinned
+    // composition only pins the SWING's extraction.
+    const aboveWood = ["alunite", "cassiterite", "iron", "pyrite", "vermiculite"];
+    expect(Object.keys(result.missingThresholds).sort()).toEqual(aboveWood);
+    for (const id of aboveWood) {
+      expect(result.missingThresholds[id]).toEqual({ hardness: 1, density: 1 });
+    }
   });
 });

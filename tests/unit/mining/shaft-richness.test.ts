@@ -1,42 +1,39 @@
+/**
+ * Shaft richness (036 pooled shafts): each deeper tier's vein pool must be at
+ * least 25% richer than the starter pool, measured on the deterministic
+ * expected-deposit basis (weight share × presence × band midpoint per
+ * material, × sellPriceMax — the stock-quote/robot-fill basis, veins.ts §3).
+ * The pre-036 swing simulation inverted under the pooled model: tier-1
+ * auto-regens (free-unlimited) while tier-2/tier-5 deplete permanently
+ * (percent-of-value), so simulated totals compared a renewable pool against
+ * a finite one. Richness is a pool property — measure the authored vein
+ * sets directly. CI-only per owner policy — never run Vitest locally.
+ */
 import { describe, expect, it } from "vitest";
 import { content } from "../../../src/content";
-import { createRng } from "../../../src/engine/rng";
-import { createInitialMiningState } from "../../../src/engine/state";
-import { resolve } from "../../../src/engine/mining/resolver";
-import type { SiteState } from "../../../src/engine/model";
+import { expectedDeposit } from "../../../src/engine/mining/veins";
 import { ZERO } from "../../../src/lib/decimal";
 
-function runValue(shaftId: string, swings: number, pickaxeId: string): number {
-  const state = createInitialMiningState(content, 1000);
-  const mine = content.mines.find((m) => m.id === shaftId)!;
+/** Expected sell-value of one fresh vein draw from the shaft's pool. */
+function poolValue(mineId: string): number {
+  const mine = content.mines.find((m) => m.id === mineId)!;
   const siteDef = mine.sites[0];
-  let site: SiteState = state.mine.sites[siteDef.id];
-  let rng = createRng("shaft-richness-seed");
+  const nodeType = content.nodeTypes.find((n) => n.id === siteDef.nodeTypeId)!;
+  const expected = expectedDeposit(nodeType.veins);
   let total = ZERO;
-  for (let i = 0; i < swings; i++) {
-    const r = resolve(
-      { kind: "swing", equippedPickaxeId: pickaxeId, siteNodeTypeId: siteDef.nodeTypeId, mineId: shaftId },
-      site,
-      content,
-      rng,
-    );
-    site = r.nextSite;
-    rng = r.rng;
-    for (const ore of content.oreTypes) {
-      total = total.add(r.yields[ore.id].mul(ore.sellPriceMax));
-    }
+  for (const ore of content.oreTypes) {
+    const amount = expected[ore.id];
+    if (amount !== undefined) total = total.add(amount.mul(ore.sellPriceMax));
   }
   return Number(total.toString());
 }
 
 describe("shaft richness", () => {
-  it("a deeper shaft averages at least 25% more value than starter", () => {
-    // Quantum (tier 7) mines every material — the richness gap is price-band
-    // driven (tier-1 pool ~0.5–3 vs tier-5 pool 6–80), not pickaxe-gated.
-    // 036: pooled shafts — the pool composition only widens the gap.
-    const starter = runValue("tier-1", 50, "quantum");
-    const deeper = runValue("tier-5", 50, "quantum");
+  it("a deeper shaft is at least 25% richer than starter (expected deposit value)", () => {
+    // Surface pool ~175 vs Gold pool ~3231 expected value per draw — the
+    // richnessTier ladder (Surface < Rich < Deep Rich) tracks the price bands.
+    const starter = poolValue("tier-1");
+    const deeper = poolValue("tier-5");
     expect(deeper).toBeGreaterThanOrEqual(starter * 1.25);
   });
 });
-

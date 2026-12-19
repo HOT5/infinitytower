@@ -98,7 +98,7 @@ describe("scenario 1 — v16 fixture → v17: seeded fields, zero delta (SC-004)
     // 036: the v16 → v17 STEP keeps its zero-delta contract (asserted
     // single-step); the walker now continues to the v19 reshape terminus.
     const out = migrateV16toV17(env);
-    expect(out.version).toBe(18);
+    expect(out.version).toBe(17);
     expect(out.savedAt).toBe(NOW);
     const mine = migratedMine(out);
     expect(mine.furnace).toEqual({ level: 0, queue: [] });

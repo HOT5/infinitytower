@@ -224,11 +224,13 @@ describe("scenario 4 — missing/malformed miningXp grace (deserialize, never th
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       const fresh = createInitialMiningState(miningContent, NOW);
+      // serialize() returns the bare SerializedState (no version envelope —
+      // deserialize consumes it directly).
       const raw = JSON.parse(JSON.stringify(serialize(fresh))) as {
-        state: { mine: Record<string, unknown> };
+        mine: Record<string, unknown>;
       };
-      delete raw.state.mine.miningXp;
-      const state = deserialize(raw.state as never);
+      delete raw.mine.miningXp;
+      const state = deserialize(raw as never);
       expect(warnSpy).toHaveBeenCalled();
       expect((state.mine.miningXp ?? ZERO).eq(d(0))).toBe(true);
     } finally {
@@ -241,10 +243,10 @@ describe("scenario 4 — missing/malformed miningXp grace (deserialize, never th
     try {
       const fresh = createInitialMiningState(miningContent, NOW);
       const raw = JSON.parse(JSON.stringify(serialize(fresh))) as {
-        state: { mine: Record<string, unknown> };
+        mine: Record<string, unknown>;
       };
-      raw.state.mine.miningXp = "abc";
-      const state = deserialize(raw.state as never);
+      raw.mine.miningXp = "abc";
+      const state = deserialize(raw as never);
       expect(warnSpy).toHaveBeenCalled();
       expect((state.mine.miningXp ?? ZERO).eq(d(0))).toBe(true);
       expect(state.mine.credits.eq(fresh.mine.credits)).toBe(true);

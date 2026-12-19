@@ -6,9 +6,10 @@
  * the identical level (level is never persisted — FR-013); XP never decreases.
  *
  * All fixtures pin the tier-1 site to a coal-only composition (the 026 V7
- * idiom) so per-swing yields are bounded (wood: hitsPerSwing 1, yield 1–2)
- * and assertions are exact. CI-only per owner policy — never run Vitest
- * locally.
+ * idiom) so extraction is exact: coal D2 breaks at 6 hits (densityTier ×
+ * hitsPerDensityTier); iron lands 2 hits/swing (the block breaks at swing 3,
+ * yield 3–5) and plasma lands 6 (EVERY swing breaks, yield 40–52). CI-only
+ * per owner policy — never run Vitest locally.
  */
 import { describe, expect, it } from "vitest";
 import { d, ZERO } from "../../../src/lib/decimal";
@@ -55,9 +56,28 @@ function xpOf(state: MiningState): Decimal {
   return state.mine.miningXp ?? ZERO;
 }
 
+/** Equip a fixture pickaxe; optionally override the backpack capacity.
+ *  (Absent durability keys read as FULL — toolWear; a handful of swings
+ *  never approaches the worn band.) */
+function withPickaxe(
+  state: MiningState,
+  pickaxeId: string,
+  backpackCapacity?: Decimal,
+): MiningState {
+  const mine = {
+    ...state.mine,
+    equippedPickaxeId: pickaxeId,
+    ownedPickaxeIds: [...(state.mine.ownedPickaxeIds ?? []), pickaxeId],
+    ...(backpackCapacity !== undefined ? { backpackCapacity } : {}),
+  };
+  return { ...state, mine };
+}
+
 describe("player swing — XP += scale × Σ extracted yields (SC-003, exact)", () => {
   it("fresh headroom: XP delta equals scale × the full inventory delta", () => {
-    const state = coalOnlySite(baseState());
+    // Iron lands 2 hits/swing on coal's 6-hit threshold → the block breaks at
+    // swing 3 (yield 3–5). Wood (1 hit/swing) would need all 6 swings.
+    const state = withPickaxe(coalOnlySite(baseState()), "iron");
     const beforeXp = xpOf(state);
     let next = state;
     for (let i = 0; i < 5; i++) next = reduceAction(next, { type: "swing" });
@@ -95,12 +115,13 @@ describe("player swing — XP += scale × Σ extracted yields (SC-003, exact)", 
 
 describe("backpack cut does not reduce the awarded XP (research R4)", () => {
   it("identical seed: cut run awards the same XP as the uncut run", () => {
-    const start = coalOnlySite(baseState());
-    // Uncut run: capacity 100, 5 swings bank everything (no clamp).
+    const start = withPickaxe(coalOnlySite(baseState()), "iron");
+    // Uncut run: capacity 100, 5 swings — the block breaks at swing 3 and
+    // banks the full 3–5 yield.
     let uncut = start;
     for (let i = 0; i < 5; i++) uncut = reduceAction(uncut, { type: "swing" });
-    // Cut run: capacity 1 — headroom stays > 0 so the swing proceeds, but
-    // extraction (≥ 5 coal) is clamped to 1 banked unit.
+    // Cut run: capacity 1 — the swing-3 break deposits 1, headroom hits zero,
+    // swings 4–5 are blocked (early return); the XP was awarded pre-clamp.
     const cutStart: MiningState = {
       ...start,
       mine: { ...start.mine, backpackCapacity: d(1) },
@@ -177,7 +198,10 @@ describe("persistence — XP round-trips, level stays derived (FR-013)", () => {
 
 describe("XP never decreases", () => {
   it("10 consecutive swings: strictly increasing at every step", () => {
-    let s = coalOnlySite(baseState());
+    // Plasma lands 6 hits/swing ≥ coal's 6-hit threshold → EVERY swing breaks
+    // (yield 40–52); capacity 10 000 keeps headroom positive so no swing is
+    // blocked (a blocked swing would award zero and flatten the sequence).
+    let s = withPickaxe(coalOnlySite(baseState()), "plasma", d(10_000));
     let prev = xpOf(s);
     for (let i = 0; i < 10; i++) {
       s = reduceAction(s, { type: "swing" });

@@ -921,12 +921,22 @@ export function migrateV18toV19(env: RawEnvelope): RawEnvelope {
   // §2.1 — shaft ids: map → dedupe → authored content order (migrateV6toV7
   // precedent). Unknown ids drop; the starter is re-added by
   // evaluateShaftUnlocks on the next action if the set ends up empty.
+  // Chain-seam invariant (migrateV6toV7's authored-check precedent): retired
+  // ids remap through the table; ids ALREADY authored in current content pass
+  // through untouched — earlier steps re-derive against current content (the
+  // v14→v15 unlock re-derivation), so a walked save can legitimately carry
+  // tier ids by the time it reaches this step.
+  const authoredShaftIds = new Set(miningContent.mines.map((m) => m.id));
   const rawUnlocked = Array.isArray(mine.unlockedShaftIds) ? (mine.unlockedShaftIds as unknown[]) : [];
   const mappedUnlocked = new Set<string>();
   for (const x of rawUnlocked) {
     if (typeof x !== "string") continue;
     const target = SHAFT_REMAP_V19[x];
-    if (target !== undefined) mappedUnlocked.add(target);
+    if (target !== undefined) {
+      mappedUnlocked.add(target);
+    } else if (authoredShaftIds.has(x)) {
+      mappedUnlocked.add(x);
+    }
   }
   const unlockedShaftIds = miningContent.mines.map((m) => m.id).filter((id) => mappedUnlocked.has(id));
   const unlockedSet = new Set(unlockedShaftIds);
@@ -964,15 +974,20 @@ export function migrateV18toV19(env: RawEnvelope): RawEnvelope {
     }
   }
 
-  // §2.3 — miners: assignedShaftId remapped through the same table (null when
-  // unknown); everything else on the instance rides the spread.
+  // §2.3 — miners: assignedShaftId remapped through the same table; the
+  // chain-seam invariant applies (authored tier ids pass through; contract
+  // §2.3's unknown → null); everything else on the instance rides the spread.
   const ownedMinersRaw = Array.isArray(mine.ownedMiners) ? mine.ownedMiners : [];
   const ownedMiners = ownedMinersRaw.map((m) => {
     const rec = (typeof m === "object" && m !== null && !Array.isArray(m)
       ? m
       : {}) as Record<string, unknown>;
     const assigned = typeof rec.assignedShaftId === "string" ? rec.assignedShaftId : null;
-    return { ...rec, assignedShaftId: assigned !== null ? SHAFT_REMAP_V19[assigned] ?? null : null };
+    const mapped =
+      assigned !== null
+        ? SHAFT_REMAP_V19[assigned] ?? (authoredShaftIds.has(assigned) ? assigned : null)
+        : null;
+    return { ...rec, assignedShaftId: mapped };
   });
 
   // §2.4 — refresh-cost cache rebuilt on the consolidated ids (stale keys

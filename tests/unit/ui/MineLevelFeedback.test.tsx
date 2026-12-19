@@ -8,7 +8,7 @@
  * Seeding uses the established idiom (EquipmentScreen/FurnaceScreen tests):
  * fake timers + localStorage.clear() + reset dispatch + App render + nav
  * click + act()-wrapped dispatches. The XP seed rides the real import path
- * (`store.importSave` with a serialize()d envelope) — the same path the
+ * (`store.importSave` with a toEnvelope() envelope) — the same path the
  * Save/Load screen uses — so a persisted-XP jump is observed as ONE store
  * event by the component's ref-diff toast logic.
  *
@@ -20,8 +20,8 @@ import { App } from "../../../src/ui/App";
 import { store } from "../../../src/state/store";
 import { createInitialMiningState } from "../../../src/engine/state";
 import { LEVEL_XP } from "../../../src/engine/mining/xp";
-import { serialize } from "../../../src/engine/save/schema";
-import { d } from "../../../src/lib/decimal";
+import { toEnvelope } from "../../../src/engine/save/schema";
+import { d, ZERO, type Decimal } from "../../../src/lib/decimal";
 import { miningContent } from "../../../src/content/mining";
 
 const ANCHOR = 1_700_000_000_000;
@@ -42,7 +42,27 @@ afterEach(() => {
 /** Seed persisted miningXp through the real save-import path. */
 function seedMiningXp(xp: string) {
   const base = createInitialMiningState(miningContent, ANCHOR);
-  const envelope = serialize({ ...base, mine: { ...base.mine, miningXp: d(xp) } });
+  // Pin the starter site to coal at 5/6 hits (D2 × hitsPerDensityTier 3): ONE
+  // wood swing breaks the block (yield 1–2), so the swing-driven test observes
+  // a deterministic XP gain instead of a random pool body's break cadence.
+  const siteId = miningContent.mines
+    .find((m) => m.id === miningContent.tuning.starterMineId)!
+    .sites[0].id;
+  const remaining: Record<string, Decimal> = {};
+  for (const ore of miningContent.oreTypes) remaining[ore.id] = ZERO;
+  remaining.coal = d(10_000);
+  const mine = {
+    ...base.mine,
+    miningXp: d(xp),
+    sites: {
+      ...base.mine.sites,
+      [siteId]: { remaining, regenCount: 0, blockProgress: { oreId: "coal", hitsLanded: 5 } },
+    },
+  };
+  // toEnvelope wraps the serialized state with version/savedAt — the shape
+  // importSave's validateEnvelope requires (a bare serialize() output is
+  // rejected as "Missing/invalid version").
+  const envelope = toEnvelope({ ...base, mine }, ANCHOR);
   const text = btoa(unescape(encodeURIComponent(JSON.stringify(envelope))));
   act(() => {
     store.importSave(text);

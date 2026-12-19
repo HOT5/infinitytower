@@ -254,8 +254,9 @@ describe("migrateV14toV15 — unlock re-derivation (§2.6)", () => {
   it("rich retained progress unlocks all 3 tier shafts; deleted activeShaftId falls back to starter", () => {
     const out = migrate(envelope());
     const mine = out.state.mine as unknown as MigratedMine;
-    // credits 12 097.5 ≥ 2 500 (every credits rule) → the v15 step unlocks
-    // the whole 17-era ladder; the v19 remap collapses it to the 3 tier ids.
+    // credits 12 097.5 ≥ 2 500 → the v15 re-derivation runs against CURRENT
+    // (036) content and unlocks all 3 tier shafts directly; the v19 step
+    // passes the already-authored ids through (chain-seam invariant).
     expect(mine.unlockedShaftIds).toHaveLength(3);
     expect(mine.activeShaftId).toBe(miningContent.tuning.starterMineId);
     expect(mine.activeMineId).toBe(miningContent.tuning.starterMineId);
@@ -284,10 +285,9 @@ describe("migrateV14toV15 — unlock re-derivation (§2.6)", () => {
       }),
     );
     const mine = out.state.mine as unknown as MigratedMine;
-    // The v15 step unlocks the 17-era shafts whose milestones ≤ 100
-    // (copper starter, lignite-coal 10, coal 25, copper-tin 50, magnetite 75,
-    // iron 100); the v19 remap collapses them (data-model §4.1): the first
-    // four → tier-1, magnetite/iron → tier-2, deduped in authored order.
+    // credits 100 ≥ 75 → the v15 re-derivation (current 036 content) unlocks
+    // tier-2; tier-5 (2500) stays locked → [tier-1, tier-2] in authored
+    // order (the v19 step passes the authored ids through).
     expect(mine.unlockedShaftIds).toEqual(["tier-1", "tier-2"]);
   });
 
@@ -298,8 +298,10 @@ describe("migrateV14toV15 — unlock re-derivation (§2.6)", () => {
       }),
     );
     const mine = out.state.mine as unknown as MigratedMine;
-    // "coal" is retained+unlocked by the v15 step, then remapped to tier-1
-    // (unlocked → stays active; the starter fallback would give the same id).
+    // "coal" is retired content — the v15 re-derivation keys off retained
+    // credits (1000 + robot gain ≥ 75 → tier-2 unlocked; the retained active
+    // "coal" is not authored → starter fallback tier-1), and the v19 step
+    // passes the authored tier ids through.
     expect(mine.unlockedShaftIds).toContain("tier-1");
     expect(mine.activeShaftId).toBe("tier-1");
     expect(mine.activeMineId).toBe("tier-1");
