@@ -46,11 +46,19 @@ export function InventoryScreen() {
     ];
   });
 
+  // 031: held bars for the inventory strip — content-driven, pre-filtered to
+  // held > 0 (FR-001); backpack used/capacity stay ore-only (FR-002).
+  const heldBars = state.mine.bars ?? {};
+  const barViews = content.bars
+    .map((bar) => ({ id: bar.id, displayName: bar.displayName, amount: heldBars[bar.id] ?? ZERO }))
+    .filter((b) => b.amount.gt(0));
+
   return (
     <Inventory
       inventory={state.mine.inventory}
       oreTypes={content.oreTypes}
       prices={state.market.prices}
+      bars={barViews}
       used={backpackUsed(state.mine.inventory)}
       capacity={state.mine.backpackCapacity}
       upgradeViews={upgradeViews}

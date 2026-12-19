@@ -39,7 +39,7 @@ import {
   sellOre,
 } from "../engine/economy";
 import { settleMarket } from "../engine/market";
-import { queueBatch, sellBars, settleFurnace, upgradeFurnace } from "../engine/furnace";
+import { queueBatch, sellBar, sellBars, settleFurnace, upgradeFurnace } from "../engine/furnace";
 import { resolve, type MiningAction } from "../engine/mining/resolver";
 import { applyWear } from "../engine/mining/toolWear";
 import { backpackHeadroom, depositUpToCapacity } from "../engine/mining/backpack";
@@ -78,6 +78,7 @@ export type Action =
   | { type: "sellMiner"; minerTierId: string }
   | { type: "queueBatch"; recipeId: string }
   | { type: "sellBars" }
+  | { type: "sellBar"; barId: string }
   | { type: "upgradeFurnace" }
   | { type: "convertCreditsToResearch" }
   | { type: "buyResearchNode"; nodeId: string }
@@ -564,6 +565,10 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
     }
     case "sellBars":
       return sellBars(state, content);
+    case "sellBar":
+      // No settle step — bar prices are the fixed authored price (FR-007);
+      // the settle-then-sell ordering above exists only for dynamic ore prices.
+      return sellBar(state, content, action.barId);
     case "upgradeFurnace":
       return upgradeFurnace(state, content);
     case "convertCreditsToResearch":
