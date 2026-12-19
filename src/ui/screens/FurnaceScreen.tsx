@@ -187,31 +187,38 @@ export function FurnaceScreen() {
                     // all on ONE line. No conversion sub-line — the chip
                     // carries the batch cost, the title names the product.
                     <>
-                      <div className="furn-flow">
-                        <OreIcon oreId={recipe.inputOreId} size={40} />
-                        {/* Round 4 (owner): bigger + slightly longer than the
-                            22px/stroke-3 mockup glyph — 28×28, stroke 3.5. */}
-                        <svg
-                          className="furn-flow__arrow"
-                          width="28"
-                          height="28"
-                          viewBox="0 0 28 28"
-                          aria-hidden="true"
-                        >
-                          <path
-                            d="M5 14 h14 M14 7 l7 7 -7 7"
-                            stroke="currentColor"
-                            strokeWidth={3.5}
-                            fill="none"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
-                        <IngotIcon barId={recipe.outputBarId} size={40} />
+                      {/* Round 6 (owner, item 41 e568): the product name sits
+                          ATTACHED right next to the ingot — the pair (icons |
+                          name, gap 0) is the fixed track, so the FR-011
+                          geometry holds while the title reads as the ingot's
+                          label instead of a separated column. */}
+                      <div className="furn-recipe-row__pair">
+                        <div className="furn-flow">
+                          <OreIcon oreId={recipe.inputOreId} size={40} />
+                          {/* Round 4 (owner): bigger + slightly longer than the
+                              22px/stroke-3 mockup glyph — 28×28, stroke 3.5. */}
+                          <svg
+                            className="furn-flow__arrow"
+                            width="28"
+                            height="28"
+                            viewBox="0 0 28 28"
+                            aria-hidden="true"
+                          >
+                            <path
+                              d="M5 14 h14 M14 7 l7 7 -7 7"
+                              stroke="currentColor"
+                              strokeWidth={3.5}
+                              fill="none"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                          <IngotIcon barId={recipe.outputBarId} size={40} />
+                        </div>
+                        <span className="furn-recipe-row__name furn-flow__name">
+                          {bar?.displayName ?? recipe.displayName}
+                        </span>
                       </div>
-                      <span className="furn-recipe-row__name furn-flow__name">
-                        {bar?.displayName ?? recipe.displayName}
-                      </span>
                       <span className="furn-recipe-row__cost">
                         {formatInt(recipe.inputQty)} {ore?.displayName}
                       </span>

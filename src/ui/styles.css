@@ -2667,16 +2667,26 @@ body:has(
   min-width: 0;
 }
 
-/* Round 5 (owner, item 41 e563): identical element geometry on EVERY flow
-   row — the fixed tracks pin the title and the cost chip to the same x on
-   all 9 recipes regardless of name length (the right cluster is already
-   constant: mm:ss timer + the "Smelt" pill). Title track fits "Cassiterite
-   Bar" (~115px @14px Excalifont) with ellipsis as the safety net; the chip
-   track fits "12 Cassiterite" (~85px + padding @11px) and the pill
-   stretches to it, text centred. The classic seam keeps the flex who. */
+/* Round 6 (owner, item 41 e568): the product name sits ATTACHED to the
+   ingot — the pair (icons | name) is the fixed track, so FR-011 geometry
+   holds with the title hugging the ingot instead of riding a separated
+   column. Pair track 300px = 140px icon flow (40+16+28+16+40) + a 160px
+   name zone ("Cassiterite Bar" ~115px @14px Excalifont, ellipsis as the
+   safety net); chip track 120px unchanged (round 5). The classic seam
+   keeps the flex who. */
 .furn-recipe-row--flow .furn-recipe-row__who {
   display: grid;
-  grid-template-columns: auto 150px 120px;
+  grid-template-columns: 300px 120px;
+}
+
+/* The attached pair: icon flow (fixed content) + product name, gap 0 —
+   the name starts at the ingot's box edge (the viewBox padding gives the
+   optical breathing). */
+.furn-recipe-row__pair {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
 }
 
 .furn-recipe-row__name {
@@ -2721,12 +2731,11 @@ body:has(
    expression at all (no track, no sheen, no strip, idle or running); batch
    progress lives in the queue rows. */
 
-/* Shortage: no counter text — the ore icon desaturates and the smelt pill
-   dims (mkt-row__sell--no); the reason survives in its title tooltip +
-   aria-label. */
-.furn-recipe-row--short .ore-icon {
-  filter: saturate(0.15) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6));
-}
+/* Round 6 (owner, item 41 e568): the ore icon stays FULLY COLORED at all
+   times — the shortage desaturation (saturate 0.15) made the whole smelting
+   screen look dull; the shortage cue is the dimmed pill (mkt-row__sell--no)
+   + the reason in its tooltip/aria-label. The --short class stays on the
+   row as the state hook (no icon filter of its own). */
 
 /* Round 5: the flame glyph was rejected — the pill carries the text label
    "Smelt"; the mkt-row__sell tokens style it, no extra rule needed. */
@@ -2754,6 +2763,10 @@ body:has(
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  /* Round 6: fills the pair track's remainder right of the ingot; min-width
+     0 lets the ellipsis engage inside the fixed 300px track. */
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 /* Ingot floats like the ore icon (R3 drop-shadow idiom) — same treatment

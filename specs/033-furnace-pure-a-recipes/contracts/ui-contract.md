@@ -1,4 +1,4 @@
-# UI Contract: 033 — Furnace Pure-A Recipe Rows (V2 "Pipeline strip", rounds 4–5)
+# UI Contract: 033 — Furnace Pure-A Recipe Rows (V2 "Pipeline strip", rounds 4–6)
 
 The recipe-row shape `FurnaceScreen` must render. Classes are the contract;
 exact visual values (sizes, weights, colors beyond the palette rule) are set
@@ -44,17 +44,34 @@ track fits "12 Cassiterite" (~85px + padding @11px) with headroom; fixed px
 is the one brittle point — mitigated by headroom + ellipsis/clipping
 fallback.
 
+**Revision 6 (2026-12-19, owner review round 6)**: two changes, one pass —
+(1) the product name sits attached right next to the ingot (item 41
+e568): the icon flow + title are wrapped in one fixed-width pair track
+(`.furn-recipe-row__pair`: a 300px grid track = 140px icon flow + a 160px
+name zone, gap 0 between ingot and name) — the round-5 separated 150px
+title column is gone and FR-011 geometry is kept by fixing the pair;
+ellipsis remains the safety net ("Cassiterite Bar" ~115px @14px
+Excalifont). (2) the ore icon stays fully colored: the round-5 `--short`
+desaturation (`saturate(0.15)`, which REPLACED the base icon filter)
+greyed the ore icon on every row the player could not afford — a fresh
+save has every row short, so the whole screen looked dull; the rule is
+dropped and the shortage cue is the dimmed pill only. Gate record: no new
+hex, no motion; the row icons match their everywhere-else treatment (base
+drop-shadow only).
+
 ## §1. Flow row (`iconFlow: true` — all 9 smelting recipes)
 
 ```html
 <div class="furn-recipe-row furn-recipe-row--flow [furn-recipe-row--short]">
-  <div class="furn-recipe-row__who">           <!-- ONE line: flow → title → cost chip -->
-    <div class="furn-flow">                    <!-- ore → arrow → ingot, 16px gaps -->
-      <svg class="ore-icon" width="40" height="40" aria-hidden="true">…</svg>
-      <svg class="furn-flow__arrow" width="28" height="28" aria-hidden="true">…</svg>
-      <svg class="ingot-icon" width="40" height="40" aria-hidden="true">…</svg>
+  <div class="furn-recipe-row__who">           <!-- ONE line: pair → cost chip -->
+    <div class="furn-recipe-row__pair">        <!-- fixed 300px track: icons | name, gap 0 -->
+      <div class="furn-flow">                  <!-- ore → arrow → ingot, 16px gaps -->
+        <svg class="ore-icon" width="40" height="40" aria-hidden="true">…</svg>
+        <svg class="furn-flow__arrow" width="28" height="28" aria-hidden="true">…</svg>
+        <svg class="ingot-icon" width="40" height="40" aria-hidden="true">…</svg>
+      </div>
+      <span class="furn-recipe-row__name furn-flow__name">Copper Bar</span>
     </div>
-    <span class="furn-recipe-row__name furn-flow__name">Copper Bar</span>
     <span class="furn-recipe-row__cost">10 Copper</span>
   </div>
   <span class="furn-recipe-row__duration">…</span>   <!-- unchanged -->
@@ -69,10 +86,12 @@ Rules:
   icon; ore and ingot render in the same size box (40px); 16px breathing
   gaps. The ingot is tinted from the ore's 027 `ORE_COLORS` trio; unknown
   bar ids render nothing (seam).
-- **FR-002 (round 4)**: the row is a single line — icon flow, product title
-  (bar display name, e.g. "Copper Bar"), and cost chip share one row. No
-  stacked title block, no `.furn-flow__sub` sub-line (deleted), no classic
-  layout for any current entry.
+- **FR-002 (rounds 4–6)**: the row is a single line — icon flow, product
+  title (bar display name, e.g. "Copper Bar"), and cost chip share one row.
+  Round 6: the title sits ATTACHED right next to the ingot inside the
+  fixed pair track — no separated column, no gap between ingot and name.
+  No stacked title block, no `.furn-flow__sub` sub-line (deleted), no
+  classic layout for any current entry.
 - **FR-003**: `.furn-recipe-row__cost` carries the batch cost —
   `formatInt(inputQty) {ore displayName}` ("10 Copper") — in the chip idiom.
 - **FR-004 (round 4)**: the right cluster is timer + button only. No
@@ -86,14 +105,16 @@ Rules:
   the tooltip keeps the bare reason. A shortage dims the pill
   (`mkt-row__sell--no`). The queue panel's own head (Queue eyebrow + chip)
   is a separate element, untouched.
-- **FR-011 (round 5) — stable geometry**: every row presents identical
-  element geometry — the fixed tracks pin title + chip to the same x on all
-  9 rows regardless of name length; the right cluster (timer + "Smelt"
-  pill) stays aligned. Guarded structurally in `FurnaceScreen.test.tsx`
-  (identical element signature across all rows).
-- **Shortage**: the row wears `furn-recipe-row--short` when held < input;
-  `.furn-recipe-row--short .ore-icon` desaturates the ore icon (drop-shadow
-  idiom preserved). Queue-full does NOT desaturate the icon (pill dims only).
+- **FR-011 (rounds 5–6) — stable geometry**: every row presents identical
+  element geometry — the fixed tracks pin the icon+name pair and the chip
+  to the same x on all 9 rows regardless of name length; the right cluster
+  (timer + "Smelt" pill) stays aligned. Guarded structurally in
+  `FurnaceScreen.test.tsx` (identical element signature across all rows).
+- **Shortage (round 6)**: the row wears `furn-recipe-row--short` when
+  held < input — the class is the row state hook only. The ore icon stays
+  FULLY COLORED at all times (the desaturation rule is deleted); the
+  shortage cue is the dimmed pill (`mkt-row__sell--no`) + the reason in
+  its tooltip/aria-label. Queue-full dims the pill only, same cue.
 - **FR-006 (round 4)**: ingot art — 3D look (perspective top face + specular
   highlight), one shared geometry for all nine metals, colors drawn from the
   ore's `ORE_COLORS` trio only.
@@ -113,20 +134,26 @@ edit.
 
 - `.furn-recipe-row` — `display: flex; gap: 16px` (no grid, no reserved
   columns); `__who` = `flex: 1 1 auto; min-width: 0`, gap 16px.
-- `.furn-recipe-row--flow .furn-recipe-row__who` (round 5) — `display:
-  grid; grid-template-columns: auto 150px 120px` (fixed tracks: flow block
-  | title | chip); gap + alignment inherited from the flex base.
+- `.furn-recipe-row--flow .furn-recipe-row__who` (round 5, re-tracked
+  round 6) — `display: grid; grid-template-columns: 300px 120px` (fixed
+  tracks: icon+name pair | chip); gap + alignment inherited from the flex
+  base.
+- `.furn-recipe-row__pair` (round 6) — `display: flex; align-items:
+  center; gap: 0; min-width: 0` — the name attaches to the ingot (flow
+  block 140px fixed + 160px name zone inside the 300px track).
 - `.furn-recipe-row__name` — the established `display: block` token; no
   reserved underline zone (round 4 deleted the strip and its padding).
-- `.furn-flow__name` (round 5) — `overflow: hidden; text-overflow:
-  ellipsis` (safety net inside the 150px title track).
+- `.furn-flow__name` (round 6) — `flex: 1 1 auto; min-width: 0` +
+  `overflow: hidden; text-overflow: ellipsis` (safety net inside the
+  160px name zone).
 - `.furn-recipe-row__cost` — chip idiom (11px `--mut`, `--surf` bg, `--edge`
   border, 99px radius, `nowrap`); round 5: the pill stretches to the fixed
   120px track with `text-align: center`.
 - `.furn-recipe-row__queue` — no dedicated rule (round 5): the word rides
   the `mkt-row__sell` tokens; the class stays as the contract/test hook.
-- `.furn-recipe-row--short .ore-icon` — `filter: saturate(0.15)` composed
-  with the existing drop-shadow.
+- `.furn-recipe-row--short .ore-icon` — DELETED (round 6): the ore icon
+  stays fully colored; the shortage cue is the dimmed pill only. The
+  `--short` class remains as the row state hook (no icon filter).
 - `.furn-flow` — centered flex row, **16px** gap, `flex-shrink: 0`.
 - `.furn-flow__arrow` — 28×28 SVG (attrs in TSX), `color: var(--txt)`
   (stroke = currentColor), `display: block`.

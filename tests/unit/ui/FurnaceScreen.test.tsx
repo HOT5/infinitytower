@@ -5,9 +5,11 @@
  *  - recipe affordability dims the smelt pill + desaturates the ore icon
  *    (FR-012, V2 round 4);
  *  - EVERY smelting row is the pure-A icon flow (033 FR-001–FR-003, round 4)
- *    — V2 "pipeline strip": single line, title + cost chip, no sub-line, no
- *    progress underline; the action button carries the text label "Smelt"
- *    (round 5 — the flame glyph was rejected) with "Smelt <recipe>"
+ *    — V2 "pipeline strip": single line, cost chip, no sub-line, no progress
+ *    underline; the title sits attached next to the ingot inside the fixed
+ *    pair track (round 6), the ore icon stays fully colored (round 6 — no
+ *    shortage desaturation; the cue is the dimmed pill), and the button
+ *    carries the text label "Smelt" (round 5) with "Smelt <recipe>"
  *    accessible naming; every row shares identical element geometry (FR-011);
  *  - zero bar-selling controls AND no passive held-bars display even when
  *    bars are held (031 FR-008 + 031 follow-up FR-001 — the passive display
@@ -104,7 +106,8 @@ describe("FurnaceScreen", () => {
     expect(disabled).toBeDisabled();
     expect(disabled.textContent).toBe("Smelt");
     const copperRow = disabled.closest(".furn-recipe-row") as HTMLElement;
-    // Shortage signal: --short row class (desaturates the ore icon via CSS).
+    // Shortage signal: --short row class (state hook) — round 6: the ore
+    // icon stays fully colored; the visible cue is the dimmed pill only.
     expect(copperRow.className).toContain("furn-recipe-row--short");
 
     // Granting stock re-enables it and clears the shortage flag.
@@ -122,6 +125,7 @@ describe("FurnaceScreen", () => {
     // Structural signature (tags + classes, no text): every row must expose
     // the same element sequence — the fixed-track CSS then pins them to the
     // same x regardless of recipe name length, so nothing jumps between rows.
+    // Round 6: the sequence runs through the icon+name pair track.
     // SVG internals are per-ore artwork (FR-006 motifs differ by design), so
     // the walk stops at the icon boundary — only the layout skeleton counts.
     const signature = (el: Element): string => {
@@ -151,6 +155,12 @@ describe("FurnaceScreen", () => {
     // block and no conversion sub-line under the flow.
     expect(copperRow.querySelector(".furn-recipe-row__name")?.textContent).toBe("Copper Bar");
     expect(copperRow.querySelector(".furn-flow__sub")).toBeNull();
+    // Round 6 (FR-002/FR-011): the title is attached to the ingot — inside
+    // the fixed pair track as a direct sibling of the icon flow, no
+    // separated column or gap.
+    const pair = copperRow.querySelector(".furn-recipe-row__pair")!;
+    expect(pair.querySelector(".furn-flow")).not.toBeNull();
+    expect(pair.querySelector(".furn-recipe-row__name")).not.toBeNull();
     // FR-003 (V2) — the cost chip carries input qty + ore name.
     expect(copperRow.querySelector(".furn-recipe-row__cost")?.textContent).toBe("10 Copper");
     // FR-004 (V2) — no held/needed counter and no track strip anywhere.
