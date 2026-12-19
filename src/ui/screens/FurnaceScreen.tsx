@@ -179,13 +179,17 @@ export function FurnaceScreen() {
               <div key={recipe.id} className={`furn-recipe-row${recipe.iconFlow ? " furn-recipe-row--flow" : ""}`}>
                 <div className="furn-recipe-row__who">
                   {recipe.iconFlow ? (
-                    // Pure-A flow row (033 FR-001–FR-003): icon-flow main line,
-                    // conversion demoted below, no title block.
+                    // Pure-A flow row (033 FR-001–FR-003), owner-review attempt 2:
+                    // icon flow + product name share one title line so the block
+                    // reads full, conversion stays the sub-line below.
                     <>
                       <div className="furn-flow">
                         <OreIcon oreId={recipe.inputOreId} size={40} />
                         <span className="furn-flow__arrow" aria-hidden="true">→</span>
                         <IngotIcon barId={recipe.outputBarId} size={40} />
+                        <span className="furn-recipe-row__name furn-flow__name">
+                          {bar?.displayName ?? recipe.displayName}
+                        </span>
                       </div>
                       <span className="furn-flow__sub">{conversion}</span>
                     </>

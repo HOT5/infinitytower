@@ -2641,13 +2641,14 @@ body:has(
 
 .furn-recipe-row {
   display: grid;
-  /* Owner review: the dead middle gap is now a flex-grow craft track
-     (minmax floor keeps it visible on narrow rows). Last column fixed at
-     176px: the longest disabled queue reason ("Need 12 more Cassiterite" =
-     169px content + border at 12px) must fit. Kept fixed — an auto column
-     sizes per row and misaligns the buttons between rows (same call as
-     .mkt-row above). Right cluster reads chip → timer → Queue. */
-  grid-template-columns: minmax(0, 1.4fr) minmax(70px, 1fr) auto auto 176px;
+  /* Owner review attempt 2: the who column hugs its content (auto) instead of
+     stretching into dead air; the craft track (minmax(70px, 1fr)) takes the
+     whole freed middle. Last column fixed at 176px: the longest disabled
+     queue reason ("Need 12 more Cassiterite" = 169px content + border at
+     12px) must fit. Kept fixed — an auto column sizes per row and misaligns
+     the buttons between rows (same call as .mkt-row above). Right cluster
+     reads chip → timer → Queue. */
+  grid-template-columns: auto minmax(70px, 1fr) auto auto 176px;
   align-items: center;
   gap: 12px;
   padding: 8px 10px;
@@ -2734,10 +2735,9 @@ body:has(
   }
 }
 
-/* 033 pure-A flow row: the main line is an icon flow (ore → arrow → ingot),
-   the written conversion demoted below, no title block (FR-001–FR-003).
-   The grid template stays as-is — the first column already absorbs the
-   wider flow block (contracts/ui-contract.md §3). */
+/* 033 pure-A flow row: the title line is icon flow (ore → arrow → ingot) +
+   product name (owner review attempt 2 — the name block reads full, no dead
+   air), the written conversion demoted to the sub-line below. */
 .furn-recipe-row--flow .furn-recipe-row__who {
   flex-direction: column;
   align-items: flex-start;
@@ -2755,6 +2755,13 @@ body:has(
   font-weight: 800;
   line-height: 1;
   color: var(--ember);
+}
+
+/* Owner review attempt 2: the product name rides the title line beside the
+   icon flow (existing title type token via .furn-recipe-row__name). */
+.furn-flow__name {
+  white-space: nowrap;
+  margin-left: 2px;
 }
 
 .furn-flow__sub {
