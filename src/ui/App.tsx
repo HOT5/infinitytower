@@ -8,7 +8,6 @@ import type { UISizePresetId } from "../lib/viewport";
 import { store } from "../state/store";
 import { ADMIN_ENABLED } from "../lib/admin";
 import { CoinIcon } from "./components/icons";
-import { OreIcon } from "./components/OreIcon";
 import { fetchCloudSave } from "../lib/cloudSave";
 import { AdminScreen } from "./screens/AdminScreen";
 import { EquipmentScreen } from "./screens/EquipmentScreen";
@@ -162,8 +161,6 @@ export function App() {
     }
   };
 
-  const oreChips = content.oreTypes.filter((ore) => (state.mine.inventory[ore.id] ?? ZERO).gt(0)).slice(0, 3);
-
   return (
     <div className="viewport-backdrop">
       <div className="stage">
@@ -212,15 +209,6 @@ export function App() {
                   {formatInt(state.mine.research?.points ?? ZERO)}
                 </span>
               </span>
-              {oreChips.map((ore) => (
-                <span key={ore.id} className="wallet-chip">
-                  <OreIcon oreId={ore.id} size={20} />
-                  <span className="wallet-chip__label">{ore.displayName}</span>
-                  <span className="wallet-chip__value wallet-chip__value--ore">
-                    {formatInt(state.mine.inventory[ore.id])}
-                  </span>
-                </span>
-              ))}
             </div>
 
             {/* Gear */}

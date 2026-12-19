@@ -3,7 +3,6 @@ import { content } from "../../content";
 import { store } from "../../state/store";
 import { formatInt } from "../../lib/format";
 import { MinerIcon } from "../components/icons";
-import { OpsColumn } from "../components/OpsColumn";
 import { minerRarity, rarClass } from "../components/rarity";
 
 export function ShopScreen() {
@@ -73,8 +72,6 @@ export function ShopScreen() {
           <p className="ops-hint">Rigs swing on their assigned shaft — manage shafts and upgrades in Equipment.</p>
         </div>
       </section>
-
-      <OpsColumn />
     </div>
   );
 }

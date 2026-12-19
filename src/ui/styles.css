@@ -317,10 +317,6 @@ body {
   color: var(--gold);
 }
 
-.wallet-chip__value--ore {
-  color: var(--em);
-}
-
 .wallet-chip svg {
   display: block;
   color: var(--mut2);
@@ -2023,24 +2019,16 @@ body:has(
 }
 
 /* ============================================================
-   SHOP SCREEN — pickaxes | miners | operations side
+   SHOP SCREEN — auto miners (ops rail removed by owner request)
    ============================================================ */
 .shop-screen {
-  /* 028 removed the pickaxes section but kept its column — the middle 1fr sat
-     empty (~500px dead column) with .ops-col pinned to column 3. Two real
-     columns now: shop + ops rail. */
+  /* Single column: the auto-miner list takes the full width — no reserved
+     rail column, no dead gap. */
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 268px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   height: 100%;
   min-height: 0;
-}
-
-/* Base .ops-col pins grid-column: 3 for the Mine screen's 3-column grid;
-   here the rail is the second column. */
-.shop-screen .ops-col {
-  grid-column: 2;
-  grid-row: 1;
 }
 
 .shop-col {
