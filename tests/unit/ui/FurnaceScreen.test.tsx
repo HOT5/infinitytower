@@ -6,8 +6,9 @@
  *    (FR-012, V2 round 4);
  *  - EVERY smelting row is the pure-A icon flow (033 FR-001–FR-003, round 4)
  *    — V2 "pipeline strip": single line, title + cost chip, no sub-line, no
- *    progress underline; the action button is an icon-only smelt glyph with
- *    "Smelt <recipe>" accessible naming (round 4, item 41 e558);
+ *    progress underline; the action button carries the text label "Smelt"
+ *    (round 5 — the flame glyph was rejected) with "Smelt <recipe>"
+ *    accessible naming; every row shares identical element geometry (FR-011);
  *  - zero bar-selling controls AND no passive held-bars display even when
  *    bars are held (031 FR-008 + 031 follow-up FR-001 — the passive display
  *    was removed; selling and the bars balance live on the Market Bars tab);
@@ -96,12 +97,12 @@ describe("FurnaceScreen", () => {
 
   it("recipe affordability dims the smelt pill and flags the row --short; the accessible name carries the smelt wording + reason (FR-012, round 4)", () => {
     renderFurnace();
-    // Fresh save has 0 copper — the smelt pill is disabled; round 4: the
-    // visible label is an icon-only glyph, the wording + reason live in the
-    // accessible name and tooltip.
+    // Fresh save has 0 copper — the smelt pill is disabled; round 5: the
+    // visible label is the bare word "Smelt" (the glyph was rejected), the
+    // wording + reason live in the accessible name and tooltip.
     const disabled = screen.getByRole("button", { name: /^Smelt Copper: Need/ });
     expect(disabled).toBeDisabled();
-    expect(disabled.textContent).toBe("");
+    expect(disabled.textContent).toBe("Smelt");
     const copperRow = disabled.closest(".furn-recipe-row") as HTMLElement;
     // Shortage signal: --short row class (desaturates the ore icon via CSS).
     expect(copperRow.className).toContain("furn-recipe-row--short");
@@ -110,7 +111,33 @@ describe("FurnaceScreen", () => {
     grantOre("copper", 10);
     const enabled = screen.getByRole("button", { name: "Smelt Copper" });
     expect(enabled).toBeEnabled();
+    expect(enabled.textContent).toBe("Smelt");
     expect((enabled.closest(".furn-recipe-row") as HTMLElement).className).not.toContain("furn-recipe-row--short");
+  });
+
+  it("row element geometry is identical across recipes — fixed tracks, same element sequence (round 5, item 41 e563)", () => {
+    const container = renderFurnace();
+    const rows = Array.from(container.querySelectorAll(".furn-recipe-row"));
+    expect(rows).toHaveLength(7);
+    // Structural signature (tags + classes, no text): every row must expose
+    // the same element sequence — the fixed-track CSS then pins them to the
+    // same x regardless of recipe name length, so nothing jumps between rows.
+    // SVG internals are per-ore artwork (FR-006 motifs differ by design), so
+    // the walk stops at the icon boundary — only the layout skeleton counts.
+    const signature = (el: Element): string => {
+      const tag = el.tagName.toLowerCase();
+      return (
+        tag +
+        (el.classList.length ? "." + Array.from(el.classList).join(".") : "") +
+        (tag === "svg" ? "" : Array.from(el.children).map(signature).join(","))
+      );
+    };
+    const first = signature(rows[0]);
+    for (const row of rows) {
+      expect(signature(row)).toBe(first);
+      // The visible action label is the bare word — constant width on every row.
+      expect(row.querySelector(".furn-recipe-row__queue")?.textContent).toBe("Smelt");
+    }
   });
 
   it("copper row is the V2 pipeline strip — one line: ore → arrow → ingot, title, cost chip, no sub-line (033 FR-001–FR-003)", () => {

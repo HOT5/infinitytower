@@ -230,12 +230,11 @@ export function FurnaceScreen() {
                   )}
                 </div>
                 <span className="furn-recipe-row__duration">{formatCountdown(durationMs)}</span>
-                {/* Round 4 (owner, item 41 e558): the player initiates
-                    smelting, not queuing — the visible label is a smelt
-                    glyph, the accessible name carries the wording
-                    ("Smelt <recipe>"); a shortage dims the pill +
-                    desaturates the ore icon, the reason survives in the
-                    tooltip + aria-label (FR-009/FR-010). */}
+                {/* Round 5 (owner, item 41 e563): the flame glyph was
+                    rejected — the button carries the text label "Smelt"
+                    (the row title already names the product); the
+                    accessible name keeps the recipe wording + shortage
+                    reason, the tooltip the bare reason (FR-009/FR-010). */}
                 <button
                   type="button"
                   className={`mkt-row__sell furn-recipe-row__queue${enabled ? "" : " mkt-row__sell--no"}`}
@@ -244,18 +243,7 @@ export function FurnaceScreen() {
                   title={reason || undefined}
                   aria-label={reason ? `Smelt ${recipe.displayName}: ${reason}` : `Smelt ${recipe.displayName}`}
                 >
-                  <svg
-                    className="furn-recipe-row__queue-glyph"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 16 16"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M8 1 C 6 3.5 3.5 6.5 3.5 10 A 4.5 4.5 0 0 1 12.5 10 C 12.5 7 11 5.5 10.3 4 C 10 5.6 9.3 6.6 8.4 7.3 C 8.9 5.4 8.7 3.2 8 1 Z"
-                      fill="currentColor"
-                    />
-                  </svg>
+                  Smelt
                 </button>
               </div>
             );
