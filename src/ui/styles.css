@@ -2266,10 +2266,10 @@ body:has(
 
 .mkt-rows {
   /* Shared column template for the header strip and every row, so the two
-     can never drift apart. Weights ≈ content + an equal slack share per
-     column (ore 196px worst case incl. icon, price ~30, trend dash ~10,
-     value ~40), which evens the text gaps between columns; the sell column
-     stays fixed so payout text never shifts the others. */
+     can never drift apart. The fr weights set the relative column widths;
+     at the full-width rows of the 031 follow-up (FR-004) they stretch with
+     the grid and the text gaps widen with them — the sell column stays
+     fixed so payout text never shifts the others. */
   --mkt-cols: minmax(0, 2.1fr) minmax(84px, 1.1fr) minmax(24px, 0.9fr) minmax(92px, 1.2fr) 152px;
   display: flex;
   flex-direction: column;
@@ -2278,17 +2278,16 @@ body:has(
   padding: 10px 12px;
 }
 
-/* Column-header strip (aria-hidden decorative aid): same grid + centering as
-   the rows below. Padding mirrors a row's inner edges — 2px rarity
-   border-left + 12px padding on the left, 1px border-right + 12px on the
-   right — so header text sits directly above its column's text. */
+/* Column-header strip (aria-hidden decorative aid): same full-width grid as
+   the rows below (031 follow-up FR-004). Padding mirrors a row's inner
+   edges — 2px rarity border-left + 12px padding on the left, 1px
+   border-right + 12px on the right — so header text sits directly above
+   its column's text. */
 .mkt-head {
   display: grid;
   grid-template-columns: var(--mkt-cols);
   gap: 12px;
   width: 100%;
-  max-width: 760px;
-  margin: 0 auto;
   padding: 0 13px 8px 14px;
   border-bottom: 1px solid var(--line);
   font-size: 10px;
@@ -2313,13 +2312,11 @@ body:has(
   display: grid;
   /* Last column fixed: an auto sell-button column grew with the payout text
      ("Sell · +N cr"), shifting price/trend/est columns between rows. The
-     template comes from .mkt-rows so the header strip matches, and the table
-     is centered at a content-hugging width — full-bleed rows left ~260px of
-     empty gap between the ore name and its price. */
+     template comes from .mkt-rows so the header strip matches. Rows span the
+     full screen area (031 follow-up FR-004) — only the standard screen
+     padding remains at the edges. */
   grid-template-columns: var(--mkt-cols);
   width: 100%;
-  max-width: 760px;
-  margin: 0 auto;
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
@@ -2446,10 +2443,10 @@ body:has(
 
 /* ============================================================
    Market Ores/Bars tabs + bars rows (031, contracts/market-bars-ui.md §1).
-   The strip sits above the panel body, centered on the same 760px
-   column as the rows it controls. Active = gold text + underline; the
-   gold→ember gradient stays reserved for sell actions so the tabs never
-   compete with the sell-all button.
+   The strip sits above the panel body, spanning the same full-width column
+   as the rows it controls (031 follow-up FR-004). Active = gold text +
+   underline; the gold→ember gradient stays reserved for sell actions so the
+   tabs never compete with the sell-all button.
    ============================================================ */
 .mkt-market {
   display: grid;
@@ -2463,8 +2460,6 @@ body:has(
   display: flex;
   gap: 18px;
   width: 100%;
-  max-width: 760px;
-  margin: 0 auto;
   padding: 0 14px;
 }
 
@@ -2694,41 +2689,6 @@ body:has(
 .furn-recipe-row__held {
   font-size: 11px;
   color: var(--mut);
-}
-
-.furn-bars-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(64px, auto) minmax(88px, auto);
-  align-items: center;
-  gap: 12px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--surf);
-  border: 1px solid var(--edge);
-  border-left: 2px solid var(--gold);
-}
-
-.furn-bars-row__name {
-  font-family: var(--excali);
-  font-size: 13px;
-  color: var(--txt);
-}
-
-.furn-bars-row__bal {
-  font-family: var(--excali);
-  font-size: 14px;
-  color: var(--txt);
-  text-align: right;
-  font-variant-numeric: var(--num-features);
-}
-
-.furn-bars-row__value {
-  font-family: var(--excali);
-  font-size: 13px;
-  color: var(--gold);
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: var(--num-features);
 }
 
 /* ============================================================
