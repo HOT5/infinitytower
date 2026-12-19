@@ -3,20 +3,35 @@ import { ORE_COLORS } from "./oreColors";
 /**
  * 3D ingot icons for smelted bars (033) — the bar-side companion to OreIcon:
  * perspective top face + specular highlight, tinted from the bar ore's
- * ORE_COLORS trio. ViewBox 0 0 24 24, geometry adapted from the 033 mockup.
- * Bars are NOT ore: OreIcon's rock-chunk base does not apply, so the two id
- * namespaces stay in separate components.
+ * ORE_COLORS trio (the 027 curated palette). ViewBox 0 0 24 24, geometry
+ * adapted from the 033 mockup. Round 4 (owner): every smelting bar gets its
+ * ingot — one shared geometry, the tint is the material signal. Bars are NOT
+ * ore: OreIcon's rock-chunk base does not apply, so the two id namespaces
+ * stay in separate components.
  */
 interface IngotIconProps {
   barId: string;
   size?: number;
 }
 
+/** The 9 smeltable bars (round 4): barId = `${oreId}-bars`. Anything else —
+ *  unknown ids, future alloys — renders nothing (seam, not speculation). */
+const SMELTABLE_BAR_ORES = new Set([
+  "copper",
+  "iron",
+  "magnetite",
+  "cassiterite",
+  "cinnabar",
+  "sulfur",
+  "ruby",
+  "gold",
+  "redstone",
+]);
+
 export function IngotIcon({ barId, size = 16 }: IngotIconProps) {
-  // 033: copper only — the iron cycle adds its own case here (seam, not
-  // speculation); unknown bar ids render nothing.
-  if (barId !== "copper-bars") return null;
-  const [light, body, shade] = ORE_COLORS.copper;
+  const oreId = barId.endsWith("-bars") ? barId.slice(0, -"-bars".length) : "";
+  if (!SMELTABLE_BAR_ORES.has(oreId)) return null;
+  const [light, body, shade] = ORE_COLORS[oreId];
   return (
     <svg className="ingot-icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
       {/* Perspective top face (body), specular sliver along its far edge

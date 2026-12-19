@@ -2640,10 +2640,10 @@ body:has(
 }
 
 /* V2 "pipeline strip" row (033 owner iteration): ONE flex line — who block,
-   timer, Queue. The old craft-track column and the fixed 176px reason column
-   are gone with the sheen: the button label is always "Queue" (a shortage
-   dims it instead of printing a reason), so every row's button is the same
-   width and the right cluster stays aligned without a reserved column. */
+   timer, action pill. The old craft-track column and the fixed 176px reason
+   column are gone with the sheen: the button is an icon-only smelt glyph
+   (round 4 — same width on every row), so the right cluster stays aligned
+   without a reserved column. */
 .furn-recipe-row {
   display: flex;
   align-items: center;
@@ -2667,16 +2667,11 @@ body:has(
   min-width: 0;
 }
 
-/* The title reserves its underline zone always (padding-bottom), so the
-   running strip never shifts the row layout. inline-block keeps the strip's
-   62% width relative to the title text, not the detail line's width. */
 .furn-recipe-row__name {
   font-family: var(--excali);
   font-size: 14px;
   color: var(--txt);
-  display: inline-block;
-  position: relative;
-  padding-bottom: 4px;
+  display: block;
 }
 
 .furn-recipe-row__detail {
@@ -2707,30 +2702,28 @@ body:has(
   font-variant-numeric: var(--num-features);
 }
 
-/* V2 signature — the static accent strip under the title, present ONLY
-   while a batch of this recipe is smelting. Idle rows carry nothing: no
-   sheen, no blink, no track (the furn-track-sheen animation is deleted). */
-.furn-recipe-row--run .furn-recipe-row__name::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 62%;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--ember), var(--gold));
-}
+/* Round 4 deleted the running underline too — the row carries no progress
+   expression at all (no track, no sheen, no strip, idle or running); batch
+   progress lives in the queue rows. */
 
-/* Shortage: no counter text — the ore icon desaturates and the Queue
-   button dims (mkt-row__sell--no); the reason survives in its
-   title tooltip + aria-label. */
+/* Shortage: no counter text — the ore icon desaturates and the smelt pill
+   dims (mkt-row__sell--no); the reason survives in its title tooltip +
+   aria-label. */
 .furn-recipe-row--short .ore-icon {
   filter: saturate(0.15) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6));
 }
 
-/* 033 pure-A flow row (V2 pipeline strip): ore → bold arrow → ingot on one
-   line with 16px breathing gaps (owner-approved mockup), then title + cost
-   chip — no stacked block, no conversion sub-line. */
+/* Round 4: the action pill is an icon-only smelt glyph — it inherits the
+   button's text colour (dark ink on gold when enabled, --mut when dimmed). */
+.furn-recipe-row__queue {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* 033 pure-A flow row (V2 pipeline strip; round 4 — every smelting recipe):
+   ore → bold arrow → tinted ingot on one line with 16px breathing gaps
+   (owner-approved mockup), then title + cost chip — no stacked block, no
+   conversion sub-line. */
 .furn-flow {
   display: flex;
   align-items: center;
@@ -2738,8 +2731,8 @@ body:has(
   flex-shrink: 0;
 }
 
-/* Bold chunky arrow (mockup: 22×22, stroke-width 3, round caps) in the
-   title colour — not the old thin text glyph. */
+/* Bold chunky arrow in the title colour — round 4 (owner): 28×28,
+   stroke-width 3.5, longer shaft than the 22px/3 mockup glyph. */
 .furn-flow__arrow {
   display: block;
   flex-shrink: 0;

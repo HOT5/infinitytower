@@ -61,7 +61,7 @@ describe("gated recipes — FurnaceScreen (R6)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Furnace" }));
     // Existing recipes are ungated — still there.
     // Fresh save has no copper stock — the disabled row's aria-label is the
-    // reason string ("Copper: Need …"), not "Queue Copper".
+    // smelt wording + reason ("Smelt Copper: Need …"), not "Smelt Copper".
     expect(screen.getByRole("button", { name: /Copper/ })).toBeInTheDocument();
     // The two research-gated recipes are not advertised.
     expect(screen.queryByRole("button", { name: /Gold/ })).toBeNull();

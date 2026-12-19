@@ -2,10 +2,12 @@
  * FurnaceScreen UI (029-smelting T025) per the quickstart table:
  *  - the nav entry renders the screen;
  *  - queue rows show progress + remaining time;
- *  - recipe affordability dims Queue + desaturates the ore icon (FR-012, V2);
- *  - the copper row is the pure-A icon flow (033 FR-001–FR-003) — V2
- *    "pipeline strip": single line, title + cost chip, no sub-line — while
- *    other rows keep the classic icon + name + detail layout (033 FR-007);
+ *  - recipe affordability dims the smelt pill + desaturates the ore icon
+ *    (FR-012, V2 round 4);
+ *  - EVERY smelting row is the pure-A icon flow (033 FR-001–FR-003, round 4)
+ *    — V2 "pipeline strip": single line, title + cost chip, no sub-line, no
+ *    progress underline; the action button is an icon-only smelt glyph with
+ *    "Smelt <recipe>" accessible naming (round 4, item 41 e558);
  *  - zero bar-selling controls AND no passive held-bars display even when
  *    bars are held (031 FR-008 + 031 follow-up FR-001 — the passive display
  *    was removed; selling and the bars balance live on the Market Bars tab);
@@ -71,7 +73,7 @@ describe("FurnaceScreen", () => {
     grantOre("copper", 25);
 
     // Queue one copper batch → pending until the next tick settles it.
-    fireEvent.click(screen.getByRole("button", { name: "Queue Copper" }));
+    fireEvent.click(screen.getByRole("button", { name: "Smelt Copper" }));
     expect(store.getState().mine.furnace!.queue).toHaveLength(1);
 
     // One frame: App's ticker dispatches tick → settleFurnace starts the head.
@@ -92,20 +94,21 @@ describe("FurnaceScreen", () => {
     expect(remaining).toMatch(/^00:5\d$/);
   });
 
-  it("recipe affordability dims the Queue button and flags the row --short, label stays \"Queue\" (FR-012, V2)", () => {
+  it("recipe affordability dims the smelt pill and flags the row --short; the accessible name carries the smelt wording + reason (FR-012, round 4)", () => {
     renderFurnace();
-    // Fresh save has 0 copper — the smelt-copper Queue button is disabled;
-    // V2: the label stays "Queue", the reason lives in tooltip + aria-label.
-    const disabled = screen.getByRole("button", { name: /^Copper: Need/ });
+    // Fresh save has 0 copper — the smelt pill is disabled; round 4: the
+    // visible label is an icon-only glyph, the wording + reason live in the
+    // accessible name and tooltip.
+    const disabled = screen.getByRole("button", { name: /^Smelt Copper: Need/ });
     expect(disabled).toBeDisabled();
-    expect(disabled.textContent).toBe("Queue");
+    expect(disabled.textContent).toBe("");
     const copperRow = disabled.closest(".furn-recipe-row") as HTMLElement;
     // Shortage signal: --short row class (desaturates the ore icon via CSS).
     expect(copperRow.className).toContain("furn-recipe-row--short");
 
     // Granting stock re-enables it and clears the shortage flag.
     grantOre("copper", 10);
-    const enabled = screen.getByRole("button", { name: "Queue Copper" });
+    const enabled = screen.getByRole("button", { name: "Smelt Copper" });
     expect(enabled).toBeEnabled();
     expect((enabled.closest(".furn-recipe-row") as HTMLElement).className).not.toContain("furn-recipe-row--short");
   });
@@ -127,33 +130,30 @@ describe("FurnaceScreen", () => {
     expect(copperRow.querySelector(".furn-recipe-row__held, .furn-recipe-row__track")).toBeNull();
   });
 
-  it("a running batch marks its recipe row --run; idle rows carry no strip (033 FR-004 V2)", () => {
+  it("every smelting row is the icon-flow pipeline strip — round 4: no classic rows remain (033 FR-001–FR-003)", () => {
     const container = renderFurnace();
-    grantOre("copper", 10);
-    fireEvent.click(screen.getByRole("button", { name: "Queue Copper" }));
-    // Queued but not started yet: no row is running.
-    expect(container.querySelector(".furn-recipe-row--run")).toBeNull();
-
-    // One frame: the ticker starts the head batch → copper row runs.
-    act(() => {
-      vi.advanceTimersByTime(32);
-    });
-    const runRow = container.querySelector(".furn-recipe-row--run");
-    expect(runRow).not.toBeNull();
-    expect(runRow!.querySelector(".furn-flow__name")?.textContent).toBe("Copper Bar");
-    // The underline is pure CSS (::after on --run) — no strip element exists.
-    expect(container.querySelector(".furn-recipe-row__track")).toBeNull();
-  });
-
-  it("non-copper rows keep the classic icon + name + detail layout (033 FR-007)", () => {
-    renderFurnace();
-    const ironRow = screen.getByLabelText(/Iron/).closest(".furn-recipe-row")!;
-    expect(ironRow.querySelector(".furn-recipe-row__name")?.textContent).toBe("Iron");
-    expect(ironRow.querySelector(".furn-recipe-row__detail")).not.toBeNull();
-    expect(ironRow.querySelector(".furn-flow, .furn-flow__arrow, .furn-flow__sub")).toBeNull();
-    // V2 row-wide: classic rows get no cost chip (the detail line carries
-    // their cost) and no held/needed counter.
-    expect(ironRow.querySelector(".furn-recipe-row__cost, .furn-recipe-row__held")).toBeNull();
+    const rows = Array.from(container.querySelectorAll(".furn-recipe-row"));
+    // Fresh save: 7 ungated recipes (gold/redstone stay research-locked).
+    expect(rows).toHaveLength(7);
+    for (const row of rows) {
+      const flow = row.querySelector(".furn-flow")!;
+      expect(flow.querySelector(".ore-icon")).not.toBeNull();
+      expect(flow.querySelector(".furn-flow__arrow")).not.toBeNull();
+      expect(flow.querySelector(".ingot-icon")).not.toBeNull();
+      // Single line: title + cost chip; no detail sub-line, counters or strip.
+      expect(row.querySelector(".furn-recipe-row__detail")).toBeNull();
+      expect(row.querySelector(".furn-recipe-row__cost")).not.toBeNull();
+      expect(
+        row.querySelector(".furn-recipe-row__held, .furn-recipe-row__track, .furn-flow__sub"),
+      ).toBeNull();
+    }
+    // Round 4 tints: the iron ingot draws from the 027 iron palette (rust
+    // family — body #b45309, the top face polygon).
+    const ironRow = screen.getByLabelText(/Iron/).closest(".furn-recipe-row") as HTMLElement;
+    expect(ironRow.querySelector(".furn-recipe-row__name")?.textContent).toBe("Iron Bar");
+    expect(ironRow.querySelector(".furn-recipe-row__cost")?.textContent).toBe("12 Iron");
+    const ironTopFace = ironRow.querySelectorAll(".ingot-icon polygon")[0];
+    expect(ironTopFace.getAttribute("fill")).toBe("#b45309");
   });
 
   it("offers zero bar-selling controls and no passive bars display even when bars are held (031 follow-up FR-001)", () => {

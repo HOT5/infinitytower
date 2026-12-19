@@ -69,16 +69,16 @@ As a player, I see every furnace recipe named by its ore only — "Copper", "Iro
 
 ### Functional Requirements
 
-- **FR-001**: The copper recipe row's main line MUST be an icon flow: the existing copper ore icon, then a big bold arrow, then the copper-bar ingot icon at the same size as the ore icon.
-- **FR-002** *(V2 "pipeline strip" iteration, 2026-12-19 — supersedes the no-title rule)*: The copper recipe row MUST be a single line: the icon flow, the product title ("Copper Bar"), and the cost chip share one row — no stacked title block and no separate conversion sub-line.
-- **FR-003** *(V2 iteration — supersedes the demoted sub-line)*: The written conversion is represented on the copper row by the product title plus a small inline cost chip (input quantity + ore name, e.g. "10 Copper"); the "10 Copper → 1 Copper Bar" sub-line under the flow is removed.
-- **FR-004** *(V2 iteration)*: The right cluster of every recipe row (smelt timer, action button with its affordable/disabled states) MUST remain unchanged. The "N held · N needed" counter is removed row-wide; a shortage is signalled instead by a dimmed Queue button (label stays "Queue"; the reason survives in its tooltip + aria-label) and a desaturated ore icon. No blinking or sheen strip exists anywhere on a recipe row — the running state is a static accent underline under the title, visible only while a batch is smelting.
+- **FR-001** *(round 4 — every smelting recipe row)*: Each recipe row's main line MUST be an icon flow: the input ore's icon, then a big bold arrow, then the output bar's ingot icon at the same size as the ore icon. The ingot is tinted from that ore's curated 027 palette; the same 3D geometry serves all nine metals.
+- **FR-002** *(V2 round 4 — supersedes the no-title rule and the copper-only scope)*: EVERY recipe row MUST be a single line: the icon flow, the product title ("Copper Bar", "Iron Bar", …), and the cost chip share one row — no stacked title block and no separate conversion sub-line.
+- **FR-003** *(V2 round 4 — supersedes the demoted sub-line)*: The written conversion is represented by the product title plus a small inline cost chip (input quantity + ore name, e.g. "10 Copper"); the conversion sub-line under the flow is removed.
+- **FR-004** *(V2 round 4)*: The right cluster of every recipe row (smelt timer, action button with its affordable/disabled states) MUST remain unchanged apart from the round-4 button semantics below. The "N held · N needed" counter is removed row-wide; a shortage is signalled instead by a dimmed action pill and a desaturated ore icon. No progress expression exists on a recipe row at all — no sheen strip, no track, and (round 4) no running underline, idle or running; batch progress lives in the queue rows. The action button is an icon-only smelt glyph (round 4): the visible label is a flame glyph, the accessible name carries the smelt wording ("Smelt <recipe>"), and the shortage reason survives in its tooltip + aria-label.
 - **FR-005**: The "Smelt" prefix MUST be dropped from every furnace recipe display name (all recipes, not just copper).
-- **FR-006**: A new copper-bar ingot icon asset MUST be created: 3D ingot look (perspective top face + specular highlight), copper palette matched to the existing copper ore dots, consistent with the unique ore icon system from feature 027.
-- **FR-007**: The iron recipe row MUST keep its current layout (title + conversion text, ore icon only); no iron ingot icon is added this cycle.
-- **FR-008**: Recipe rows other than copper and iron MUST keep their current layout; only their names are shortened (FR-005).
-- **FR-009**: Recipe visibility gating (research unlocks) and queueing behavior MUST be unchanged by this feature.
-- **FR-010**: The action button on the copper row MUST still expose the recipe identity to assistive technology despite the row having no visible title.
+- **FR-006** *(round 4 — all nine bars)*: The ingot icon asset MUST use the 3D ingot look (perspective top face + specular highlight) consistent with the unique ore icon system from feature 027; round 4 tints every smeltable bar's ingot from its ore's curated `ORE_COLORS` palette (copper, iron, magnetite, cassiterite, cinnabar, sulfur, ruby, gold, redstone). Unknown bar ids render nothing (seam, not speculation).
+- **FR-007** *(superseded by round 4)*: ~~The iron recipe row keeps its classic layout~~ — iron is an icon-flow row with a rust-tinted ingot like every other recipe. The classic icon + name + detail layout remains only as the `iconFlow` data seam; no current entry uses it.
+- **FR-008** *(superseded by round 4)*: ~~Rows other than copper and iron keep their classic layout~~ — every recipe is a flow row; only their names were shortened (FR-005).
+- **FR-009** *(round 4 wording)*: Recipe visibility gating (research unlocks — gold/redstone stay hidden until researched) and queueing behavior MUST be unchanged by this feature. The button's visible semantics changed to the smelt glyph (round 4), but what it does — queue one batch — is untouched; the queue panel's own head (Queue eyebrow + chip) is a separate element and stays as-is.
+- **FR-010** *(round 4)*: The action button on every row MUST still expose the recipe identity and state to assistive technology: its accessible name is "Smelt <recipe>" when enabled and "Smelt <recipe>: <reason>" when disabled (the visible label is an icon-only glyph, so the name carries all wording).
 
 ### Key Entities
 
@@ -90,10 +90,10 @@ As a player, I see every furnace recipe named by its ore only — "Copper", "Iro
 
 ### Measurable Outcomes
 
-- **SC-001** *(V2 iteration)*: On the Furnace screen, the copper recipe row is one single line — icon flow (ore → arrow → ingot), product title, cost chip — with no stacked block and no sub-line; verified visually against the approved V2 "pipeline strip" mockup.
+- **SC-001** *(round 4)*: On the Furnace screen every unlocked smelting row is one single line — icon flow (ore → big bold arrow → tinted ingot), product title, cost chip — with no stacked block, no sub-line and no progress underline; verified visually against the approved V2 "pipeline strip" mockup plus the round-4 owner bullets.
 - **SC-002**: 100% of visible furnace recipe names contain no "Smelt" prefix (all unlocked recipes checked).
-- **SC-003**: Queueing behavior is unchanged: a player can still queue copper with enough ore and sees the same timer/held/needed values as before the change.
-- **SC-004**: The iron (and all other non-copper) rows keep their previous layout — only the name text differs.
+- **SC-003** *(round 4)*: Queueing behavior is unchanged: a player can still queue copper with enough ore via the smelt-glyph button (accessible name "Smelt Copper") and sees the same smelt timer as before the change; the held/needed counter was removed in the V2 iteration.
+- **SC-004** *(superseded by round 4)*: ~~Iron and other rows keep their previous layout~~ — every row shares the flow layout; the per-row differences are the tinted ingot, title and cost chip only, and research gating is untouched.
 - **SC-005**: All existing automated checks (CI) pass with the change; no behavior regressions in smelting.
 
 ## Assumptions
@@ -117,3 +117,14 @@ Attempts 1–2 of the pure-A row (`52b5581`, `8e1caa8`) were rejected. The owner
 - Seams kept: `iconFlow` content flag (copper only), `IngotIcon`, research gating + queueing; right cluster (timer, button) behavior otherwise unchanged.
 
 FR-002/FR-003/FR-004/SC-001 above carry the V2 text; the User Story 1 scenario details that described the earlier layout (no title on the row, conversion sub-line under the flow) are superseded by it. Classic rows (iron etc.) keep their icon + name + detail layout per FR-007/FR-008 — the detail line already carries their cost, so no chip is added there this cycle.
+
+### Round 4 (owner review, 2026-12-19 — supersedes the notes above where they conflict)
+
+The V2 row was reviewed with four owner changes, shipped in one pass:
+
+1. **No progress underline at all** — the static accent strip under the title is deleted, idle or running; the row carries no progress expression (no track, no sheen, no strip). Batch progress lives in the queue rows; the right cluster (timer / button) is unchanged.
+2. **Bigger arrow** — the chunky SVG flow arrow grows from 22×22/stroke-3 to 28×28/stroke-3.5 with a longer shaft (owner: bigger + slightly longer; `/frontend-design` gate call).
+3. **Icon flow for every recipe** — `iconFlow: true` on all 9 `smeltRecipes` entries; `IngotIcon` gains the remaining 8 bar ids, one shared 3D geometry tinted per ore from the 027 `ORE_COLORS` palettes (iron rust, magnetite zinc-grey, cassiterite slate, cinnabar red, sulfur yellow, ruby crimson, gold, redstone). Unknown bar ids still render nothing (seam). Gold/redstone stay research-gated; the flow applies once a row is shown. FR-007/FR-008's classic layout is superseded — it remains only as the `iconFlow` data seam.
+4. **Smelt glyph button** (item 41 e558) — the visible "Queue" label is wrong semantics (the player initiates smelting, not queuing): the button becomes an icon-only flame glyph inheriting the button's text colour, and the accessible name switches to smelt wording — "Smelt <recipe>" enabled, "Smelt <recipe>: <reason>" disabled; the tooltip reason is unchanged. The queue panel's section head (Queue eyebrow + chip) is a separate element and stays untouched.
+
+FR-001–FR-004, FR-006, FR-009, FR-010, SC-001, SC-003 and SC-004 above carry the round-4 text.

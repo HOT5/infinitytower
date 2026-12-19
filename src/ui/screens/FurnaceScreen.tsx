@@ -166,19 +166,15 @@ export function FurnaceScreen() {
                 ? `Need ${formatInt(recipe.inputQty.sub(held))} more ${ore?.displayName ?? ""}`
                 : "";
             const enabled = reason === "";
-            // V2 "pipeline strip" (owner-approved iteration): the running
-            // state is a static accent underline under the title — the row
-            // itself carries no track/strip when idle.
-            const running = furnace.queue.find(
-              (b) => b.recipeId === recipe.id && b.startMs !== 0 && !isComplete(b, nowMs),
-            );
+            // Round 4 (owner): the row carries NO progress expression at all
+            // — no track, no sheen, no running underline. Batch progress
+            // lives in the queue rows; the recipe row stays a calm spec.
             return (
               <div
                 key={recipe.id}
                 className={[
                   "furn-recipe-row",
                   recipe.iconFlow ? "furn-recipe-row--flow" : "",
-                  running ? "furn-recipe-row--run" : "",
                   short ? "furn-recipe-row--short" : "",
                 ]
                   .filter(Boolean)
@@ -193,17 +189,19 @@ export function FurnaceScreen() {
                     <>
                       <div className="furn-flow">
                         <OreIcon oreId={recipe.inputOreId} size={40} />
+                        {/* Round 4 (owner): bigger + slightly longer than the
+                            22px/stroke-3 mockup glyph — 28×28, stroke 3.5. */}
                         <svg
                           className="furn-flow__arrow"
-                          width="22"
-                          height="22"
-                          viewBox="0 0 22 22"
+                          width="28"
+                          height="28"
+                          viewBox="0 0 28 28"
                           aria-hidden="true"
                         >
                           <path
-                            d="M4 11 h11 M11 5 l6 6 -6 6"
+                            d="M5 14 h14 M14 7 l7 7 -7 7"
                             stroke="currentColor"
-                            strokeWidth={3}
+                            strokeWidth={3.5}
                             fill="none"
                             strokeLinecap="round"
                             strokeLinejoin="round"
@@ -232,19 +230,32 @@ export function FurnaceScreen() {
                   )}
                 </div>
                 <span className="furn-recipe-row__duration">{formatCountdown(durationMs)}</span>
-                {/* V2: the label stays "Queue" in every state — a shortage
-                    dims the button (--short row + mkt-row__sell--no) and
-                    desaturates the ore icon instead of a text counter; the
-                    reason survives in the tooltip + aria-label (FR-010). */}
+                {/* Round 4 (owner, item 41 e558): the player initiates
+                    smelting, not queuing — the visible label is a smelt
+                    glyph, the accessible name carries the wording
+                    ("Smelt <recipe>"); a shortage dims the pill +
+                    desaturates the ore icon, the reason survives in the
+                    tooltip + aria-label (FR-009/FR-010). */}
                 <button
                   type="button"
                   className={`mkt-row__sell furn-recipe-row__queue${enabled ? "" : " mkt-row__sell--no"}`}
                   onClick={() => store.dispatch({ type: "queueBatch", recipeId: recipe.id })}
                   disabled={!enabled}
                   title={reason || undefined}
-                  aria-label={reason ? `${recipe.displayName}: ${reason}` : `Queue ${recipe.displayName}`}
+                  aria-label={reason ? `Smelt ${recipe.displayName}: ${reason}` : `Smelt ${recipe.displayName}`}
                 >
-                  Queue
+                  <svg
+                    className="furn-recipe-row__queue-glyph"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 16 16"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M8 1 C 6 3.5 3.5 6.5 3.5 10 A 4.5 4.5 0 0 1 12.5 10 C 12.5 7 11 5.5 10.3 4 C 10 5.6 9.3 6.6 8.4 7.3 C 8.9 5.4 8.7 3.2 8 1 Z"
+                      fill="currentColor"
+                    />
+                  </svg>
                 </button>
               </div>
             );
