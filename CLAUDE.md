@@ -104,3 +104,9 @@ Active spec: see `.github/copilot-instructions.md` for current plan pointer and 
 - `.specify/memory/roadmap.md` — Feature Ledger; current state + decision log; update after every story
 - `src/content/mining.ts` — all authored game content
 - `src/engine/mining/resolver.ts` — the one pure extraction resolver
+
+<!-- SPECKIT START -->
+For additional context about technologies to be used, project structure,
+shell commands, and other important information, read the current plan
+at specs/036-tier-shafts-mining-exp/plan.md
+<!-- SPECKIT END -->

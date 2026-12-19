@@ -35,8 +35,8 @@ const FX_COUNTER = 7;
 
 const oreIds = miningContent.oreTypes.map((o) => o.id);
 
-/** Known site ids used by the fixture (authored sites in the current content). */
-const KNOWN_SITES = ["copper-site", "magnetite-site", "gold-site"] as const;
+/** Known site ids used by the fixture (036: the three tier sites). */
+const KNOWN_SITES = ["tier-1-site", "tier-2-site", "tier-5-site"] as const;
 const GHOST_SITE = "legacy-ghost-vein";
 
 function nodeTypeForSite(siteId: string): NodeTypeDef | undefined {
@@ -91,18 +91,18 @@ function v13Envelope() {
         activeShaftId: miningContent.tuning.starterMineId,
         unlockedShaftIds: [miningContent.tuning.starterMineId],
         sites: {
-          "copper-site": {
+          "tier-1-site": {
             // Pre-025 regenMix-style map (may carry channels no vein yields).
             remaining: Object.fromEntries(oreIds.map((id) => [id, id === "copper" ? "120" : "0"])),
             regenCount: 3,
             blockProgress: { oreId: "copper", hitsLanded: 2 },
           },
-          "magnetite-site": {
+          "tier-2-site": {
             remaining: Object.fromEntries(oreIds.map((id) => [id, id === "iron" ? "88" : "0"])),
             regenCount: 0,
             blockProgress: null,
           },
-          "gold-site": {
+          "tier-5-site": {
             remaining: Object.fromEntries(oreIds.map((id) => [id, id === "gold" ? "44" : "0"])),
             regenCount: 7,
             blockProgress: { oreId: "gold", hitsLanded: 1 },
@@ -184,9 +184,9 @@ describe("migrateV13toV14 (contracts/save-migration.md §5)", () => {
     }
 
     // regenCount is a lifetime counter — preserved 1:1.
-    expect(migrated.state.mine.sites["copper-site"].regenCount).toBe(3);
-    expect(migrated.state.mine.sites["magnetite-site"].regenCount).toBe(0);
-    expect(migrated.state.mine.sites["gold-site"].regenCount).toBe(7);
+    expect(migrated.state.mine.sites["tier-1-site"].regenCount).toBe(3);
+    expect(migrated.state.mine.sites["tier-2-site"].regenCount).toBe(0);
+    expect(migrated.state.mine.sites["tier-5-site"].regenCount).toBe(7);
   });
 
   it("threads the save's own RNG: seed preserved, counter advanced by the re-seed draws", () => {
@@ -221,10 +221,10 @@ describe("migrateV13toV14 (contracts/save-migration.md §5)", () => {
 
   it("resets a malformed site gracefully with a warning (never throws)", () => {
     const fx = v13Envelope();
-    (fx.state.mine.sites as Record<string, unknown>)["magnetite-site"] = 42;
+    (fx.state.mine.sites as Record<string, unknown>)["tier-2-site"] = 42;
     expect(() => migrateV13toV14(fx)).not.toThrow();
     const migrated = step(fx);
-    expect(migrated.state.mine.sites["magnetite-site"]).toEqual({
+    expect(migrated.state.mine.sites["tier-2-site"]).toEqual({
       remaining: {},
       regenCount: 0,
       blockProgress: null,
@@ -232,7 +232,7 @@ describe("migrateV13toV14 (contracts/save-migration.md §5)", () => {
   });
 });
 
-describe("migrate walker — v13 chains through the current version (026; 028 extends to v16)", () => {
+describe("migrate walker — v13 chains through the current version (036: v19 terminus)", () => {
   it("is idempotent at the current version: migrate on the walked output is a no-op", () => {
     const once = migrate(v13Envelope());
     expect(once.version).toBe(CURRENT_SAVE_VERSION);
@@ -257,7 +257,7 @@ describe("loadGame boundary (Constitution V — never throws to the UI)", () => 
 
   it("warns (not throws) on a malformed known site inside a v13 save", () => {
     const fx = v13Envelope();
-    (fx.state.mine.sites as Record<string, unknown>)["copper-site"] = "not an object";
+    (fx.state.mine.sites as Record<string, unknown>)["tier-1-site"] = "not an object";
     expect(() => migrateV13toV14(fx)).not.toThrow();
     expect(console.warn).toHaveBeenCalled();
   });

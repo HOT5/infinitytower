@@ -23,12 +23,13 @@ describe("v6 to v7 migration", () => {
     const out = migrateV6toV7(env);
     const mine = (out.state as { mine: { activeShaftId: string; unlockedShaftIds: string[] } }).mine;
     expect(out.version).toBe(7);
-    // credits 100 unlocks the ≤100 ladder rungs (copper…iron); magnetite is
-    // authored AND unlocked, so it survives as the active shaft.
-    expect(mine.activeShaftId).toBe("magnetite");
-    expect(mine.unlockedShaftIds).toContain("copper");
-    expect(mine.unlockedShaftIds).toContain("magnetite");
-    expect(mine.unlockedShaftIds).not.toContain("redstone"); // diamond-gated
+    // 036: the roster is the 3 consolidated tier shafts — credits 100 unlocks
+    // tier-2 (≥ 75); tier-5 (2500) stays locked. The fixture's "magnetite" is
+    // retired content (not authored), so the active shaft falls back to the
+    // starter — the v6→v7 authored-check precedent.
+    expect(mine.activeShaftId).toBe("tier-1");
+    expect(mine.unlockedShaftIds).toEqual(["tier-1", "tier-2"]);
+    expect(mine.unlockedShaftIds).not.toContain("tier-5");
   });
 });
 

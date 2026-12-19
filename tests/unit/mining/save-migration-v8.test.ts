@@ -27,7 +27,9 @@ describe("v7 to v8 migration", () => {
     expect(out.version).toBe(8);
     expect(mine.ownedPickaxeIds).toContain("wood");
     expect(mine.ownedPickaxeIds).toContain("steel");
-    expect(Object.keys(mine.lastRefreshCostByMine).length).toBeGreaterThanOrEqual(4);
+    // 036: the refresh-cost cache covers every authored mine — the 3 tier
+    // shafts, each seeded "0".
+    expect(Object.keys(mine.lastRefreshCostByMine).sort()).toEqual(["tier-1", "tier-2", "tier-5"]);
   });
 });
 

@@ -26,6 +26,13 @@
  * `docs/gtnh-ore-veins-tool-requirements.csv` + the reference doc §5
  * adaptation notes.
  *
+ * 036 changes (tier-grouped shafts): the 17 single-vein shafts are COLLAPSED
+ * into THREE tier-grouped shafts (tier-1 free starter / tier-2 at 75 cr /
+ * tier-5 at 2500 cr — research R3), each hosting its tier's vein pool in one
+ * pooled node type; vein material content moved VERBATIM (FR-004), only
+ * spawnWeight re-authored (R2 ladder). Engine untouched (FR-001). Adds
+ * `tuning.miningXpPerUnit` (036 US2 — XP scale knob, research R1).
+ *
  * Validation runs at module load (`validateMiningContent` below) and enforces
  * the 14 invariants in `contracts/mining-content.md` §8 (8 inherited + 6 new).
  * Dev builds throw; prod logs (matching the existing pattern).
@@ -40,8 +47,13 @@ import { Decimal, d } from "../lib/decimal";
 export interface MiningTuning {
   /** Default starter pickaxe id (must match a `PickaxeTier.id`). 028: "wood". */
   starterPickaxeId: string;
-  /** Default active mine id (must match a `MineDef.id`). */
+  /** Default active mine id (must match a `MineDef.id`). 036: "tier-1". */
   starterMineId: string;
+  /** 036 (research R1): mining XP awarded per EXTRACTED ore unit by player
+   *  swings (auto-miners never route through the swing reducer — FR-009).
+   *  Scale 1: level 2 (83 XP) lands at ~65% of one starter vein's depletion.
+   *  Decimal (gameplay quantity, Constitution III); must be > 0 (validated). */
+  miningXpPerUnit: Decimal;
   /** Multiplier: hits to break a block = ore.densityTier × hitsPerDensityTier (020). */
   hitsPerDensityTier: number;
   /** Backpack carry capacity for a fresh player (023). Must be > 0. */
@@ -144,9 +156,10 @@ export interface VeinDef {
    *  FR-010 supersedes 025 FR-011: shafts ARE veins — the name is
    *  player-facing via the shaft's `MineDef.displayName`. */
   displayName: string;
-  /** Relative spawn weight for the vein-pick draw; > 0 (validated). 026:
-   *  every node type hosts exactly ONE vein (research R2), so the weight is
-   *  irrelevant to the draw — authored 1 (bounded tuning ratio). */
+  /** Relative spawn weight for the vein-pick draw; > 0 (validated). 036:
+   *  pooled node types host their tier's vein set — the R2 ladder weights
+   *  (descending by former unlock-cost rank) make the draw real (bounded
+   *  tuning ratio; `selectVein` walks cumulative weights in array order). */
   spawnWeight: number;
   /** ≥ 1 entry, ≥ 1 `primary` (validated). */
   materials: VeinMaterialDef[];
@@ -158,10 +171,12 @@ export interface VeinDef {
 export interface NodeTypeDef {
   id: string;
   displayName: string;
-  /** The shaft's hosted vein set (025). ≥ 1 vein (validated); 026 authors
-   *  exactly ONE vein per shaft (research R2 — each vein IS its own shaft).
-   *  Every fresh deposit selects one vein by `spawnWeight` through the seeded
-   *  PRNG and draws its materials per slot semantics (contracts/vein-generation.md). */
+  /** The shaft's hosted vein set (025). ≥ 1 vein (validated); 036 authors
+   *  THREE pooled node types, each hosting its tier's vein set (tier-1: 4,
+   *  tier-2: 11, tier-5: 2 — data-model §3). Every fresh deposit selects ONE
+   *  vein by `spawnWeight` through the seeded PRNG and draws its materials
+   *  per slot semantics (contracts/vein-generation.md; draw accounting
+   *  unchanged — contracts/shaft-consolidation.md §2). */
   veins: VeinDef[];
 }
 
@@ -375,8 +390,11 @@ export interface MiningContent {
 export const miningContent: MiningContent = {
   tuning: {
     starterPickaxeId: "wood",
-    starterMineId: "copper",
+    // 036: starter is the tier-1 consolidated shaft (data-model §1.3).
+    starterMineId: "tier-1",
     hitsPerDensityTier: 3,
+    // 036 (research R1): 1 XP per extracted ore unit, player swings only.
+    miningXpPerUnit: d(1),
     // 023: ~60–80 starter swings to fill (vein ≈ 125 ore, avg yield 1.5).
     backpackStarterCapacity: d(100),
     // 028 durability penalty knobs (data-model §1.5 — first-pass tuning).
@@ -443,206 +461,65 @@ export const miningContent: MiningContent = {
     { id: "gold",                  displayName: "Gold",                  sellPriceMin: d(80),  sellPriceMax: d(160), hardnessTier: 6, densityTier: 6, earliestPickaxeTier: 5 },
     { id: "redstone",              displayName: "Redstone",              sellPriceMin: d(40),  sellPriceMax: d(80),  hardnessTier: 6, densityTier: 6, earliestPickaxeTier: 5 },
   ],
-  // 026 — 17 shafts, one per GTNH base Overworld vein (data-model.md §2;
-  // roster = docs/gtnh-ore-veins-tool-requirements.csv, research R1). Authored
-  // order = the unlock ladder = the UI selector order (research R7): starter
-  // Copper first, T1 bulk at 10/25/50 cr, then the Stone-band bodies on an
-  // ascending credits ladder ordered by CSV vein weight (documented deviations:
-  // Gold gates last-of-bulk at 2 500; Redstone gates on the diamond pickaxe —
-  // the CSV's own note). tierBand = min pickaxe tier admitting the primary
-  // material, max with headroom (validator-checked band); refreshPercent by
-  // rarity rank (0.25 common bulk / 0.28 mid-rare / 0.30 rare bodies).
+  // 036 — THREE tier-grouped shafts (research R3; data-model §2), collapsing
+  // the 026 single-vein roster. Authored order = UI selector order = unlock
+  // ladder: tier-1 free starter, tier-2 at 75 cr earned, tier-5 at 2500 cr
+  // earned (FR-005 owner decision Item 46 — the former Redstone diamond-pickaxe
+  // gate is REMOVED from the shaft rule; extraction feasibility is unchanged:
+  // hardness-6 ores still require a hardness-6 pickaxe via `eligibleOreIds` in
+  // resolver.ts). tierBand = union of the former bands; refreshPercent = pool
+  // middles within the validator band [0.25, 0.30] (tier-1 keeps the starter
+  // `free-unlimited` convention — `allowAutoRegen` keys off it). Engine
+  // untouched (FR-001): every fresh deposit draws ONE body by spawnWeight
+  // through the existing seeded `selectVein`.
   mines: [
     {
-      id: "copper",
-      displayName: "Copper Vein",
-      sites: [{ id: "copper-site", nodeTypeId: "copper-vein" }],
-      summary: { richnessTier: "Surface", dominantOreIds: ["chalcopyrite", "copper"] },
+      id: "tier-1",
+      displayName: "Surface Shafts",
+      sites: [{ id: "tier-1-site", nodeTypeId: "tier-1-veins" }],
+      summary: { richnessTier: "Surface", dominantOreIds: ["copper", "chalcopyrite", "coal", "lignite"] },
       tierBand: { minPickaxeTier: 1, maxPickaxeTier: 2 },
       refreshPolicy: "free-unlimited",
     },
     {
-      id: "lignite-coal",
-      displayName: "Lignite Coal Vein",
-      sites: [{ id: "lignite-coal-site", nodeTypeId: "lignite-coal-vein" }],
-      unlockRule: { kind: "credits-earned", threshold: d(10) },
-      summary: { richnessTier: "Surface", dominantOreIds: ["lignite"], unlockHint: "Earn 10 cr to unlock" },
-      tierBand: { minPickaxeTier: 1, maxPickaxeTier: 2 },
-      refreshPolicy: "percent-of-value",
-      refreshPercent: d(0.25),
-    },
-    {
-      id: "coal",
-      displayName: "Coal Vein",
-      sites: [{ id: "coal-site", nodeTypeId: "coal-vein" }],
-      unlockRule: { kind: "credits-earned", threshold: d(25) },
-      summary: { richnessTier: "Surface", dominantOreIds: ["coal"], unlockHint: "Earn 25 cr to unlock" },
-      tierBand: { minPickaxeTier: 1, maxPickaxeTier: 2 },
-      refreshPolicy: "percent-of-value",
-      refreshPercent: d(0.25),
-    },
-    {
-      id: "copper-tin",
-      displayName: "Copper-Tin Vein",
-      sites: [{ id: "copper-tin-site", nodeTypeId: "copper-tin-vein" }],
-      unlockRule: { kind: "credits-earned", threshold: d(50) },
-      summary: { richnessTier: "Surface", dominantOreIds: ["chalcopyrite", "cassiterite"], unlockHint: "Earn 50 cr to unlock" },
-      tierBand: { minPickaxeTier: 1, maxPickaxeTier: 2 },
-      refreshPolicy: "percent-of-value",
-      refreshPercent: d(0.25),
-    },
-    {
-      id: "magnetite",
-      displayName: "Magnetite Vein",
-      sites: [{ id: "magnetite-site", nodeTypeId: "magnetite-vein" }],
+      id: "tier-2",
+      displayName: "Iron Shafts",
+      sites: [{ id: "tier-2-site", nodeTypeId: "tier-2-veins" }],
       unlockRule: { kind: "credits-earned", threshold: d(75) },
-      summary: { richnessTier: "Rich", dominantOreIds: ["magnetite"], unlockHint: "Earn 75 cr to unlock" },
+      summary: { richnessTier: "Rich", dominantOreIds: ["magnetite", "brown-limonite", "banded-iron"], unlockHint: "Earn 75 cr to unlock" },
       tierBand: { minPickaxeTier: 2, maxPickaxeTier: 4 },
       refreshPolicy: "percent-of-value",
-      refreshPercent: d(0.25),
-    },
-    {
-      id: "iron",
-      displayName: "Iron Vein",
-      sites: [{ id: "iron-site", nodeTypeId: "iron-vein" }],
-      unlockRule: { kind: "credits-earned", threshold: d(100) },
-      summary: { richnessTier: "Rich", dominantOreIds: ["brown-limonite", "banded-iron"], unlockHint: "Earn 100 cr to unlock" },
-      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 4 },
-      refreshPolicy: "percent-of-value",
-      refreshPercent: d(0.25),
-    },
-    {
-      id: "europa",
-      displayName: "Europa Vein",
-      sites: [{ id: "europa-site", nodeTypeId: "europa-vein" }],
-      unlockRule: { kind: "credits-earned", threshold: d(150) },
-      summary: { richnessTier: "Rich", dominantOreIds: ["magnesite", "banded-iron"], unlockHint: "Earn 150 cr to unlock" },
-      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 3 },
-      refreshPolicy: "percent-of-value",
-      refreshPercent: d(0.25),
-    },
-    {
-      id: "mineral-sand",
-      displayName: "Mineral Sand Vein",
-      sites: [{ id: "mineral-sand-site", nodeTypeId: "mineral-sand-vein" }],
-      unlockRule: { kind: "credits-earned", threshold: d(250) },
-      summary: { richnessTier: "Rich", dominantOreIds: ["basaltic-mineral-sand", "granitic-mineral-sand"], unlockHint: "Earn 250 cr to unlock" },
-      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 3 },
-      refreshPolicy: "percent-of-value",
-      refreshPercent: d(0.25),
-    },
-    {
-      id: "garnet-tin",
-      displayName: "Garnet Tin Vein",
-      sites: [{ id: "garnet-tin-site", nodeTypeId: "garnet-tin-vein" }],
-      unlockRule: { kind: "credits-earned", threshold: d(350) },
-      summary: { richnessTier: "Rich", dominantOreIds: ["cassiterite-sand", "garnet-sand"], unlockHint: "Earn 350 cr to unlock" },
-      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 3 },
-      refreshPolicy: "percent-of-value",
-      refreshPercent: d(0.25),
-    },
-    {
-      id: "kaolinite-zeolite",
-      displayName: "Kaolinite Zeolite Vein",
-      sites: [{ id: "kaolinite-zeolite-site", nodeTypeId: "kaolinite-zeolite-vein" }],
-      unlockRule: { kind: "credits-earned", threshold: d(500) },
-      summary: { richnessTier: "Rich", dominantOreIds: ["kaolinite", "zeolite"], unlockHint: "Earn 500 cr to unlock" },
-      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 3 },
-      refreshPolicy: "percent-of-value",
       refreshPercent: d(0.28),
     },
     {
-      id: "salts",
-      displayName: "Salts Vein",
-      sites: [{ id: "salts-site", nodeTypeId: "salts-vein" }],
-      unlockRule: { kind: "credits-earned", threshold: d(700) },
-      summary: { richnessTier: "Rich", dominantOreIds: ["rock-salt", "salt"], unlockHint: "Earn 700 cr to unlock" },
-      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 3 },
-      refreshPolicy: "percent-of-value",
-      refreshPercent: d(0.28),
-    },
-    {
-      id: "soapstone",
-      displayName: "Soapstone Vein",
-      sites: [{ id: "soapstone-site", nodeTypeId: "soapstone-vein" }],
-      unlockRule: { kind: "credits-earned", threshold: d(900) },
-      summary: { richnessTier: "Rich", dominantOreIds: ["soapstone", "talc"], unlockHint: "Earn 900 cr to unlock" },
-      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 3 },
-      refreshPolicy: "percent-of-value",
-      refreshPercent: d(0.28),
-    },
-    {
-      id: "oil-sand",
-      displayName: "Oil Sand Vein",
-      sites: [{ id: "oil-sand-site", nodeTypeId: "oil-sand-vein" }],
-      unlockRule: { kind: "credits-earned", threshold: d(1_100) },
-      summary: { richnessTier: "Rich", dominantOreIds: ["oilsands"], unlockHint: "Earn 1100 cr to unlock" },
-      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 3 },
-      refreshPolicy: "percent-of-value",
-      refreshPercent: d(0.28),
-    },
-    {
-      id: "dolomite",
-      displayName: "Dolomite Vein",
-      sites: [{ id: "dolomite-site", nodeTypeId: "dolomite-vein" }],
-      unlockRule: { kind: "credits-earned", threshold: d(1_400) },
-      summary: { richnessTier: "Deep Rich", dominantOreIds: ["dolomite", "wollastonite"], unlockHint: "Earn 1400 cr to unlock" },
-      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 3 },
-      refreshPolicy: "percent-of-value",
-      refreshPercent: d(0.3),
-    },
-    {
-      id: "mica",
-      displayName: "Mica Vein",
-      sites: [{ id: "mica-site", nodeTypeId: "mica-vein" }],
-      unlockRule: { kind: "credits-earned", threshold: d(1_800) },
-      summary: { richnessTier: "Deep Rich", dominantOreIds: ["kyanite", "mica"], unlockHint: "Earn 1800 cr to unlock" },
-      tierBand: { minPickaxeTier: 2, maxPickaxeTier: 3 },
-      refreshPolicy: "percent-of-value",
-      refreshPercent: d(0.3),
-    },
-    {
-      id: "gold",
-      displayName: "Gold Vein",
-      sites: [{ id: "gold-site", nodeTypeId: "gold-vein" }],
+      id: "tier-5",
+      displayName: "Gold Shafts",
+      sites: [{ id: "tier-5-site", nodeTypeId: "tier-5-veins" }],
       unlockRule: { kind: "credits-earned", threshold: d(2_500) },
-      summary: { richnessTier: "Deep Rich", dominantOreIds: ["magnetite", "gold"], unlockHint: "Earn 2500 cr to unlock" },
+      summary: { richnessTier: "Deep Rich", dominantOreIds: ["gold", "redstone"], unlockHint: "Earn 2500 cr to unlock" },
       tierBand: { minPickaxeTier: 2, maxPickaxeTier: 6 },
       refreshPolicy: "percent-of-value",
       refreshPercent: d(0.3),
     },
-    {
-      id: "redstone",
-      displayName: "Redstone Vein",
-      sites: [{ id: "redstone-site", nodeTypeId: "redstone-vein" }],
-      unlockRule: { kind: "pickaxe-tier", threshold: "diamond" },
-      summary: { richnessTier: "Late", dominantOreIds: ["redstone", "ruby"], unlockHint: "Own a diamond pickaxe to unlock" },
-      tierBand: { minPickaxeTier: 5, maxPickaxeTier: 6 },
-      refreshPolicy: "percent-of-value",
-      refreshPercent: d(0.3),
-    },
   ],
-  // 026 vein content — every shaft IS one GTNH vein (research R2; per-vein
-  // material tables = data-model.md §2). Band templates (R2/R7): A (4 distinct
-  // materials) primary 65–90 / secondary 26–38 / in-between 13–21 / sporadic
-  // 6–12; B (duplicate-slot merge: LigniteCoal, Coal, OilSand) primary
-  // 108–132; C (P/S merged: Magnetite, Gold, Redstone) primary 85–110 /
-  // in-between 16–24 / sporadic 6–12 (Gold sporadic 8–16). Always-present
-  // totals ≈ 117–128 keep the 025 depletion pacing (§5 rule 4). rareFreq rule
-  // (025 SC-002, all ≤ 25): 25 common bulk swaps (the Coal↔Lignite pair),
-  // 20 standard sporadic, 15 rare/precious finds (VanadiumMagnetite, Gold,
-  // Pollucite). Single-vein node types: spawnWeight is irrelevant to the draw
-  // but must stay > 0 (validator). Vein displayName = the GTNH vein name
-  // (player-facing via the shaft name, FR-010 supersedes 025 FR-011).
+  // 036 — THREE pooled node types (data-model §3): each hosts its tier's vein
+  // records MOVED VERBATIM from the retired 026 single-vein node types (id,
+  // displayName, materials — slots/bands/rareFreq unchanged; FR-004). ONLY
+  // `spawnWeight` is re-authored per the R2 ladder — descending integers by
+  // each vein's FORMER shaft unlock-cost rank (common → rare); authored order
+  // inside a node type = the ladder, and `selectVein` walks cumulative weights
+  // in array order. Tier-3 reachability unchanged (FR-006): Vanadium
+  // Magnetite stays sporadic inside magnetite-body (rareFreq 15), Ruby inside
+  // redstone-body. All 49 oreTypes untouched; every weight > 0 (validator).
   nodeTypes: [
     {
-      id: "copper-vein",
-      displayName: "Copper",
+      id: "tier-1-veins",
+      displayName: "Surface Veins",
       veins: [
         {
           id: "copper-body",
           displayName: "Copper",
-          spawnWeight: 1,
+          spawnWeight: 4,
           materials: [
             { oreId: "chalcopyrite", slot: "primary", startMin: d(65), startMax: d(90) },
             { oreId: "iron", slot: "secondary", startMin: d(26), startMax: d(38) },
@@ -650,42 +527,24 @@ export const miningContent: MiningContent = {
             { oreId: "copper", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
           ],
         },
-      ],
-    },
-    {
-      id: "lignite-coal-vein",
-      displayName: "Lignite Coal",
-      veins: [
         {
           id: "lignite-coal-body",
           displayName: "LigniteCoal",
-          spawnWeight: 1,
+          spawnWeight: 3,
           materials: [
             { oreId: "lignite", slot: "primary", startMin: d(108), startMax: d(132) },
             { oreId: "coal", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 25 },
           ],
         },
-      ],
-    },
-    {
-      id: "coal-vein",
-      displayName: "Coal",
-      veins: [
         {
           id: "coal-body",
           displayName: "Coal",
-          spawnWeight: 1,
+          spawnWeight: 2,
           materials: [
             { oreId: "coal", slot: "primary", startMin: d(108), startMax: d(132) },
             { oreId: "lignite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 25 },
           ],
         },
-      ],
-    },
-    {
-      id: "copper-tin-vein",
-      displayName: "Copper-Tin",
-      veins: [
         {
           id: "copper-tin-body",
           displayName: "CopperTin",
@@ -700,29 +559,23 @@ export const miningContent: MiningContent = {
       ],
     },
     {
-      id: "magnetite-vein",
-      displayName: "Magnetite",
+      id: "tier-2-veins",
+      displayName: "Iron Veins",
       veins: [
         {
           id: "magnetite-body",
           displayName: "Magnetite",
-          spawnWeight: 1,
+          spawnWeight: 11,
           materials: [
             { oreId: "magnetite", slot: "primary", startMin: d(85), startMax: d(110) },
             { oreId: "iron", slot: "in-between", startMin: d(16), startMax: d(24) },
             { oreId: "vanadium-magnetite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 15 },
           ],
         },
-      ],
-    },
-    {
-      id: "iron-vein",
-      displayName: "Iron",
-      veins: [
         {
           id: "iron-body",
           displayName: "Iron",
-          spawnWeight: 1,
+          spawnWeight: 10,
           materials: [
             { oreId: "brown-limonite", slot: "primary", startMin: d(65), startMax: d(90) },
             { oreId: "yellow-limonite", slot: "secondary", startMin: d(26), startMax: d(38) },
@@ -730,16 +583,10 @@ export const miningContent: MiningContent = {
             { oreId: "malachite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
           ],
         },
-      ],
-    },
-    {
-      id: "europa-vein",
-      displayName: "Europa",
-      veins: [
         {
           id: "europa-body",
           displayName: "Europa",
-          spawnWeight: 1,
+          spawnWeight: 9,
           materials: [
             { oreId: "magnesite", slot: "primary", startMin: d(65), startMax: d(90) },
             { oreId: "banded-iron", slot: "secondary", startMin: d(26), startMax: d(38) },
@@ -747,16 +594,10 @@ export const miningContent: MiningContent = {
             { oreId: "opal", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
           ],
         },
-      ],
-    },
-    {
-      id: "mineral-sand-vein",
-      displayName: "Mineral Sand",
-      veins: [
         {
           id: "mineral-sand-body",
           displayName: "MineralSand",
-          spawnWeight: 1,
+          spawnWeight: 8,
           materials: [
             { oreId: "basaltic-mineral-sand", slot: "primary", startMin: d(65), startMax: d(90) },
             { oreId: "granitic-mineral-sand", slot: "secondary", startMin: d(26), startMax: d(38) },
@@ -764,16 +605,10 @@ export const miningContent: MiningContent = {
             { oreId: "gypsum", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
           ],
         },
-      ],
-    },
-    {
-      id: "garnet-tin-vein",
-      displayName: "Garnet Tin",
-      veins: [
         {
           id: "garnet-tin-body",
           displayName: "GarnetTin",
-          spawnWeight: 1,
+          spawnWeight: 7,
           materials: [
             { oreId: "cassiterite-sand", slot: "primary", startMin: d(65), startMax: d(90) },
             { oreId: "garnet-sand", slot: "secondary", startMin: d(26), startMax: d(38) },
@@ -781,16 +616,10 @@ export const miningContent: MiningContent = {
             { oreId: "diatomite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
           ],
         },
-      ],
-    },
-    {
-      id: "kaolinite-zeolite-vein",
-      displayName: "Kaolinite Zeolite",
-      veins: [
         {
           id: "kaolinite-zeolite-body",
           displayName: "KaoliniteZeolite",
-          spawnWeight: 1,
+          spawnWeight: 6,
           materials: [
             { oreId: "kaolinite", slot: "primary", startMin: d(65), startMax: d(90) },
             { oreId: "zeolite", slot: "secondary", startMin: d(26), startMax: d(38) },
@@ -798,16 +627,10 @@ export const miningContent: MiningContent = {
             { oreId: "glauconite-sand", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
           ],
         },
-      ],
-    },
-    {
-      id: "salts-vein",
-      displayName: "Salts",
-      veins: [
         {
           id: "salts-body",
           displayName: "Salts",
-          spawnWeight: 1,
+          spawnWeight: 5,
           materials: [
             { oreId: "rock-salt", slot: "primary", startMin: d(65), startMax: d(90) },
             { oreId: "salt", slot: "secondary", startMin: d(26), startMax: d(38) },
@@ -815,16 +638,10 @@ export const miningContent: MiningContent = {
             { oreId: "spodumene", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
           ],
         },
-      ],
-    },
-    {
-      id: "soapstone-vein",
-      displayName: "Soapstone",
-      veins: [
         {
           id: "soapstone-body",
           displayName: "Soapstone",
-          spawnWeight: 1,
+          spawnWeight: 4,
           materials: [
             { oreId: "soapstone", slot: "primary", startMin: d(65), startMax: d(90) },
             { oreId: "talc", slot: "secondary", startMin: d(26), startMax: d(38) },
@@ -832,30 +649,18 @@ export const miningContent: MiningContent = {
             { oreId: "pentlandite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
           ],
         },
-      ],
-    },
-    {
-      id: "oil-sand-vein",
-      displayName: "Oil Sand",
-      veins: [
         {
           id: "oil-sand-body",
           displayName: "OilSand",
-          spawnWeight: 1,
+          spawnWeight: 3,
           materials: [
             { oreId: "oilsands", slot: "primary", startMin: d(108), startMax: d(132) },
           ],
         },
-      ],
-    },
-    {
-      id: "dolomite-vein",
-      displayName: "Dolomite",
-      veins: [
         {
           id: "dolomite-body",
           displayName: "Dolomite",
-          spawnWeight: 1,
+          spawnWeight: 2,
           materials: [
             { oreId: "dolomite", slot: "primary", startMin: d(65), startMax: d(90) },
             { oreId: "wollastonite", slot: "secondary", startMin: d(26), startMax: d(38) },
@@ -863,12 +668,6 @@ export const miningContent: MiningContent = {
             { oreId: "andradite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
           ],
         },
-      ],
-    },
-    {
-      id: "mica-vein",
-      displayName: "Mica",
-      veins: [
         {
           id: "mica-body",
           displayName: "Mica",
@@ -883,25 +682,19 @@ export const miningContent: MiningContent = {
       ],
     },
     {
-      id: "gold-vein",
-      displayName: "Gold",
+      id: "tier-5-veins",
+      displayName: "Gold Veins",
       veins: [
         {
           id: "gold-body",
           displayName: "Gold",
-          spawnWeight: 1,
+          spawnWeight: 2,
           materials: [
             { oreId: "magnetite", slot: "primary", startMin: d(85), startMax: d(110) },
             { oreId: "vanadium-magnetite", slot: "in-between", startMin: d(16), startMax: d(24) },
             { oreId: "gold", slot: "sporadic", startMin: d(8), startMax: d(16), rareFreq: 15 },
           ],
         },
-      ],
-    },
-    {
-      id: "redstone-vein",
-      displayName: "Redstone",
-      veins: [
         {
           id: "redstone-body",
           displayName: "Redstone",
@@ -914,8 +707,7 @@ export const miningContent: MiningContent = {
         },
       ],
     },
-  ],
-  // 028 tool rework (data-model.md §1.5 — first-pass tuning, retunable without
+  ],  // 028 tool rework (data-model.md §1.5 — first-pass tuning, retunable without
   // engine changes per FR-013): the wood pickaxe is the free tier-1 starter
   // (no recipe); every non-starter tier is CRAFTED from mined materials
   // (credit purchase removed — FR-003). Pacing rules: a recipe's materials are
@@ -1358,6 +1150,11 @@ export function validateMiningContent(content: MiningContent): string[] {
   // hitsPerDensityTier tuning sanity
   if (!Number.isInteger(content.tuning.hitsPerDensityTier) || content.tuning.hitsPerDensityTier < 1) {
     problems.push(`tuning.hitsPerDensityTier must be an integer >= 1`);
+  }
+  // 036 (contracts/shaft-consolidation.md §5): XP scale knob > 0 — the
+  // Decimal-knob style of the worn/research knobs above.
+  if (content.tuning.miningXpPerUnit.lte(0)) {
+    problems.push(`tuning.miningXpPerUnit must be > 0`);
   }
   // (16) backpack (023): starter capacity > 0; upgrade fields sane
   if (content.tuning.backpackStarterCapacity.lte(0)) {

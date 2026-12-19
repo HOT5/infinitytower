@@ -35,7 +35,7 @@ import type {
 } from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 18;
+export const CURRENT_SAVE_VERSION = 19;
 
 export interface SerializedRngState {
   seed: string;
@@ -99,6 +99,12 @@ export interface SerializedMineState {
    *  `migrateV17toV18` always seeds it; deserialize degrades malformed input
    *  gracefully (contracts/save-migration-v18.md §3 — never throws). */
   research?: { points: string; researchedNodeIds: string[] };
+  /** v19 (036): total player-swing mining XP (Decimal → string). OPTIONAL
+   *  (bars/furnace/research precedent): absent in pre-v19 saves and
+   *  hand-edited envelopes — `migrateV18toV19` ALWAYS writes it; deserialize
+   *  seeds d(0) + console.warn on absent/malformed input, never throws
+   *  (contracts/save-migration-v19.md §3). */
+  miningXp?: string;
 }
 
 /** v17 (029): serialized form of a queued/running smelt batch. */
@@ -425,6 +431,22 @@ function parseResearch(raw: unknown): ResearchState {
   return { points, researchedNodeIds: ids };
 }
 
+/** v19 (036): mining XP parse — contracts/save-migration-v19.md §3. Absent
+ *  or malformed → seed d(0) + warn. Never throws (Constitution V — the
+ *  feedback field must not wipe the rest of the save). */
+function parseMiningXp(raw: unknown): Decimal {
+  if (raw !== undefined) {
+    try {
+      return parseDecimal(raw, "mine.miningXp");
+    } catch {
+      console.warn("save: mine.miningXp malformed; defaulting to 0");
+    }
+  } else {
+    console.warn("save: mine.miningXp missing; defaulting to 0");
+  }
+  return ZERO;
+}
+
 function deserializeMine(raw: unknown): MineState {
   const mine = asObject(raw, "mine");
   const ownedMiners: OwnedMinerState[] = Array.isArray(mine.ownedMiners)
@@ -457,6 +479,7 @@ function deserializeMine(raw: unknown): MineState {
     furnace: parseFurnace(mine.furnace),
     bars: parseBars(mine.bars),
     research: parseResearch(mine.research),
+    miningXp: parseMiningXp(mine.miningXp),
   };
 }
 
@@ -554,6 +577,9 @@ export function serialize(state: MiningState): SerializedState {
             researchedNodeIds: [...state.mine.research.researchedNodeIds],
           }
         : undefined,
+      // v19 (036): Decimal → string (the 024 ownedMiners lesson: never spread
+      // raw state into JSON).
+      miningXp: state.mine.miningXp?.toString(),
     },
     market: {
       prices: serializeDecimalMap(state.market.prices),

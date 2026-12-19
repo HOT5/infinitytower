@@ -7,7 +7,8 @@ import { OpsColumn } from "../components/OpsColumn";
 import { SwingButton, type FloatItem } from "../components/SwingButton";
 import { VeinPanel } from "../components/VeinPanel";
 import { backpackHeadroom } from "../../engine/mining/backpack";
-import { formatInt } from "../../lib/format";
+import { xpProgress } from "../../engine/mining/xp";
+import { formatInt, formatPair, xpFillPercent } from "../../lib/format";
 
 function firstSite(activeShaftId: string) {
   const shaft = content.mines.find((m) => m.id === activeShaftId);
@@ -57,10 +58,49 @@ export function MineScreen() {
   }
   prevInvRef.current = state.mine.inventory;
 
+  // 036 (research R6/R8): the mining level is DERIVED from persisted XP —
+  // never stored. The level-up toast diffs the derived level against a ref
+  // (the prevInvRef pattern above): ONE toast per GAIN regardless of levels
+  // crossed, naming the NEW level. No engine state, no timers, no store
+  // changes — transient UI state keyed by a counter, like floatRef.
+  const xp = xpProgress(state.mine.miningXp ?? ZERO);
+  const xpPct = xp.nextLevelXp === null ? 100 : xpFillPercent(xp.intoLevel, xp.nextLevelXp);
+  const prevLevelRef = useRef(xp.level);
+  const levelToastRef = useRef<{ level: number; key: number } | null>(null);
+  if (xp.level > prevLevelRef.current) {
+    levelToastRef.current = { level: xp.level, key: (levelToastRef.current?.key ?? 0) + 1 };
+  }
+  prevLevelRef.current = xp.level;
+
   return (
     <div className="mine-screen">
+      {/* 036: one-shot level-up toast — top-center overlay (R8) */}
+      {levelToastRef.current && (
+        <div key={levelToastRef.current.key} className="mine-level-toast" aria-live="polite">
+          Mining Level {levelToastRef.current.level}
+        </div>
+      )}
       {/* Left: shaft list */}
       <div className="mine-screen__shaft-col">
+        {/* 036 (R8): the "survey stamp" — level numeral + XP bar above the
+            shaft list; the bar reuses the .mine-vein__bar/__bar-fill idiom */}
+        <section className="mine-level" aria-label="Mining level and experience">
+          <span className="mine-level__eyebrow">MINING</span>
+          <span className="mine-level__numeral">{xp.level}</span>
+          <div
+            className="mine-vein__bar mine-level__bar"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(xpPct)}
+            aria-label="Mining XP toward next level"
+          >
+            <span className="mine-vein__bar-fill" style={{ width: `${xpPct}%` }} />
+          </div>
+          <span className="mine-level__readout">
+            {xp.nextLevelXp === null ? "MAX" : formatPair(xp.intoLevel, xp.nextLevelXp)}
+          </span>
+        </section>
         <section className="shaft-selector" aria-label="Shaft selector">
           <ul className="shaft-selector__list">
             {shaftItems.map((shaft) => (

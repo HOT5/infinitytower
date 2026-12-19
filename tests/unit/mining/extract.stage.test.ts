@@ -23,7 +23,7 @@ import { createRng } from "../../../src/engine/rng";
 import type { ExtractionContext } from "../../../src/engine/mining/extractable";
 import type { SiteState } from "../../../src/engine/model";
 
-const nodeType = miningContent.nodeTypes[0]; // "copper-vein" (starter shaft)
+const nodeType = miningContent.nodeTypes[0]; // "tier-1-veins" (starter shaft)
 const wood = miningContent.pickaxes.find((p) => p.id === "wood")!;
 
 /** All authored channels (49); the fixture puts stock on oreTypes[0] only. */

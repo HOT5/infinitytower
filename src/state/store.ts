@@ -296,6 +296,17 @@ function reduceSwing(state: MiningState): MiningState {
     researchYieldFactor: researchYieldFactor(state.mine.research, content),
   };
   const result = resolve(action, site, content, state.rng);
+  // 036 (contracts/mining-xp.md §1, research R4): mining XP accrues on the
+  // EXTRACTED units — scale × Σ yields over all channels (the existing
+  // sumDecimalMap idiom). `result.yields` are post tool-effects / per-channel
+  // clamp / researchBonus; a backpack-headroom CUT does not reduce XP (units
+  // were extracted). Player-only BY CONSTRUCTION: robots never call
+  // `reduceSwing` (FR-009 — zero new gating code); a blocked swing returned
+  // above and never reaches here. Zero RNG draws added; resolver untouched.
+  const minedUnits = Object.values(result.yields).reduce((a, x) => a.add(x), ZERO);
+  const miningXp = (state.mine.miningXp ?? ZERO).add(
+    content.tuning.miningXpPerUnit.mul(minedUnits),
+  );
   // Build adds in authored oreTypes order → deterministic headroom allocation.
   const adds: Record<string, Decimal> = {};
   for (const ore of content.oreTypes) adds[ore.id] = result.yields[ore.id] ?? ZERO;
@@ -311,7 +322,7 @@ function reduceSwing(state: MiningState): MiningState {
   const next = evaluateShaftUnlocks({
     ...state,
     rng: result.rng,
-    mine: { ...state.mine, inventory, sites },
+    mine: { ...state.mine, inventory, sites, miningXp },
   });
   // 028: wear the EQUIPPED tool after resolve (FR-010 — player swings only;
   // a backpack-blocked swing already returned above and never reaches here).

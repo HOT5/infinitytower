@@ -7,8 +7,8 @@ import { resolve } from "../../../src/engine/mining/resolver";
 describe("deeper node behavior", () => {
   it("keeps per-shaft site state isolated", () => {
     const state = createInitialMiningState(content, 1000);
-    const starterSiteId = content.mines.find((m) => m.id === "copper")!.sites[0].id;
-    const deepMine = content.mines.find((m) => m.id === "magnetite")!;
+    const starterSiteId = content.mines.find((m) => m.id === "tier-1")!.sites[0].id;
+    const deepMine = content.mines.find((m) => m.id === "tier-2")!;
     const deepSiteDef = deepMine.sites[0];
     let deepSite = state.mine.sites[deepSiteDef.id];
     const starterBefore = state.mine.sites[starterSiteId];

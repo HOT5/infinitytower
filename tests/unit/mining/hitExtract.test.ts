@@ -12,7 +12,7 @@ import { createRng } from "../../../src/engine/rng";
 import type { ExtractionContext } from "../../../src/engine/mining/extractable";
 import type { SiteState } from "../../../src/engine/model";
 
-const nodeType = miningContent.nodeTypes.find((n) => n.id === "copper-vein")!;
+const nodeType = miningContent.nodeTypes.find((n) => n.id === "tier-1-veins")!;
 const wood = miningContent.pickaxes.find((p) => p.id === "wood")!;       // hitsPerSwing=1
 const iron = miningContent.pickaxes.find((p) => p.id === "iron")!;       // hitsPerSwing=2
 const copper = miningContent.oreTypes.find((o) => o.id === "copper")!;   // densityTier=2

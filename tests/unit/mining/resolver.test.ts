@@ -6,9 +6,9 @@
  *    of an extract swing has a positive value, every other channel is d(0).
  *  - `site.remaining` is a Record over channels; depleted = Σremaining ≤ 0.
  *  - RNG advances by +2 per non-depleted swing (channel pick + yield roll).
- *  - 025/026: the starter shaft's TOTAL deposit is drawn from the authored
- *    single vein (Copper: chalcopyrite 65–90, iron 26–38, pyrite 13–21,
- *    copper sporadic 20% × 6–12 ⇒ midpoints ≈ 128 ore); regenMix is gone.
+ *  - 025/026/036: the starter shaft's TOTAL deposit is drawn by the seeded
+ *    `selectVein` from the tier-1 POOL (4 bodies, R2 weights) through the
+ *    existing vein model; regenMix is gone.
  *
  * Covers:
  *  - bounded yield in [yieldMin, yieldMax] on the picked channel across swings
@@ -29,8 +29,8 @@ import { createInitialMiningState } from "../../../src/engine/state";
 const SWING: MiningAction = {
   kind: "swing",
   equippedPickaxeId: "wood",
-  siteNodeTypeId: "copper-vein",
-  mineId: "copper",
+  siteNodeTypeId: "tier-1-veins",
+  mineId: "tier-1",
 };
 
 const wood = miningContent.pickaxes.find((p) => p.id === "wood")!;
@@ -171,10 +171,10 @@ describe("resolve(swing) — v6 channel-aware", () => {
   });
 
   it("pickaxe that cannot mine any material of the shaft's veins → no eligible channels (026 / US3 scenario 3)", () => {
-    // redstone is a paid shaft (percent-of-value → allowAutoRegen=false) and
-    // EVERY redstone vein material (redstone H6, ruby H4, cinnabar H3) exceeds
-    // wood's hardness/density tier 2, so eligibleOreIds = ∅.
-    const redstoneNodeType = miningContent.nodeTypes.find((n) => n.id === "redstone-vein")!;
+    // tier-5 is a paid shaft (percent-of-value → allowAutoRegen=false) and
+    // EVERY material of its pool (gold/redstone H6, ruby H4, cinnabar H3)
+    // exceeds wood's hardness/density tier 2, so eligibleOreIds = ∅.
+    const redstoneNodeType = miningContent.nodeTypes.find((n) => n.id === "tier-5-veins")!;
     const remaining: Record<string, Decimal> = {};
     for (const id of oreIds) remaining[id] = ZERO;
     remaining.redstone = d(50);
@@ -184,8 +184,8 @@ describe("resolve(swing) — v6 channel-aware", () => {
       {
         kind: "swing",
         equippedPickaxeId: "wood",
-        siteNodeTypeId: "redstone-vein",
-        mineId: "redstone",
+        siteNodeTypeId: "tier-5-veins",
+        mineId: "tier-5",
       },
       site,
       miningContent,
@@ -205,12 +205,23 @@ describe("resolve(swing) — v6 channel-aware", () => {
 describe("resolve(swing) — 028 durability seam (contracts/tool-economy.md §4)", () => {
   const wornFactor = miningContent.tuning.wornHitsFactor;
 
+  /**
+   * 036: the starter site draws from the tier-1 POOL, so these seam tests pin
+   * a synthetic single-body site (chalcopyrite D2, threshold 6) — the seam
+   * semantics under test are body-independent.
+   */
+  function chalcopyriteSite(): SiteState {
+    const remaining: Record<string, Decimal> = {};
+    for (const id of oreIds) remaining[id] = ZERO;
+    remaining.chalcopyrite = d(1000);
+    return { remaining, regenCount: 0, blockProgress: null };
+  }
+
   it("worn band (durability < threshold × max) lands factor × hitsPerSwing; RNG draws unchanged", () => {
     const state = createInitialMiningState(miningContent, 1700000000000);
-    const siteId = miningContent.mines[0].sites[0].id;
     const worn: MiningAction = { ...SWING, toolDurability: wood.durabilityMax.mul(0.2) }; // 40 < 50 → worn
     const before = state.rng.counter;
-    const result = resolve(worn, state.mine.sites[siteId], miningContent, state.rng);
+    const result = resolve(worn, chalcopyriteSite(), miningContent, state.rng);
     expect(result.nextSite.blockProgress!.hitsLanded).toBe(wood.hitsPerSwing * wornFactor);
     // NO new RNG draws — the penalty is purely arithmetic (§4).
     expect(result.rng.counter).toBe(before + 1); // channel pick only
@@ -218,8 +229,7 @@ describe("resolve(swing) — 028 durability seam (contracts/tool-economy.md §4)
 
   it("durability 0 still lands hits and breaks blocks — soft penalty, never hard-blocked (FR-006)", () => {
     const state = createInitialMiningState(miningContent, 1700000000000);
-    const siteId = miningContent.mines[0].sites[0].id;
-    let site = state.mine.sites[siteId];
+    let site = chalcopyriteSite();
     let rng = state.rng;
     let breaks = 0;
     // 12 swings at 0.5 hits → exactly 6 hits on the 12th → one D2 break.

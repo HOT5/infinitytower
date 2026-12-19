@@ -156,8 +156,8 @@ describe("§3.1 researchYieldFactor + §4 resolver seam (FR-006/FR-007, SC-003)"
   const SWING: MiningAction = {
     kind: "swing",
     equippedPickaxeId: "wood",
-    siteNodeTypeId: "copper-vein",
-    mineId: "copper",
+    siteNodeTypeId: "tier-1-veins",
+    mineId: "tier-1",
   };
   const siteId = miningContent.mines[0].sites[0].id;
 

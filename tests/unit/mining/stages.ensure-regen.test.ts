@@ -19,7 +19,7 @@ import { rollDeposit, selectVein, veinMaterialIds } from "../../../src/engine/mi
 import type { ExtractionContext } from "../../../src/engine/mining/extractable";
 import type { SiteState } from "../../../src/engine/model";
 
-const nodeType = miningContent.nodeTypes.find((n) => n.id === "copper-vein")!;
+const nodeType = miningContent.nodeTypes.find((n) => n.id === "tier-1-veins")!;
 const pickaxe = miningContent.pickaxes.find((p) => p.id === "wood")!;
 const oreIds = miningContent.oreTypes.map((o) => o.id);
 const nodeOreIds = veinMaterialIds(nodeType.veins);
