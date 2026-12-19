@@ -315,7 +315,7 @@ describe("engine purity gate (Constitution IV)", () => {
 
 /**
  * 030 (contracts/research-engine.md §5.2, US3 sc.2): the research gate on
- * queueBatch. Smelt Gold / Smelt Redstone are declared by `gold-smelting` /
+ * queueBatch. Gold / Redstone are declared by `gold-smelting` /
  * `redstone-smelting`; every 029 recipe is ungated and queues under the
  * existing rules unchanged (FR-009).
  */

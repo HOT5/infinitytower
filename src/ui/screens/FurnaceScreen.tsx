@@ -19,6 +19,7 @@ import {
   remainingMs,
 } from "../../engine/furnace";
 import { researchUnlockState } from "../../engine/research";
+import { IngotIcon } from "../components/IngotIcon";
 import { formatCountdown } from "../components/MarketPanel";
 import { OreIcon } from "../components/OreIcon";
 
@@ -165,31 +166,91 @@ export function FurnaceScreen() {
                 ? `Need ${formatInt(recipe.inputQty.sub(held))} more ${ore?.displayName ?? ""}`
                 : "";
             const enabled = reason === "";
+            // Round 4 (owner): the row carries NO progress expression at all
+            // — no track, no sheen, no running underline. Batch progress
+            // lives in the queue rows; the recipe row stays a calm spec.
             return (
-              <div key={recipe.id} className="furn-recipe-row">
+              <div
+                key={recipe.id}
+                className={[
+                  "furn-recipe-row",
+                  recipe.iconFlow ? "furn-recipe-row--flow" : "",
+                  short ? "furn-recipe-row--short" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
                 <div className="furn-recipe-row__who">
-                  <OreIcon oreId={recipe.inputOreId} size={40} />
-                  <div>
-                    <span className="furn-recipe-row__name">{recipe.displayName}</span>
-                    <span className="furn-recipe-row__detail">
-                      {formatInt(recipe.inputQty)} {ore?.displayName} → {formatInt(recipe.outputQty)}{" "}
-                      {bar?.displayName}
-                    </span>
-                  </div>
+                  {recipe.iconFlow ? (
+                    // Pure-A flow row (033 FR-001–FR-003), V2 pipeline strip:
+                    // ore → bold arrow → ingot, then product title + cost chip,
+                    // all on ONE line. No conversion sub-line — the chip
+                    // carries the batch cost, the title names the product.
+                    <>
+                      {/* Round 6 (owner, item 41 e568): the product name sits
+                          ATTACHED right next to the ingot — the pair (icons |
+                          name, gap 0) is the fixed track, so the FR-011
+                          geometry holds while the title reads as the ingot's
+                          label instead of a separated column. */}
+                      <div className="furn-recipe-row__pair">
+                        <div className="furn-flow">
+                          <OreIcon oreId={recipe.inputOreId} size={40} />
+                          {/* Round 4 (owner): bigger + slightly longer than the
+                              22px/stroke-3 mockup glyph — 28×28, stroke 3.5. */}
+                          <svg
+                            className="furn-flow__arrow"
+                            width="28"
+                            height="28"
+                            viewBox="0 0 28 28"
+                            aria-hidden="true"
+                          >
+                            <path
+                              d="M5 14 h14 M14 7 l7 7 -7 7"
+                              stroke="currentColor"
+                              strokeWidth={3.5}
+                              fill="none"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                          <IngotIcon barId={recipe.outputBarId} size={40} />
+                        </div>
+                        <span className="furn-recipe-row__name furn-flow__name">
+                          {bar?.displayName ?? recipe.displayName}
+                        </span>
+                      </div>
+                      <span className="furn-recipe-row__cost">
+                        {formatInt(recipe.inputQty)} {ore?.displayName}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <OreIcon oreId={recipe.inputOreId} size={40} />
+                      <div>
+                        <span className="furn-recipe-row__name">{recipe.displayName}</span>
+                        <span className="furn-recipe-row__detail">
+                          {formatInt(recipe.inputQty)} {ore?.displayName} →{" "}
+                          {formatInt(recipe.outputQty)} {bar?.displayName}
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </div>
                 <span className="furn-recipe-row__duration">{formatCountdown(durationMs)}</span>
-                <span className="furn-recipe-row__held">
-                  {formatInt(held)} held · {formatInt(recipe.inputQty)} needed
-                </span>
+                {/* Round 5 (owner, item 41 e563): the flame glyph was
+                    rejected — the button carries the text label "Smelt"
+                    (the row title already names the product); the
+                    accessible name keeps the recipe wording + shortage
+                    reason, the tooltip the bare reason (FR-009/FR-010). */}
                 <button
                   type="button"
                   className={`mkt-row__sell furn-recipe-row__queue${enabled ? "" : " mkt-row__sell--no"}`}
                   onClick={() => store.dispatch({ type: "queueBatch", recipeId: recipe.id })}
                   disabled={!enabled}
                   title={reason || undefined}
-                  aria-label={reason ? `${recipe.displayName}: ${reason}` : `Queue ${recipe.displayName}`}
+                  aria-label={reason ? `Smelt ${recipe.displayName}: ${reason}` : `Smelt ${recipe.displayName}`}
                 >
-                  {enabled ? "Queue" : reason}
+                  Smelt
                 </button>
               </div>
             );

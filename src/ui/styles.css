@@ -2639,15 +2639,15 @@ body:has(
   font-variant-numeric: var(--num-features);
 }
 
+/* V2 "pipeline strip" row (033 owner iteration): ONE flex line — who block,
+   timer, action pill. The old craft-track column and the fixed 176px reason
+   column are gone with the sheen: the button is an icon-only smelt glyph
+   (round 4 — same width on every row), so the right cluster stays aligned
+   without a reserved column. */
 .furn-recipe-row {
-  display: grid;
-  /* Last column fixed at 176px: the longest disabled queue reason
-     ("Need 12 more Cassiterite" = 169px content + border at 12px) must fit.
-     Kept fixed — an auto column sizes per row and misaligns the buttons
-     between rows (same call as .mkt-row above). */
-  grid-template-columns: minmax(0, 1.6fr) 56px minmax(96px, 1fr) 176px;
+  display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   padding: 8px 10px;
   border-radius: 8px;
   background: var(--surf);
@@ -2662,7 +2662,30 @@ body:has(
 .furn-recipe-row__who {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 16px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Round 6 (owner, item 41 e568): the product name sits ATTACHED to the
+   ingot — the pair (icons | name) is the fixed track, so FR-011 geometry
+   holds with the title hugging the ingot instead of riding a separated
+   column. Pair track 300px = 140px icon flow (40+16+28+16+40) + a 160px
+   name zone ("Cassiterite Bar" ~115px @14px Excalifont, ellipsis as the
+   safety net); chip track 120px unchanged (round 5). The classic seam
+   keeps the flex who. */
+.furn-recipe-row--flow .furn-recipe-row__who {
+  display: grid;
+  grid-template-columns: 300px 120px;
+}
+
+/* The attached pair: icon flow (fixed content) + product name, gap 0 —
+   the name starts at the ingot's box edge (the viewBox padding gives the
+   optical breathing). */
+.furn-recipe-row__pair {
+  display: flex;
+  align-items: center;
+  gap: 0;
   min-width: 0;
 }
 
@@ -2684,11 +2707,74 @@ body:has(
   font-size: 13px;
   color: var(--txt);
   font-variant-numeric: var(--num-features);
+  white-space: nowrap;
 }
 
-.furn-recipe-row__held {
+/* The batch cost reads as a small inline chip beside the title (V2): what
+   one smelt consumes — the chip idiom the held/needed counter used to wear,
+   now carrying cost instead of counts. */
+.furn-recipe-row__cost {
   font-size: 11px;
   color: var(--mut);
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--surf);
+  border: 1px solid var(--edge);
+  white-space: nowrap;
+  font-variant-numeric: var(--num-features);
+  /* Round 5: the pill stretches to the fixed 120px track; text centred so
+     the chip reads as a uniform rail on every row. */
+  text-align: center;
+}
+
+/* Round 4 deleted the running underline too — the row carries no progress
+   expression at all (no track, no sheen, no strip, idle or running); batch
+   progress lives in the queue rows. */
+
+/* Round 6 (owner, item 41 e568): the ore icon stays FULLY COLORED at all
+   times — the shortage desaturation (saturate 0.15) made the whole smelting
+   screen look dull; the shortage cue is the dimmed pill (mkt-row__sell--no)
+   + the reason in its tooltip/aria-label. The --short class stays on the
+   row as the state hook (no icon filter of its own). */
+
+/* Round 5: the flame glyph was rejected — the pill carries the text label
+   "Smelt"; the mkt-row__sell tokens style it, no extra rule needed. */
+
+/* 033 pure-A flow row (V2 pipeline strip; round 4 — every smelting recipe):
+   ore → bold arrow → tinted ingot on one line with 16px breathing gaps
+   (owner-approved mockup), then title + cost chip — no stacked block, no
+   conversion sub-line. */
+.furn-flow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+/* Bold chunky arrow in the title colour — round 4 (owner): 28×28,
+   stroke-width 3.5, longer shaft than the 22px/3 mockup glyph. */
+.furn-flow__arrow {
+  display: block;
+  flex-shrink: 0;
+  color: var(--txt);
+}
+
+.furn-flow__name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* Round 6: fills the pair track's remainder right of the ingot; min-width
+     0 lets the ellipsis engage inside the fixed 300px track. */
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Ingot floats like the ore icon (R3 drop-shadow idiom) — same treatment
+   so the pair reads as one flow, not sticker-on-surface. */
+.ingot-icon {
+  display: block;
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6));
 }
 
 /* ============================================================

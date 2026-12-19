@@ -292,6 +292,11 @@ export interface SmeltRecipeDef {
   /** Base smelt duration in ms at speedFactor 1. Native `number` (R9 —
    *  bounded, ≤ 15 min). > 0 finite (validated). */
   durationMs: number;
+  /** Pure-A icon-flow row (033; round 4 — every smelting recipe): the row is
+   *  one line of ore icon → arrow → tinted ingot icon → title → cost chip.
+   *  Absent/false = the classic icon + name + detail layout (kept as the
+   *  data seam; no current entry uses it). Display-only; never persisted. */
+  iconFlow?: boolean;
 }
 
 /** One rung of the furnace upgrade ladder (029, data-model §1.1).
@@ -1134,17 +1139,20 @@ export const miningContent: MiningContent = {
     { id: "gold-bars",       displayName: "Gold Bar",       sellPrice: d(1700) },
     { id: "redstone-bars",   displayName: "Redstone Bar",   sellPrice: d(850) },
   ],
+  // Round 4 (owner review): every smelting recipe is an icon-flow row — the
+  // classic layout stays only as the data seam. Gating untouched: gold /
+  // redstone remain research-locked; the flow applies once a row is shown.
   smeltRecipes: [
-    { id: "smelt-copper",      displayName: "Smelt Copper",      inputOreId: "copper",      inputQty: d(10), outputBarId: "copper-bars",     outputQty: d(1), durationMs: 60_000 },
-    { id: "smelt-iron",        displayName: "Smelt Iron",        inputOreId: "iron",        inputQty: d(12), outputBarId: "iron-bars",        outputQty: d(1), durationMs: 90_000 },
-    { id: "smelt-magnetite",   displayName: "Smelt Magnetite",   inputOreId: "magnetite",   inputQty: d(12), outputBarId: "magnetite-bars",   outputQty: d(1), durationMs: 90_000 },
-    { id: "smelt-cassiterite", displayName: "Smelt Cassiterite", inputOreId: "cassiterite", inputQty: d(12), outputBarId: "cassiterite-bars", outputQty: d(1), durationMs: 90_000 },
-    { id: "smelt-cinnabar",    displayName: "Smelt Cinnabar",    inputOreId: "cinnabar",    inputQty: d(10), outputBarId: "cinnabar-bars",    outputQty: d(1), durationMs: 120_000 },
-    { id: "smelt-sulfur",      displayName: "Smelt Sulfur",      inputOreId: "sulfur",      inputQty: d(10), outputBarId: "sulfur-bars",      outputQty: d(1), durationMs: 120_000 },
-    { id: "smelt-ruby",        displayName: "Smelt Ruby",        inputOreId: "ruby",        inputQty: d(10), outputBarId: "ruby-bars",        outputQty: d(1), durationMs: 150_000 },
+    { id: "smelt-copper",      displayName: "Copper",            inputOreId: "copper",      inputQty: d(10), outputBarId: "copper-bars",     outputQty: d(1), durationMs: 60_000, iconFlow: true },
+    { id: "smelt-iron",        displayName: "Iron",              inputOreId: "iron",        inputQty: d(12), outputBarId: "iron-bars",        outputQty: d(1), durationMs: 90_000, iconFlow: true },
+    { id: "smelt-magnetite",   displayName: "Magnetite",         inputOreId: "magnetite",   inputQty: d(12), outputBarId: "magnetite-bars",   outputQty: d(1), durationMs: 90_000, iconFlow: true },
+    { id: "smelt-cassiterite", displayName: "Cassiterite",       inputOreId: "cassiterite", inputQty: d(12), outputBarId: "cassiterite-bars", outputQty: d(1), durationMs: 90_000, iconFlow: true },
+    { id: "smelt-cinnabar",    displayName: "Cinnabar",          inputOreId: "cinnabar",    inputQty: d(10), outputBarId: "cinnabar-bars",    outputQty: d(1), durationMs: 120_000, iconFlow: true },
+    { id: "smelt-sulfur",      displayName: "Sulfur",            inputOreId: "sulfur",      inputQty: d(10), outputBarId: "sulfur-bars",      outputQty: d(1), durationMs: 120_000, iconFlow: true },
+    { id: "smelt-ruby",        displayName: "Ruby",              inputOreId: "ruby",        inputQty: d(10), outputBarId: "ruby-bars",        outputQty: d(1), durationMs: 150_000, iconFlow: true },
     // 030: research-gated (gold-smelting / redstone-smelting) — hidden until researched.
-    { id: "smelt-gold",        displayName: "Smelt Gold",        inputOreId: "gold",        inputQty: d(10), outputBarId: "gold-bars",        outputQty: d(1), durationMs: 150_000 },
-    { id: "smelt-redstone",    displayName: "Smelt Redstone",    inputOreId: "redstone",    inputQty: d(10), outputBarId: "redstone-bars",    outputQty: d(1), durationMs: 150_000 },
+    { id: "smelt-gold",        displayName: "Gold",              inputOreId: "gold",        inputQty: d(10), outputBarId: "gold-bars",        outputQty: d(1), durationMs: 150_000, iconFlow: true },
+    { id: "smelt-redstone",    displayName: "Redstone",          inputOreId: "redstone",    inputQty: d(10), outputBarId: "redstone-bars",    outputQty: d(1), durationMs: 150_000, iconFlow: true },
   ],
   furnaceLevels: [
     { id: "basic",      displayName: "Basic Furnace",      queueCapacity: 1, speedFactor: d(1),   upgradeCost: d(0) },
@@ -1164,7 +1172,7 @@ export const miningContent: MiningContent = {
     {
       id: "gold-smelting",
       displayName: "Gold Smelting",
-      description: "Unlock the Smelt Gold furnace recipe — gold bars sell far above raw ore.",
+      description: "Unlock the Gold furnace recipe — gold bars sell far above raw ore.",
       cost: d(50),
       prereqNodeIds: ["efficient-mining"],
       effect: { kind: "unlockRecipe", recipeId: "smelt-gold" },
@@ -1180,7 +1188,7 @@ export const miningContent: MiningContent = {
     {
       id: "redstone-smelting",
       displayName: "Redstone Smelting",
-      description: "Unlock the Smelt Redstone furnace recipe — redstone bars for the late chain.",
+      description: "Unlock the Redstone furnace recipe — redstone bars for the late chain.",
       cost: d(80),
       prereqNodeIds: ["gold-smelting"],
       effect: { kind: "unlockRecipe", recipeId: "smelt-redstone" },
