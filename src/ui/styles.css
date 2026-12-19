@@ -3058,10 +3058,6 @@ body:has(
   color: var(--em);
 }
 
-.eq-craft-missing {
-  margin-top: 6px;
-}
-
 .ops-mats {
   margin: 6px 0;
 }

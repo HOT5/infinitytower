@@ -104,24 +104,16 @@ export function EquipmentScreen() {
           {ownedIds.has(nextPick.id) ? (
             <span className="eq-craft-owned">Owned — equip it from the ladder below.</span>
           ) : (
-            <>
-              <button
-                type="button"
-                className={`sketch-btn${canCraft ? " sketch-btn--primary" : ""}`}
-                onClick={() => store.dispatch({ type: "craftPickaxe", tierId: nextPick.id })}
-                disabled={!canCraft}
-              >
-                Craft
-              </button>
-              {!canCraft && (
-                <MaterialsRow
-                  entries={nextPick.recipe ?? []}
-                  inventory={state.mine.inventory}
-                  shortOnly
-                  className="eq-craft-missing"
-                />
-              )}
-            </>
+            // 034: the requirements live exactly once — the Materials stat row
+            // above; the below-Craft shortOnly duplicate was deleted (FR-001).
+            <button
+              type="button"
+              className={`sketch-btn${canCraft ? " sketch-btn--primary" : ""}`}
+              onClick={() => store.dispatch({ type: "craftPickaxe", tierId: nextPick.id })}
+              disabled={!canCraft}
+            >
+              Craft
+            </button>
           )}
         </div>
       ) : (
