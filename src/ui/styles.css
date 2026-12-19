@@ -2639,18 +2639,15 @@ body:has(
   font-variant-numeric: var(--num-features);
 }
 
+/* V2 "pipeline strip" row (033 owner iteration): ONE flex line — who block,
+   timer, Queue. The old craft-track column and the fixed 176px reason column
+   are gone with the sheen: the button label is always "Queue" (a shortage
+   dims it instead of printing a reason), so every row's button is the same
+   width and the right cluster stays aligned without a reserved column. */
 .furn-recipe-row {
-  display: grid;
-  /* Owner review attempt 2: the who column hugs its content (auto) instead of
-     stretching into dead air; the craft track (minmax(70px, 1fr)) takes the
-     whole freed middle. Last column fixed at 176px: the longest disabled
-     queue reason ("Need 12 more Cassiterite" = 169px content + border at
-     12px) must fit. Kept fixed — an auto column sizes per row and misaligns
-     the buttons between rows (same call as .mkt-row above). Right cluster
-     reads chip → timer → Queue. */
-  grid-template-columns: auto minmax(70px, 1fr) auto auto 176px;
+  display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   padding: 8px 10px;
   border-radius: 8px;
   background: var(--surf);
@@ -2665,15 +2662,21 @@ body:has(
 .furn-recipe-row__who {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 16px;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
+/* The title reserves its underline zone always (padding-bottom), so the
+   running strip never shifts the row layout. inline-block keeps the strip's
+   62% width relative to the title text, not the detail line's width. */
 .furn-recipe-row__name {
   font-family: var(--excali);
   font-size: 14px;
   color: var(--txt);
-  display: block;
+  display: inline-block;
+  position: relative;
+  padding-bottom: 4px;
 }
 
 .furn-recipe-row__detail {
@@ -2690,9 +2693,10 @@ body:has(
   white-space: nowrap;
 }
 
-/* Counts read as a chip in the right cluster, beside the timer that the
-   Queue button acts on. */
-.furn-recipe-row__held {
+/* The batch cost reads as a small inline chip beside the title (V2): what
+   one smelt consumes — the chip idiom the held/needed counter used to wear,
+   now carrying cost instead of counts. */
+.furn-recipe-row__cost {
   font-size: 11px;
   color: var(--mut);
   padding: 3px 9px;
@@ -2703,70 +2707,47 @@ body:has(
   font-variant-numeric: var(--num-features);
 }
 
-/* Craft track (.bar/.bar-fill idiom reused): fills with the smelt progress
-   of this recipe's next running batch. Idle states carry meaning — faint
-   accent + slow sheen when the ingredients are held, dimmed when short.
-   The sheen is neutralized by the global prefers-reduced-motion rule. */
-.furn-recipe-row__track {
-  position: relative;
-  min-width: 0;
-}
-
-.furn-recipe-row__track--ready {
-  background: linear-gradient(90deg, rgba(232, 135, 58, 0.14), rgba(242, 177, 53, 0.14));
-}
-
-.furn-recipe-row__track--ready::after {
+/* V2 signature — the static accent strip under the title, present ONLY
+   while a batch of this recipe is smelting. Idle rows carry nothing: no
+   sheen, no blink, no track (the furn-track-sheen animation is deleted). */
+.furn-recipe-row--run .furn-recipe-row__name::after {
   content: "";
   position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, transparent 25%, rgba(242, 177, 53, 0.3) 50%, transparent 75%);
-  transform: translateX(-100%);
-  animation: furn-track-sheen 2.8s ease-in-out infinite;
+  left: 0;
+  bottom: 0;
+  width: 62%;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--ember), var(--gold));
 }
 
-.furn-recipe-row__track--dim {
-  opacity: 0.4;
+/* Shortage: no counter text — the ore icon desaturates and the Queue
+   button dims (mkt-row__sell--no); the reason survives in its
+   title tooltip + aria-label. */
+.furn-recipe-row--short .ore-icon {
+  filter: saturate(0.15) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6));
 }
 
-@keyframes furn-track-sheen {
-  to {
-    transform: translateX(100%);
-  }
-}
-
-/* 033 pure-A flow row: the title line is icon flow (ore → arrow → ingot) +
-   product name (owner review attempt 2 — the name block reads full, no dead
-   air), the written conversion demoted to the sub-line below. */
-.furn-recipe-row--flow .furn-recipe-row__who {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-}
-
+/* 033 pure-A flow row (V2 pipeline strip): ore → bold arrow → ingot on one
+   line with 16px breathing gaps (owner-approved mockup), then title + cost
+   chip — no stacked block, no conversion sub-line. */
 .furn-flow {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 16px;
+  flex-shrink: 0;
 }
 
+/* Bold chunky arrow (mockup: 22×22, stroke-width 3, round caps) in the
+   title colour — not the old thin text glyph. */
 .furn-flow__arrow {
-  font-size: 22px;
-  font-weight: 800;
-  line-height: 1;
-  color: var(--ember);
+  display: block;
+  flex-shrink: 0;
+  color: var(--txt);
 }
 
-/* Owner review attempt 2: the product name rides the title line beside the
-   icon flow (existing title type token via .furn-recipe-row__name). */
 .furn-flow__name {
   white-space: nowrap;
-  margin-left: 2px;
-}
-
-.furn-flow__sub {
-  font-size: 12px;
-  color: var(--mut);
 }
 
 /* Ingot floats like the ore icon (R3 drop-shadow idiom) — same treatment

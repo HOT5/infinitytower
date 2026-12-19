@@ -166,67 +166,76 @@ export function FurnaceScreen() {
                 ? `Need ${formatInt(recipe.inputQty.sub(held))} more ${ore?.displayName ?? ""}`
                 : "";
             const enabled = reason === "";
-            // Owner review polish: the middle gap is a craft track — it fills
-            // with the smelt progress of this recipe's next running batch; idle
-            // it carries the same meaning as the button (ready vs dim).
+            // V2 "pipeline strip" (owner-approved iteration): the running
+            // state is a static accent underline under the title — the row
+            // itself carries no track/strip when idle.
             const running = furnace.queue.find(
               (b) => b.recipeId === recipe.id && b.startMs !== 0 && !isComplete(b, nowMs),
             );
-            // 033: the written conversion — one string, shared by the classic
-            // __detail line and the flow row's demoted .furn-flow__sub.
-            const conversion = `${formatInt(recipe.inputQty)} ${ore?.displayName} → ${formatInt(recipe.outputQty)} ${bar?.displayName}`;
             return (
-              <div key={recipe.id} className={`furn-recipe-row${recipe.iconFlow ? " furn-recipe-row--flow" : ""}`}>
+              <div
+                key={recipe.id}
+                className={[
+                  "furn-recipe-row",
+                  recipe.iconFlow ? "furn-recipe-row--flow" : "",
+                  running ? "furn-recipe-row--run" : "",
+                  short ? "furn-recipe-row--short" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
                 <div className="furn-recipe-row__who">
                   {recipe.iconFlow ? (
-                    // Pure-A flow row (033 FR-001–FR-003), owner-review attempt 2:
-                    // icon flow + product name share one title line so the block
-                    // reads full, conversion stays the sub-line below.
+                    // Pure-A flow row (033 FR-001–FR-003), V2 pipeline strip:
+                    // ore → bold arrow → ingot, then product title + cost chip,
+                    // all on ONE line. No conversion sub-line — the chip
+                    // carries the batch cost, the title names the product.
                     <>
                       <div className="furn-flow">
                         <OreIcon oreId={recipe.inputOreId} size={40} />
-                        <span className="furn-flow__arrow" aria-hidden="true">→</span>
+                        <svg
+                          className="furn-flow__arrow"
+                          width="22"
+                          height="22"
+                          viewBox="0 0 22 22"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M4 11 h11 M11 5 l6 6 -6 6"
+                            stroke="currentColor"
+                            strokeWidth={3}
+                            fill="none"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
                         <IngotIcon barId={recipe.outputBarId} size={40} />
-                        <span className="furn-recipe-row__name furn-flow__name">
-                          {bar?.displayName ?? recipe.displayName}
-                        </span>
                       </div>
-                      <span className="furn-flow__sub">{conversion}</span>
+                      <span className="furn-recipe-row__name furn-flow__name">
+                        {bar?.displayName ?? recipe.displayName}
+                      </span>
+                      <span className="furn-recipe-row__cost">
+                        {formatInt(recipe.inputQty)} {ore?.displayName}
+                      </span>
                     </>
                   ) : (
                     <>
                       <OreIcon oreId={recipe.inputOreId} size={40} />
                       <div>
                         <span className="furn-recipe-row__name">{recipe.displayName}</span>
-                        <span className="furn-recipe-row__detail">{conversion}</span>
+                        <span className="furn-recipe-row__detail">
+                          {formatInt(recipe.inputQty)} {ore?.displayName} →{" "}
+                          {formatInt(recipe.outputQty)} {bar?.displayName}
+                        </span>
                       </div>
                     </>
                   )}
                 </div>
-                {running ? (
-                  <div
-                    className="bar furn-recipe-row__track"
-                    role="progressbar"
-                    aria-valuenow={Math.round(progressFraction(running, nowMs) * 100)}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-label={`${recipe.displayName} smelt progress`}
-                  >
-                    <span
-                      className="bar-fill"
-                      style={{ width: `${progressFraction(running, nowMs) * 100}%` }}
-                    />
-                  </div>
-                ) : (
-                  <div
-                    className={`bar furn-recipe-row__track furn-recipe-row__track--${short ? "dim" : "ready"}`}
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="furn-recipe-row__held">
-                  {formatInt(held)} held · {formatInt(recipe.inputQty)} needed
-                </span>
                 <span className="furn-recipe-row__duration">{formatCountdown(durationMs)}</span>
+                {/* V2: the label stays "Queue" in every state — a shortage
+                    dims the button (--short row + mkt-row__sell--no) and
+                    desaturates the ore icon instead of a text counter; the
+                    reason survives in the tooltip + aria-label (FR-010). */}
                 <button
                   type="button"
                   className={`mkt-row__sell furn-recipe-row__queue${enabled ? "" : " mkt-row__sell--no"}`}
@@ -235,7 +244,7 @@ export function FurnaceScreen() {
                   title={reason || undefined}
                   aria-label={reason ? `${recipe.displayName}: ${reason}` : `Queue ${recipe.displayName}`}
                 >
-                  {enabled ? "Queue" : reason}
+                  Queue
                 </button>
               </div>
             );
