@@ -87,16 +87,18 @@ type MigratedMine = {
   bars?: Record<string, string>;
 };
 
-function migratedMine(out: ReturnType<typeof migrate>): MigratedMine {
-  return out.state.mine as unknown as MigratedMine;
+function migratedMine(out: { state: unknown }): MigratedMine {
+  return ((out.state as Record<string, unknown>).mine as unknown) as MigratedMine;
 }
 
 describe("scenario 1 — v16 fixture → v17: seeded fields, zero delta (SC-004)", () => {
   it("furnace/bars seeded; credits/inventory/sites/miners/durability/backpack/rng/market byte-equal", () => {
     const env = envelope();
     const before = env.state as Record<string, unknown>;
-    const out = migrate(env);
-    expect(out.version).toBe(18); // 030: the walker chains v16 → v17 → v18
+    // 036: the v16 → v17 STEP keeps its zero-delta contract (asserted
+    // single-step); the walker now continues to the v19 reshape terminus.
+    const out = migrateV16toV17(env);
+    expect(out.version).toBe(18);
     expect(out.savedAt).toBe(NOW);
     const mine = migratedMine(out);
     expect(mine.furnace).toEqual({ level: 0, queue: [] });
@@ -118,7 +120,9 @@ describe("scenario 1 — v16 fixture → v17: seeded fields, zero delta (SC-004)
     expect(preservedSlices(out.state as unknown as Record<string, unknown>)).toBe(
       preservedSlices(before),
     );
-    expect(() => deserialize(out.state)).not.toThrow();
+    expect(() => deserialize(out.state as never)).not.toThrow();
+    // 036: full walk terminates at v19 — ids/sites remapped there.
+    expect(migrate(env).version).toBe(19);
   });
 
   it("version guard: a foreign envelope throws (walker start-fresh boundary)", () => {
@@ -156,7 +160,7 @@ describe("scenario 2 — v15 fixture chains v15 → v16 → v17", () => {
       },
     };
     const out = migrate(v15);
-    expect(out.version).toBe(18);
+    expect(out.version).toBe(19); // 036: walker terminus moved 18 → 19
     const mine = migratedMine(out);
     expect(mine.equippedPickaxeId).toBe("wood");
     expect(mine.ownedPickaxeIds).toEqual(["wood"]);
@@ -187,7 +191,7 @@ describe("scenario 3 — corrupt mine.furnace degrades gracefully (FR-009 edge)"
         },
       });
       const walked = migrate(env);
-      expect(walked.version).toBe(18);
+      expect(walked.version).toBe(19); // 036: v17 fixtures chain into v19
       const state = deserialize(walked.state as never);
       expect(warnSpy).toHaveBeenCalled();
       expect(state.mine.furnace).toEqual({ level: 0, queue: [] });
@@ -279,16 +283,16 @@ describe("scenario 5 — v17 round-trip: running batch + huge-exponent Decimals"
     expect(round.mine.inventory).toEqual(withFurnace.mine.inventory);
   });
 
-  it("CURRENT_SAVE_VERSION is 18", () => {
-    expect(CURRENT_SAVE_VERSION).toBe(18);
+  it("CURRENT_SAVE_VERSION is 19", () => {
+    expect(CURRENT_SAVE_VERSION).toBe(19);
   });
 });
 
-describe("scenario 6 — walker idempotence at v17", () => {
-  it("migrating a v17 envelope returns it unchanged", () => {
+describe("scenario 6 — walker idempotence at the terminus (036: v19)", () => {
+  it("migrating a terminal envelope returns it unchanged", () => {
     const once = migrate(envelope());
     const twice = migrate(once as unknown as RawEnvelope);
-    expect(twice.version).toBe(18);
+    expect(twice.version).toBe(19);
     expect(JSON.stringify(twice)).toBe(JSON.stringify(once));
   });
 });

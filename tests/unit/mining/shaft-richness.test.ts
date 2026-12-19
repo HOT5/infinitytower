@@ -32,9 +32,10 @@ function runValue(shaftId: string, swings: number, pickaxeId: string): number {
 describe("shaft richness", () => {
   it("a deeper shaft averages at least 25% more value than starter", () => {
     // Quantum (tier 7) mines every material — the richness gap is price-band
-    // driven (Copper 0.5–1/1–2 vs Redstone 40–80/6–12), not pickaxe-gated.
-    const starter = runValue("copper", 50, "quantum");
-    const deeper = runValue("redstone", 50, "quantum");
+    // driven (tier-1 pool ~0.5–3 vs tier-5 pool 6–80), not pickaxe-gated.
+    // 036: pooled shafts — the pool composition only widens the gap.
+    const starter = runValue("tier-1", 50, "quantum");
+    const deeper = runValue("tier-5", 50, "quantum");
     expect(deeper).toBeGreaterThanOrEqual(starter * 1.25);
   });
 });

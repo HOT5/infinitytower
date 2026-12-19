@@ -5,8 +5,9 @@
  * shafts / 49 material channels.
  *
  * Covers the §5 test contract: preservation table §3, remap merge amounts,
- * exact value-preserved credit delta, all-17-site re-seed (bands, ghost-key
- * absence), unlock re-derivation + activeShaftId fallback, determinism,
+ * exact value-preserved credit delta, site re-seed (bands, ghost-key absence;
+ * 036: the walked terminus shows the v19 3-tier-site rebuild), unlock
+ * re-derivation + activeShaftId fallback (remapped through v19), determinism,
  * malformed-input graceful degradation (never throws), walker idempotence.
  * CI-only per owner policy — never run Vitest locally.
  */
@@ -133,8 +134,8 @@ describe("migrateV14toV15 — preservation table (contracts §3)", () => {
   it("remaps + value-preserves ore with the exact credit delta", () => {
     const out = migrate(envelope());
     const mine = out.state.mine as unknown as MigratedMine;
-    // 030: the walker now chains v14 → … → v18 (smelting + research).
-    expect(out.version).toBe(18);
+    // 036: the walker now chains v14 → … → v18 → v19 (tier reshape terminus).
+    expect(out.version).toBe(19);
 
     // §2.5 — credits = retained 1000 + gains (5 × Σ midpoints) + robot voidstone.
     expect(d(mine.credits).eq(d(EXPECTED_CREDITS))).toBe(true);
@@ -174,11 +175,12 @@ describe("migrateV14toV15 — preservation table (contracts §3)", () => {
     expect(mine.backpackCapacity).toBe("400");
     expect(out.state.lastTick).toBe(NOW);
 
-    // §2.9 — robot instances 1:1; ghost shaft assignment kept (idles
-    // gracefully); only the backpack inventory remapped.
+    // §2.9 — robot instances 1:1; only the backpack inventory remapped.
+    // The v15 step keeps the ghost shaft assignment; the v19 step maps the
+    // unknown id to null (an unmapped id would idle the robot forever).
     const miner = mine.ownedMiners[0];
     expect(miner.tierId).toBe("crawler");
-    expect(miner.assignedShaftId).toBe("fractured-depths");
+    expect(miner.assignedShaftId).toBe(null);
     expect(miner.upgradeLevels).toEqual({ "swing-speed": 1 });
     expect(miner.lastSwingMs).toBe(NOW - 1_000_000);
     expect(miner.inventory.iron).toBe("3");
@@ -196,18 +198,26 @@ describe("migrateV14toV15 — preservation table (contracts §3)", () => {
     expect(Object.keys(state.market.prices)).toHaveLength(49);
     expect("tin" in state.market.prices).toBe(false);
 
-    // §2.8 — lastRefreshCostByMine dropped (keyed by deleted mine ids).
-    expect(mine.lastRefreshCostByMine).toBeUndefined();
+    // §2.8 — the v15 step drops the stale key (deleted mine ids); the v19
+    // terminus rebuilds it on the consolidated tier ids (contracts §2).
+    expect(mine.lastRefreshCostByMine).toEqual({
+      "tier-1": "0",
+      "tier-2": "0",
+      "tier-5": "0",
+    });
   });
 });
 
-describe("migrateV14toV15 — wholesale site re-seed (§2.3)", () => {
-  it("all 17 sites re-seeded fresh; old site ids absent; bands hold", () => {
+describe("migrateV14toV15 — wholesale site re-seed (§2.3; 036: v19 rebuild)", () => {
+  it("terminus sites are the 3 tier sites, re-seeded fresh; bands hold across pools", () => {
+    // The v15 step re-seeds its 17-era sites; the v19 step then REBUILDS them
+    // into the 3 tier sites (contracts/save-migration-v19.md §2) — the walked
+    // terminus therefore shows the 036 site set.
     const out = migrate(envelope());
     const mine = out.state.mine as unknown as MigratedMine;
     const siteIds = miningContent.mines.flatMap((m) => m.sites.map((s) => s.id));
     expect(Object.keys(mine.sites).slice().sort()).toEqual(siteIds.slice().sort());
-    expect(Object.keys(mine.sites)).toHaveLength(17);
+    expect(Object.keys(mine.sites)).toHaveLength(3);
     expect("abandoned-mine-site" in mine.sites).toBe(false);
 
     for (const siteId of Object.keys(mine.sites)) {
@@ -220,29 +230,33 @@ describe("migrateV14toV15 — wholesale site re-seed (§2.3)", () => {
       const nodeType = miningContent.nodeTypes.find(
         (n) => n.id === mineDef.sites[0].nodeTypeId,
       )!;
+      // One body was drawn for the deposit: every key comes from SOME pooled
+      // vein within its band, and at least one pooled body's always-present
+      // materials are fully present (the drawn body).
       for (const [oreId, raw] of Object.entries(site.remaining)) {
-        const mat = nodeType.veins[0].materials.find((m) => m.oreId === oreId);
+        const mat = nodeType.veins
+          .flatMap((v) => v.materials)
+          .find((m) => m.oreId === oreId);
         expect(mat, `${siteId}: ghost channel ${oreId}`).toBeDefined();
         const value = d(raw);
         expect(value.gte(mat!.startMin), `${siteId}.${oreId} below band`).toBe(true);
         expect(value.lte(mat!.startMax), `${siteId}.${oreId} above band`).toBe(true);
       }
-      // Always-present materials are present in every deposit.
-      for (const m of nodeType.veins[0].materials) {
-        if (m.slot !== "sporadic") {
-          expect(site.remaining[m.oreId], `${siteId}: missing ${m.oreId}`).toBeDefined();
-        }
-      }
+      const drawnBody = nodeType.veins.find((v) =>
+        v.materials.every((m) => m.slot === "sporadic" || site.remaining[m.oreId] !== undefined),
+      );
+      expect(drawnBody, `${siteId}: no pooled body fully present`).toBeDefined();
     }
   });
 });
 
 describe("migrateV14toV15 — unlock re-derivation (§2.6)", () => {
-  it("rich retained progress unlocks all 17 shafts; deleted activeShaftId falls back to starter", () => {
+  it("rich retained progress unlocks all 3 tier shafts; deleted activeShaftId falls back to starter", () => {
     const out = migrate(envelope());
     const mine = out.state.mine as unknown as MigratedMine;
-    // credits 12 097.5 ≥ 2 500 (every credits rule) + diamond owned → all.
-    expect(mine.unlockedShaftIds).toHaveLength(17);
+    // credits 12 097.5 ≥ 2 500 (every credits rule) → the v15 step unlocks
+    // the whole 17-era ladder; the v19 remap collapses it to the 3 tier ids.
+    expect(mine.unlockedShaftIds).toHaveLength(3);
     expect(mine.activeShaftId).toBe(miningContent.tuning.starterMineId);
     expect(mine.activeMineId).toBe(miningContent.tuning.starterMineId);
   });
@@ -261,7 +275,7 @@ describe("migrateV14toV15 — unlock re-derivation (§2.6)", () => {
     expect(mine.activeShaftId).toBe(miningContent.tuning.starterMineId);
   });
 
-  it("mid retained state unlocks exactly the shafts whose milestones are met, in authored order", () => {
+  it("mid retained state: met 17-era milestones collapse to the tier ids in authored order", () => {
     const out = migrate(
       envelope({
         // ownedMiners: [] — isolate the retained-credits milestone math from
@@ -270,26 +284,25 @@ describe("migrateV14toV15 — unlock re-derivation (§2.6)", () => {
       }),
     );
     const mine = out.state.mine as unknown as MigratedMine;
-    expect(mine.unlockedShaftIds).toEqual([
-      "copper",
-      "lignite-coal", // 10
-      "coal", // 25
-      "copper-tin", // 50
-      "magnetite", // 75
-      "iron", // 100
-    ]);
+    // The v15 step unlocks the 17-era shafts whose milestones ≤ 100
+    // (copper starter, lignite-coal 10, coal 25, copper-tin 50, magnetite 75,
+    // iron 100); the v19 remap collapses them (data-model §4.1): the first
+    // four → tier-1, magnetite/iron → tier-2, deduped in authored order.
+    expect(mine.unlockedShaftIds).toEqual(["tier-1", "tier-2"]);
   });
 
-  it("a retained activeShaftId that is still authored AND unlocked is kept", () => {
+  it("a retained activeShaftId remaps through the v19 table and stays active", () => {
     const out = migrate(
       envelope({
         mine: { activeMineId: "coal", activeShaftId: "coal", credits: "1000", inventory: {} },
       }),
     );
     const mine = out.state.mine as unknown as MigratedMine;
-    expect(mine.unlockedShaftIds).toContain("coal");
-    expect(mine.activeShaftId).toBe("coal");
-    expect(mine.activeMineId).toBe("coal");
+    // "coal" is retained+unlocked by the v15 step, then remapped to tier-1
+    // (unlocked → stays active; the starter fallback would give the same id).
+    expect(mine.unlockedShaftIds).toContain("tier-1");
+    expect(mine.activeShaftId).toBe("tier-1");
+    expect(mine.activeMineId).toBe("tier-1");
   });
 });
 
@@ -333,9 +346,10 @@ describe("migrateV14toV15 — failure policy (Constitution V: never throws)", ()
       // Malformed market → reseeded from content bounds.
       const market = (out.state as unknown as { market: { prices: Record<string, string> } }).market;
       expect(Object.keys(market.prices)).toHaveLength(49);
-      // Garbage old sites are dropped wholesale (sites are never read).
+      // Garbage old sites are dropped wholesale (sites are never read); the
+      // v19 terminus rebuilds the 3 tier sites regardless.
       expect("garbage-site" in mine.sites).toBe(false);
-      expect(Object.keys(mine.sites)).toHaveLength(17);
+      expect(Object.keys(mine.sites)).toHaveLength(3);
     } finally {
       warnSpy.mockRestore();
     }
@@ -364,7 +378,7 @@ describe("migrateV14toV15 — walker idempotence", () => {
   it("migrate on the walked output is a no-op at the current version", () => {
     const once = migrate(envelope());
     const twice = migrate(once as unknown as RawEnvelope);
-    expect(twice.version).toBe(18); // 030: walker chains v14 → … → v18
+    expect(twice.version).toBe(19); // 036: walker chains v14 → … → v19
     expect(JSON.stringify(twice)).toBe(JSON.stringify(once));
   });
 });

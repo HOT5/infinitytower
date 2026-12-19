@@ -113,8 +113,9 @@ describe("App smoke — mining shell", () => {
 
   it("shows deeper shafts as locked in selector on fresh save", () => {
     render(<App />);
-    expect(screen.getByRole("button", { name: /Mica Vein/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /Redstone Vein/i })).toBeDisabled();
+    // 036: three tier-grouped shafts — the paid tiers render locked.
+    expect(screen.getByRole("button", { name: /Iron Shafts/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Gold Shafts/i })).toBeDisabled();
   });
 
   it("allows manual switching when a shaft is unlocked", () => {
@@ -124,14 +125,14 @@ describe("App smoke — mining shell", () => {
       savedAt: number;
       state: { mine: { unlockedShaftIds: string[]; activeShaftId: string; activeMineId: string } };
     };
-    env.state.mine.unlockedShaftIds = ["copper", "mica"];
-    env.state.mine.activeShaftId = "copper";
-    env.state.mine.activeMineId = "copper";
+    env.state.mine.unlockedShaftIds = ["tier-1", "tier-2"];
+    env.state.mine.activeShaftId = "tier-1";
+    env.state.mine.activeMineId = "tier-1";
     store.importSave(btoa(unescape(encodeURIComponent(JSON.stringify(env)))));
     const { container } = render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Mica Vein/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Iron Shafts/i }));
     // Active shaft gets the --active modifier class
-    expect(container.querySelector(".shaft-selector__item--active")?.textContent).toMatch(/Mica Vein/i);
+    expect(container.querySelector(".shaft-selector__item--active")?.textContent).toMatch(/Iron Shafts/i);
   });
 });
 
@@ -187,7 +188,8 @@ describe("App smoke — sell + craft round-trip (028)", () => {
     const screenArea = container.querySelector(".screen-area")!;
     const swing = within(screenArea as HTMLElement).getByRole("button", { name: "Mine" });
 
-    // 90 swings: Copper (threshold=3) and Tin (threshold=6) — mixed breaks, min ~15 ore.
+    // 90 swings on the pooled tier-1 shaft — wood-eligible D2 materials
+    // (threshold 6) → ~15+ breaks, depletes and auto-regens along the way.
     for (let i = 0; i < 90; i++) fireEvent.click(swing);
 
     const oreBeforeSell = totalInventoryFromStore();

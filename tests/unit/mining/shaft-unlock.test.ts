@@ -1,7 +1,8 @@
 /**
- * Shaft-unlock tests — 026: the 17-shaft GTNH ladder (credits-earned
- * 10 → 2 500 in authored order, Redstone gated on diamond-pickaxe
- * ownership) + scenario V5 (no dead-end shaft, SC-006 / US3 scenario 3).
+ * Shaft-unlock tests — 036: the three-shaft credits-earned ladder
+ * (tier-2 @ 75 cr, tier-5 @ 2 500 cr in authored order; the 026 Redstone
+ * diamond-pickaxe gate is REMOVED — FR-005, owner decision Item 46) +
+ * scenario V5 (no dead-end shaft, SC-006 / US3 scenario 3).
  * CI-only per owner policy — never run Vitest locally.
  */
 import { describe, expect, it } from "vitest";
@@ -17,7 +18,7 @@ const CREDITS_LADDER: Decimal[] = content.mines
   .filter((m) => m.unlockRule?.kind === "credits-earned")
   .map((m) => (m.unlockRule as { threshold: Decimal }).threshold);
 
-describe("shaft unlocks", () => {
+describe("shaft unlocks (036 tier-grouped)", () => {
   it("starts with only starter unlocked", () => {
     const state = createInitialMiningState(content, 1000);
     expect(state.mine.unlockedShaftIds).toEqual([content.tuning.starterMineId]);
@@ -25,8 +26,8 @@ describe("shaft unlocks", () => {
 
   it("V5a: every shaft has ≥ 1 material minable at its band tier (SC-006 no dead-end)", () => {
     // tierBand.minPickaxeTier is authored as the pickaxe tier admitting the
-    // primary material — if NO vein material is breakable with that pickaxe,
-    // the shaft is a dead-end.
+    // primary material — if NO pooled vein material is breakable with that
+    // pickaxe, the shaft is a dead-end.
     for (const mine of content.mines) {
       const pickaxe = content.pickaxes.find(
         (p) => p.tier === mine.tierBand.minPickaxeTier,
@@ -38,13 +39,15 @@ describe("shaft unlocks", () => {
       const nodeType = content.nodeTypes.find(
         (n) => n.id === mine.sites[0].nodeTypeId,
       )!;
-      const minable = nodeType.veins[0].materials.some((m) => {
-        const ore = content.oreTypes.find((o) => o.id === m.oreId)!;
-        return (
-          pickaxe!.maxHardnessTier >= ore.hardnessTier &&
-          pickaxe!.maxDensityTier >= ore.densityTier
-        );
-      });
+      const minable = nodeType.veins.some((vein) =>
+        vein.materials.some((m) => {
+          const ore = content.oreTypes.find((o) => o.id === m.oreId)!;
+          return (
+            pickaxe!.maxHardnessTier >= ore.hardnessTier &&
+            pickaxe!.maxDensityTier >= ore.densityTier
+          );
+        }),
+      );
       expect(
         minable,
         `${mine.id}: no material minable with the tier-${mine.tierBand.minPickaxeTier} pickaxe`,
@@ -60,8 +63,8 @@ describe("shaft unlocks", () => {
         mine: { ...base.mine, credits: d(credits) },
       }).mine.unlockedShaftIds;
 
-    // One below the first milestone: starter only.
-    expect(unlockedAt(9)).toEqual([content.tuning.starterMineId]);
+    // One below the first milestone (75): starter only.
+    expect(unlockedAt(74)).toEqual([content.tuning.starterMineId]);
     // Each milestone adds exactly its shaft, in authored order.
     for (let i = 0; i < CREDITS_LADDER.length; i++) {
       const threshold = CREDITS_LADDER[i];
@@ -74,21 +77,19 @@ describe("shaft unlocks", () => {
     }
   });
 
-  it("V5c: Redstone stays locked at 2 500 cr — opens only on diamond ownership", () => {
+  it("V5c: tier-5 opens at 2 500 cr with no pickaxe requirement (FR-005)", () => {
     const base = createInitialMiningState(content, 1000);
     const rich = evaluateShaftUnlocks({
       ...base,
       mine: { ...base.mine, credits: d(2500) },
     });
-    expect(rich.mine.unlockedShaftIds).not.toContain("redstone");
-
-    const withDiamond = evaluateShaftUnlocks({
+    // The 026 diamond-pickaxe gate is gone — credits alone open tier-5.
+    expect(rich.mine.unlockedShaftIds).toEqual(AUTHORED_ORDER);
+    // Unlocked never re-locks: fewer credits later keep the shafts open.
+    const poorer = evaluateShaftUnlocks({
       ...rich,
-      mine: {
-        ...rich.mine,
-        ownedPickaxeIds: [...(rich.mine.ownedPickaxeIds ?? ["wood"]), "diamond"],
-      },
+      mine: { ...rich.mine, credits: d(0) },
     });
-    expect(withDiamond.mine.unlockedShaftIds).toEqual(AUTHORED_ORDER);
+    expect(poorer.mine.unlockedShaftIds).toEqual(AUTHORED_ORDER);
   });
 });

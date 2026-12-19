@@ -21,7 +21,7 @@ import { d, ZERO, type Decimal } from "../../lib/decimal";
 import { createRng, rollDecimal } from "../rng";
 import type { RngState } from "../model";
 import { rollDeposit, selectVein } from "../mining/veins";
-import { createInitialMiningState } from "../state";
+import { createInitialMiningState, rollFreshRemaining } from "../state";
 import {
   CURRENT_SAVE_VERSION,
   serialize,
@@ -868,6 +868,141 @@ export function migrateV17toV18(env: RawEnvelope): RawEnvelope {
 }
 
 /**
+ * v18 → v19 (036 tier-grouped shafts + mining XP): binding algorithm —
+ * contracts/save-migration-v19.md §2. The 17 retired single-vein shaft ids
+ * remap onto the THREE consolidated tier shafts (data-model §4.1); `sites`
+ * REBUILD (old entries dropped; the three new sites seeded via
+ * `rollFreshRemaining` — deposits are regenerable content state, not player
+ * progress); miner `assignedShaftId` remaps (unknown → null — an unmapped id
+ * would idle the robot forever, autoMiner.ts); the refresh-cost cache
+ * rebuilds on the consolidated ids; `miningXp: "0"` is ALWAYS written
+ * (belt-and-braces, `migrateV17toV18` precedent). Everything else — credits,
+ * inventory, pickaxes, backpack, furnace, bars, research, market, rng seed,
+ * lastTick — rides the spreads untouched (FR-008/SC-005). Unknown shaft ids
+ * drop gracefully (Constitution V — `evaluateShaftUnlocks` re-adds the
+ * starter on the next action). Determinism: site seeding consumes RNG draws
+ * → post-migration `rng.counter` differs from the saved value (engine-internal
+ * continuity, same as `createInitialMiningState`); same input envelope →
+ * byte-identical output (pure step; no clock).
+ */
+
+/** 036: retired v18 shaft id → consolidated tier shaft (data-model §4.1). */
+const SHAFT_REMAP_V19: Record<string, string> = {
+  copper: "tier-1",
+  "lignite-coal": "tier-1",
+  coal: "tier-1",
+  "copper-tin": "tier-1",
+  magnetite: "tier-2",
+  iron: "tier-2",
+  europa: "tier-2",
+  "mineral-sand": "tier-2",
+  "garnet-tin": "tier-2",
+  "kaolinite-zeolite": "tier-2",
+  salts: "tier-2",
+  soapstone: "tier-2",
+  "oil-sand": "tier-2",
+  dolomite: "tier-2",
+  mica: "tier-2",
+  gold: "tier-5",
+  redstone: "tier-5",
+};
+
+export function migrateV18toV19(env: RawEnvelope): RawEnvelope {
+  if (env.version !== 18) {
+    throw new Error(`migrateV18toV19 called with version ${env.version}`);
+  }
+  const state = env.state as {
+    rng?: { seed?: unknown; counter?: unknown };
+    mine?: Record<string, unknown>;
+  };
+  const mine = (state.mine ?? {}) as Record<string, unknown>;
+  const starter = miningContent.tuning.starterMineId;
+
+  // §2.1 — shaft ids: map → dedupe → authored content order (migrateV6toV7
+  // precedent). Unknown ids drop; the starter is re-added by
+  // evaluateShaftUnlocks on the next action if the set ends up empty.
+  const rawUnlocked = Array.isArray(mine.unlockedShaftIds) ? (mine.unlockedShaftIds as unknown[]) : [];
+  const mappedUnlocked = new Set<string>();
+  for (const x of rawUnlocked) {
+    if (typeof x !== "string") continue;
+    const target = SHAFT_REMAP_V19[x];
+    if (target !== undefined) mappedUnlocked.add(target);
+  }
+  const unlockedShaftIds = miningContent.mines.map((m) => m.id).filter((id) => mappedUnlocked.has(id));
+  const unlockedSet = new Set(unlockedShaftIds);
+
+  // §2.1 — activeShaftId/activeMineId: map; starter fallback when the mapped
+  // id is not unlocked (migrateV6toV7 precedent).
+  const rawActive = typeof mine.activeShaftId === "string" ? mine.activeShaftId : starter;
+  const mappedActive = SHAFT_REMAP_V19[rawActive] ?? rawActive;
+  const activeShaftId = unlockedSet.has(mappedActive) ? mappedActive : starter;
+
+  // §2.2 — sites REBUILD: old entries dropped; the three consolidated sites
+  // seeded fresh through the save's own RNG (mirroring the v14→v15 wholesale
+  // re-seed precedent; regenCount/blockProgress reset — deposits are
+  // regenerable content state, and a pooled site cannot attribute history).
+  const rawRng = state.rng;
+  let rng: RngState = {
+    seed: typeof rawRng?.seed === "string" ? rawRng.seed : "",
+    counter:
+      typeof rawRng?.counter === "number" && Number.isInteger(rawRng.counter) && rawRng.counter >= 0
+        ? rawRng.counter
+        : 0,
+  };
+  const sites: Record<string, unknown> = {};
+  for (const mineDef of miningContent.mines) {
+    for (const siteDef of mineDef.sites) {
+      const nodeType = miningContent.nodeTypes.find((n) => n.id === siteDef.nodeTypeId);
+      if (!nodeType) continue; // validator invariant — unreachable
+      const rolled = rollFreshRemaining(nodeType, rng);
+      rng = rolled.rng;
+      const remaining: Record<string, string> = {};
+      for (const [oreId, value] of Object.entries(rolled.remaining)) {
+        remaining[oreId] = value.toString();
+      }
+      sites[siteDef.id] = { remaining, regenCount: 0, blockProgress: null };
+    }
+  }
+
+  // §2.3 — miners: assignedShaftId remapped through the same table (null when
+  // unknown); everything else on the instance rides the spread.
+  const ownedMinersRaw = Array.isArray(mine.ownedMiners) ? mine.ownedMiners : [];
+  const ownedMiners = ownedMinersRaw.map((m) => {
+    const rec = (typeof m === "object" && m !== null && !Array.isArray(m)
+      ? m
+      : {}) as Record<string, unknown>;
+    const assigned = typeof rec.assignedShaftId === "string" ? rec.assignedShaftId : null;
+    return { ...rec, assignedShaftId: assigned !== null ? SHAFT_REMAP_V19[assigned] ?? null : null };
+  });
+
+  // §2.4 — refresh-cost cache rebuilt on the consolidated ids (stale keys
+  // would be harmless, but the rebuild keeps the shape honest).
+  const lastRefreshCostByMine: Record<string, string> = {};
+  for (const m of miningContent.mines) lastRefreshCostByMine[m.id] = "0";
+
+  return {
+    version: 19,
+    savedAt: env.savedAt,
+    state: {
+      ...(env.state as Record<string, unknown>),
+      rng: { seed: rng.seed, counter: rng.counter },
+      mine: {
+        ...mine,
+        activeMineId: activeShaftId,
+        activeShaftId,
+        unlockedShaftIds,
+        sites,
+        ownedMiners,
+        lastRefreshCostByMine,
+        // §2.5 — belt-and-braces XP seed (a save reaching this step never has
+        // the key; the literal guards hand-edited envelopes).
+        miningXp: "0",
+      },
+    },
+  };
+}
+
+/**
  * Ordered migration steps keyed by the version they upgrade FROM. Each
  * step takes the envelope one version forward; the walker exits when
  * `version === CURRENT_SAVE_VERSION`.
@@ -890,6 +1025,7 @@ const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
   15: migrateV15toV16,
   16: migrateV16toV17,
   17: migrateV17toV18,
+  18: migrateV18toV19,
 };
 
 /**

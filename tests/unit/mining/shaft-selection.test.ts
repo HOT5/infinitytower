@@ -1,5 +1,5 @@
 /**
- * Shaft selection tests — widened by 026 to the 17-shaft GTNH roster.
+ * Shaft selection tests — 036: the three tier-grouped shafts.
  * CI-only per owner policy — never run Vitest locally.
  */
 import { describe, expect, it } from "vitest";
@@ -7,12 +7,12 @@ import { content } from "../../../src/content";
 import { createInitialMiningState } from "../../../src/engine/state";
 import { reduceAction, selectShaftSelectorItems } from "../../../src/state/store";
 
-describe("shaft selection", () => {
+describe("shaft selection (036 tier-grouped)", () => {
   it("prevents selecting locked shafts", () => {
     const state = createInitialMiningState(content, 1000);
-    // "lignite-coal" is the second authored shaft — locked at fresh start
-    // (credits-earned unlock rule, threshold not yet met).
-    const next = reduceAction(state, { type: "setActiveShaft", shaftId: "lignite-coal" });
+    // "tier-2" is the second authored shaft — locked at fresh start
+    // (credits-earned unlock rule, threshold 75 not yet met).
+    const next = reduceAction(state, { type: "setActiveShaft", shaftId: "tier-2" });
     expect(next.mine.activeShaftId).toBe(content.tuning.starterMineId);
   });
 
@@ -23,26 +23,35 @@ describe("shaft selection", () => {
         ...state,
         mine: {
           ...state.mine,
-          unlockedShaftIds: [content.tuning.starterMineId, "lignite-coal"],
+          unlockedShaftIds: [content.tuning.starterMineId, "tier-2"],
         },
       },
-      { type: "setActiveShaft", shaftId: "lignite-coal" },
+      { type: "setActiveShaft", shaftId: "tier-2" },
     );
-    expect(next.mine.activeShaftId).toBe("lignite-coal");
-    expect(next.mine.activeMineId).toBe("lignite-coal");
+    expect(next.mine.activeShaftId).toBe("tier-2");
+    expect(next.mine.activeMineId).toBe("tier-2");
   });
 
-  it("V9: selector lists all 17 shafts in authored content order (quickstart V9, FR-011)", () => {
+  it("selector lists exactly 3 shafts in authored order with summaries (SC-001)", () => {
     const state = createInitialMiningState(content, 1000);
     const items = selectShaftSelectorItems(state);
-    expect(items).toHaveLength(17);
+    expect(items).toHaveLength(3);
     expect(items.map((i) => i.id)).toEqual(content.mines.map((m) => m.id));
-    // Fresh game: only the starter shaft is unlocked; the rest render locked
-    // with their authored unlock hints (CSS clamps the 232px column).
+    // Authored order = unlock ladder: tier-1 starter open, the rest locked
+    // with their authored hints.
     expect(items[0].id).toBe(content.tuning.starterMineId);
     expect(items[0].locked).toBe(false);
     for (const item of items.slice(1)) {
       expect(item.locked).toBe(true);
+    }
+    // Summaries render (richness tier + dominant ores per data-model §2).
+    for (const [i, mine] of content.mines.entries()) {
+      expect(items[i].displayName, mine.id).toBe(mine.displayName);
+      expect(items[i].richnessTier, mine.id).toBe(mine.summary.richnessTier);
+      expect(items[i].dominantOreIds, mine.id).toEqual(mine.summary.dominantOreIds);
+      if (mine.id !== content.tuning.starterMineId) {
+        expect(items[i].unlockHint, mine.id).toBe(mine.summary.unlockHint);
+      }
     }
   });
 });

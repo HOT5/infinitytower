@@ -155,16 +155,16 @@ describe("sellAll — market slice is untouched (settlement is the store's job)"
 });
 
 /**
- * 026 V7 — bulk-channel end-to-end (SC-008, FR-012): the Coal shaft proves
- * the full chain on the 49-channel GTNH universe — swing → inventory →
- * backpack capacity count → sellOre + sellAll → robot fill contribution.
- * Coal is the bulk channel: always-present primary slot (band 108–132),
- * minable with the STARTER wood pickaxe (H2/D2 ≤ 2/2).
+ * 026 V7 — bulk-channel end-to-end (SC-008, FR-012), widened by 036: the
+ * pooled tier-1 shaft proves the full chain on the 49-channel GTNH universe —
+ * swing → inventory → backpack capacity count → sellOre + sellAll → robot
+ * fill contribution. Coal is the bulk channel: always-present primary slot
+ * (band 108–132), minable with the STARTER wood pickaxe (H2/D2 ≤ 2/2).
  */
-describe("026 V7 — bulk channel end-to-end: Coal", () => {
-  const coalMine = miningContent.mines.find((m) => m.id === "coal")!;
+describe("026 V7 — bulk channel end-to-end: Coal (036 pooled tier-1 shaft)", () => {
+  const coalMine = miningContent.mines.find((m) => m.id === "tier-1")!;
 
-  /** N swings on the Coal shaft, mirroring the store's reduceSwing
+  /** N swings on the tier-1 shaft, mirroring the store's reduceSwing
    *  (headroom guard → resolve → clamped deposit). Engine-level, no store. */
   function mineCoalSwings(start: MiningState, n: number): MiningState {
     const siteId = coalMine.sites[0].id;
@@ -172,9 +172,23 @@ describe("026 V7 — bulk channel end-to-end: Coal", () => {
       kind: "swing",
       equippedPickaxeId: "wood",
       siteNodeTypeId: coalMine.sites[0].nodeTypeId,
-      mineId: "coal",
+      mineId: "tier-1",
     };
-    let state = start;
+    // 036: the pooled site draws a random body per seed — pin it to a
+    // coal-only composition so the bulk-channel assertions are exact.
+    const remaining: Record<string, Decimal> = {};
+    for (const ore of miningContent.oreTypes) remaining[ore.id] = ZERO;
+    remaining.coal = d(10_000);
+    let state: MiningState = {
+      ...start,
+      mine: {
+        ...start.mine,
+        sites: {
+          ...start.mine.sites,
+          [siteId]: { remaining, regenCount: 0, blockProgress: null },
+        },
+      },
+    };
     for (let i = 0; i < n; i++) {
       expect(
         backpackHeadroom(state.mine.backpackCapacity, state.mine.inventory).gt(ZERO),
@@ -241,7 +255,7 @@ describe("026 V7 — bulk channel end-to-end: Coal", () => {
       ...state,
       mine: {
         ...state.mine,
-        unlockedShaftIds: [...state.mine.unlockedShaftIds, "coal"],
+        unlockedShaftIds: [...state.mine.unlockedShaftIds, "tier-1"],
         ownedMiners: [
           {
             tierId: "crawler",
@@ -253,8 +267,8 @@ describe("026 V7 — bulk channel end-to-end: Coal", () => {
         ],
       },
     };
-    state = assignMinerShaft(state, miningContent, "crawler", "coal");
-    expect(state.mine.ownedMiners[0].assignedShaftId).toBe("coal");
+    state = assignMinerShaft(state, miningContent, "crawler", "tier-1");
+    expect(state.mine.ownedMiners[0].assignedShaftId).toBe("tier-1");
 
     // One 60 s tick: continuous fill at rate × elapsed (no RNG — robots
     // never draw vein RNG, 024 semantics).

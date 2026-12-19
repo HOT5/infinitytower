@@ -179,6 +179,14 @@ export interface MineState {
    *  slice; every runtime path seeds it (fresh game, `migrateV17toV18`, and
    *  deserialize). Reads use `state.mine.research ?? seeded`. */
   research?: ResearchState;
+  /** 036 (data-model §1.1): total XP earned by PLAYER swings only. OPTIONAL
+   *  (bars/furnace/research precedent): absent = d(0); every runtime path
+   *  seeds it — fresh state writes d(0), `migrateV18toV19` writes "0",
+   *  deserialize defaults d(0) with a console.warn. Reads use
+   *  `state.mine.miningXp ?? ZERO`. Invariants: never decreased (accrual
+   *  adds only); NEVER used by gameplay math — feedback-only (FR-012). The
+   *  display level is DERIVED (`engine/mining/xp.ts`) and never persisted. */
+  miningXp?: Decimal;
 }
 
 /** The top-level v6 game state (saved verbatim via `src/engine/save/schema.ts`). */

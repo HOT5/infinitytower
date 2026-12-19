@@ -12,7 +12,7 @@
  * CI-only per owner policy — never run Vitest locally.
  */
 import { describe, expect, it } from "vitest";
-import { d } from "../../../src/lib/decimal";
+import { d, type Decimal } from "../../../src/lib/decimal";
 import {
   miningContent,
   validateMiningContent,
@@ -402,5 +402,84 @@ describe("mining content — 030 research validator invariants (data-model §1.4
       }),
     );
     expect(problems.some((p) => p.includes('"ghost-recipe"') && p.includes("not in smeltRecipes"))).toBe(true);
+  });
+});
+
+describe("mining content — 036 tier-grouped shafts + XP knob (FR-007, contracts/shaft-consolidation.md §4–5)", () => {
+  const POOL_SIZES: Record<string, number> = {
+    "tier-1-veins": 4,
+    "tier-2-veins": 11,
+    "tier-5-veins": 2,
+  };
+
+  it("the reshaped 3-shaft content validates clean; pools host the R2 ladder bodies", () => {
+    expect(validateMiningContent(miningContent)).toEqual([]);
+    // FR-004: ore channels moved untouched — still exactly 49.
+    expect(miningContent.oreTypes).toHaveLength(49);
+    expect(miningContent.mines).toHaveLength(3);
+    expect(miningContent.nodeTypes).toHaveLength(3);
+    for (const node of miningContent.nodeTypes) {
+      expect(node.veins, node.id).toHaveLength(POOL_SIZES[node.id]);
+      const ids = new Set(node.veins.map((v) => v.id));
+      expect(ids.size, `${node.id}: unique vein ids`).toBe(node.veins.length);
+      for (const vein of node.veins) {
+        expect(vein.spawnWeight, `${vein.id}`).toBeGreaterThan(0);
+        expect(vein.materials.some((m) => m.slot === "primary"), `${vein.id}: ≥ 1 primary`).toBe(true);
+        for (const mat of vein.materials) {
+          if (mat.slot === "sporadic") {
+            expect(mat.rareFreq, `${vein.id}.${mat.oreId}`).toBeGreaterThan(0);
+            expect(mat.rareFreq, `${vein.id}.${mat.oreId}`).toBeLessThanOrEqual(100);
+          } else {
+            expect(mat.rareFreq, `${vein.id}.${mat.oreId} sporadic-only`).toBeUndefined();
+          }
+        }
+      }
+    }
+  });
+
+  it("authored mine table: starter free, tier-2 @ 75 cr, tier-5 @ 2500 cr (data-model §2)", () => {
+    expect(miningContent.tuning.starterMineId).toBe("tier-1");
+    const byId = new Map(miningContent.mines.map((m) => [m.id, m]));
+    const tier1 = byId.get("tier-1")!;
+    expect(tier1.refreshPolicy).toBe("free-unlimited");
+    expect(tier1.unlockRule).toBeUndefined(); // starter convention
+    expect(byId.get("tier-2")!.unlockRule?.kind).toBe("credits-earned");
+    const tier2Threshold = (byId.get("tier-2")!.unlockRule as { threshold: Decimal }).threshold;
+    expect(tier2Threshold.eq(d(75))).toBe(true);
+    expect(byId.get("tier-5")!.unlockRule?.kind).toBe("credits-earned");
+    const tier5Threshold = (byId.get("tier-5")!.unlockRule as { threshold: Decimal }).threshold;
+    expect(tier5Threshold.eq(d(2500))).toBe(true);
+    // tierBand well-formed + authored unions; refresh percents inside [0.25, 0.30].
+    const bands: Array<[string, number, number]> = [
+      ["tier-1", 1, 2],
+      ["tier-2", 2, 4],
+      ["tier-5", 2, 6],
+    ];
+    for (const [id, min, max] of bands) {
+      const mine = byId.get(id)!;
+      expect(mine.tierBand.minPickaxeTier, `${id}.min`).toBe(min);
+      expect(mine.tierBand.maxPickaxeTier, `${id}.max`).toBe(max);
+      expect(mine.tierBand.maxPickaxeTier).toBeGreaterThanOrEqual(mine.tierBand.minPickaxeTier);
+      if (mine.refreshPolicy === "percent-of-value") {
+        expect(mine.refreshPercent, `${id}.refreshPercent`).toBeDefined();
+        expect(mine.refreshPercent!.gte(0.25), `${id}.refreshPercent ≥ 0.25`).toBe(true);
+        expect(mine.refreshPercent!.lte(0.3), `${id}.refreshPercent ≤ 0.30`).toBe(true);
+      }
+    }
+    // non-starter mines declare an unlockRule (validator branch stays armed).
+    for (const mine of miningContent.mines) {
+      if (mine.id !== miningContent.tuning.starterMineId) {
+        expect(mine.unlockRule, `${mine.id}`).toBeDefined();
+      }
+    }
+  });
+
+  it("the XP scale knob is authored positive and the validator guards it (T012)", () => {
+    expect(miningContent.tuning.miningXpPerUnit.gt(0)).toBe(true);
+    const problems = validateMiningContent({
+      ...miningContent,
+      tuning: { ...miningContent.tuning, miningXpPerUnit: d(0) },
+    });
+    expect(problems.some((p) => p.includes("miningXpPerUnit"))).toBe(true);
   });
 });

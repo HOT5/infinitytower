@@ -20,12 +20,12 @@
  * yield multiplier, offline 8h cap, buyMinerUpgrade (generic purchase path),
  * assignMinerShaft.
  *
- * Rate sanity for the fixtures below (crawler on the starter Copper shaft):
- * wood avg yield 1.5; chalcopyrite + copper eligible (H2/D2 ≤ wood 2/2;
- * iron/pyrite gated at H3); both D2 → weighted block window 6 × 10 s = 60 s
- * → total rate 1.5/60 s = 2.5e-5 ore/ms = 1.5 ore/min → capacity 50 fills in
- * ≈ 33 min. Assertions are structural (saturation via clamp, monotonic
- * growth, reference equality) — never exact fractional amounts.
+ * Rate sanity for the fixtures below (crawler on the starter tier-1 shaft):
+ * 036 pools the shaft — wood-eligible materials span the pool (chalcopyrite,
+ * copper, lignite, coal, all H2/D2); the fill window derives from the pool's
+ * `expectedDeposit` weights, so the per-channel rate moved vs the 026
+ * single-vein fixture. Assertions are structural (saturation via clamp,
+ * monotonic growth, reference equality) — never exact fractional amounts.
  */
 import { describe, expect, it } from "vitest";
 import { d, ZERO } from "../../src/lib/decimal";

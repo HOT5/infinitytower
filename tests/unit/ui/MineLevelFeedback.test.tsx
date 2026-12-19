@@ -1,0 +1,118 @@
+/**
+ * Mining level feedback UI (036, T018 / contracts/mining-xp.md §4–§5, design
+ * record R8): the survey stamp + XP bar render the DERIVED level from
+ * persisted XP (level is never stored — FR-013); a level-up gain fires ONE
+ * toast naming the NEW level; a multi-level jump in a single observed event
+ * still fires exactly one toast; level 99 shows MAX.
+ *
+ * Seeding uses the established idiom (EquipmentScreen/FurnaceScreen tests):
+ * fake timers + localStorage.clear() + reset dispatch + App render + nav
+ * click + act()-wrapped dispatches. The XP seed rides the real import path
+ * (`store.importSave` with a serialize()d envelope) — the same path the
+ * Save/Load screen uses — so a persisted-XP jump is observed as ONE store
+ * event by the component's ref-diff toast logic.
+ *
+ * CI-only per owner policy — never run Vitest locally.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { App } from "../../../src/ui/App";
+import { store } from "../../../src/state/store";
+import { createInitialMiningState } from "../../../src/engine/state";
+import { LEVEL_XP } from "../../../src/engine/mining/xp";
+import { serialize } from "../../../src/engine/save/schema";
+import { d } from "../../../src/lib/decimal";
+import { miningContent } from "../../../src/content/mining";
+
+const ANCHOR = 1_700_000_000_000;
+
+beforeEach(() => {
+  vi.useFakeTimers({
+    toFake: ["Date", "performance", "requestAnimationFrame", "cancelAnimationFrame"],
+  });
+  vi.setSystemTime(ANCHOR);
+  localStorage.clear();
+  store.dispatch({ type: "reset" });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** Seed persisted miningXp through the real save-import path. */
+function seedMiningXp(xp: string) {
+  const base = createInitialMiningState(miningContent, ANCHOR);
+  const envelope = serialize({ ...base, mine: { ...base.mine, miningXp: d(xp) } });
+  const text = btoa(unescape(encodeURIComponent(JSON.stringify(envelope))));
+  act(() => {
+    store.importSave(text);
+  });
+}
+
+/** Render App and switch to the Mine tab. */
+function renderMine() {
+  const { container } = render(<App />);
+  fireEvent.click(screen.getByRole("button", { name: "Mine" }));
+  return container;
+}
+
+const numeral = (container: HTMLElement) =>
+  (container.querySelector(".mine-level__numeral") as HTMLElement).textContent;
+
+describe("survey stamp + XP bar — derived level from persisted XP (FR-011/FR-013)", () => {
+  it("renders the level derived from the persisted XP (no stored level)", () => {
+    seedMiningXp(String(LEVEL_XP[5]));
+    const container = renderMine();
+    expect(numeral(container)).toBe("5");
+    // Eyebrow + accessible bar present (R8 idiom).
+    expect((container.querySelector(".mine-level__eyebrow") as HTMLElement).textContent).toBe("MINING");
+    const bar = container.querySelector('[role="progressbar"]') as HTMLElement;
+    expect(bar).not.toBeNull();
+    expect(bar.getAttribute("aria-label")).toBeTruthy();
+  });
+
+  it("level 99: numeral 99, readout MAX, and NO toast on mere mount with high XP", () => {
+    seedMiningXp(String(LEVEL_XP[99]));
+    const container = renderMine();
+    expect(numeral(container)).toBe("99");
+    expect((container.querySelector(".mine-level__readout") as HTMLElement).textContent).toBe("MAX");
+    expect(container.querySelectorAll(".mine-level-toast")).toHaveLength(0);
+  });
+});
+
+describe("level-up toast — one per gain, names the NEW level", () => {
+  it("a swing crossing the level-2 threshold fires exactly ONE toast naming level 2", () => {
+    // 82 XP = one unit below the level-2 threshold (83).
+    seedMiningXp("82");
+    const container = renderMine();
+    expect(numeral(container)).toBe("1");
+    expect(container.querySelectorAll(".mine-level-toast")).toHaveLength(0);
+
+    act(() => {
+      store.dispatch({ type: "swing" });
+    });
+
+    const toasts = container.querySelectorAll(".mine-level-toast");
+    expect(toasts).toHaveLength(1);
+    expect(toasts[0].textContent).toContain("Mining Level 2");
+    expect(numeral(container)).toBe("2");
+  });
+
+  it("a multi-level jump observed in ONE event fires a single toast naming the new level", () => {
+    seedMiningXp("0");
+    const container = renderMine();
+    expect(numeral(container)).toBe("1");
+    expect(container.querySelectorAll(".mine-level-toast")).toHaveLength(0);
+
+    // One store event jumping the persisted XP from level 1 to 99 — the
+    // ref-diff must fire ONE toast naming 99, not 98.
+    act(() => {
+      seedMiningXp(String(LEVEL_XP[99]));
+    });
+
+    const toasts = container.querySelectorAll(".mine-level-toast");
+    expect(toasts).toHaveLength(1);
+    expect(toasts[0].textContent).toContain("Mining Level 99");
+    expect(numeral(container)).toBe("99");
+  });
+});
