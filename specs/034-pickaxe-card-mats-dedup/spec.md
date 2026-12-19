@@ -89,10 +89,10 @@ The 028 intent — when a craft option is unavailable, the player can see what i
 
 ## Clarifications
 
-Open questions for the owner (recorded per dispatch; the spec proceeds on the documented assumptions below so planning is not blocked):
+Session 2026-12-19: both questions resolved by owner confirmation (recorded via the 034 plan dispatch).
 
-1. **Which of the two rows goes?** Recommended resolution: keep the full "Materials" stat row (it renders in every state — including craftable — and already color-codes shortfalls) and remove the below-button missing-materials row on this card only. Alternative: keep the below-button row and drop the stat row — rejected because the card would then show no requirements at all when the player can craft. **Confirm, or state if a different row was intended.**
-2. **Is the duplication the whole complaint?** The owner's message was "fix this" on a screenshot. The confirmed code defect is the duplicate rendering. If the complaint also covers other aspects of the card (e.g. the red `0/15` styling, the disabled Craft button, or the "NEXT TIER" badge), that scope is **not** included here and needs a follow-up.
+1. **Which of the two rows goes?** — **RESOLVED**: remove the below-button missing-materials row; keep the full "Materials" stat row in the stat list (it renders in every state — including craftable — and already color-codes shortfalls).
+2. **Is the duplication the whole complaint?** — **RESOLVED**: the duplication is the only issue on the card. No other changes (styling, Craft button, badge) are in scope.
 
 ## Assumptions
 
