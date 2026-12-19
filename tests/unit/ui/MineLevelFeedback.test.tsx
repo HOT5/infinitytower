@@ -15,7 +15,7 @@
  * CI-only per owner policy — never run Vitest locally.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "../../../src/ui/App";
 import { store } from "../../../src/state/store";
 import { createInitialMiningState } from "../../../src/engine/state";
@@ -72,7 +72,15 @@ function seedMiningXp(xp: string) {
 /** Render App and switch to the Mine tab. */
 function renderMine() {
   const { container } = render(<App />);
-  fireEvent.click(screen.getByRole("button", { name: "Mine" }));
+  // App mounts on the Mine screen by default, so the SwingButton
+  // (aria-label "Mine") is already in the tree beside the topbar nav pill —
+  // an unscoped getByRole("button", { name: "Mine" }) matches BOTH
+  // (smoke app.test.tsx scopes the same way). Click the NAV pill.
+  fireEvent.click(
+    within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("button", {
+      name: "Mine",
+    }),
+  );
   return container;
 }
 
