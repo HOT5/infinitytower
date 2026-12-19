@@ -166,6 +166,12 @@ export function FurnaceScreen() {
                 ? `Need ${formatInt(recipe.inputQty.sub(held))} more ${ore?.displayName ?? ""}`
                 : "";
             const enabled = reason === "";
+            // Owner review polish: the middle gap is a craft track — it fills
+            // with the smelt progress of this recipe's next running batch; idle
+            // it carries the same meaning as the button (ready vs dim).
+            const running = furnace.queue.find(
+              (b) => b.recipeId === recipe.id && b.startMs !== 0 && !isComplete(b, nowMs),
+            );
             // 033: the written conversion — one string, shared by the classic
             // __detail line and the flow row's demoted .furn-flow__sub.
             const conversion = `${formatInt(recipe.inputQty)} ${ore?.displayName} → ${formatInt(recipe.outputQty)} ${bar?.displayName}`;
@@ -193,10 +199,30 @@ export function FurnaceScreen() {
                     </>
                   )}
                 </div>
-                <span className="furn-recipe-row__duration">{formatCountdown(durationMs)}</span>
+                {running ? (
+                  <div
+                    className="bar furn-recipe-row__track"
+                    role="progressbar"
+                    aria-valuenow={Math.round(progressFraction(running, nowMs) * 100)}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label={`${recipe.displayName} smelt progress`}
+                  >
+                    <span
+                      className="bar-fill"
+                      style={{ width: `${progressFraction(running, nowMs) * 100}%` }}
+                    />
+                  </div>
+                ) : (
+                  <div
+                    className={`bar furn-recipe-row__track furn-recipe-row__track--${short ? "dim" : "ready"}`}
+                    aria-hidden="true"
+                  />
+                )}
                 <span className="furn-recipe-row__held">
                   {formatInt(held)} held · {formatInt(recipe.inputQty)} needed
                 </span>
+                <span className="furn-recipe-row__duration">{formatCountdown(durationMs)}</span>
                 <button
                   type="button"
                   className={`mkt-row__sell furn-recipe-row__queue${enabled ? "" : " mkt-row__sell--no"}`}

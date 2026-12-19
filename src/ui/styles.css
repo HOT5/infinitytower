@@ -2641,11 +2641,13 @@ body:has(
 
 .furn-recipe-row {
   display: grid;
-  /* Last column fixed at 176px: the longest disabled queue reason
-     ("Need 12 more Cassiterite" = 169px content + border at 12px) must fit.
-     Kept fixed — an auto column sizes per row and misaligns the buttons
-     between rows (same call as .mkt-row above). */
-  grid-template-columns: minmax(0, 1.6fr) 56px minmax(96px, 1fr) 176px;
+  /* Owner review: the dead middle gap is now a flex-grow craft track
+     (minmax floor keeps it visible on narrow rows). Last column fixed at
+     176px: the longest disabled queue reason ("Need 12 more Cassiterite" =
+     169px content + border at 12px) must fit. Kept fixed — an auto column
+     sizes per row and misaligns the buttons between rows (same call as
+     .mkt-row above). Right cluster reads chip → timer → Queue. */
+  grid-template-columns: minmax(0, 1.4fr) minmax(70px, 1fr) auto auto 176px;
   align-items: center;
   gap: 12px;
   padding: 8px 10px;
@@ -2684,11 +2686,52 @@ body:has(
   font-size: 13px;
   color: var(--txt);
   font-variant-numeric: var(--num-features);
+  white-space: nowrap;
 }
 
+/* Counts read as a chip in the right cluster, beside the timer that the
+   Queue button acts on. */
 .furn-recipe-row__held {
   font-size: 11px;
   color: var(--mut);
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--surf);
+  border: 1px solid var(--edge);
+  white-space: nowrap;
+  font-variant-numeric: var(--num-features);
+}
+
+/* Craft track (.bar/.bar-fill idiom reused): fills with the smelt progress
+   of this recipe's next running batch. Idle states carry meaning — faint
+   accent + slow sheen when the ingredients are held, dimmed when short.
+   The sheen is neutralized by the global prefers-reduced-motion rule. */
+.furn-recipe-row__track {
+  position: relative;
+  min-width: 0;
+}
+
+.furn-recipe-row__track--ready {
+  background: linear-gradient(90deg, rgba(232, 135, 58, 0.14), rgba(242, 177, 53, 0.14));
+}
+
+.furn-recipe-row__track--ready::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 25%, rgba(242, 177, 53, 0.3) 50%, transparent 75%);
+  transform: translateX(-100%);
+  animation: furn-track-sheen 2.8s ease-in-out infinite;
+}
+
+.furn-recipe-row__track--dim {
+  opacity: 0.4;
+}
+
+@keyframes furn-track-sheen {
+  to {
+    transform: translateX(100%);
+  }
 }
 
 /* 033 pure-A flow row: the main line is an icon flow (ore → arrow → ingot),
