@@ -44,6 +44,11 @@ export function MineScreen() {
   const hitsRequired = blockOre ? blockOre.densityTier * content.tuning.hitsPerDensityTier : 0;
   const hitsLanded = bp?.hitsLanded ?? 0;
   const equippedPickaxe = content.pickaxes.find((p) => p.id === state.mine.equippedPickaxeId);
+  // 037 (R2/T004): pass the equipped tier + live durability — the existing
+  // `?? durabilityMax` fallback idiom for missing pickaxeDurability entries.
+  const equippedDurability = equippedPickaxe
+    ? state.mine.pickaxeDurability?.[equippedPickaxe.id] ?? equippedPickaxe.durabilityMax
+    : undefined;
 
   const prevInvRef = useRef<Record<string, Decimal>>(state.mine.inventory);
   const floatRef = useRef<YieldFloat>({ items: [], key: 0 });
@@ -138,7 +143,8 @@ export function MineScreen() {
           hitsRequired={hitsRequired}
           blockOreName={blockOre?.displayName ?? null}
           blockOreId={blockOre?.id ?? null}
-          equippedPickaxeName={equippedPickaxe?.displayName ?? null}
+          equippedPickaxe={equippedPickaxe ?? null}
+          equippedDurability={equippedDurability}
         />
       </div>
       <OpsColumn />

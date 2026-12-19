@@ -1,8 +1,15 @@
 import { formatInt } from "../../lib/format";
-import { DENSITY_LABELS, HARDNESS_LABELS, type NodeTypeDef, type OreType } from "../../content/mining";
+import {
+  DENSITY_LABELS,
+  HARDNESS_LABELS,
+  type NodeTypeDef,
+  type OreType,
+  type PickaxeTier,
+} from "../../content/mining";
 import { ZERO, type Decimal } from "../../lib/decimal";
 import { OreIcon } from "./OreIcon";
 import { oreRarity, rarClass } from "./rarity";
+import { DurabilityReadout } from "./ToolBits";
 
 export interface VeinPanelProps {
   remaining: Record<string, Decimal>;
@@ -23,7 +30,10 @@ export interface VeinPanelProps {
   hitsRequired?: number;
   blockOreName?: string | null;
   blockOreId?: string | null;
-  equippedPickaxeName?: string | null;
+  // 037 (research R2): the equipped TIER + live durability replace the old
+  // name string — the durability indication needs both (swap, not add).
+  equippedPickaxe?: PickaxeTier | null;
+  equippedDurability?: Decimal;
 }
 
 export function VeinPanel({
@@ -37,7 +47,8 @@ export function VeinPanel({
   hitsLanded = 0,
   hitsRequired = 0,
   blockOreName,
-  equippedPickaxeName,
+  equippedPickaxe,
+  equippedDurability,
 }: VeinPanelProps) {
   const rows =
     oreRows ??
@@ -85,14 +96,22 @@ export function VeinPanel({
           </div>
         )}
 
-        {equippedPickaxeName && (
+        {equippedPickaxe && (
           <div className="mine-vein__equipped">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M3 7c5-3.4 13-3.4 18 0" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/>
               <path d="M11 6 17 21" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/>
             </svg>
             <span>Equipped ·</span>
-            <b className="mine-vein__equipped-name">{equippedPickaxeName}</b>
+            <b className="mine-vein__equipped-name">{equippedPickaxe.displayName}</b>
+            {/* 037 (FR-001–003, design-notes D1): compact always-visible wear
+                indication — pair + Worn chip, no bar. Non-interactive: the
+                Mine click loop is untouched (contract §1.5). */}
+            <DurabilityReadout
+              tier={equippedPickaxe}
+              current={equippedDurability ?? equippedPickaxe.durabilityMax}
+              compact
+            />
           </div>
         )}
       </div>

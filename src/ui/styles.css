@@ -1153,6 +1153,12 @@ body:has(
   font-weight: 400;
 }
 
+/* 037 (design-notes D1): the compact durability indication right-aligns in
+   the identity row — name left, live state right (card-stat idiom). */
+.mine-vein__equipped .dur-readout {
+  margin-left: auto;
+}
+
 .mine-vein__right {
   display: flex;
   flex-direction: column;
@@ -3106,6 +3112,17 @@ body:has(
 
 .eq-ladder-card__dur {
   margin-top: 6px;
+}
+
+/* 037 (design-notes D4): ladder repair row — materials chips left, Repair at
+   the right edge. margin-top:auto keeps the card's bottom-pin rhythm (it used
+   to ride on the button's __equip class; the row inherits it now). */
+.eq-ladder-card__repair-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
 }
 
 .eq-ladder-card__repair {

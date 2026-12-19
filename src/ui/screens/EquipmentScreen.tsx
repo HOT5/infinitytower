@@ -38,6 +38,12 @@ export function EquipmentScreen() {
     );
   }
 
+  // 037 (R3, contract §2.2): Repair enablement = worn AND the flat repair
+  // cost covered — mirrors of the reducer's reject paths, never replacements.
+  const heroDur = state.mine.pickaxeDurability?.[pick.id] ?? pick.durabilityMax;
+  const heroCanRepair =
+    heroDur.lt(pick.durabilityMax) && coversCost(pick.repairCost, state.mine.inventory);
+
   return (
     <div className="eq-screen" aria-label="Equipment">
       {/* Equipped card */}
@@ -58,23 +64,26 @@ export function EquipmentScreen() {
             <span className="eq-card__stat-value">{DENSITY_LABELS[pick.maxDensityTier] ?? `D${pick.maxDensityTier}`}</span>
           </div>
         </div>
-        {/* 028 FR-008: durability readout + repair on the equipped tool */}
+        {/* 028 FR-008: durability readout + repair on the equipped tool.
+            037 (FR-004/FR-005, R3): the 028 `durability < max` render guard is
+            DELETED — Repair is always visible for the owned tool, disabled
+            (never hidden) at full durability or short materials; the reason
+            rides the visible pair + materials row (design-notes D3). */}
         <div className="eq-hero__dur">
-          <DurabilityReadout
-            tier={pick}
-            current={state.mine.pickaxeDurability?.[pick.id] ?? pick.durabilityMax}
-          />
-          {(state.mine.pickaxeDurability?.[pick.id] ?? pick.durabilityMax).lt(pick.durabilityMax) && (
-            <button
-              type="button"
-              className="sketch-btn eq-hero__repair"
-              onClick={() => store.dispatch({ type: "repairPickaxe", tierId: pick.id })}
-              disabled={!coversCost(pick.repairCost, state.mine.inventory)}
-              aria-label={`Repair ${pick.displayName}`}
-            >
-              Repair
-            </button>
-          )}
+          <DurabilityReadout tier={pick} current={heroDur} />
+          {/* 037 (R4/D4, contract §2.5): have/need chips immediately LEFT of
+              the Repair control — the FULL row at every state (never
+              shortOnly), mirroring the Craft card's materials display. */}
+          <MaterialsRow entries={pick.repairCost} inventory={state.mine.inventory} />
+          <button
+            type="button"
+            className="sketch-btn eq-hero__repair"
+            onClick={() => store.dispatch({ type: "repairPickaxe", tierId: pick.id })}
+            disabled={!heroCanRepair}
+            aria-label={`Repair ${pick.displayName}`}
+          >
+            Repair
+          </button>
         </div>
       </div>
 
@@ -135,6 +144,11 @@ export function EquipmentScreen() {
             {content.pickaxes.map((p) => {
               const owned = ownedIds.has(p.id);
               const equipped = p.id === pick.id;
+              // 037 (contract §2.2/§2.6): every owned card computes its own
+              // durability + repair enablement independently (US2 scenario 6).
+              const current = state.mine.pickaxeDurability?.[p.id] ?? p.durabilityMax;
+              const canRepair =
+                current.lt(p.durabilityMax) && coversCost(p.repairCost, state.mine.inventory);
               return (
                 <div
                   key={p.id}
@@ -155,22 +169,29 @@ export function EquipmentScreen() {
                   </span>
                   {owned && (
                     <div className="eq-ladder-card__dur">
-                      <DurabilityReadout
-                        tier={p}
-                        current={state.mine.pickaxeDurability?.[p.id] ?? p.durabilityMax}
-                      />
+                      <DurabilityReadout tier={p} current={current} />
                     </div>
                   )}
-                  {owned && (state.mine.pickaxeDurability?.[p.id] ?? p.durabilityMax).lt(p.durabilityMax) && (
-                    <button
-                      type="button"
-                      className="sketch-btn eq-ladder-card__equip eq-ladder-card__repair"
-                      onClick={() => store.dispatch({ type: "repairPickaxe", tierId: p.id })}
-                      disabled={!coversCost(p.repairCost, state.mine.inventory)}
-                      aria-label={`Repair ${p.displayName}`}
-                    >
-                      Repair
-                    </button>
+                  {/* 037 (FR-004, R3): the `durability < max` render guard is
+                      DELETED — Repair renders whenever the tool is owned.
+                      D4 row: materials chips LEFT, Repair at the right edge;
+                      the row carries the card's bottom-pin (margin-top:auto —
+                      the button's old __equip class is dropped). */}
+                  {owned && (
+                    <span className="eq-ladder-card__repair-row">
+                      {/* R4/contract §2.5: the FULL have/need row at every
+                          state — visible beside the ENABLED control too. */}
+                      <MaterialsRow entries={p.repairCost} inventory={state.mine.inventory} />
+                      <button
+                        type="button"
+                        className="sketch-btn eq-ladder-card__repair"
+                        onClick={() => store.dispatch({ type: "repairPickaxe", tierId: p.id })}
+                        disabled={!canRepair}
+                        aria-label={`Repair ${p.displayName}`}
+                      >
+                        Repair
+                      </button>
+                    </span>
                   )}
                   {owned && !equipped && (
                     <button
