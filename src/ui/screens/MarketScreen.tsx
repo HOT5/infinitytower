@@ -8,6 +8,7 @@ import { content } from "../../content";
 import { ZERO } from "../../lib/decimal";
 import { formatInt } from "../../lib/format";
 import { store } from "../../state/store";
+import { IngotIcon } from "../components/IngotIcon";
 import { MarketPanel } from "../components/MarketPanel";
 
 // ponytail: stable no-op — App.tsx background ticker owns settlement (FR-016);
@@ -82,6 +83,7 @@ export function MarketScreen() {
                 return (
                   <div key={bar.id} className="mkt-row">
                     <div className="mkt-row__who">
+                      <IngotIcon barId={bar.id} size={40} />
                       <div>
                         <span className="mkt-row__name">{bar.displayName}</span>
                         <span className="mkt-row__held">{hasStock ? `${formatInt(held)} held` : "none held"}</span>
