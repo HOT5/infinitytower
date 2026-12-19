@@ -34,7 +34,7 @@ no engine, no save-schema work (data-model.md: "No data model changes").
 
 **Purpose**: Owner freshness rule before any implement-phase git work.
 
-- [ ] T001 `git fetch --all --prune`; confirm branch `034-pickaxe-card-mats-dedup` stands on latest `origin/main` (0 behind) and its pushed tip — stale branches not allowed (owner rule; plan decision 7). Note: the untracked `specs/032-environmental-hazards/` belongs to a paused chat — NEVER `git add -A`; stage only 034 paths.
+- [x] T001 `git fetch --all --prune`; confirm branch `034-pickaxe-card-mats-dedup` stands on latest `origin/main` (0 behind) and its pushed tip — stale branches not allowed (owner rule; plan decision 7). Note: the untracked `specs/032-environmental-hazards/` belongs to a paused chat — NEVER `git add -A`; stage only 034 paths.
 
 ---
 
@@ -42,7 +42,7 @@ no engine, no save-schema work (data-model.md: "No data model changes").
 
 **Purpose**: Constitution gates that MUST clear before ANY UI code is written.
 
-- [ ] T002 Invoke the `/frontend-design` skill gate (Principle XII, quality gate 7) with scope constrained by owner clarification 2: "remove the duplicate row, change nothing else" — no redesign, no layout/color/typography changes. Record its binding decision; every code task below runs under it. Ponytail skill (Principle X, full intensity) is active for every code task.
+- [x] T002 Invoke the `/frontend-design` skill gate (Principle XII, quality gate 7) with scope constrained by owner clarification 2: "remove the duplicate row, change nothing else" — no redesign, no layout/color/typography changes. Record its binding decision; every code task below runs under it. Ponytail skill (Principle X, full intensity) is active for every code task.
 
 **⚠️ CRITICAL**: No user-story work can begin until T001–T002 are complete.
 
@@ -62,12 +62,12 @@ zero materials rows below the Craft button — verified by the new test in CI.
 
 ### Tests for User Story 1 (red-first — write BEFORE implementation)
 
-- [ ] T003 [US1] Create `tests/unit/ui/EquipmentScreen.test.tsx` encoding `contracts/ui-contract.md` §1 (SC-001/SC-002) with three cases per US1 acceptance scenarios: (sc.1 all short) fresh save, rusty equipped → exactly one `.mat-row` inside `.eq-upgrade-preview`, 2 × `.mat-row__item--short`, Craft button present and `disabled`, zero `.eq-craft-missing` nodes; (sc.2 partially short) `adminGrant` chalcopyrite ≥ 30 only → one row with 1 `--ok` + 1 `--short`, both entries listed; (sc.3 covered) grant coal ≥ 15 too → one row, 0 short, Craft enabled. Use the established idiom from `tests/unit/ui/FurnaceScreen.test.tsx`: fake timers + `localStorage.clear()` + `store.dispatch({ type: "reset" })` + App render + nav click + `act()`-wrapped `adminGrant` dispatches. The test MUST fail against the current duplicated markup (below-button row renders extra chips) — CI-only per owner policy, so failure is verified on GitHub Actions, not locally.
+- [x] T003 [US1] Create `tests/unit/ui/EquipmentScreen.test.tsx` encoding `contracts/ui-contract.md` §1 (SC-001/SC-002) with three cases per US1 acceptance scenarios: (sc.1 all short) fresh save, rusty equipped → exactly one `.mat-row` inside `.eq-upgrade-preview`, 2 × `.mat-row__item--short`, Craft button present and `disabled`, zero `.eq-craft-missing` nodes; (sc.2 partially short) `adminGrant` chalcopyrite ≥ 30 only → one row with 1 `--ok` + 1 `--short`, both entries listed; (sc.3 covered) grant coal ≥ 15 too → one row, 0 short, Craft enabled. Use the established idiom from `tests/unit/ui/FurnaceScreen.test.tsx`: fake timers + `localStorage.clear()` + `store.dispatch({ type: "reset" })` + App render + nav click + `act()`-wrapped `adminGrant` dispatches. The test MUST fail against the current duplicated markup (below-button row renders extra chips) — CI-only per owner policy, so failure is verified on GitHub Actions, not locally.
 
 ### Implementation for User Story 1
 
-- [ ] T004 [US1] Delete the below-Craft duplicate block in `src/ui/screens/EquipmentScreen.tsx` (~lines 116–123: `{!canCraft && <MaterialsRow … shortOnly className="eq-craft-missing" />}`) and collapse the now single-child `<>…</>` fragment to the bare Craft `<button>` (lines 108–115). Touch nothing else: Materials stat row (~99–102), `canCraft`/`coversCost` (line 28), `disabled={!canCraft}` (line 112), Owned/Max-tier branches stay byte-identical (FR-003, plan decisions 1 & 4).
-- [ ] T005 [P] [US1] Delete the dead `.eq-craft-missing` rule (~lines 3061–3063) from `src/ui/styles.css` (FR-006, plan decision 3); repo-wide grep confirms `eq-craft-missing` then has zero references. `.mat-row*`, `.mine-tools__missing`, `.ops-mats` stay (live consumers, ui-contract.md §4).
+- [x] T004 [US1] Delete the below-Craft duplicate block in `src/ui/screens/EquipmentScreen.tsx` (~lines 116–123: `{!canCraft && <MaterialsRow … shortOnly className="eq-craft-missing" />}`) and collapse the now single-child `<>…</>` fragment to the bare Craft `<button>` (lines 108–115). Touch nothing else: Materials stat row (~99–102), `canCraft`/`coversCost` (line 28), `disabled={!canCraft}` (line 112), Owned/Max-tier branches stay byte-identical (FR-003, plan decisions 1 & 4).
+- [x] T005 [P] [US1] Delete the dead `.eq-craft-missing` rule (~lines 3061–3063) from `src/ui/styles.css` (FR-006, plan decision 3); repo-wide grep confirms `eq-craft-missing` then has zero references. `.mat-row*`, `.mine-tools__missing`, `.ops-mats` stay (live consumers, ui-contract.md §4).
 
 **Checkpoint**: US1 fully functional — requirements render once in all three
 affordability states; verified by T003 in CI.
@@ -84,7 +84,7 @@ survives where it is the only materials display. FR-004, SC-003.
 `styles.css`, and the new test file changed; `tests/unit/ui/ToolPanel.test.tsx`
 and `tests/smoke/app.test.tsx` are unedited and green in CI.
 
-- [ ] T006 [P] [US2] Verification-only task (no edits): confirm `src/ui/components/ToolPanel.tsx`, `src/ui/components/OpsColumn.tsx`, `src/ui/components/ToolBits.tsx` (`shortOnly` prop kept — ToolPanel still uses it), `src/ui/components/toolChecks.ts`, and all of `src/engine/`, `src/content/`, `src/state/` are untouched by the diff; confirm `ToolPanel.test.tsx` (its "missing materials" assertions, lines 74–92) and `tests/smoke/app.test.tsx` have no edits. Any drift = over-correction; revert it.
+- [x] T006 [P] [US2] Verification-only task (no edits): confirm `src/ui/components/ToolPanel.tsx`, `src/ui/components/OpsColumn.tsx`, `src/ui/components/ToolBits.tsx` (`shortOnly` prop kept — ToolPanel still uses it), `src/ui/components/toolChecks.ts`, and all of `src/engine/`, `src/content/`, `src/state/` are untouched by the diff; confirm `ToolPanel.test.tsx` (its "missing materials" assertions, lines 74–92) and `tests/smoke/app.test.tsx` have no edits. Any drift = over-correction; revert it.
 
 ---
 
@@ -93,11 +93,11 @@ and `tests/smoke/app.test.tsx` are unedited and green in CI.
 **Purpose**: Constitution quality gates 2, 4, 5, 6 + SC-004 + git hygiene.
 Depends on all story tasks complete.
 
-- [ ] T007 [P] Run `/ponytail-debt` over all changed code (quality gate 6): resolve/remove every `ponytail:` comment introduced by T003–T005 (expected: none — the change is deletion-dominant); each task's one-runnable-check requirement (quality gate 5) is satisfied by T003.
-- [ ] T008 [P] Local gates: `npm run typecheck` and `npm run lint` green (quality gate 2, local half). Do NOT run Vitest locally (owner policy — CI only).
-- [ ] T009 Confirm on GitHub Actions that `npm run test` is green in CI, including the NEW `tests/unit/ui/EquipmentScreen.test.tsx` and the UNCHANGED `ToolPanel.test.tsx` / `tests/smoke/app.test.tsx` (quality gate 2 test half + SC-003/SC-004 evidence; quickstart.md automated-validation table).
-- [ ] T010 Update the Feature Ledger `.specify/memory/roadmap.md` with the 034 entry (quality gate 4): one-line current-state entry + decision-log line (duplicate row removed, full stat row kept, ToolPanel/OpsColumn untouched). No claude-mem/memory capture anywhere (Principle VIII RETIRED, constitution v3.0.0).
-- [ ] T011 Commit `specs/034-pickaxe-card-mats-dedup/tasks.md` + all implement-phase changes via `speckit.git.commit-push` after T007–T010 pass; stage only 034 paths (never `git add -A`). PR only after asking the owner (owner rule).
+- [x] T007 [P] Run `/ponytail-debt` over all changed code (quality gate 6): resolve/remove every `ponytail:` comment introduced by T003–T005 (expected: none — the change is deletion-dominant); each task's one-runnable-check requirement (quality gate 5) is satisfied by T003.
+- [x] T008 [P] Local gates: `npm run typecheck` and `npm run lint` green (quality gate 2, local half). Do NOT run Vitest locally (owner policy — CI only).
+- [ ] T009 Confirm on GitHub Actions that `npm run test` is green in CI, including the NEW `tests/unit/ui/EquipmentScreen.test.tsx` and the UNCHANGED `ToolPanel.test.tsx` / `tests/smoke/app.test.tsx` (quality gate 2 test half + SC-003/SC-004 evidence; quickstart.md automated-validation table). **PENDING (not run here): GitHub Actions CI triggers only on `pull_request` or push to `main`; no PR is created in this task (owner rule — the coordinator asks after the report), so this gate is satisfied when the coordinator opens the PR. The branch is pushed and ready; typecheck + lint are green locally.**
+- [x] T010 Update the Feature Ledger `.specify/memory/roadmap.md` with the 034 entry (quality gate 4): one-line current-state entry + decision-log line (duplicate row removed, full stat row kept, ToolPanel/OpsColumn untouched). No claude-mem/memory capture anywhere (Principle VIII RETIRED, constitution v3.0.0).
+- [x] T011 Commit `specs/034-pickaxe-card-mats-dedup/tasks.md` + all implement-phase changes via `speckit.git.commit-push` after T007–T010 pass; stage only 034 paths (never `git add -A`). PR only after asking the owner (owner rule).
 
 ---
 
