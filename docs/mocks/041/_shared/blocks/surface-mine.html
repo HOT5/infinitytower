@@ -1,11 +1,18 @@
-<!-- surface-mine.html — surface 1: MINE (hero surface). Layout: design-record
-     §3 (ring geometry) + §6 (wireframe). Values: tasks.md Appendix A frozen
-     snapshot, transcribed verbatim. Micro-sim wiring lives at the end of
-     router.js (C5: ring fill binds to vein remainder; Note B: the wallet chip
-     does NOT tick on swing — display-only fixed deltas, no RNG).
-     Fidelity sources (read-only): MineScreen.tsx, VeinPanel.tsx, SwingButton.tsx,
-     OpsColumn.tsx. Glyphs: latin subset only — dots/markers are CSS shapes. -->
+<!-- surface-mine.html — surface 1: MINE (hero surface), pushed panel (R9).
+     Layout: design-record §3 (ring geometry) + §6.2/§6.3 (map + panel frame).
+     Values: tasks.md Appendix A frozen snapshot, transcribed verbatim.
+     Micro-sim wiring lives at the end of router.js (C5: ring fill binds to
+     vein remainder; Note B: the wallet chip does NOT tick on swing —
+     display-only fixed deltas, no RNG; depleted state readable on the map
+     node hint). Fidelity sources (read-only): MineScreen.tsx, VeinPanel.tsx,
+     SwingButton.tsx, OpsColumn.tsx. Glyphs: latin subset only — dots/markers
+     are CSS shapes. -->
 <section class="surface" data-route="mine" aria-label="Mine">
+  <div class="panel-header">
+    <button type="button" class="panel-back">‹ Map</button>
+    <span class="panel-title">Mine</span>
+  </div>
+  <p class="row-note">What am I swinging at — and what do I get?</p>
   <h2 class="sec-title">Shafts</h2>
   <div class="card rows">
     <div class="row">

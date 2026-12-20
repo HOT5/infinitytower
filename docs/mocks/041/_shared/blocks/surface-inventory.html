@@ -1,12 +1,18 @@
-<!-- surface-inventory.html — surface 2: INVENTORY. Layout: design-record §6.
+<!-- surface-inventory.html — surface 2: INVENTORY, pushed panel (R9).
+     Layout: design-record §6.3 (panel frame) + §6 "Inventory" wireframe.
      Values: tasks.md Appendix A frozen snapshot. Estimates = qty × pinned
      market price (§A), to 2 decimals — arithmetic, not new data. Stash grid
      classification from src/content/mining.ts: tier-1/tier-2 vein channels
      (unlocked shafts) encountered-but-empty show 0; undiscovered = tier-5
      (locked Gold Shafts) exclusives: Gold, Redstone, Ruby, Cinnabar.
      Fidelity source (read-only): src/ui/screens/InventoryScreen.tsx +
-     components/Inventory.tsx. Wireframe: record §6 "Inventory". -->
+     components/Inventory.tsx. -->
 <section class="surface" data-route="inventory" aria-label="Inventory">
+  <div class="panel-header">
+    <button type="button" class="panel-back">‹ Map</button>
+    <span class="panel-title">Inventory</span>
+  </div>
+  <p class="row-note">What am I carrying — and how much room is left?</p>
   <h2 class="sec-title">Capacity</h2>
   <div class="card rows">
     <div class="row">

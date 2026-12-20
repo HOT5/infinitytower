@@ -1,4 +1,5 @@
-<!-- surface-furnace.html — surface 6: FURNACE. Layout: design-record §6.
+<!-- surface-furnace.html — surface 6: FURNACE. Pushed panel (R9, record
+     §6.2/§6.3: panel header + back control, single scroll).
      Values: tasks.md T015 frozen state — Basic Furnace (queue 1/1 busy,
      speed ×1) + Improved Furnace 500 cr upgrade (affordable at wallet 1.2K
      §A); queue = Copper batch (10 Copper → 1 Copper Bar, base 60 s from
@@ -11,8 +12,14 @@
      prerequisite research ("Gold Smelting" / "Redstone Smelting"), never
      advertised as smeltable. Durations = recipe base × speed ×1.
      Fidelity source (read-only): src/ui/screens/FurnaceScreen.tsx.
-     Wireframe: record §6 "Furnace". -->
+     Wireframe: record §6.2 "Furnace". -->
 <section class="surface" data-route="furnace" aria-label="Furnace">
+  <div class="panel-header">
+    <button type="button" class="panel-back">‹ Map</button>
+    <span class="panel-title">Furnace</span>
+  </div>
+  <p class="row-note">What am I smelting — and for how long?</p>
+
   <div class="card rows">
     <div class="row">
       <div class="row-main">

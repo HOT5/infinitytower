@@ -1,4 +1,5 @@
-<!-- surface-equipment.html — surface 3: EQUIPMENT. Layout: design-record §6.
+<!-- surface-equipment.html — surface 3: EQUIPMENT, pushed panel (R9).
+     Layout: design-record §6.3 (panel frame) + §6 "Equipment" wireframe.
      Values: tasks.md Appendix A frozen snapshot — Steel equipped (tier 3,
      durability 412/600), Tungsten craftable (Magnetite 84/40, Vanadium
      Magnetite 24/20), 2 rigs (Crawler idle, Mining Bot on Iron Shafts).
@@ -7,8 +8,13 @@
      prereq hints, and rig upgrades traced to src/content/mining.ts; Neutronium
      is research-gated ("Neutronium Forging"), never advertised as craftable.
      Fidelity source (read-only): src/ui/screens/EquipmentScreen.tsx +
-     components/{ToolBits,AutoMinerCard}.tsx. Wireframe: record §6 "Equipment". -->
+     components/{ToolBits,AutoMinerCard}.tsx. -->
 <section class="surface" data-route="equipment" aria-label="Equipment">
+  <div class="panel-header">
+    <button type="button" class="panel-back">‹ Map</button>
+    <span class="panel-title">Equipment</span>
+  </div>
+  <p class="row-note">What am I swinging with — and what is next?</p>
   <h2 class="sec-title">Equipped</h2>
   <div class="card card--hero rows">
     <div class="row">

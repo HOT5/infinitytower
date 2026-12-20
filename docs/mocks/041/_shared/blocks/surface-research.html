@@ -1,4 +1,5 @@
-<!-- surface-research.html — surface 7: RESEARCH. Layout: design-record §6.
+<!-- surface-research.html — surface 7: RESEARCH. Pushed panel (R9, record
+     §6.2/§6.3: panel header + back control, single scroll).
      Values: tasks.md Appendix A frozen snapshot — 0 RP (EM researched and
      spent its 25 RP), wallet 1.2K → Convert (10,000 cr → 25 RP) short
      "need 8.8K more credits" (§7.3 blocked: disabled visual + guidance).
@@ -10,8 +11,14 @@
      "Deep Drilling + Gold Smelting". Locked hints carry orchid on the
      missing prereq (§7.3); Done chip violet (§7.3 done/researched).
      Fidelity source (read-only): src/ui/screens/ResearchScreen.tsx.
-     Wireframe: record §6 "Research". -->
+     Wireframe: record §6.2 "Research". -->
 <section class="surface" data-route="research" aria-label="Research">
+  <div class="panel-header">
+    <button type="button" class="panel-back">‹ Map</button>
+    <span class="panel-title">Research</span>
+  </div>
+  <p class="row-note">What do I know — and what is next?</p>
+
   <div class="card card--hero rows">
     <div class="row">
       <div class="row-main">

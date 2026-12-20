@@ -1,4 +1,5 @@
-<!-- surface-shop.html — surface 4: SHOP. Layout: design-record §6.
+<!-- surface-shop.html — surface 4: SHOP, pushed panel (R9).
+     Layout: design-record §6.3 (panel frame) + §6 "Shop" wireframe.
      Values: tasks.md Appendix A frozen snapshot + src/content/mining.ts
      autoMiners: Crawler Drone 50 cr (10s, Wooden, backpack 50), Mining Bot
      500 cr (6s, Iron, 150), Industrial Rig 6K cr (3s, Steel, 400, prereq
@@ -7,8 +8,13 @@
      "need 4.8K more" (6000 − 1200, FR-012); Quantum locked on prereq.
      Pickaxe purchase is GONE in the real app (028: crafting replaces it) —
      the Shop sells rigs only. Fidelity source (read-only):
-     src/ui/screens/ShopScreen.tsx. Wireframe: record §6 "Shop". -->
+     src/ui/screens/ShopScreen.tsx. -->
 <section class="surface" data-route="shop" aria-label="Shop">
+  <div class="panel-header">
+    <button type="button" class="panel-back">‹ Map</button>
+    <span class="panel-title">Shop</span>
+  </div>
+  <p class="row-note">Which rigs can I buy?</p>
   <h2 class="sec-title">Rigs <span class="caption">Rigs sold here, managed in Equipment</span></h2>
   <div class="card rows">
     <button type="button" class="row row--detail" aria-expanded="false">

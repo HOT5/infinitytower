@@ -1,471 +1,471 @@
-<!-- surface-market.html — surface 5: MARKET. Layout: design-record §6.
+<!-- surface-market.html — surface 5: MARKET. Pushed panel (R9, record
+     §6.2/§6.3). v2 restructure — the biggest: ORES/BARS segmented sub-tabs
+     REMOVED (forbidden, FR-010/C6); ore rows and bar rows are TWO STACKED
+     SECTIONS in one scroll, both visible simultaneously. Header countdown
+     frozen "18:24 to refresh" (data-model §3 marketCountdown).
      Values: tasks.md Appendix A frozen snapshot — carried prices pinned
      (Magnetite 2.14 · Iron 1.87 · Vanadium Magnetite 8.4 · Brown Limonite 2.42 ·
      Banded Iron 1.63 · Yellow Limonite 1.94 · Malachite 2.71), estimates =
      qty × price; the other 42 rows show plausible values INSIDE their authored
      sellPriceMin/Max bands (src/content/mining.ts) — frozen mock, no live
-     market tick (real cadence: 30 min, marketTuning). Countdown 18:24 frozen.
-     Undiscovered (tier-5 exclusives: Cinnabar, Ruby, Gold, Redstone) dimmed.
-     Sub-tabs are internal state — C2 fixes exactly 10 hash routes.
-     Bars: content.bars flat prices; held Iron ×2 · Magnetite ×5 (§A) →
-     2×45 + 5×45 = +315 cr. Fidelity source (read-only):
+     market tick (real cadence: 30 min, marketTuning). Undiscovered (tier-5
+     exclusives: Cinnabar, Ruby, Gold, Redstone) dimmed. Bars: content.bars
+     flat prices; held Iron ×2 · Magnetite ×5 (§A) → 2×45 + 5×45 = +315 cr.
+     Map-node hint "+595 cr" agrees (§A.5). Fidelity source (read-only):
      src/ui/screens/MarketScreen.tsx + components/MarketPanel.tsx.
-     Wireframe: record §6 "Market". -->
+     Wireframe: record §6.2 "Market". -->
 <section class="surface" data-route="market" aria-label="Market">
-  <div class="seg-row">
-    <div class="seg" role="group" aria-label="Market view">
-      <button type="button" class="seg-btn seg-btn--active" data-subtab="ores" aria-pressed="true">Ores</button>
-      <button type="button" class="seg-btn" data-subtab="bars" aria-pressed="false">Bars</button>
-    </div>
-    <span class="caption counter">18:24 to refresh</span>
+  <div class="panel-header">
+    <button type="button" class="panel-back">‹ Map</button>
+    <span class="panel-title">Market</span>
   </div>
+  <p class="row-note">What is my haul worth — and how do I cash out?</p>
+  <p class="caption counter">18:24 to refresh</p>
 
-  <div class="surface" data-subpanel="ores">
-    <div class="card rows">
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Lignite</span>
-          <span class="row-value counter">0.68</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Coal</span>
-          <span class="row-value counter">0.74</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Chalcopyrite</span>
-          <span class="row-value counter">0.92</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Copper</span>
-          <span class="row-value counter">1.38</span>
-        </div>
-      </div>
-      <button type="button" class="row row--detail" aria-expanded="false">
-        <span class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Iron</span>
-          <span class="row-materials">1.87 · 46 held · 86.02</span>
-        </span>
-        <template class="pop-src">
-          <div class="popover-head">
-            <span class="popover-title">Iron</span>
-            <button type="button" class="popover-close" aria-label="Close">×</button>
-          </div>
-          <div class="popover-row"><span>Price</span><b>1.87 cr</b></div>
-          <div class="popover-row"><span>Band</span><b>1–3 cr</b></div>
-          <div class="popover-row"><span>Held</span><b>46</b></div>
-          <div class="popover-row"><span>Estimate</span><b>46 × 1.87 = 86.02 cr</b></div>
-        </template>
-      </button>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Pyrite</span>
-          <span class="row-value counter">1.42</span>
-        </div>
-      </div>
-      <button type="button" class="row row--detail" aria-expanded="false">
-        <span class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Magnetite</span>
-          <span class="row-materials">2.14 · 84 held · 179.76</span>
-        </span>
-        <template class="pop-src">
-          <div class="popover-head">
-            <span class="popover-title">Magnetite</span>
-            <button type="button" class="popover-close" aria-label="Close">×</button>
-          </div>
-          <div class="popover-row"><span>Price</span><b>2.14 cr</b></div>
-          <div class="popover-row"><span>Band</span><b>1–3 cr</b></div>
-          <div class="popover-row"><span>Held</span><b>84</b></div>
-          <div class="popover-row"><span>Estimate</span><b>84 × 2.14 = 179.76 cr</b></div>
-        </template>
-      </button>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Rock Salt</span>
-          <span class="row-value counter">2.18</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Salt</span>
-          <span class="row-value counter">1.26</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Lepidolite</span>
-          <span class="row-value counter">2.74</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Spodumene</span>
-          <span class="row-value counter">1.88</span>
-        </div>
-      </div>
-      <div class="row row--dim">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot ore-dot--dim"></span> Cinnabar</span>
-          <span class="row-value counter">4.86</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Soapstone</span>
-          <span class="row-value counter">1.34</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Talc</span>
-          <span class="row-value counter">2.06</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Glauconite</span>
-          <span class="row-value counter">1.52</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Pentlandite</span>
-          <span class="row-value counter">2.38</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Oilsands</span>
-          <span class="row-value counter">1.16</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Vermiculite</span>
-          <span class="row-value counter">1.78</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Cassiterite</span>
-          <span class="row-value counter">2.62</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Alunite</span>
-          <span class="row-value counter">1.44</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Basaltic Mineral Sand</span>
-          <span class="row-value counter">2.24</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Granitic Mineral Sand</span>
-          <span class="row-value counter">1.68</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Fullers Earth</span>
-          <span class="row-value counter">2.86</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Gypsum</span>
-          <span class="row-value counter">1.32</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Cassiterite Sand</span>
-          <span class="row-value counter">2.48</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Garnet Sand</span>
-          <span class="row-value counter">1.58</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Asbestos</span>
-          <span class="row-value counter">2.08</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Diatomite</span>
-          <span class="row-value counter">1.22</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Kaolinite</span>
-          <span class="row-value counter">1.86</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Zeolite</span>
-          <span class="row-value counter">2.94</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Glauconite Sand</span>
-          <span class="row-value counter">1.64</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Kyanite</span>
-          <span class="row-value counter">2.56</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Mica</span>
-          <span class="row-value counter">1.12</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Pollucite</span>
-          <span class="row-value counter">2.82</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Dolomite</span>
-          <span class="row-value counter">1.76</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Wollastonite</span>
-          <span class="row-value counter">2.34</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Trona</span>
-          <span class="row-value counter">1.48</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Andradite</span>
-          <span class="row-value counter">2.68</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Magnesite</span>
-          <span class="row-value counter">1.92</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Sulfur</span>
-          <span class="row-value counter">4.28</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Opal</span>
-          <span class="row-value counter">3.64</span>
-        </div>
-      </div>
-      <button type="button" class="row row--detail" aria-expanded="false">
-        <span class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Brown Limonite</span>
-          <span class="row-materials">2.42 · 28 held · 67.76</span>
-        </span>
-        <template class="pop-src">
-          <div class="popover-head">
-            <span class="popover-title">Brown Limonite</span>
-            <button type="button" class="popover-close" aria-label="Close">×</button>
-          </div>
-          <div class="popover-row"><span>Price</span><b>2.42 cr</b></div>
-          <div class="popover-row"><span>Band</span><b>1–3 cr</b></div>
-          <div class="popover-row"><span>Held</span><b>28</b></div>
-          <div class="popover-row"><span>Estimate</span><b>28 × 2.42 = 67.76 cr</b></div>
-        </template>
-      </button>
-      <button type="button" class="row row--detail" aria-expanded="false">
-        <span class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Yellow Limonite</span>
-          <span class="row-materials">1.94 · 9 held · 17.46</span>
-        </span>
-        <template class="pop-src">
-          <div class="popover-head">
-            <span class="popover-title">Yellow Limonite</span>
-            <button type="button" class="popover-close" aria-label="Close">×</button>
-          </div>
-          <div class="popover-row"><span>Price</span><b>1.94 cr</b></div>
-          <div class="popover-row"><span>Band</span><b>1–3 cr</b></div>
-          <div class="popover-row"><span>Held</span><b>9</b></div>
-          <div class="popover-row"><span>Estimate</span><b>9 × 1.94 = 17.46 cr</b></div>
-        </template>
-      </button>
-      <button type="button" class="row row--detail" aria-expanded="false">
-        <span class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Banded Iron</span>
-          <span class="row-materials">1.63 · 16 held · 26.08</span>
-        </span>
-        <template class="pop-src">
-          <div class="popover-head">
-            <span class="popover-title">Banded Iron</span>
-            <button type="button" class="popover-close" aria-label="Close">×</button>
-          </div>
-          <div class="popover-row"><span>Price</span><b>1.63 cr</b></div>
-          <div class="popover-row"><span>Band</span><b>1–3 cr</b></div>
-          <div class="popover-row"><span>Held</span><b>16</b></div>
-          <div class="popover-row"><span>Estimate</span><b>16 × 1.63 = 26.08 cr</b></div>
-        </template>
-      </button>
-      <button type="button" class="row row--detail" aria-expanded="false">
-        <span class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Malachite</span>
-          <span class="row-materials">2.71 · 6 held · 16.26</span>
-        </span>
-        <template class="pop-src">
-          <div class="popover-head">
-            <span class="popover-title">Malachite</span>
-            <button type="button" class="popover-close" aria-label="Close">×</button>
-          </div>
-          <div class="popover-row"><span>Price</span><b>2.71 cr</b></div>
-          <div class="popover-row"><span>Band</span><b>1–3 cr</b></div>
-          <div class="popover-row"><span>Held</span><b>6</b></div>
-          <div class="popover-row"><span>Estimate</span><b>6 × 2.71 = 16.26 cr</b></div>
-        </template>
-      </button>
-      <button type="button" class="row row--detail" aria-expanded="false">
-        <span class="row-main">
-          <span class="row-label"><span class="ore-dot"></span> Vanadium Magnetite</span>
-          <span class="row-materials">8.40 · 24 held · 201.60</span>
-        </span>
-        <template class="pop-src">
-          <div class="popover-head">
-            <span class="popover-title">Vanadium Magnetite</span>
-            <button type="button" class="popover-close" aria-label="Close">×</button>
-          </div>
-          <div class="popover-row"><span>Price</span><b>8.40 cr</b></div>
-          <div class="popover-row"><span>Band</span><b>6–12 cr</b></div>
-          <div class="popover-row"><span>Held</span><b>24</b></div>
-          <div class="popover-row"><span>Estimate</span><b>24 × 8.40 = 201.60 cr</b></div>
-        </template>
-      </button>
-      <div class="row row--dim">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot ore-dot--dim"></span> Ruby</span>
-          <span class="row-value counter">9.86</span>
-        </div>
-      </div>
-      <div class="row row--dim">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot ore-dot--dim"></span> Gold</span>
-          <span class="row-value counter">124.50</span>
-        </div>
-      </div>
-      <div class="row row--dim">
-        <div class="row-main">
-          <span class="row-label"><span class="ore-dot ore-dot--dim"></span> Redstone</span>
-          <span class="row-value counter">58.20</span>
-        </div>
+  <h2 class="sec-title">Ores</h2>
+  <div class="card rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Lignite</span>
+        <span class="row-value counter">0.68</span>
       </div>
     </div>
-    <div class="card card--hero rows">
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label">Haul</span>
-          <span class="counter counter--hero">+595 cr</span>
-        </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Coal</span>
+        <span class="row-value counter">0.74</span>
       </div>
-      <div class="row">
-        <button type="button" class="btn btn--primary btn--block" aria-label="Sell all carried ore">Sell everything</button>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Chalcopyrite</span>
+        <span class="row-value counter">0.92</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Copper</span>
+        <span class="row-value counter">1.38</span>
+      </div>
+    </div>
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Iron</span>
+        <span class="row-materials">1.87 · 46 held · 86.02</span>
+      </span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Iron</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Price</span><b>1.87 cr</b></div>
+        <div class="popover-row"><span>Band</span><b>1–3 cr</b></div>
+        <div class="popover-row"><span>Held</span><b>46</b></div>
+        <div class="popover-row"><span>Estimate</span><b>46 × 1.87 = 86.02 cr</b></div>
+      </template>
+    </button>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Pyrite</span>
+        <span class="row-value counter">1.42</span>
+      </div>
+    </div>
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Magnetite</span>
+        <span class="row-materials">2.14 · 84 held · 179.76</span>
+      </span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Magnetite</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Price</span><b>2.14 cr</b></div>
+        <div class="popover-row"><span>Band</span><b>1–3 cr</b></div>
+        <div class="popover-row"><span>Held</span><b>84</b></div>
+        <div class="popover-row"><span>Estimate</span><b>84 × 2.14 = 179.76 cr</b></div>
+      </template>
+    </button>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Rock Salt</span>
+        <span class="row-value counter">2.18</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Salt</span>
+        <span class="row-value counter">1.26</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Lepidolite</span>
+        <span class="row-value counter">2.74</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Spodumene</span>
+        <span class="row-value counter">1.88</span>
+      </div>
+    </div>
+    <div class="row row--dim">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot ore-dot--dim"></span> Cinnabar</span>
+        <span class="row-value counter">4.86</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Soapstone</span>
+        <span class="row-value counter">1.34</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Talc</span>
+        <span class="row-value counter">2.06</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Glauconite</span>
+        <span class="row-value counter">1.52</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Pentlandite</span>
+        <span class="row-value counter">2.38</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Oilsands</span>
+        <span class="row-value counter">1.16</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Vermiculite</span>
+        <span class="row-value counter">1.78</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Cassiterite</span>
+        <span class="row-value counter">2.62</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Alunite</span>
+        <span class="row-value counter">1.44</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Basaltic Mineral Sand</span>
+        <span class="row-value counter">2.24</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Granitic Mineral Sand</span>
+        <span class="row-value counter">1.68</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Fullers Earth</span>
+        <span class="row-value counter">2.86</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Gypsum</span>
+        <span class="row-value counter">1.32</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Cassiterite Sand</span>
+        <span class="row-value counter">2.48</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Garnet Sand</span>
+        <span class="row-value counter">1.58</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Asbestos</span>
+        <span class="row-value counter">2.08</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Diatomite</span>
+        <span class="row-value counter">1.22</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Kaolinite</span>
+        <span class="row-value counter">1.86</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Zeolite</span>
+        <span class="row-value counter">2.94</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Glauconite Sand</span>
+        <span class="row-value counter">1.64</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Kyanite</span>
+        <span class="row-value counter">2.56</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Mica</span>
+        <span class="row-value counter">1.12</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Pollucite</span>
+        <span class="row-value counter">2.82</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Dolomite</span>
+        <span class="row-value counter">1.76</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Wollastonite</span>
+        <span class="row-value counter">2.34</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Trona</span>
+        <span class="row-value counter">1.48</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Andradite</span>
+        <span class="row-value counter">2.68</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Magnesite</span>
+        <span class="row-value counter">1.92</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Sulfur</span>
+        <span class="row-value counter">4.28</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Opal</span>
+        <span class="row-value counter">3.64</span>
+      </div>
+    </div>
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Brown Limonite</span>
+        <span class="row-materials">2.42 · 28 held · 67.76</span>
+      </span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Brown Limonite</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Price</span><b>2.42 cr</b></div>
+        <div class="popover-row"><span>Band</span><b>1–3 cr</b></div>
+        <div class="popover-row"><span>Held</span><b>28</b></div>
+        <div class="popover-row"><span>Estimate</span><b>28 × 2.42 = 67.76 cr</b></div>
+      </template>
+    </button>
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Yellow Limonite</span>
+        <span class="row-materials">1.94 · 9 held · 17.46</span>
+      </span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Yellow Limonite</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Price</span><b>1.94 cr</b></div>
+        <div class="popover-row"><span>Band</span><b>1–3 cr</b></div>
+        <div class="popover-row"><span>Held</span><b>9</b></div>
+        <div class="popover-row"><span>Estimate</span><b>9 × 1.94 = 17.46 cr</b></div>
+      </template>
+    </button>
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Banded Iron</span>
+        <span class="row-materials">1.63 · 16 held · 26.08</span>
+      </span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Banded Iron</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Price</span><b>1.63 cr</b></div>
+        <div class="popover-row"><span>Band</span><b>1–3 cr</b></div>
+        <div class="popover-row"><span>Held</span><b>16</b></div>
+        <div class="popover-row"><span>Estimate</span><b>16 × 1.63 = 26.08 cr</b></div>
+      </template>
+    </button>
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Malachite</span>
+        <span class="row-materials">2.71 · 6 held · 16.26</span>
+      </span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Malachite</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Price</span><b>2.71 cr</b></div>
+        <div class="popover-row"><span>Band</span><b>1–3 cr</b></div>
+        <div class="popover-row"><span>Held</span><b>6</b></div>
+        <div class="popover-row"><span>Estimate</span><b>6 × 2.71 = 16.26 cr</b></div>
+      </template>
+    </button>
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Vanadium Magnetite</span>
+        <span class="row-materials">8.40 · 24 held · 201.60</span>
+      </span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Vanadium Magnetite</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Price</span><b>8.40 cr</b></div>
+        <div class="popover-row"><span>Band</span><b>6–12 cr</b></div>
+        <div class="popover-row"><span>Held</span><b>24</b></div>
+        <div class="popover-row"><span>Estimate</span><b>24 × 8.40 = 201.60 cr</b></div>
+      </template>
+    </button>
+    <div class="row row--dim">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot ore-dot--dim"></span> Ruby</span>
+        <span class="row-value counter">9.86</span>
+      </div>
+    </div>
+    <div class="row row--dim">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot ore-dot--dim"></span> Gold</span>
+        <span class="row-value counter">124.50</span>
+      </div>
+    </div>
+    <div class="row row--dim">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot ore-dot--dim"></span> Redstone</span>
+        <span class="row-value counter">58.20</span>
       </div>
     </div>
   </div>
+  <div class="card card--hero rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Haul</span>
+        <span class="counter counter--hero">+595 cr</span>
+      </div>
+    </div>
+    <div class="row">
+      <button type="button" class="btn btn--primary btn--block" aria-label="Sell all carried ore">Sell everything</button>
+    </div>
+  </div>
 
-  <div class="surface" data-subpanel="bars" hidden>
-    <div class="card rows">
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label">Copper Bar</span>
-          <span class="row-value counter">30 cr</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label">Iron Bar</span>
-          <span class="row-value counter">45 cr</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label">Magnetite Bar</span>
-          <span class="row-value counter">45 cr</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label">Cassiterite Bar</span>
-          <span class="row-value counter">45 cr</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label">Cinnabar Bar</span>
-          <span class="row-value counter">70 cr</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label">Sulfur Bar</span>
-          <span class="row-value counter">70 cr</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label">Ruby Bar</span>
-          <span class="row-value counter">130 cr</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label">Gold Bar</span>
-          <span class="row-value counter">1700 cr</span>
-        </div>
-      </div>
-      <div class="row">
-        <div class="row-main">
-          <span class="row-label">Redstone Bar</span>
-          <span class="row-value counter">850 cr</span>
-        </div>
+  <h2 class="sec-title">Bars</h2>
+  <div class="card rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Copper Bar</span>
+        <span class="row-value counter">30 cr</span>
       </div>
     </div>
-    <div class="card card-pad bars-strip">
-      <span class="caption">Held bars</span>
-      <span class="pill-chip"><span class="bar-chip bar-chip--furnace"></span> Iron Bar ×2</span>
-      <span class="pill-chip"><span class="bar-chip bar-chip--furnace"></span> Magnetite Bar ×5</span>
-    </div>
-    <div class="card rows">
-      <div class="row">
-        <button type="button" class="btn btn--primary btn--block" aria-label="Sell all held bars">Sell everything · +315 cr</button>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Iron Bar</span>
+        <span class="row-value counter">45 cr</span>
       </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Magnetite Bar</span>
+        <span class="row-value counter">45 cr</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Cassiterite Bar</span>
+        <span class="row-value counter">45 cr</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Cinnabar Bar</span>
+        <span class="row-value counter">70 cr</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Sulfur Bar</span>
+        <span class="row-value counter">70 cr</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Ruby Bar</span>
+        <span class="row-value counter">130 cr</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Gold Bar</span>
+        <span class="row-value counter">1700 cr</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Redstone Bar</span>
+        <span class="row-value counter">850 cr</span>
+      </div>
+    </div>
+  </div>
+  <div class="card card-pad bars-strip">
+    <span class="caption">Held bars</span>
+    <span class="pill-chip"><span class="bar-chip bar-chip--furnace"></span> Iron Bar ×2</span>
+    <span class="pill-chip"><span class="bar-chip bar-chip--furnace"></span> Magnetite Bar ×5</span>
+  </div>
+  <div class="card rows">
+    <div class="row">
+      <button type="button" class="btn btn--primary btn--block" aria-label="Sell all held bars">Sell everything · +315 cr</button>
     </div>
   </div>
 </section>
