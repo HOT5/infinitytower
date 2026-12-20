@@ -9,6 +9,8 @@
  *   node build.mjs --check  # exit 1 if committed pages differ from a fresh build (C8)
  *
  * Block conventions:
+ *   - strip.html = persistent status strip (header in #app); map.html = hub-map
+ *     home view (<section class="surface" data-route="map">, first child of #content).
  *   - surface-*.html / overlays.html fragments carry their own
  *     <section class="surface" data-route="..."> (or overlay layers).
  *   - logo.html block may inline SVG masters via <!--INLINE:logo/<name>.svg-->
@@ -79,15 +81,17 @@ ${requireBlock('base.css')}
 }
 
 function buildIndex() {
-  const shell = readBlock('shell.html') ?? '<!-- shell.html missing -->';
+  const strip = readBlock('strip.html') ?? '<!-- strip.html missing -->';
+  const map = readBlock('map.html') ?? '<!-- map.html missing -->';
   const overlays = readBlock('overlays.html') ?? '<!-- overlays.html missing -->';
   const sections = SURFACES.map((s) => readBlock(`surface-${s}.html`) ?? `<!-- surface-${s}.html missing -->`);
   const router = readBlock('router.js') ?? '';
   return `${head('Infinity Miner — Redesign Mock')}
 <body>
 <div id="app">
-${shell.trim()}
+${strip.trim()}
 <main id="content">
+${map.trim()}
 ${sections.map((s) => s.trim()).join('\n')}
 ${overlays.trim()}
 </main>

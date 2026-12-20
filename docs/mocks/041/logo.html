@@ -136,9 +136,10 @@
 </style>
 <style>
 /* base.css — shared chrome, layout primitives, and idiom classes.
-   Source: specs/041-full-app-redesign/design-record.md (§5–§10).
+   Source: specs/041-full-app-redesign/design-record.md (§5–§10, v2 hub-map).
    Consumes values from tokens.css only. Conventions:
-   - route sections: <section class="surface" data-route="..."> (accent bound in tokens.css)
+   - views: <section class="surface" data-route="..."> (map home + 7 pushed panels;
+     route accents bound in tokens.css, node accents bound here — record §1)
    - counters: .counter (+ .counter--hero for the pulsing hero role)
    - interactive targets ≥ 44 px everywhere (SC-003); no hover-only affordances (FR-011) */
 
@@ -169,16 +170,13 @@ body {
   min-height: 100vh;
 }
 
-/* ── two-tier persistent shell (FR-008) ─────────────────────────────── */
-#shell {
+/* ── persistent status strip (FR-008/FR-010: strip only, no tab rail) ── */
+.strip-status {
   position: sticky;
   top: 0;
-  /* record §6: overlay backdrops dim the content area — the strips stay
+  /* record §6: overlay backdrops dim the content area — the strip stays
      above them (layer z-50, popover z-60) */
   z-index: 55;
-}
-
-.strip-status {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -267,46 +265,133 @@ body {
   border-radius: 2px;
 }
 
-/* tab strip: horizontal scroll INSIDE the strip; the document never does (C3) */
-.strip-tabs {
+/* ── hub map (record §6.2): aspect-ratio container, strata bands,
+   spine edge layer, hexagonal facet node badges ─────────────────────── */
+.map-wrap {
+  position: relative;
+  aspect-ratio: 390 / 640;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  /* strata bands: 4 discrete tints/shades of the #0a0e18 anchor (record §6.2) */
+  background: linear-gradient(
+    180deg,
+    rgba(20, 28, 46, 0.4) 0 25%,
+    rgba(16, 23, 38, 0.35) 25% 50%,
+    rgba(11, 16, 28, 0.3) 50% 75%,
+    rgba(6, 9, 17, 0.5) 75% 100%
+  );
+}
+
+.map-edges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* spine strokes: 6 px quiet underlay + 2 px crisp gradient line (record §6.2) */
+.edge-underlay {
+  stroke: rgba(88, 196, 221, 0.12);
+  stroke-width: 6;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.edge-line {
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* node accent bindings — the §1 map on the map nodes (tokens.css frozen,
+   so the node variants live here); everything inside reads var(--accent) */
+.node[data-node='mine'] { --accent: var(--accent-mine); }
+.node[data-node='inventory'] { --accent: var(--accent-inventory); }
+.node[data-node='equipment'] { --accent: var(--accent-tools); }
+.node[data-node='shop'] { --accent: var(--accent-trade); }
+.node[data-node='market'] { --accent: var(--accent-trade); }
+.node[data-node='furnace'] { --accent: var(--accent-furnace); }
+.node[data-node='research'] { --accent: var(--accent-research); }
+
+/* node = absolute-positioned button, centered on its NODES-table point.
+   Badge 56 px (hero 68) + padded button = ≥ 44 px hit floor (SC-003). */
+.node {
+  position: absolute;
+  transform: translate(-50%, -50%);
   display: flex;
-  align-items: stretch;
-  height: var(--strip-tabs-h);
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.strip-tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.tab {
-  flex: 0 0 auto;
-  min-width: 44px;
-  min-height: var(--strip-tabs-h);
-  padding: 0 12px;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  line-height: 1.2;
   background: none;
   border: none;
-  border-bottom: 2px solid transparent;
   font: inherit;
-  font-size: var(--fs-tab);
-  font-weight: 600;
-  letter-spacing: var(--ls-tab);
-  text-transform: uppercase;
-  color: var(--text-secondary);
   cursor: pointer;
 }
 
-.tab--active {
-  color: var(--accent, var(--text-primary));
-  border-bottom-color: currentColor;
+.node-badge {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 auto;
+}
+
+.node--hero .node-badge {
+  width: 68px;
+  height: 68px;
+}
+
+.node-label {
+  font-size: var(--fs-tab); /* 13 px — the node-label role (record §2) */
+  font-weight: 600;
+  letter-spacing: var(--ls-tab);
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.node-hint {
+  font-size: var(--fs-guidance); /* 12 px */
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.node-alert {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  letter-spacing: var(--ls-btn);
+  text-transform: uppercase;
+  color: var(--need);
+}
+
+/* locked variant — authored, NOT exercised (deliberate: the mock state has
+   everything unlocked; R8). Dimmed badge + unlock-condition caption. */
+.node--locked .node-badge {
+  opacity: 0.45;
+}
+
+.node--locked .node-label {
+  color: var(--text-muted);
+}
+
+.node--locked .node-hint {
+  color: var(--need);
 }
 
 /* ── content flow (single-column portrait, FR-004) ──────────────────── */
 #content {
-  padding: var(--content-top) var(--pad-surface) 32px;
+  padding: 0 var(--pad-surface) 32px;
+}
+
+/* map home starts 12 px below the strip (record §8, v2) */
+.surface[data-route='map'] {
+  padding-top: 12px;
 }
 
 .surface {
@@ -813,42 +898,58 @@ b {
   flex: 1;
 }
 
-/* ── segmented sub-tabs (Market Ores/Bars — internal state, not routes) ── */
-.seg {
-  display: flex;
-  gap: 8px;
-}
-
-/* seg + trailing caption on one line (record §6 Market header) */
-.seg-row {
+/* ── pushed panel frame (record §6.3): sticky header under the strip ── */
+.panel-header {
+  position: sticky;
+  top: var(--strip-status-h);
+  z-index: 54;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
+  height: 44px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
 
-.seg-row .seg {
-  flex: 1;
-}
-
-.seg-btn {
-  flex: 1;
+/* back control: "‹ Map" — 13 px 600, hover brightens (no hover-only info) */
+.panel-back {
+  display: flex;
+  align-items: center;
   min-height: 44px;
-  border-radius: var(--radius-card);
-  border: 1px solid var(--border);
+  padding: 0 8px;
   background: none;
-  color: var(--text-secondary);
+  border: none;
   font: inherit;
-  font-size: var(--fs-btn);
+  font-size: var(--fs-row);
   font-weight: 600;
-  letter-spacing: var(--ls-btn);
-  text-transform: uppercase;
+  color: var(--text-secondary);
   cursor: pointer;
 }
 
-.seg-btn--active {
+.panel-title {
+  font-size: var(--fs-title);
+  font-weight: 600;
+  letter-spacing: var(--ls-title);
+  text-transform: uppercase;
   color: var(--accent);
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* pushed-view enter transition (record §4/§6.3): 150 ms fade + 6 px rise,
+   triggered by the display swap; reduced-motion → instant (global kill).
+   tokens.css is frozen — the 150 ms is a record value, not a token. */
+.surface:not([hidden]) {
+  animation: panel-in 150ms ease;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
 }
 
 /* ── tap-opened popover (record §5, FR-011) ─────────────────────────── */
@@ -1267,9 +1368,7 @@ b {
   outline-offset: 2px;
 }
 
-button:hover,
-.tab:hover,
-.seg-btn:hover {
+button:hover {
   filter: brightness(1.08);
 }
 
