@@ -147,13 +147,13 @@ NOT touched (verify in T022): `src/`, `tests/`, `engine/`, `content/`, `package.
 
 **Purpose**: Debt sweep, ledger, hygiene, commit + push. NO PR (FR-006). Sequential.
 
-- [ ] T021 Run the **`/ponytail-debt`** skill: resolve every `ponytail:` comment introduced by this feature (Principle X) — fix, remove, or record the ceiling+upgrade path per the skill; none may remain when done.
+- [x] T021 Run the **`/ponytail-debt`** skill: resolve every `ponytail:` comment introduced by this feature (Principle X) — fix, remove, or record the ceiling+upgrade path per the skill; none may remain when done.
 
-- [ ] T022 Repo-hygiene gates: `npm run typecheck` + `npm run lint` green (repo `src/` unchanged; `_shared` scripts lint-clean per R7); zero `src/` diff — `git diff --name-only origin/main...HEAD | grep ^src/` returns nothing (SC-010); the committed tree matches the plan's Project Structure exactly (`shell.html` gone; `strip.html` + `map.html` present); stray pnpm files still absent and uncommitted.
+- [x] T022 Repo-hygiene gates: `npm run typecheck` + `npm run lint` green (repo `src/` unchanged; `_shared` scripts lint-clean per R7); zero `src/` diff — `git diff --name-only origin/main...HEAD | grep ^src/` returns nothing (SC-010); the committed tree matches the plan's Project Structure exactly (`shell.html` gone; `strip.html` + `map.html` present); stray pnpm files still absent and uncommitted.
 
-- [ ] T023 Update the Feature Ledger `.specify/memory/roadmap.md` — current state + decision log entries: v2 hub-map paradigm revision (owner rejected the v1 tab-strip direction; v1 files replaced in place per R10), tasks v2, snapshot Appendix A carried (content fidelity paradigm-neutral), wallet-frozen micro-sim confirmed by the v2 plan, locked map nodes authored-but-not-exercised (deliberate choice), logo checkpoint status unchanged (recommendation delivered, kit offer pending owner).
+- [x] T023 Update the Feature Ledger `.specify/memory/roadmap.md` — current state + decision log entries: v2 hub-map paradigm revision (owner rejected the v1 tab-strip direction; v1 files replaced in place per R10), tasks v2, snapshot Appendix A carried (content fidelity paradigm-neutral), wallet-frozen micro-sim confirmed by the v2 plan, locked map nodes authored-but-not-exercised (deliberate choice), logo checkpoint status unchanged (recommendation delivered, kit offer pending owner).
 
-- [ ] T024 Commit + push: stage EXPLICIT paths only (`docs/mocks/041/`, `specs/041-full-app-redesign/design-record.md`, `.specify/memory/roadmap.md`); message `041: implement v2 — hub-map mock pages`; trailer `Co-Authored-By: Claude Code <noreply@anthropic.com>`; verify with `git show --stat`; push the branch. **Do NOT open a PR** (FR-006 — owner approval required first). Report completion to the coordinator via `worker_done`.
+- [x] T024 Commit + push: stage EXPLICIT paths only (`docs/mocks/041/`, `specs/041-full-app-redesign/design-record.md`, `.specify/memory/roadmap.md`); message `041: implement v2 — hub-map mock pages`; trailer `Co-Authored-By: Claude Code <noreply@anthropic.com>`; verify with `git show --stat`; push the branch. **Do NOT open a PR** (FR-006 — owner approval required first). Report completion to the coordinator via `worker_done`.
 
 ---
 
