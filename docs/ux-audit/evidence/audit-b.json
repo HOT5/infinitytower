@@ -1,0 +1,541 @@
+{
+  "manifest": [
+    {
+      "t": "0.8",
+      "text": "axe-core injected via CDN: true"
+    },
+    {
+      "t": "1.4",
+      "text": "axe [mine]: 1 violation types — color-contrast(serious,×16)"
+    },
+    {
+      "t": "2.4",
+      "text": "axe [inventory]: 2 violation types — aria-prohibited-attr(serious,×49), color-contrast(serious,×2)"
+    },
+    {
+      "t": "3.3",
+      "text": "axe [equipment]: 1 violation types — color-contrast(serious,×15)"
+    },
+    {
+      "t": "4.1",
+      "text": "axe [shop]: 1 violation types — color-contrast(serious,×3)"
+    },
+    {
+      "t": "5.2",
+      "text": "axe [market]: 1 violation types — color-contrast(serious,×6)"
+    },
+    {
+      "t": "6.1",
+      "text": "axe [furnace]: 1 violation types — color-contrast(serious,×6)"
+    },
+    {
+      "t": "6.9",
+      "text": "axe [research]: 1 violation types — color-contrast(serious,×9)"
+    },
+    {
+      "t": "7.3",
+      "text": "Keyboard-only walk: pressing Tab 25× and recording focus targets"
+    },
+    {
+      "t": "9.0",
+      "text": "Tab order (25 stops): hidden-overlay controls focused: 6 — input.ui-size-option__input ::HIDDEN-OVERLAY | button.settings-menu__item ::HIDDEN-OVERLAY | button.settings-menu__item ::HIDDEN-OVERLAY | button.settings-menu__item ::HIDDEN-OVERLAY | button.settings-menu__item ::HIDDEN-OVERLAY | button.settings-menu__close ::HIDDEN-OVERLAY"
+    },
+    {
+      "t": "9.3",
+      "text": "Tooltip on .vein-channel keyboard focus: opacity=1"
+    },
+    {
+      "t": "9.8",
+      "text": "Opened Settings overlay"
+    },
+    {
+      "t": "10.2",
+      "text": "Escape on Settings overlay: closed=false"
+    },
+    {
+      "t": "10.2",
+      "text": "Focus while overlay open (gear still focused?): BUTTON.gear-btn"
+    },
+    {
+      "t": "10.5",
+      "text": "Focus-trap probe (4 Tabs inside open overlay): BUTTON.shaft-selector__item ::OUTSIDE-DIALOG | DIV.vein-channel ::OUTSIDE-DIALOG | DIV.vein-channel ::OUTSIDE-DIALOG | DIV.vein-channel ::OUTSIDE-DIALOG"
+    },
+    {
+      "t": "10.9",
+      "text": "Closed Settings via Close button (Escape had not closed it)"
+    },
+    {
+      "t": "11.8",
+      "text": "Backdrop click closes Settings: true"
+    },
+    {
+      "t": "12.9",
+      "text": "Export dialog: readonly=true, code 3276 chars, select-on-focus=true"
+    },
+    {
+      "t": "13.3",
+      "text": "Closed export dialog (settings overlay stays open underneath — stacked dialogs)"
+    },
+    {
+      "t": "14.2",
+      "text": "Import bad code: error shown=true \"That save code could not be loaded.\""
+    },
+    {
+      "t": "14.6",
+      "text": "axe [import-dialog]: 0 violation types — clean"
+    },
+    {
+      "t": "15.4",
+      "text": "Reset confirm dialog: \"Settings\""
+    },
+    {
+      "t": "15.9",
+      "text": "axe [reset-dialog]: 0 violation types — clean"
+    },
+    {
+      "t": "16.2",
+      "text": "Cancelled reset"
+    },
+    {
+      "t": "17.3",
+      "text": "After reset: {\"credits\":\"0\",\"swingLabel\":\"Mine\",\"settingsClosed\":true}"
+    },
+    {
+      "t": "18.9",
+      "text": "Reset→import round-trip: {\"dialogClosed\":true,\"credits\":\"0\"}"
+    },
+    {
+      "t": "19.8",
+      "text": "UI size preset: scale 1 → 0.75 (small)"
+    },
+    {
+      "t": "22.2",
+      "text": "Miner sell probe (fresh, unassigned): text=\"Sell\" disabled=true readout=\"Backpack 0 / 50\""
+    },
+    {
+      "t": "22.5",
+      "text": "Miner sell probe (assigned): text=\"Sell · +0 cr\" disabled=false"
+    },
+    {
+      "t": "23.1",
+      "text": "900×600 window: {\"scale\":\"0.703125\",\"stageW\":900,\"stageH\":506,\"bodyOverflowX\":false,\"docScrollW\":900,\"innerW\":900}"
+    },
+    {
+      "t": "24.1",
+      "text": "Reduced motion: swing icon animation-duration=1e-06s"
+    },
+    {
+      "t": "24.4",
+      "text": "Perf (this session): LCP=0.30s CLS=0.0005 INP=32ms"
+    }
+  ],
+  "evidence": {
+    "tabOrder": [
+      "div.vein-channel",
+      "div.vein-channel",
+      "div.vein-channel",
+      "div.vein-channel",
+      "div.vein-channel",
+      "div.vein-channel",
+      "div.vein-channel",
+      "div.vein-channel",
+      "div.vein-channel",
+      "button.mine-swing[Mine]",
+      "input.ui-size-option__input ::HIDDEN-OVERLAY",
+      "button.settings-menu__item ::HIDDEN-OVERLAY",
+      "button.settings-menu__item ::HIDDEN-OVERLAY",
+      "button.settings-menu__item ::HIDDEN-OVERLAY",
+      "button.settings-menu__item ::HIDDEN-OVERLAY",
+      "button.settings-menu__close ::HIDDEN-OVERLAY",
+      "body.?",
+      "button.topbar-nav__btn",
+      "button.topbar-nav__btn",
+      "button.topbar-nav__btn",
+      "button.topbar-nav__btn",
+      "button.topbar-nav__btn",
+      "button.topbar-nav__btn",
+      "button.topbar-nav__btn",
+      "button.gear-btn[Settings]"
+    ],
+    "tooltipKeyboard": {
+      "opacity": "1"
+    },
+    "escapeClosesSettings": {
+      "before": "settings-overlay settings-overlay--open",
+      "after": "settings-overlay settings-overlay--open",
+      "closed": false
+    },
+    "focusTrap": [
+      "BUTTON.shaft-selector__item ::OUTSIDE-DIALOG",
+      "DIV.vein-channel ::OUTSIDE-DIALOG",
+      "DIV.vein-channel ::OUTSIDE-DIALOG",
+      "DIV.vein-channel ::OUTSIDE-DIALOG"
+    ],
+    "backdropClickCloses": true,
+    "exportDialog": {
+      "textareaReadonly": true,
+      "codeLen": 3276,
+      "codeHead": "eyJ2ZXJzaW9uIjoxOSwic2F2ZWRBdCI6MTc5Nzc4",
+      "selectOnFocus": true,
+      "fullCode": "eyJ2ZXJzaW9uIjoxOSwic2F2ZWRBdCI6MTc5Nzc4OTYyODU4MSwic3RhdGUiOnsicm5nIjp7InNlZWQiOiJtaW5lLTE3OTc3ODk2MTcwMjEiLCJjb3VudGVyIjoxMX0sIm1pbmUiOnsiYWN0aXZlTWluZUlkIjoidGllci0xIiwiYWN0aXZlU2hhZnRJZCI6InRpZXItMSIsInVubG9ja2VkU2hhZnRJZHMiOlsidGllci0xIl0sInNpdGVzIjp7InRpZXItMS1zaXRlIjp7InJlbWFpbmluZyI6eyJjb2FsIjoiMTMwIn0sInJlZ2VuQ291bnQiOjAsImJsb2NrUHJvZ3Jlc3MiOm51bGx9LCJ0aWVyLTItc2l0ZSI6eyJyZW1haW5pbmciOnsibWFnbmV0aXRlIjoiMTAyIiwiaXJvbiI6IjE3In0sInJlZ2VuQ291bnQiOjAsImJsb2NrUHJvZ3Jlc3MiOm51bGx9LCJ0aWVyLTUtc2l0ZSI6eyJyZW1haW5pbmciOnsibWFnbmV0aXRlIjoiMTAzIiwidmFuYWRpdW0tbWFnbmV0aXRlIjoiMjAifSwicmVnZW5Db3VudCI6MCwiYmxvY2tQcm9ncmVzcyI6bnVsbH19LCJlcXVpcHBlZFBpY2theGVJZCI6Indvb2QiLCJvd25lZFBpY2theGVJZHMiOlsid29vZCJdLCJpbnZlbnRvcnkiOnsibGlnbml0ZSI6IjAiLCJjb2FsIjoiMCIsImNoYWxjb3B5cml0ZSI6IjAiLCJjb3BwZXIiOiIwIiwiaXJvbiI6IjAiLCJweXJpdGUiOiIwIiwibWFnbmV0aXRlIjoiMCIsInJvY2stc2FsdCI6IjAiLCJzYWx0IjoiMCIsImxlcGlkb2xpdGUiOiIwIiwic3BvZHVtZW5lIjoiMCIsImNpbm5hYmFyIjoiMCIsInNvYXBzdG9uZSI6IjAiLCJ0YWxjIjoiMCIsImdsYXVjb25pdGUiOiIwIiwicGVudGxhbmRpdGUiOiIwIiwib2lsc2FuZHMiOiIwIiwidmVybWljdWxpdGUiOiIwIiwiY2Fzc2l0ZXJpdGUiOiIwIiwiYWx1bml0ZSI6IjAiLCJiYXNhbHRpYy1taW5lcmFsLXNhbmQiOiIwIiwiZ3Jhbml0aWMtbWluZXJhbC1zYW5kIjoiMCIsImZ1bGxlcnMtZWFydGgiOiIwIiwiZ3lwc3VtIjoiMCIsImNhc3NpdGVyaXRlLXNhbmQiOiIwIiwiZ2FybmV0LXNhbmQiOiIwIiwiYXNiZXN0b3MiOiIwIiwiZGlhdG9taXRlIjoiMCIsImthb2xpbml0ZSI6IjAiLCJ6ZW9saXRlIjoiMCIsImdsYXVjb25pdGUtc2FuZCI6IjAiLCJreWFuaXRlIjoiMCIsIm1pY2EiOiIwIiwicG9sbHVjaXRlIjoiMCIsImRvbG9taXRlIjoiMCIsIndvbGxhc3Rvbml0ZSI6IjAiLCJ0cm9uYSI6IjAiLCJhbmRyYWRpdGUiOiIwIiwibWFnbmVzaXRlIjoiMCIsInN1bGZ1ciI6IjAiLCJvcGFsIjoiMCIsImJyb3duLWxpbW9uaXRlIjoiMCIsInllbGxvdy1saW1vbml0ZSI6IjAiLCJiYW5kZWQtaXJvbiI6IjAiLCJtYWxhY2hpdGUiOiIwIiwidmFuYWRpdW0tbWFnbmV0aXRlIjoiMCIsInJ1YnkiOiIwIiwiZ29sZCI6IjAiLCJyZWRzdG9uZSI6IjAifSwiY3JlZGl0cyI6IjAiLCJsYXN0UmVmcmVzaENvc3RCeU1pbmUiOnsidGllci0xIjoiMCIsInRpZXItMiI6IjAiLCJ0aWVyLTUiOiIwIn0sIm93bmVkTWluZXJzIjpbXSwiYmFja3BhY2tDYXBhY2l0eSI6IjEwMCIsImZ1cm5hY2UiOnsibGV2ZWwiOjAsInF1ZXVlIjpbXX0sImJhcnMiOnt9LCJyZXNlYXJjaCI6eyJwb2ludHMiOiIwIiwicmVzZWFyY2hlZE5vZGVJZHMiOltdfSwibWluaW5nWHAiOiIwIn0sIm1hcmtldCI6eyJwcmljZXMiOnsibGlnbml0ZSI6IjEiLCJjb2FsIjoiMSIsImNoYWxjb3B5cml0ZSI6IjEiLCJjb3BwZXIiOiIxIiwiaXJvbiI6IjMiLCJweXJpdGUiOiIyIiwibWFnbmV0aXRlIjoiMyIsInJvY2stc2FsdCI6IjMiLCJzYWx0IjoiMyIsImxlcGlkb2xpdGUiOiIyIiwic3BvZHVtZW5lIjoiMiIsImNpbm5hYmFyIjoiNSIsInNvYXBzdG9uZSI6IjIiLCJ0YWxjIjoiMSIsImdsYXVjb25pdGUiOiIzIiwicGVudGxhbmRpdGUiOiIyIiwib2lsc2FuZHMiOiIyIiwidmVybWljdWxpdGUiOiIyIiwiY2Fzc2l0ZXJpdGUiOiIyIiwiYWx1bml0ZSI6IjIiLCJiYXNhbHRpYy1taW5lcmFsLXNhbmQiOiIzIiwiZ3Jhbml0aWMtbWluZXJhbC1zYW5kIjoiMyIsImZ1bGxlcnMtZWFydGgiOiIyIiwiZ3lwc3VtIjoiMyIsImNhc3NpdGVyaXRlLXNhbmQiOiIyIiwiZ2FybmV0LXNhbmQiOiIyIiwiYXNiZXN0b3MiOiIzIiwiZGlhdG9taXRlIjoiMyIsImthb2xpbml0ZSI6IjIiLCJ6ZW9saXRlIjoiMyIsImdsYXVjb25pdGUtc2FuZCI6IjMiLCJreWFuaXRlIjoiMSIsIm1pY2EiOiIzIiwicG9sbHVjaXRlIjoiMiIsImRvbG9taXRlIjoiMiIsIndvbGxhc3Rvbml0ZSI6IjEiLCJ0cm9uYSI6IjIiLCJhbmRyYWRpdGUiOiIzIiwibWFnbmVzaXRlIjoiMSIsInN1bGZ1ciI6IjQiLCJvcGFsIjoiMiIsImJyb3duLWxpbW9uaXRlIjoiMiIsInllbGxvdy1saW1vbml0ZSI6IjMiLCJiYW5kZWQtaXJvbiI6IjIiLCJtYWxhY2hpdGUiOiIxIiwidmFuYWRpdW0tbWFnbmV0aXRlIjoiMTEiLCJydWJ5IjoiNiIsImdvbGQiOiIxMzQiLCJyZWRzdG9uZSI6IjcyIn0sImxhc3RUaWNrTXMiOjE3OTc3OTE0MTcwMjEsInRpY2tDb3VudCI6MX0sImxhc3RUaWNrIjoxNzk3Nzg5NjI4NTc3fX0="
+    },
+    "stackedDialogs": true,
+    "importBad": {
+      "errorVisible": true,
+      "errorText": "That save code could not be loaded."
+    },
+    "resetConfirm": {
+      "message": "Settings"
+    },
+    "afterReset": {
+      "credits": "0",
+      "swingLabel": "Mine",
+      "settingsClosed": true
+    },
+    "afterImport": {
+      "dialogClosed": true,
+      "credits": "0"
+    },
+    "uiSize": {
+      "scaleBefore": "1",
+      "scaleAfterSmall": "0.75"
+    },
+    "minerSellProbe": {
+      "freshText": "Sell",
+      "freshDisabled": true,
+      "packReadout": "Backpack 0 / 50",
+      "assignedText": "Sell · +0 cr",
+      "assignedDisabled": false
+    },
+    "responsive900": {
+      "scale": "0.703125",
+      "stageW": 900,
+      "stageH": 506,
+      "bodyOverflowX": false,
+      "docScrollW": 900,
+      "innerW": 900
+    },
+    "reducedMotion": "1e-06s"
+  },
+  "axeResults": {
+    "mine": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "nodes": 16,
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "targets": [
+          {
+            "target": ".wallet-chip:nth-child(1) > .wallet-chip__label",
+            "html": "<span class=\"wallet-chip__label\">Credits</span>"
+          },
+          {
+            "target": ".wallet-chip:nth-child(2) > .wallet-chip__label",
+            "html": "<span class=\"wallet-chip__label\">Research</span>"
+          },
+          {
+            "target": ".mine-vein__total > span",
+            "html": "<span>ore in vein</span>"
+          },
+          {
+            "target": ".rar-common.vein-channel:nth-child(1) > .vein-channel__info > small",
+            "html": "<small class=\"vein-channel__sub\">Eligible</small>"
+          },
+          {
+            "target": ".rar-common.vein-channel:nth-child(2) > .vein-channel__info > small",
+            "html": "<small class=\"vein-channel__sub\">Eligible</small>"
+          },
+          {
+            "target": ".rar-common.vein-channel:nth-child(3) > .vein-channel__info > small",
+            "html": "<small class=\"vein-channel__sub\">Eligible</small>"
+          },
+          {
+            "target": ".rar-uncommon.vein-channel:nth-child(4) > .vein-channel__info > small",
+            "html": "<small class=\"vein-channel__sub\">Eligible</small>"
+          },
+          {
+            "target": ".vein-channel--blocked.rar-uncommon.vein-channel:nth-child(5) > .vein-channel__info > .vein-channel__name",
+            "html": "<span class=\"vein-channel__name\">Iron</span>"
+          },
+          {
+            "target": ".vein-channel--blocked.rar-uncommon.vein-channel:nth-child(5) > .vein-channel__info > small",
+            "html": "<small class=\"vein-channel__sub\">Blocked</small>"
+          },
+          {
+            "target": ".vein-channel--blocked.rar-uncommon.vein-channel:nth-child(6) > .vein-channel__info > .vein-channel__name",
+            "html": "<span class=\"vein-channel__name\">Pyrite</span>"
+          }
+        ]
+      }
+    ],
+    "inventory": [
+      {
+        "id": "aria-prohibited-attr",
+        "impact": "serious",
+        "nodes": 49,
+        "help": "Elements must only use permitted ARIA attributes",
+        "targets": [
+          {
+            "target": ".inv-card.inv-card--undiscovered[aria-label=\"Undiscovered ore\"]:nth-child(1)",
+            "html": "<span class=\"inv-card inv-card--undiscovered\" aria-label=\"Undiscovered ore\">"
+          },
+          {
+            "target": ".inv-card.inv-card--undiscovered[aria-label=\"Undiscovered ore\"]:nth-child(2)",
+            "html": "<span class=\"inv-card inv-card--undiscovered\" aria-label=\"Undiscovered ore\">"
+          },
+          {
+            "target": ".inv-card.inv-card--undiscovered[aria-label=\"Undiscovered ore\"]:nth-child(3)",
+            "html": "<span class=\"inv-card inv-card--undiscovered\" aria-label=\"Undiscovered ore\">"
+          },
+          {
+            "target": ".inv-card.inv-card--undiscovered[aria-label=\"Undiscovered ore\"]:nth-child(4)",
+            "html": "<span class=\"inv-card inv-card--undiscovered\" aria-label=\"Undiscovered ore\">"
+          },
+          {
+            "target": ".inv-card.inv-card--undiscovered[aria-label=\"Undiscovered ore\"]:nth-child(5)",
+            "html": "<span class=\"inv-card inv-card--undiscovered\" aria-label=\"Undiscovered ore\">"
+          },
+          {
+            "target": ".inv-card.inv-card--undiscovered[aria-label=\"Undiscovered ore\"]:nth-child(6)",
+            "html": "<span class=\"inv-card inv-card--undiscovered\" aria-label=\"Undiscovered ore\">"
+          },
+          {
+            "target": ".inv-card.inv-card--undiscovered[aria-label=\"Undiscovered ore\"]:nth-child(7)",
+            "html": "<span class=\"inv-card inv-card--undiscovered\" aria-label=\"Undiscovered ore\">"
+          },
+          {
+            "target": ".inv-card.inv-card--undiscovered[aria-label=\"Undiscovered ore\"]:nth-child(8)",
+            "html": "<span class=\"inv-card inv-card--undiscovered\" aria-label=\"Undiscovered ore\">"
+          },
+          {
+            "target": ".inv-card.inv-card--undiscovered[aria-label=\"Undiscovered ore\"]:nth-child(9)",
+            "html": "<span class=\"inv-card inv-card--undiscovered\" aria-label=\"Undiscovered ore\">"
+          },
+          {
+            "target": ".inv-card.inv-card--undiscovered[aria-label=\"Undiscovered ore\"]:nth-child(10)",
+            "html": "<span class=\"inv-card inv-card--undiscovered\" aria-label=\"Undiscovered ore\">"
+          }
+        ]
+      },
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "nodes": 2,
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "targets": [
+          {
+            "target": ".wallet-chip:nth-child(1) > .wallet-chip__label",
+            "html": "<span class=\"wallet-chip__label\">Credits</span>"
+          },
+          {
+            "target": ".wallet-chip:nth-child(2) > .wallet-chip__label",
+            "html": "<span class=\"wallet-chip__label\">Research</span>"
+          }
+        ]
+      }
+    ],
+    "equipment": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "nodes": 15,
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "targets": [
+          {
+            "target": ".wallet-chip:nth-child(1) > .wallet-chip__label",
+            "html": "<span class=\"wallet-chip__label\">Credits</span>"
+          },
+          {
+            "target": ".wallet-chip:nth-child(2) > .wallet-chip__label",
+            "html": "<span class=\"wallet-chip__label\">Research</span>"
+          },
+          {
+            "target": ".eq-ladder > .panel-face__head > .eyebrow",
+            "html": "<span class=\"eyebrow\">Pickaxe ladder</span>"
+          },
+          {
+            "target": ".rar-uncommon > .eq-ladder-card__meta",
+            "html": "<span class=\"eq-ladder-card__meta\">3–5 ore · H3 D3</span>"
+          },
+          {
+            "target": ".rar-rare > .eq-ladder-card__meta",
+            "html": "<span class=\"eq-ladder-card__meta\">8–12 ore · H4 D4</span>"
+          },
+          {
+            "target": ".rar-epic > .eq-ladder-card__meta",
+            "html": "<span class=\"eq-ladder-card__meta\">14–20 ore · H5 D5</span>"
+          },
+          {
+            "target": ".rar-legendary.eq-ladder-card--locked.item-card:nth-child(5) > .eq-ladder-card__meta",
+            "html": "<span class=\"eq-ladder-card__meta\">24–32 ore · H6 D6</span>"
+          },
+          {
+            "target": ".rar-legendary.eq-ladder-card--locked.item-card:nth-child(6) > .eq-ladder-card__meta",
+            "html": "<span class=\"eq-ladder-card__meta\">40–52 ore · H7 D7</span>"
+          },
+          {
+            "target": ".rar-mythic.eq-ladder-card--locked.item-card:nth-child(7) > .eq-ladder-card__meta",
+            "html": "<span class=\"eq-ladder-card__meta\">64–80 ore · H8 D8</span>"
+          },
+          {
+            "target": ".rar-mythic.eq-ladder-card--locked.item-card:nth-child(8) > .eq-ladder-card__meta",
+            "html": "<span class=\"eq-ladder-card__meta\">96–120 ore · H8 D8</span>"
+          }
+        ]
+      }
+    ],
+    "shop": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "nodes": 3,
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "targets": [
+          {
+            "target": ".wallet-chip:nth-child(1) > .wallet-chip__label",
+            "html": "<span class=\"wallet-chip__label\">Credits</span>"
+          },
+          {
+            "target": ".wallet-chip:nth-child(2) > .wallet-chip__label",
+            "html": "<span class=\"wallet-chip__label\">Research</span>"
+          },
+          {
+            "target": ".shop-col__title",
+            "html": "<span class=\"shop-col__title\">Auto Miners</span>"
+          }
+        ]
+      }
+    ],
+    "market": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "nodes": 6,
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "targets": [
+          {
+            "target": ".wallet-chip:nth-child(1) > .wallet-chip__label",
+            "html": "<span class=\"wallet-chip__label\">Credits</span>"
+          },
+          {
+            "target": ".wallet-chip:nth-child(2) > .wallet-chip__label",
+            "html": "<span class=\"wallet-chip__label\">Research</span>"
+          },
+          {
+            "target": ".mkt-header__label",
+            "html": "<span class=\"mkt-header__label\">Market</span>"
+          },
+          {
+            "target": ".mkt-head > span:nth-child(1)",
+            "html": "<span>Ore</span>"
+          },
+          {
+            "target": ".mkt-head > span:nth-child(2)",
+            "html": "<span>Price</span>"
+          },
+          {
+            "target": ".mkt-head > span:nth-child(4)",
+            "html": "<span>Value</span>"
+          }
+        ]
+      }
+    ],
+    "furnace": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "nodes": 6,
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "targets": [
+          {
+            "target": ".wallet-chip:nth-child(1) > .wallet-chip__label",
+            "html": "<span class=\"wallet-chip__label\">Credits</span>"
+          },
+          {
+            "target": ".wallet-chip:nth-child(2) > .wallet-chip__label",
+            "html": "<span class=\"wallet-chip__label\">Research</span>"
+          },
+          {
+            "target": ".furnace-header__label",
+            "html": "<span class=\"furnace-header__label\">Furnace</span>"
+          },
+          {
+            "target": ".furn-panel.panel-face:nth-child(1) > .furn-section__head > .furn-section__eyebrow.eyebrow",
+            "html": "<span class=\"furn-section__eyebrow eyebrow\">Queue</span>"
+          },
+          {
+            "target": "p",
+            "html": "<p class=\"furn-empty\">Nothing smelting — queue a recipe below.</p>"
+          },
+          {
+            "target": ".furn-panel.panel-face:nth-child(2) > .furn-section__head > .furn-section__eyebrow.eyebrow",
+            "html": "<span class=\"furn-section__eyebrow eyebrow\">Recipes</span>"
+          }
+        ]
+      }
+    ],
+    "research": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "nodes": 9,
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "targets": [
+          {
+            "target": ".wallet-chip:nth-child(1) > .wallet-chip__label",
+            "html": "<span class=\"wallet-chip__label\">Credits</span>"
+          },
+          {
+            "target": ".wallet-chip:nth-child(2) > .wallet-chip__label",
+            "html": "<span class=\"wallet-chip__label\">Research</span>"
+          },
+          {
+            "target": ".research-header__label",
+            "html": "<span class=\"research-header__label\">Research</span>"
+          },
+          {
+            "target": ".res-panel.panel-face:nth-child(1) > .furn-section__head > .furn-section__eyebrow.eyebrow",
+            "html": "<span class=\"furn-section__eyebrow eyebrow\">Conversion</span>"
+          },
+          {
+            "target": ".res-panel.panel-face:nth-child(2) > .furn-section__head > .furn-section__eyebrow.eyebrow",
+            "html": "<span class=\"furn-section__eyebrow eyebrow\">Research tree</span>"
+          },
+          {
+            "target": ".res-node-row--locked.res-node-row:nth-child(3) > .res-node-row__action > .res-node-row__badge--locked.res-node-row__badge",
+            "html": "<span class=\"res-node-row__badge res-node-row__badge--locked\">Locked</span>"
+          },
+          {
+            "target": ".res-node-row--locked.res-node-row:nth-child(4) > .res-node-row__action > .res-node-row__badge--locked.res-node-row__badge",
+            "html": "<span class=\"res-node-row__badge res-node-row__badge--locked\">Locked</span>"
+          },
+          {
+            "target": ".res-node-row--locked.res-node-row:nth-child(5) > .res-node-row__action > .res-node-row__badge--locked.res-node-row__badge",
+            "html": "<span class=\"res-node-row__badge res-node-row__badge--locked\">Locked</span>"
+          },
+          {
+            "target": ".res-node-row--locked.res-node-row:nth-child(6) > .res-node-row__action > .res-node-row__badge--locked.res-node-row__badge",
+            "html": "<span class=\"res-node-row__badge res-node-row__badge--locked\">Locked</span>"
+          }
+        ]
+      }
+    ],
+    "import-dialog": [],
+    "reset-dialog": []
+  },
+  "perf": {
+    "lcp": 296,
+    "cls": 0.00048362449363425927,
+    "inp": 32
+  },
+  "consoleErrors": [],
+  "consoleWarnings": [
+    {
+      "type": "warning",
+      "text": "save: mine.pickaxeDurability missing/malformed; seeding full durability for owned tools",
+      "at": "18.2"
+    }
+  ],
+  "pageErrors": [],
+  "netBad": []
+}
