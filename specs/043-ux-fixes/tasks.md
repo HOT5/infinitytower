@@ -123,7 +123,7 @@ description: "Task list for UX Fixes Batch 3 — Settings & Dialog Polish (043)"
 
 - [X] T015 Run `/ponytail-debt` and resolve any `ponytail:` comments introduced by T004/T009 — the only expected one is the R4 stale-timer ceiling on the Copy feedback timeout (remove the comment or take the documented upgrade path, clear-on-dialog-change)
 
-- [ ] T016 Commit all changes on `HOT5/043-ux-fixes` (message e.g. `043: implement — batch 3 settings & dialog polish`, trailer `Co-Authored-By: Claude Code <noreply@anthropic.com>`), push the branch. **No PR** without owner approval. Do NOT start the next batch chat (batch 4 — onboarding, visual & hygiene) — the coordinator does
+- [X] T016 Commit all changes on `HOT5/043-ux-fixes` (message e.g. `043: implement — batch 3 settings & dialog polish`, trailer `Co-Authored-By: Claude Code <noreply@anthropic.com>`), push the branch. **No PR** without owner approval. Do NOT start the next batch chat (batch 4 — onboarding, visual & hygiene) — the coordinator does
 
 ---
 
