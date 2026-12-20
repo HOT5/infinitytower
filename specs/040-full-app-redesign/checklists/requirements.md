@@ -1,7 +1,8 @@
-# Specification Quality Checklist: Full App Redesign — UX + Singularity Visual Layer
+# Specification Quality Checklist: Full App Redesign — UX + Singularity Visual Layer (v2)
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-20
+**Revised**: 2026-12-20 — validation of spec revision 2 (one-scroll-canvas paradigm)
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -31,15 +32,30 @@
 
 ## Notes
 
-- Validation pass 1 (2026-12-20): all items pass. Notes:
-  - The spec names concrete artifacts (HTML pages, CSS tokens, hex values,
-    Playwright walk). These are owner-mandated deliverable constraints, not
-    leaked implementation choices — the task brief fixes the deliverable format
-    (self-contained HTML mocks, Playwright verification, npm-only, CI-only
-    tests). The *design* decisions inside those constraints (IA merges, token
-    derivations, layout) are specified as binding direction for the plan step.
-  - No [NEEDS CLARIFICATION] markers: the owner delegated UX direction
-    discovery explicitly, so IA decisions (Haul/Tools merges, 5-tab order)
-    are made here and recorded in Assumptions rather than escalated.
-  - SC items are verifiable without knowing internals: page counts, request
-    counts, viewport geometry, walk results, hex-value audit, diff check.
+- Validation pass for v2 (2026-12-20): all items pass. Notes:
+  - The spec names concrete artifacts (the single canvas HTML file, CSS tokens,
+    hex values, the Playwright walk). These are owner-mandated deliverable
+    constraints, not leaked implementation choices — the task brief fixes the
+    deliverable format (self-contained HTML mocks, Playwright verification,
+    npm-only, CI-only tests). The *design* decisions inside those constraints
+    (section grouping and order, stacked blocks replacing inner tabs, sticky
+    header composition) are specified as binding direction for the plan step.
+  - The paradigm itself is owner-mandated (one scroll canvas, sticky status
+    strip, anchor-chip mini-nav, forbidden list). Grouping/order decisions
+    inside the paradigm (loop order, Haul + Tools merges as stacked blocks,
+    Settings/Admin as bottom sections, dialogs as overlays, gear dropped) are
+    this spec's decisions, recorded in Assumptions rather than escalated —
+    the task explicitly delegates them ("the exact grouping and order are yours
+    to decide").
+  - No [NEEDS CLARIFICATION] markers remain. Grep-verified: no combat-
+    vocabulary leakage (Constitution XI), no stray tab-navigation terms outside
+    the forbidden list and revision note.
+  - SC items are verifiable without knowing internals: surface count in the
+    coverage table, request counts, viewport geometry, walk results, hex-value
+    audit, diff check, and the SC-009 paradigm audit (programmatic assertion
+    that navigation controls are anchor chips only and no tab semantics or
+    hover-dependent detail exist).
+  - Reuse check: v1 snapshot data (`data-model.md` §1) is structure-independent
+    and stays valid; the v1 page-to-surface map (§4) is superseded by the v2
+    coverage table (all surfaces in one canvas). `data-model.md` itself is a
+    plan-step artifact and is left for the plan v2 chat to update.
