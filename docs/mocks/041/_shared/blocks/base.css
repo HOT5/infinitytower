@@ -264,6 +264,17 @@ button.row {
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
+/* hero-card name (record §2 scale: 15 px step, weight 600) */
+.hero-name {
+  font-weight: 600;
+  font-size: var(--fs-hero-label);
+}
+
+/* grouped sub-row indent (rig upgrade list under its rig) */
+.row--sub {
+  padding-left: 26px;
+}
+
 .state-dot {
   display: inline-block;
   width: 6px;
@@ -287,6 +298,13 @@ button.row {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* materials line (repair / craft recipes): row-value metrics, but wraps
+   instead of overflowing at 320 px */
+.row-materials {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .row-note {
@@ -320,6 +338,7 @@ button.row {
 
 /* ── meters (capacity, XP, queue progress) ──────────────────────────── */
 .meter {
+  display: block; /* also used as a span inside <button> popover triggers */
   height: 6px;
   background: var(--border);
   border-radius: 3px;
@@ -359,6 +378,7 @@ button.row {
 }
 
 .btn--primary {
+  min-height: 52px; /* record §8: dominant buttons are 52 px */
   border-color: var(--accent);
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -506,6 +526,13 @@ b {
   font-weight: 600;
 }
 
+/* static hero number — §4 keeps the pulse budget at two elements */
+.counter--big {
+  font-size: var(--fs-hero);
+  font-weight: 600;
+  letter-spacing: var(--ls-hero);
+}
+
 .counter--hero {
   font-size: var(--fs-hero);
   font-weight: 600;
@@ -588,6 +615,14 @@ b {
   background: var(--surface);
   font-size: var(--fs-caption);
   color: var(--text-secondary);
+}
+
+/* held-bars strip: caption + ingot chips on one wrapped line */
+.bars-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 /* ── segmented sub-tabs (Market Ores/Bars — internal state, not routes) ── */

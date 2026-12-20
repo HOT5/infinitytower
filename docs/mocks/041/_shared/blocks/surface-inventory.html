@@ -1,0 +1,220 @@
+<!-- surface-inventory.html — surface 2: INVENTORY. Layout: design-record §6.
+     Values: tasks.md Appendix A frozen snapshot. Estimates = qty × pinned
+     market price (§A), to 2 decimals — arithmetic, not new data. Stash grid
+     classification from src/content/mining.ts: tier-1/tier-2 vein channels
+     (unlocked shafts) encountered-but-empty show 0; undiscovered = tier-5
+     (locked Gold Shafts) exclusives: Gold, Redstone, Ruby, Cinnabar.
+     Fidelity source (read-only): src/ui/screens/InventoryScreen.tsx +
+     components/Inventory.tsx. Wireframe: record §6 "Inventory". -->
+<section class="surface" data-route="inventory" aria-label="Inventory">
+  <h2 class="sec-title">Capacity</h2>
+  <div class="card rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Backpack</span>
+        <span class="row-value counter counter--big">213/400 · 53%</span>
+      </div>
+      <div class="meter" role="progressbar" aria-label="Backpack fill" aria-valuemin="0" aria-valuemax="100" aria-valuenow="53">
+        <span class="meter-fill" style="width:53%"></span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Upgrade to 550</span>
+        <span class="row-value counter">468.75 cr</span>
+        <button type="button" class="btn btn--primary" aria-label="Buy backpack capacity upgrade to 550 for 468.75 credits">Buy</button>
+      </div>
+    </div>
+  </div>
+  <button type="button" class="row" data-nav="market" aria-label="Sell the haul at Market">
+    <span class="row-note">Haul +595 cr — sell at Market</span>
+  </button>
+
+  <h2 class="sec-title">Carried Ore</h2>
+  <div class="card rows">
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Magnetite</span>
+        <span class="row-value counter">84 · est 179.76 cr</span>
+      </span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Magnetite</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Held</span><b>84</b></div>
+        <div class="popover-row"><span>Market price</span><b>2.14 cr</b></div>
+        <div class="popover-row"><span>Estimate</span><b>179.76 cr</b></div>
+      </template>
+    </button>
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Iron</span>
+        <span class="row-value counter">46 · est 86.02 cr</span>
+      </span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Iron</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Held</span><b>46</b></div>
+        <div class="popover-row"><span>Market price</span><b>1.87 cr</b></div>
+        <div class="popover-row"><span>Estimate</span><b>86.02 cr</b></div>
+      </template>
+    </button>
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Vanadium Magnetite</span>
+        <span class="row-value counter">24 · est 201.60 cr</span>
+      </span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Vanadium Magnetite</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Held</span><b>24</b></div>
+        <div class="popover-row"><span>Market price</span><b>8.40 cr</b></div>
+        <div class="popover-row"><span>Estimate</span><b>201.60 cr</b></div>
+      </template>
+    </button>
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Brown Limonite</span>
+        <span class="row-value counter">28 · est 67.76 cr</span>
+      </span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Brown Limonite</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Held</span><b>28</b></div>
+        <div class="popover-row"><span>Market price</span><b>2.42 cr</b></div>
+        <div class="popover-row"><span>Estimate</span><b>67.76 cr</b></div>
+      </template>
+    </button>
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Banded Iron</span>
+        <span class="row-value counter">16 · est 26.08 cr</span>
+      </span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Banded Iron</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Held</span><b>16</b></div>
+        <div class="popover-row"><span>Market price</span><b>1.63 cr</b></div>
+        <div class="popover-row"><span>Estimate</span><b>26.08 cr</b></div>
+      </template>
+    </button>
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Yellow Limonite</span>
+        <span class="row-value counter">9 · est 17.46 cr</span>
+      </span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Yellow Limonite</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Held</span><b>9</b></div>
+        <div class="popover-row"><span>Market price</span><b>1.94 cr</b></div>
+        <div class="popover-row"><span>Estimate</span><b>17.46 cr</b></div>
+      </template>
+    </button>
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Malachite</span>
+        <span class="row-value counter">6 · est 16.26 cr</span>
+      </span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Malachite</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Held</span><b>6</b></div>
+        <div class="popover-row"><span>Market price</span><b>2.71 cr</b></div>
+        <div class="popover-row"><span>Estimate</span><b>16.26 cr</b></div>
+      </template>
+    </button>
+  </div>
+
+  <div class="card card-pad bars-strip">
+    <span class="caption">Held bars</span>
+    <span class="pill-chip"><span class="bar-chip bar-chip--furnace"></span> Iron Bar <b>×2</b></span>
+    <span class="pill-chip"><span class="bar-chip bar-chip--furnace"></span> Magnetite Bar <b>×5</b></span>
+  </div>
+
+  <h2 class="sec-title">Robot Packs</h2>
+  <div class="card rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Crawler Drone</span>
+        <span class="row-note">idle — Assign a shaft</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Mining Bot</span>
+        <span class="row-value counter">Iron Shafts · 34/50 Magnetite</span>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec-title">All Ores <span class="sec-sum counter">49</span></h2>
+  <!-- 49-tile stash in content order (src/content/mining.ts oreTypes):
+       carried → qty · estimate; tier-1/tier-2 encountered-empty → 0;
+       tier-5 exclusives (locked Gold Shafts) → dimmed undiscovered. -->
+  <div class="tile-grid">
+    <div class="tile"><span class="tile-name">Lignite</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Coal</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Chalcopyrite</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Copper</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Iron</span><span class="tile-value">46 · 86.02 cr</span></div>
+    <div class="tile"><span class="tile-name">Pyrite</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Magnetite</span><span class="tile-value">84 · 179.76 cr</span></div>
+    <div class="tile"><span class="tile-name">Rock Salt</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Salt</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Lepidolite</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Spodumene</span><span class="tile-value">0</span></div>
+    <div class="tile tile--dim"><span class="tile-name">Cinnabar</span></div>
+    <div class="tile"><span class="tile-name">Soapstone</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Talc</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Glauconite</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Pentlandite</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Oilsands</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Vermiculite</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Cassiterite</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Alunite</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Basaltic Mineral Sand</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Granitic Mineral Sand</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Fullers Earth</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Gypsum</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Cassiterite Sand</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Garnet Sand</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Asbestos</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Diatomite</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Kaolinite</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Zeolite</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Glauconite Sand</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Kyanite</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Mica</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Pollucite</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Dolomite</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Wollastonite</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Trona</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Andradite</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Magnesite</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Sulfur</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Opal</span><span class="tile-value">0</span></div>
+    <div class="tile"><span class="tile-name">Brown Limonite</span><span class="tile-value">28 · 67.76 cr</span></div>
+    <div class="tile"><span class="tile-name">Yellow Limonite</span><span class="tile-value">9 · 17.46 cr</span></div>
+    <div class="tile"><span class="tile-name">Banded Iron</span><span class="tile-value">16 · 26.08 cr</span></div>
+    <div class="tile"><span class="tile-name">Malachite</span><span class="tile-value">6 · 16.26 cr</span></div>
+    <div class="tile"><span class="tile-name">Vanadium Magnetite</span><span class="tile-value">24 · 201.60 cr</span></div>
+    <div class="tile tile--dim"><span class="tile-name">Ruby</span></div>
+    <div class="tile tile--dim"><span class="tile-name">Gold</span></div>
+    <div class="tile tile--dim"><span class="tile-name">Redstone</span></div>
+  </div>
+  <p class="row-note">Deeper shafts · better pickaxes</p>
+</section>

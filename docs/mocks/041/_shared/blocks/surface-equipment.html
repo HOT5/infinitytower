@@ -1,0 +1,186 @@
+<!-- surface-equipment.html — surface 3: EQUIPMENT. Layout: design-record §6.
+     Values: tasks.md Appendix A frozen snapshot — Steel equipped (tier 3,
+     durability 412/600), Tungsten craftable (Magnetite 84/40, Vanadium
+     Magnetite 24/20), 2 rigs (Crawler idle, Mining Bot on Iron Shafts).
+     Worn band from src/content/mining.ts tuning: wornThresholdFraction 0.25
+     (150/600 for Steel — 412 is healthy), wornHitsFactor 0.5. Ladder stats,
+     prereq hints, and rig upgrades traced to src/content/mining.ts; Neutronium
+     is research-gated ("Neutronium Forging"), never advertised as craftable.
+     Fidelity source (read-only): src/ui/screens/EquipmentScreen.tsx +
+     components/{ToolBits,AutoMinerCard}.tsx. Wireframe: record §6 "Equipment". -->
+<section class="surface" data-route="equipment" aria-label="Equipment">
+  <h2 class="sec-title">Equipped</h2>
+  <div class="card card--hero rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label hero-name">Steel Pickaxe</span>
+        <span class="caption">tier 3</span>
+      </div>
+      <span class="caption">Yield 8–12/swing · 3 hits/swing</span>
+    </div>
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label">Hardness Stony (H4) · Density Solid (D4)</span>
+      </span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Steel Pickaxe caps</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Hardness</span><b>Stony · 4 of 8</b></div>
+        <div class="popover-row"><span>Density</span><b>Solid · 4 of 8</b></div>
+        <div class="popover-row"><span>Covers</span><b>ores up to tier 4</b></div>
+      </template>
+    </button>
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label">Durability</span>
+        <span class="row-value counter">412/600</span>
+      </span>
+      <span class="meter" role="progressbar" aria-label="Steel Pickaxe durability" aria-valuemin="0" aria-valuemax="100" aria-valuenow="69">
+        <span class="meter-fill" style="width:69%"></span>
+      </span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Durability</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Durability</span><b>412 / 600</b></div>
+        <div class="popover-row"><span>Worn below</span><b>150 (25%)</b></div>
+        <div class="popover-row"><span>Worn effect</span><b>hits per swing halved</b></div>
+      </template>
+    </button>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Repair</span>
+        <span class="row-materials">Iron 46/15 <span class="st-ok">ok</span> · Coal 0/8 <span class="st-need">need</span></span>
+      </div>
+      <span class="row-note">Coal is mined at Surface Shafts</span>
+    </div>
+  </div>
+
+  <h2 class="sec-title">Next Tier — Craft</h2>
+  <div class="card card--hero rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label hero-name">Tungsten Pickaxe</span>
+        <span class="caption">tier 4</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Magnetite 40</span>
+        <span class="row-materials">have 84 <span class="st-ok">ok</span></span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Vanadium Magnetite 20</span>
+        <span class="row-materials">have 24 <span class="st-ok">ok</span></span>
+      </div>
+    </div>
+    <div class="row">
+      <button type="button" class="btn btn--primary btn--block" aria-label="Craft Tungsten Pickaxe">Craft</button>
+    </div>
+  </div>
+
+  <h2 class="sec-title">Ladder <span class="sec-sum counter">tier 3 / 8</span></h2>
+  <div class="card rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Wooden Pickaxe</span>
+        <span class="row-value st-ok">Owned</span>
+      </div>
+      <span class="caption">1–2 ore · H2 D2</span>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Iron Pickaxe</span>
+        <span class="row-value st-ok">Owned</span>
+      </div>
+      <span class="caption">3–5 ore · H3 D3</span>
+    </div>
+    <div class="row row--active">
+      <div class="row-main">
+        <span class="row-label">Steel Pickaxe</span>
+        <span class="row-value st-ok">Equipped</span>
+      </div>
+      <span class="caption">8–12 ore · H4 D4</span>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Tungsten Pickaxe</span>
+        <span class="row-value st-ok">Craftable</span>
+      </div>
+      <span class="caption">14–20 ore · H5 D5</span>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Diamond Pickaxe</span>
+        <span class="row-value st-need">Own Tungsten Pickaxe</span>
+      </div>
+      <span class="caption">24–32 ore · H6 D6</span>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Plasma Pickaxe</span>
+        <span class="row-value st-need">Own Diamond Pickaxe</span>
+      </div>
+      <span class="caption">40–52 ore · H7 D7</span>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Quantum Pickaxe</span>
+        <span class="row-value st-need">Own Plasma Pickaxe</span>
+      </div>
+      <span class="caption">64–80 ore · H8 D8</span>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Neutronium Pickaxe</span>
+        <span class="row-value st-need">Neutronium Forging</span>
+      </div>
+      <span class="caption">96–120 ore · H8 D8</span>
+    </div>
+  </div>
+
+  <h2 class="sec-title">Rigs</h2>
+  <div class="card rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Crawler Drone</span>
+        <span class="row-note">idle — Assign a shaft</span>
+      </div>
+    </div>
+    <div class="row row--active">
+      <div class="row-main">
+        <span class="row-label">Mining Bot</span>
+        <span class="caption">Iron Shafts · 34/50 Magnetite</span>
+      </div>
+    </div>
+    <div class="row row--sub">
+      <div class="row-main">
+        <span class="row-label">Faster Drill</span>
+        <span class="row-value counter">Lv 0 · 150 cr</span>
+      </div>
+    </div>
+    <div class="row row--sub">
+      <div class="row-main">
+        <span class="row-label">Power Strike</span>
+        <span class="row-value counter">Lv 0 · 300 cr</span>
+      </div>
+    </div>
+    <div class="row row--sub">
+      <div class="row-main">
+        <span class="row-label">Deep Scoop</span>
+        <span class="row-value counter">Lv 0 · 450 cr</span>
+      </div>
+    </div>
+    <div class="row row--sub">
+      <div class="row-main">
+        <span class="row-label">Backpack</span>
+        <span class="row-value counter">Lv 0 · 250 cr</span>
+      </div>
+    </div>
+  </div>
+</section>
