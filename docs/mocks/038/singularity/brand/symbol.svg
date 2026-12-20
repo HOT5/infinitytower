@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>SINGULARITY brand mark</title>
+  <circle cx="128" cy="128" r="96" fill="none" stroke="#58c4dd" stroke-width="14"/>
+  <circle cx="128" cy="128" r="62" fill="none" stroke="#9d7bd8" stroke-width="12" stroke-dasharray="280.5 109.1" transform="rotate(-90 128 128)"/>
+  <circle cx="128" cy="128" r="14" fill="#dfe8ff"/>
+</svg>

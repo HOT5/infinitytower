@@ -3,81 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>038 UI mock designs · pick one direction</title>
+<title>038 · UI mock takes</title>
 <style>
-:root{--bg:#10141C;--card:#1A2130;--line:#2C3648;--txt:#E7ECF3;--mut:#8B98AC}
-*{box-sizing:border-box;margin:0}
-body{min-height:100vh;background:var(--bg);color:var(--txt);font:16px/1.5 system-ui,Segoe UI,sans-serif;
-  display:flex;align-items:center;justify-content:center;padding:32px}
-.wrap{max-width:1120px;width:100%}
-h1{font-size:22px;margin-bottom:6px}
-p.sub{color:var(--mut);margin-bottom:8px}
-p.how{color:var(--mut);font-size:14px;margin-bottom:26px}
-p.how b{color:var(--txt)}
-.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-@media (max-width:940px){.cols{grid-template-columns:1fr}}
-.col{display:flex;flex-direction:column;gap:10px}
-a.card{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;
-  color:var(--txt);text-decoration:none;transition:border-color .15s}
-a.card:hover{border-color:#5B6B85}
-a.card:focus-visible{outline:2px solid #7C93FF;outline-offset:2px}
-.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
-  color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin-bottom:12px}
-h2{font-size:19px;margin-bottom:8px}
-p.idea{color:var(--mut);font-size:14px}
-.open{display:inline-block;margin-top:14px;font-size:14px;font-weight:700;color:#9FB4FF}
-.swatches{display:flex;gap:6px;margin-top:12px}
-.swatches i{width:18px;height:18px;border-radius:4px;display:block}
-.surf{font-size:13px;color:var(--mut);padding:0 4px}
-.surf a{color:#9FB4FF;text-decoration:none;margin-right:10px;white-space:nowrap}
-.surf a:hover{text-decoration:underline}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0d1220;color:#e8e6df;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;padding:28px 18px 44px}
+main{max-width:1120px;margin:0 auto}
+h1{font-size:24px;letter-spacing:.02em;margin-bottom:6px}
+.lede{color:#93a0b8;font-size:13px;line-height:1.55;max-width:760px}
+.howto{margin-top:10px;padding:10px 14px;border:1px solid #313d55;border-left:3px solid #f6ad55;border-radius:6px;background:#1c2434;font-size:12px;color:#c3cad6;line-height:1.5;max-width:760px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-top:22px}
+.card{background:#1c2434;border:1px solid #313d55;border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.card .kind{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#93a0b8}
+.card h2{font-size:22px;letter-spacing:.03em;text-transform:uppercase}
+.card.deep h2{color:#f2b135}
+.card.sing h2{color:#58c4dd}
+.card.dusk h2{color:#f6ad55}
+.swatches{display:flex;gap:6px}
+.swatches i{width:20px;height:20px;border-radius:4px;border:1px solid rgba(255,255,255,.12)}
+.card p{font-size:13px;color:#c3cad6;line-height:1.55}
+.open{align-self:flex-start;display:inline-block;background:#232d40;border:1px solid #f6ad55;color:#f6ad55;font-weight:700;font-size:13px;padding:9px 16px;border-radius:6px;text-decoration:none}
+.open:hover{background:#f6ad55;color:#141a26}
+.open:focus-visible{outline:2px solid #f6ad55;outline-offset:2px}
+.links{display:flex;flex-wrap:wrap;gap:6px}
+.links a{font-size:11px;color:#93a0b8;text-decoration:none;border:1px solid #313d55;border-radius:5px;padding:4px 8px}
+.links a:hover{color:#e8e6df;border-color:#93a0b8}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>038 UI mock designs</h1>
-  <p class="sub">Three independent design directions for Infinity Miner. Every direction covers the entire app.</p>
-  <p class="how"><b>How to open:</b> double-click this file in a real browser (Chrome or Edge), then click a card below.
-  Inside a direction, the side or top navigation walks the 7 screens; the <b>gear button</b> opens settings,
-  and its buttons reach the dialogs, the dev admin console, and the chrome close-up.</p>
-  <div class="cols">
-    <div class="col">
-      <a class="card" href="pickel/index.html">
-        <span class="tag">Direction A · dark pixel-craft</span>
-        <h2>PICKEL</h2>
-        <p class="idea">A retro mining rig HUD: bitmap display type, chunky 2px borders, dithered pixel vein bands, and a game-console action bar with a hard SWING button.</p>
-        <div class="swatches"><i style="background:#131722"></i><i style="background:#232C42"></i><i style="background:#FFB454"></i><i style="background:#52D6C8"></i></div>
-        <span class="open">Open PICKEL →</span>
-      </a>
-      <div class="surf">Surfaces:
-        <a href="pickel/index.html#mine">Mine</a><a href="pickel/index.html#settings">Settings</a><a href="pickel/index.html#dialogs">Dialogs</a><a href="pickel/index.html#admin">Admin</a><a href="pickel/index.html#shell">Shell close-up</a>
-      </div>
-    </div>
-    <div class="col">
-      <a class="card" href="ironworks/index.html">
-        <span class="tag">Direction B · light industrial</span>
-        <h2>IRONWORKS</h2>
-        <p class="idea">A factory operations console: bolted signage plates, switchboard navigation with status lamps, engraved nameplates, and SVG dial gauges for every key readout.</p>
-        <div class="swatches"><i style="background:#E8EAED"></i><i style="background:#173A5E"></i><i style="background:#F2C230"></i><i style="background:#17858B"></i></div>
-        <span class="open">Open IRONWORKS →</span>
-      </a>
-      <div class="surf">Surfaces:
-        <a href="ironworks/index.html#mine">Mine</a><a href="ironworks/index.html#settings">Settings</a><a href="ironworks/index.html#dialogs">Dialogs</a><a href="ironworks/index.html#admin">Admin</a><a href="ironworks/index.html#shell">Shell close-up</a>
-      </div>
-    </div>
-    <div class="col">
-      <a class="card" href="orbital-survey/index.html">
-        <span class="tag">Direction C · bright cosmic</span>
-        <h2>ORBITAL SURVEY</h2>
-        <p class="idea">A mission-control survey chart: starlight field, floating reticle-marked panels, trajectory navigation, and tier-grouped shafts drawn as orbital shells.</p>
-        <div class="swatches"><i style="background:#F4F7FB"></i><i style="background:#0E1830"></i><i style="background:#6C5CE7"></i><i style="background:#0FB5CE"></i></div>
-        <span class="open">Open ORBITAL SURVEY →</span>
-      </a>
-      <div class="surf">Surfaces:
-        <a href="orbital-survey/index.html#mine">Mine</a><a href="orbital-survey/index.html#settings">Settings</a><a href="orbital-survey/index.html#dialogs">Dialogs</a><a href="orbital-survey/index.html#admin">Admin</a><a href="orbital-survey/index.html#shell">Shell close-up</a>
-      </div>
-    </div>
-  </div>
+<main>
+<h1>038 · UI mock takes</h1>
+<p class="lede">Three takes in one style family: the dense dark panel game, after Idling to Rule the Gods and Revolution Idle. Each take covers the full app, 11 surfaces, at 1280×720. The takes share the family look and differ in palette, type, and layout emphasis.</p>
+<p class="howto">How to open: tap an <b>Open</b> button below. On a phone, open the take's single HTML file directly; every file is self-contained and works offline. Inside a take, the top tabs switch screens and the gear button opens settings.</p>
+<div class="grid">
+<section class="card deep">
+<span class="kind">Take 1 · ITRG-leaning dark fantasy</span>
+<h2>Deep Shaft</h2>
+<div class="swatches"><i style="background:#0b0d12"></i><i style="background:#181c25"></i><i style="background:#f2b135"></i><i style="background:#e8873a"></i><i style="background:#5ec98d"></i></div>
+<p>Warm charcoal panels, gold and ember accents, condensed display numerals, a tall glowing swing button, and strata chevrons for the mark.</p>
+<a class="open" href="deep-shaft/index.html">Open Deep Shaft →</a>
+<div class="links"><a href="deep-shaft/index.html#mine">Mine</a><a href="deep-shaft/index.html#settings">Settings</a><a href="deep-shaft/index.html#dialogs">Dialogs</a><a href="deep-shaft/index.html#admin">Admin</a><a href="deep-shaft/index.html#shell">Header and lockup</a></div>
+</section>
+<section class="card sing">
+<span class="kind">Take 2 · Revolution Idle-leaning</span>
+<h2>Singularity</h2>
+<div class="swatches"><i style="background:#0a0e18"></i><i style="background:#101626"></i><i style="background:#58c4dd"></i><i style="background:#9d7bd8"></i><i style="background:#4ade80"></i></div>
+<p>Cool near-black blue, cyan and violet neon, monospace everywhere, glowing counters, and a ring-fill gauge around the main action. No side rail: one calm screen at a time.</p>
+<a class="open" href="singularity/index.html">Open Singularity →</a>
+<div class="links"><a href="singularity/index.html#mine">Mine</a><a href="singularity/index.html#settings">Settings</a><a href="singularity/index.html#dialogs">Dialogs</a><a href="singularity/index.html#admin">Admin</a><a href="singularity/index.html#shell">Header and lockup</a></div>
+</section>
+<section class="card dusk">
+<span class="kind">Take 3 · Hybrid</span>
+<h2>Dusk</h2>
+<div class="swatches"><i style="background:#141a26"></i><i style="background:#1c2434"></i><i style="background:#f6ad55"></i><i style="background:#4fd1c5"></i><i style="background:#68d391"></i></div>
+<p>Mid-tone slate, amber actions with teal keylines, a rounded display face, and compact chip-first rows that fit a whole shift on screen.</p>
+<a class="open" href="dusk/index.html">Open Dusk →</a>
+<div class="links"><a href="dusk/index.html#mine">Mine</a><a href="dusk/index.html#settings">Settings</a><a href="dusk/index.html#dialogs">Dialogs</a><a href="dusk/index.html#admin">Admin</a><a href="dusk/index.html#shell">Header and lockup</a></div>
+</section>
 </div>
+</main>
 </body>
 </html>
