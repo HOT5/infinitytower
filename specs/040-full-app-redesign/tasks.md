@@ -1,26 +1,22 @@
 ---
 
-description: "Task list for feature 040 — Full App Redesign (mock pages)"
+description: "Task list for feature 040 — Full App Redesign v2 (one-scroll-canvas mocks)"
 ---
 
-# Tasks: Full App Redesign — UX + Singularity Visual Layer
+# Tasks: Full App Redesign — v2 One-Scroll-Canvas
 
 **Input**: Design documents from `/specs/040-full-app-redesign/`
 
-**Prerequisites**: plan.md, spec.md, research.md (R1–R11), data-model.md (§1–§4), contracts/mock-pages.md, quickstart.md
+**Prerequisites**: plan.md (v2, WP0–WP6), spec.md (revision 2), research.md (R11–R17), data-model.md (§1–§4), contracts/mock-pages.md (v2), quickstart.md (v2)
 
-**Tests**: No TDD tasks — the spec does not request a test suite. The Playwright walk (Phase 8) is the programmatic verification gate; Vitest stays untouched (standing rule: CI-only).
+**Tests**: No TDD tasks — the spec does not request a test suite. The Playwright walk (Phase 7) is the programmatic verification gate; Vitest stays untouched (standing rule: CI-only).
 
-## ⚠ Binding override — self-contained pages (coordinator decision)
+## v2 notes (read before starting)
 
-This decision **overrides** plan.md Summary item 1, research R1/R3, and contracts §1–§2's shared-asset file layout:
-
-- **Every mock page is strictly self-contained**: all CSS, JS, and fonts (base64 `@font-face`) inlined **inside each HTML file**. Zero external references AND zero relative references (`<link href>`, `<script src>` to sibling files are forbidden — the owner reviews from a phone via a single artifact link per file; relative links do not resolve on share.orca.dev).
-- The eight pages from the spec coverage table stay as separate files, plus `logo.html` (9 HTML files total).
-- Duplicated inline assets across pages are acceptable — phone correctness wins over DRY.
-- **Authoring strategy**: canonical shared blocks are authored once in `docs/mocks/040/_shared/` (authoring source only — no page ever links to it) and copied verbatim into every page. `_shared/` exists to prevent copy drift, not as a runtime asset.
-- The contract's DOM hooks (`[data-shell]`, `[data-tab]`, `[data-panel]`, `[data-action]`, `[data-pops]`, `body[data-page]`, `#shell` mount), navigation mechanics (§4), interaction contract (§5), and walk assertions (§6) **remain binding** — only the assembly changes (identical inline copies per page instead of `assets/mocks.js`).
-- **All work stays in `docs/mocks/040/`**: nothing under `src/`, `tests/`, `package.json`, or `.github/` changes. The walk script lives at `docs/mocks/040/mocks-walk.mjs` and runs via `node docs/mocks/040/mocks-walk.mjs` from the repo root. Plan R8's `scripts/` location, npm script, and CI wiring are **deferred pending owner approval**.
+- **One canvas, one source file**: all section work edits `docs/mocks/040/_pages/index.html`. Unlike v1 (nine separate pages), story tasks are **sequential, never parallel across stories** — the `[P]` marker applies only to genuinely different files.
+- **The v1 "binding override" is superseded**: build-inlining via `build.mjs` is the canonical asset strategy (research R12). `build.mjs`, `fonts/`, `_shared/tokens.css`, `_shared/logo.svg`, and `logo.html` carry over **unchanged** (R17 — no logo re-authoring).
+- **Unsink order is binding**: the unslop pass (T021) runs **before** the walk (T023) so the walk validates final copy (R11).
+- **All work stays in `docs/mocks/040/`**: nothing under `src/`, `tests/`, `package.json`, or `.github/` changes (SC-008, FR-014). The walk runs via `node docs/mocks/040/mocks-walk.mjs` — no npm script, no CI wiring (R8; ponytail rung 1).
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -30,64 +26,65 @@ This decision **overrides** plan.md Summary item 1, research R1/R3, and contract
 
 ## Path Conventions
 
-All deliverables live under `docs/mocks/040/` (repo root = worktree `C:/Users/danii/orca/workspaces/infinitytower/040-redesign`, branch `HOT5/040-redesign`). The repo itself is npm-only; no new dependencies (playwright `^1.61.1` is already a devDependency).
+All deliverables live under `docs/mocks/040/` (repo root = worktree `C:/Users/danii/orca/workspaces/infinitytower/040-redesign`, branch `HOT5/040-redesign`). The repo is npm-only; no new dependencies (playwright `^1.61.1` is already a devDependency).
 
 ---
 
-## Phase 1: Setup (Shared Infrastructure)
+## Phase 1: Setup — Gates, Cleanup, Carry-Over Audit (WP0)
 
-**Purpose**: Repo hygiene, design gate, font assets. No page code before Phase 1 completes.
+**Purpose**: Design gate, branch check, carry-over verification, and the port audit that guarantees FR-018 ("merges relocate, never drop"). No canvas code before Phase 1 completes.
 
-- [X] T001 Verify branch `HOT5/040-redesign` at latest (`git fetch --all --prune`; HEAD should include `43f87d8`), then delete the stray untracked `pnpm-lock.yaml` and `pnpm-workspace.yaml` from the worktree root (repo is npm-only — these files are broken leftovers; delete them, never commit them). Confirm `git status --short` shows only intended changes afterward.
-- [X] T002 Run the `/frontend-design` gate (Constitution XII, FR-015) with the brief = spec.md "Design Direction" + token table + style-family reference. Record the binding design decisions it produces (shell layout, panel/row styling, ring-gauge presentation, edge-variant card presentation per research R9, icon treatment per R10) in the implement completion report. **No page code may be written before this gate has run.**
-- [X] T003 Download IBM Plex Mono woff2 (weights 400, 500, 700; latin subset) from Google Fonts into `docs/mocks/040/fonts/` — source files for regeneration only (research R5); no page may reference them at runtime (FR-002).
+- [ ] T001 Session gate check (run the `/speckit-session-gate-check` skill); confirm branch `HOT5/040-redesign` is at `03642b8` (plan v2) or later via `git fetch --all --prune` + `git log --oneline -1`. No repo edits in this task.
+- [ ] T002 [P] Run the `/frontend-design` gate (Constitution XII, FR-015, plan WP0.1) with brief = spec.md "Design Direction" + Singularity token table + the plan's canvas decisions (sticky two-row header, anchor-chip row, section rhythm, in-section dialogs, native `<dialog>`/`<details>`). Record the binding design decisions it produces (chip-row treatment, section rhythm, header composition) for the implement completion report. **No canvas code (T005+) may be written before this gate has run.**
+- [ ] T003 [P] Carry-over audit (plan WP0.3, R17): verify `docs/mocks/040/fonts/` holds the three IBM Plex Mono woff2 files, `_shared/logo.svg` exists, and the logo sheet `_pages/logo.html` + built `logo.html` are intact (3 concepts, 64/32/16 px ladder, recommendation marker — FR-013 unchanged). Run `node docs/mocks/040/build.mjs` and confirm it reproduces the current outputs byte-identically **before any edit**. Do NOT re-author the logo (R17 — rung 1); re-run the logo-design skill only if this audit finds the sheet broken.
+- [ ] T004 [P] Port audit (plan WP0.4, R13): using the data-model.md §1 per-section tables as the checklist, list every content block from the seven superseded sources `_pages/{haul,tools,furnace,research,settings,dialogs,admin}.html` (current app content: wallet, mine, haul blocks, tools blocks, furnace, research, settings, dialogs, admin). Record the inventory in the implement completion report so nothing is dropped during the T010–T018 merges (FR-018).
 
-**Checkpoint**: gate cleared, fonts on disk, worktree clean.
-
----
-
-## Phase 2: Foundational — Tokens + Shell Blocks (Blocking Prerequisites)
-
-**Purpose**: The canonical shared blocks every page inlines. ⚠️ No user-story page work may begin until this phase is complete.
-
-- [X] T004 [P] Author canonical inline source blocks in `docs/mocks/040/_shared/` (authoring source only — pages copy them verbatim, nothing links to `_shared/` at runtime):
-  - `_shared/fonts.css` — base64 `@font-face` for the three weights from T003 + fallback stack `ui-monospace, monospace` (R5)
-  - `_shared/tokens.css` — CSS custom properties exactly per data-model.md §3 token table (`--void #0a0e18` … `--danger #ef6a5a`; owner tokens non-negotiable, SC-006 audits exact hex values)
-  - `_shared/shell.css` — shell layout (status strip; bottom tab bar ≤900 px viewport, left rail above — contract §3), shared components (panels, dense rows, counters + `glow-cyan`/`glow-violet` classes, ring gauge, chips), motion rules with `prefers-reduced-motion` collapse (FR-012)
-- [X] T005 [P] Logo concepts per the logo-design skill at `C:/Users/danii/.orca/bots/clicker-dev/skills/logo-design/SKILL.md`, fast-track mode per research R7: brief from spec assumptions (name "Infinity Miner", Telegram idle-mining audience; adjectives deep-space / precise / luminous / industrial; constraints 16 px, one colour, on `#0a0e18`); category cliché scan (pickaxe literalism is the trap); three concepts across mark types, black-first SVGs; audit loops with the skill's `svg_audit.py` + `preview_sheet.py` (`python`, not `python3`; text/HTML output only — any PNG review routes through a subagent per owner memory); save the recommended mark to `docs/mocks/040/_shared/logo.svg` for the shell brand slot. Stop at the skill's concept checkpoint; describe the Phase 7 kit in the completion report (the worker cannot relay a mid-task owner answer). FR-013, FR-016 (no reference to any other redesign or mock set).
-- [X] T006 Author `docs/mocks/040/_shared/shell.js` (depends on T004, T005): the shell renderer — identical copy inlined into every page. Renders into the `#shell` mount per contract §3 hooks: brand slot (`[data-shell="brand"]` = recommended logo mark inline SVG + wordmark, links to `index.html`), status strip (`[data-shell="credits"]` `420` cyan glow, `[data-shell="rp"]` `50` violet glow, `[data-shell="backpack"]` `95 / 100` with `is-full` class rule, `[data-shell="settings-gear"]` ≥44 px link to `settings.html` — values per data-model.md §1 "Wallet and progression"), `[data-nav]` with five `[data-tab]` links (mine | haul | tools | furnace | research, loop order per FR-005), `.is-active` driven by `body[data-page]`; inner-tab hash toggle per contract §4 (`data-panel` sections, unknown/absent hash falls back to first tab); compact-notation formatter matching `src/lib/format.ts` behavior (`< 1000` plain, `K/M/B/T…`, trimmed zeros); scripted deterministic interaction framework per contract §5 — no `Math.random` anywhere (Constitution IV discipline keeps the walk stable).
-- [X] T007 Author `docs/mocks/040/logo.html` — standalone logo concept sheet (depends on T004, T005): self-contained (inline copies of the T004 blocks + the three concepts); NOT part of the five-tab nav (contract §1); inline SVGs at the 64/32/16 px size ladder with the recommendation marked (contract §6 logo row).
-
-**Checkpoint**: canonical blocks + logo mark exist; every page can now be assembled by inlining them.
+**Checkpoint**: gate cleared, carry-overs verified, port inventory recorded.
 
 ---
 
-## Phase 3: User Story 1 — Mine home screen on a phone (Priority: P1) 🎯 MVP
+## Phase 2: Foundational — Shared Blocks Rewrite (WP1 items 2–3)
 
-**Goal**: The owner opens `index.html` on a phone and sees the full shell (glowing credits/RP/backpack status strip, bottom tab bar), shaft chip row, dense ore-channel vein readout, and one dominant ring-gauge MINE button; every tab link navigates to a working page.
+**Purpose**: The `_shared/` blocks the canvas inlines via `build.mjs`. ⚠️ No section work may begin until this phase is complete. File names stay so `build.mjs` needs zero edits (R12/R13).
 
-**Independent Test**: Open `docs/mocks/040/index.html` at a 390 px viewport; verify shell, Mine content, and that each tab link navigates to its page (spec US1).
+- [ ] T005 [P] Rewrite `docs/mocks/040/_shared/shell.css` for the canvas (depends on T002): sticky two-row header per contract §3 (`.canvas-header`; status strip + chip row; never wraps to three rows), `--header-h` layout constant, chip row scrolls horizontally **within its own row only** (never page-wide), per-section `scroll-margin-top: var(--header-h)` + breathing room (contract §4), `html { scroll-behavior: smooth }` collapsed to `auto` under `prefers-reduced-motion` (FR-012), section rhythm (consistent spacing, hairline `--edge` dividers, system-accent eyebrows), and the v1 shared components carried over (panels, dense rows, counters + `glow-cyan`/`glow-violet`, ring gauge `.ring-fill`, edge-variant cards). `_shared/tokens.css` stays unchanged (data-model §3).
+- [ ] T006 [P] Rewrite `docs/mocks/040/_shared/shell.js` (depends on T002; file name kept for the build `//@SHARED_JS@` marker): drop the tab-bar renderer and inner-tab logic (forbidden in v2, SC-009); keep `formatCompact` (behavior identical to `src/lib/format.ts`: `< 1000` plain, `K/M/B/T…`, trimmed zeros), `pulse`, `spawnPop`; add the scrollspy (IntersectionObserver, rootMargin accounting for `--header-h`, toggles `.is-active` on the chip for the section in view — passive indicator, no `role=tab`/`aria-selected`/`aria-current="page"`, contract §4); add dialog wiring (`[data-dialog-open="reset|export|import"]` → `showModal()` on the three `<dialog>`s; `[data-dialog-close]` + native backdrop/Esc close, R15); port the v1 deterministic micro-sim per contract §5 (`[data-action="mine"]` strike + ore pop + ring step-down + vein/channel decrement + backpack increment; sell/craft/repair/upgrade state flips; scripted deterministic sequence, **no `Math.random` anywhere**). Static header markup lives in the page source — no shell renderer (R3 superseded).
+
+**Checkpoint**: shared blocks ready; the canvas skeleton can now be assembled and built.
+
+---
+
+## Phase 3: User Story 1 — Canvas top + navigation + Mine hero (Priority: P1) 🎯 MVP
+
+**Goal**: The owner opens the built `index.html` on a phone and sees the sticky two-row header (glowing credits/RP/level/backpack + anchor chips), the Mine hero (shaft chips, ring-gauge MINE button, dense vein rows, XP, Resurvey), and working chip-jump navigation.
+
+**Independent Test**: Open `docs/mocks/040/index.html` at a 390 px viewport; verify the sticky header, the Mine hero, that every chip jump lands on its section, and that free scrolling works with no horizontal page scroll (spec US1).
 
 ### Implementation for User Story 1
 
-- [X] T008 [US1] Author `docs/mocks/040/index.html` — the Mine page: self-contained (inline verbatim copies of the T004 blocks + T006 `shell.js`); page skeleton per contract §2 (`<body data-page="mine">`, `#shell` mount, `<main class="page" data-surface="mine">`, no inline event handlers, no `style` attributes except one-off nudges); content per data-model.md §1 "Mine page" table: shaft chip row (Surface active · Iron Shafts unlocked · Gold Shafts locked with hint "Earn 2500 cr to unlock"), vein readout with dense ore-channel rows (Chalcopyrite `72 / 78`, Iron `30 / 32`, Pyrite `16 / 17`, Copper `0 / 9`) + block-hit progress `4 / 6`, ring-gauge MINE button as the single dominant central action (signature element, FR-006), mining level `2` + XP `37 / 174`, Resurvey, compact ops summaries (top haul rows, next-pickaxe craftable preview, Crawler Drone rig status); edge-variant cards per data-model.md §2 (depleted vein, backpack full → link `haul.html`). All strings trace to `src/content/mining.ts` (FR-008, R11); unslop vocabulary applied inline (FR-011); icons as small inline SVGs tinted by per-system accent custom properties (R10).
+- [ ] T007 [US1] Rewrite `docs/mocks/040/_pages/index.html` as the canvas skeleton per contract §2: static sticky-header markup (status strip per contract §3: `[data-shell="brand"]` = `_shared/logo.svg` inline SVG + wordmark, `[data-shell="credits"]` `420` glow-cyan, `[data-shell="rp"]` `50` glow-violet, `[data-shell="backpack"]` `95 / 100` — values per data-model.md §1 "Wallet and progression"; chip row = exactly six `<a class="nav-chip" data-chip="…" href="#<id>">` links in section order, **no gear link**); `<main class="canvas">` with seven empty `<section id data-section>` in the fixed DOM order `mine → haul → tools → furnace → research → settings → admin` (contract §4); the three `<dialog id="dlg-reset|dlg-export|dlg-import">` mount points at the end of `<body>`. No inline event handlers; no `style` attributes except one-off layout nudges; opens from `file://` with zero network.
+- [ ] T008 [US1] Fill `#mine` in `docs/mocks/040/_pages/index.html` with the v1 Mine content (values per data-model.md §1 "#mine section" table; strings from `src/content/mining.ts`, FR-008): shaft chip row (Surface active · Iron unlocked · Gold locked with hint "Earn 2500 cr to unlock" — `<span class="chip">` state indicators, not links, contract §4), the ring-gauge MINE button `[data-action="mine"]` as the single dominant central action (signature element, FR-006), vein readout with dense ore-channel rows + block-hit progress, mining level + XP bar, Resurvey, field-summary rows as in-page anchors `#haul`/`#tools`; in-section edge-variant cards per data-model.md §2 (depleted vein → Resurvey invitation; backpack full → anchor link `#haul`). Unslop vocabulary applied inline (FR-011); icons as small inline SVGs tinted by per-system accent tokens.
+- [ ] T009 [US1] Run `node docs/mocks/040/build.mjs`, then the US1 checkpoint (plan WP1.5): the built `docs/mocks/040/index.html` opens at 390 px — sticky header shows the glowing counters + chip row, chip taps smooth-scroll to their sections with the eyebrow fully visible below the header, the scrollspy highlights the active chip, the Mine ring gauge is visible, no horizontal page scroll, no console errors.
 
-**Checkpoint**: US1 fully functional — shell + home screen reviewable on a phone alone (MVP).
+**Checkpoint**: US1 fully functional — canvas top + navigation reviewable on a phone alone (MVP).
 
 ---
 
-## Phase 4: User Story 2 — Economic loop: carry, sell, upgrade (Priority: P2)
+## Phase 4: User Story 2 — Economic loop: haul and tools (Priority: P2)
 
-**Goal**: The owner verifies the merged Haul and Tools screens: every element of the current Inventory/Market and Equipment/Shop screens survived the merge.
+**Goal**: The owner verifies the merged Haul and Tools sections: every element of the current Inventory/Market and Equipment/Shop screens survived the merge into stacked blocks (FR-018).
 
-**Independent Test**: Open `haul.html` and `tools.html`; verify all inner tabs and all elements in the spec's surface-coverage table (spec US2).
+**Independent Test**: Chip-jump to `#haul` and `#tools`; verify all stacked blocks and all elements in the spec's surface-coverage table render with no inner tabs (spec US2).
+
+⚠️ Same source file as US1 (`_pages/index.html`) — tasks run sequentially, no `[P]`.
 
 ### Implementation for User Story 2
 
-- [X] T009 [P] [US2] Author `docs/mocks/040/haul.html` — Haul (Inventory + Market merged): self-contained (inline T004 blocks + T006 `shell.js` verbatim); `<body data-page="haul">`; inner tab panel `Ores | Bars | Storage` (`data-panel="ores|bars|storage"`, hashes `#ores` default / `#bars` / `#storage`); Ores rows Copper `24` @ `1.6` · Iron `41` @ `2.4` · Coal `30` @ `0.8` with per-row Sell 1 / Sell all controls and tooltip price bands; "Sell all" total `160.8` cr; Bars rows Copper Bar `3` @ flat `30` · Iron Bar `1` @ flat `45` with per-row sell; Storage: backpack `95 / 100`, capacity upgrade row "Backpack Capacity +150 — 75 cr", Crawler Drone backpack `12 / 50` with held ores — all values per data-model.md §1 "Haul page" table, strings from `src/content/mining.ts` (FR-008).
-- [X] T010 [P] [US2] Author `docs/mocks/040/tools.html` — Tools (Equipment + Shop merged): self-contained; `<body data-page="tools">`; inner tab panel `Pickaxes | Rigs` (`#pickaxes` default / `#rigs`); Pickaxes: equipped Iron Pickaxe hero card (durability `240 / 400`, Repair control with Copper `10` + Coal `5` — held amounts ✓), Steel Pickaxe craft preview with have/need (`41 / 40` ✓, `30 / 25` ✓ → craft enabled), full ladder tiers 1–7 with prereq chain ("Requires … Pickaxe"), tier 8 Neutronium hidden (research-gated); Rigs: Crawler Drone owned (shaft assignment Surface, status "Mining", backpack `12 / 50`, upgrade rows Faster Drill / Power Strike / Deep Scoop / Backpack), Mining Bot purchase row `500` cr in disabled "Need 500" state (balance 420), Industrial Rig + Quantum Array locked with prerequisite hints; edge-variant cards per data-model.md §2 (no rigs owned, max tier) — values per data-model.md §1 "Tools page" table, strings from `src/content/mining.ts` (FR-008).
+- [ ] T010 [US2] Port the v1 `haul.html` content blocks into `#haul` in `docs/mocks/040/_pages/index.html`, converting the inner tab panel to stacked blocks (plan WP2): **Ore carry** (held rows + live prices + per-row Sell 1 / Sell all controls; "Sell all" total; price-band and per-unit value detail via `<details>/<summary>` tap-open — R16, never hover-gated) → **Bars** (flat prices, per-row sell) → **Backpack** (headroom, capacity upgrade row, robot backpack with its held ores). Wire `[data-action="sell"]` per contract §5 (row decrement + credits glow pulse). Cross-links become in-page anchors. Values per data-model.md §1 "#haul section" table; strings from `src/content/mining.ts` (FR-008).
+- [ ] T011 [US2] Port the v1 `tools.html` content blocks into `#tools` (depends on T010 — same file): **Pickaxes** (equipped hero card with durability + Repair control, next-tier craft preview with materials have/need, full ladder with locked prereq chain, research-gated top tier hidden per the snapshot) stacked above **Rigs** (owned rig: shaft assignment + upgrade rows; unowned rigs: purchase rows with the disabled "Need …" state and locked prerequisite hints). Wire `[data-action]` state-flip handlers per contract §5 (disabled-state flip / row marks done; no economy math). In-section edge-variant cards per data-model.md §2 (no rigs owned, max tier). Values per data-model.md §1 "#tools section" table.
+- [ ] T012 [US2] Run `node docs/mocks/040/build.mjs`, then the US2 checkpoint: chip-jump to `#haul` and `#tools` — all stacked blocks visible in one continuous flow, zero inner tabs/panels, `<details>` disclosures open on summary tap, sell interaction decrements rows + pulses credits (spec US2 acceptance scenarios).
 
-**Checkpoint**: US2 complete — the merged economic screens independently reviewable.
+**Checkpoint**: US2 complete — the merged economic sections independently reviewable.
 
 ---
 
@@ -95,66 +92,51 @@ All deliverables live under `docs/mocks/040/` (repo root = worktree `C:/Users/da
 
 **Goal**: The owner verifies Furnace (queue, recipes, upgrade) and Research (RP, conversion, tree).
 
-**Independent Test**: Open `furnace.html` and `research.html`; verify every element in the surface-coverage table (spec US3).
+**Independent Test**: Chip-jump to `#furnace` and `#research`; verify every element in the spec's surface-coverage table is present (spec US3).
+
+⚠️ Same source file — sequential, no `[P]`.
 
 ### Implementation for User Story 3
 
-- [X] T011 [P] [US3] Author `docs/mocks/040/furnace.html` — Furnace: self-contained; `<body data-page="furnace">`; Basic Furnace tier header (rung 1/3, queue `1 / 1`), running batch Copper → Copper Bar with `23s` remaining of `60s` + progress bar, seven icon-flow recipe rows (Copper `10 → 1 bar, 60s` · Iron `12 → 1, 90s` · Magnetite `12 → 1, 90s` · Cassiterite `12 → 1, 90s` · Cinnabar `10 → 1, 120s` · Sulfur `10 → 1, 120s` · Ruby `10 → 1, 150s`), research-locked rows Gold ("Requires Gold Smelting research") and Redstone ("Requires Redstone Smelting research"), Improved Furnace upgrade `500` cr disabled ("Need 500"), sequential rung numerals 1–3 only; edge-variant card per data-model.md §2 (empty queue) — values per data-model.md §1 "Furnace page" table, strings from `src/content/mining.ts` (FR-008).
-- [X] T012 [P] [US3] Author `docs/mocks/040/research.html` — Research: self-contained; `<body data-page="research">`; RP balance `50` (violet glow), conversion row `10,000 cr → 25 RP` disabled at balance 420 with direction "Sell ore in Haul to raise credits", five-node tree in content order with verbatim descriptions from `src/content/mining.ts`: Efficient Mining `25` researched · Gold Smelting `50` available · Deep Drilling `60` short (`50 / 60` RP) · Redstone Smelting `80` locked ("Requires Gold Smelting") · Neutronium Forging `150` locked ("Requires Deep Drilling + Gold Smelting"); edge-variant card per data-model.md §2 (zero RP) — values per data-model.md §1 "Research page" table.
+- [ ] T013 [US3] Port the v1 `furnace.html` content into `#furnace` in `docs/mocks/040/_pages/index.html` (depends on T012 — same file): tier header, running batch with countdown + progress bar, the seven icon-flow recipe rows, research-locked rows with the exact lock copy, upgrade control in its disabled state, sequential rung numerals only (plan WP3). Empty-queue variant card per data-model.md §2; `[data-action]` upgrade flip per contract §5. Values per data-model.md §1 "#furnace section" table.
+- [ ] T014 [US3] Port the v1 `research.html` content into `#research` (depends on T013 — same file): RP balance (violet), conversion row disabled at the snapshot balance with the direction "Sell ore in Haul to raise credits" linking to the `#haul` anchor, the five-node tree with researched/available/short/locked statuses and verbatim names/costs/descriptions from `src/content/mining.ts`, zero-RP variant card per data-model.md §2; `[data-action]` convert flip. Values per data-model.md §1 "#research section" table.
+- [ ] T015 [US3] Run `node docs/mocks/040/build.mjs`, then the US3 checkpoint: chip-jump to `#furnace` and `#research` — every element in the spec US3 acceptance scenarios present (recipe icon-flow rows, locked smelting rows, five-node tree statuses).
 
-**Checkpoint**: US3 complete — all seven tab surfaces now exist and are reviewable.
+**Checkpoint**: US3 complete — all seven canvas sections now hold content.
 
 ---
 
 ## Phase 6: User Story 4 — Shell states: settings, dialogs, admin (Priority: P4)
 
-**Goal**: The owner reviews the secondary surfaces: settings (four regroupped sections), the three dialog states, and the dev-only admin console.
+**Goal**: The owner reviews the bottom of the canvas: Settings (four regrouped blocks), the three dialog overlays opened from Settings rows, and the dev-only Admin final section.
 
-**Independent Test**: Open each page; verify all states and controls listed in the surface-coverage table (spec US4).
+**Independent Test**: Jump to Settings; open each dialog overlay; scroll to Admin; verify all states and controls listed in the surface-coverage table render (spec US4).
+
+⚠️ Same source file — sequential, no `[P]`.
 
 ### Implementation for User Story 4
 
-- [X] T013 [P] [US4] Author `docs/mocks/040/settings.html` — Settings: self-contained; `<body data-page="settings">`; four sections in order Display (UI size control) · Save (Export Save → `dialogs.html#export`, Import Save → `dialogs.html#import`, Cloud Sync toggle) · Danger (Reset progress — `--danger` `#ef6a5a`, visually separated from harmless items → `dialogs.html#reset`) · Dev (Admin panel → `admin.html`, "dev build only" note); cross-links wired per contract §4 (data-model.md §1 "Settings / Dialogs / Admin pages" table).
-- [X] T014 [P] [US4] Author `docs/mocks/040/dialogs.html` — Dialogs: self-contained; `<body data-page="dialogs">`; three states hash-addressable per contract §6: `#reset` confirm stating consequences plainly ("This erases all progress. There is no undo.") + Cancel / Reset buttons, `#export` save-code block + Copy control, `#import` code field + error state ("Save code is not valid — check for typos."); exact presentation (stacked showcase vs hash-driven panels) decided by the T002 `/frontend-design` gate output.
-- [X] T015 [P] [US4] Author `docs/mocks/040/admin.html` — Admin: self-contained; `<body data-page="admin">`; dev-only badge; six grant sections: Currency, Ores, Equipment, Backpack, Robots, Shafts (data-model.md §1 "Settings / Dialogs / Admin pages" table).
+- [ ] T016 [US4] Port the v1 `settings.html` content into `#settings` in `docs/mocks/040/_pages/index.html` (depends on T015 — same file): four blocks in order Display (UI size control) / Save (Export Save row → `[data-dialog-open="export"]`, Import Save row → `[data-dialog-open="import"]`, Cloud Sync toggle) / Danger (Reset progress — `--danger` token, visually separated from the harmless items, → `[data-dialog-open="reset"]`) / Dev (Admin panel → in-canvas `#admin` anchor, "dev build only" note). Per data-model.md §1 "#settings" row and contract §5.
+- [ ] T017 [US4] Fill the three `<dialog>` overlays in `docs/mocks/040/_pages/index.html` (depends on T016): reset confirm stating the consequences plainly + Cancel/Reset buttons; export dialog with save-code block + Copy control; import dialog with code field + error state — copy per data-model.md §1 "dialog overlays" row. Each closes via `[data-dialog-close]` (native backdrop/Esc come from the platform, R15); verify the T006 wiring opens each dialog from its Settings row and closes back to the canvas.
+- [ ] T018 [US4] Port the v1 `admin.html` content into `#admin` as the final canvas section (depends on T017 — same file): dev-only badge + the six grant sections (Currency, Ores, Equipment, Backpack, Robots, Shafts) per data-model.md §1 "#admin" row.
+- [ ] T019 [US4] Delete the superseded sources and outputs (depends on T004 port audit complete + T018 — all content ported): `_pages/{haul,tools,furnace,research,settings,dialogs,admin}.html` and the seven matching built outputs `docs/mocks/040/{haul,tools,furnace,research,settings,dialogs,admin}.html`. No `build.mjs` edit needed — it globs `_pages/*.html` (R12/R13). After this task v2 has exactly two page sources.
+- [ ] T020 [US4] Run `node docs/mocks/040/build.mjs`, then the US4 checkpoint (plan WP4): the built canvas has exactly the seven sections in DOM order, each dialog opens as a modal overlay from its Settings row and closes back to the canvas, Admin is the final dev-only section, and `docs/mocks/040/` contains exactly `index.html` + `logo.html` as built artifacts.
 
-**Checkpoint**: all 9 HTML files exist; every surface reachable from every other by following links (SC-005).
-
----
-
-## Phase 7: Interactivity (contract §5 — decorative mock interactions)
-
-**Purpose**: The scripted interaction layer, added after all page markup exists. Shared shell interactions (tab fade ≤150 ms, hash toggles, reduced-motion collapse) already shipped inside the inlined `shell.js`/`shell.css` copies; these tasks add the per-page decorative interactions. All deterministic — no `Math.random` (Constitution IV discipline).
-
-- [X] T016 [P] [US1] Add MINE-button scripted interaction to `docs/mocks/040/index.html`: click on `[data-action="mine"]` → strike animation + floating compact-notation ore pops in `[data-pops]` + ring-gauge step-down + vein/channel counter decrement + backpack counter increment; scripted deterministic sequence per contract §5.
-- [X] T017 [P] [US2] Add sell interaction to `docs/mocks/040/haul.html`: `[data-action="sell"]` click → row qty decrement + credits counter glow pulse (contract §5).
-- [X] T018 [P] [US2] Add craft/repair/upgrade interactions to `docs/mocks/040/tools.html`: `[data-action]` clicks → disabled-state flip or row-marks-done; no economy math (contract §5).
-- [X] T019 [P] [US3] Add button state-flip interactions to `docs/mocks/040/furnace.html` and `docs/mocks/040/research.html`: upgrade / convert `[data-action]` clicks flip disabled state or mark done; decorative only (contract §5).
-
-**Checkpoint**: every contract §5 interaction works on its page; `prefers-reduced-motion` collapses everything.
+**Checkpoint**: all 11 surfaces live in the single canvas; per-surface pages are gone.
 
 ---
 
-## Phase 8: Validation (Playwright walk + audits)
+## Phase 7: Polish — Unslop, Walk, Audits, Ship (WP5–WP6)
 
-**Purpose**: Prove FR-001…FR-010 / SC-001…SC-008 programmatically, without screenshots (owner policy).
+**Purpose**: Final copy sweep, the programmatic paradigm gate, hygiene audits, and SDD close-out. The unslop pass runs **before** the walk (R11) so the walk validates final copy.
 
-- [X] T020 Author `docs/mocks/040/mocks-walk.mjs` — Playwright walk implementing contract §6: chromium library mode via the already-installed `playwright` devDependency (run `npx playwright install chromium` once if the browser binary is missing; no new dependencies, no test-runner config); opens pages from `file://` URLs resolved from the repo root (R2 — no dev server); per nav page at viewport 390×844 asserts: (1) `document.scrollWidth <= window.innerWidth` (SC-003), (2) zero `http:`/`https:` requests — and zero relative subresource references, i.e. the self-contained decision (SC-002), (3) shell hooks present with exactly one `[data-tab].is-active`, (4) every interactive control ≥44 px on the narrow axis, (5) `getComputedStyle(document.body).backgroundColor === "rgb(10, 14, 24)"` (SC-006); navigation walk (click each tab → expected file + active tab; inner-tab hashes → matching `data-panel` visible, others hidden); per-page content strings per the contract §6 table; `logo.html` asserted for three concept SVGs + 64/32/16 px ladder + recommendation marker, exempt from shell/tab-bar assertions (not part of the five-tab nav, contract §1); banned-filler copy scan (unslop list: "delve", "enhance", "foster", "landscape", "pivotal", "showcase", "testament", "underscore", "vibrant", "Welcome to", exclamation marks in UI copy); exit 0 = pass, failures print page + assertion id. **Location override**: script lives in `docs/mocks/040/` and runs via `node docs/mocks/040/mocks-walk.mjs` from the repo root — no `package.json` script, no CI step (coordinator constraint; R8 wiring deferred pending owner approval).
-- [X] T021 Run the walk until exit 0: `node docs/mocks/040/mocks-walk.mjs` (local verification gate per 037 precedent); fix any page or script issue the failures name; zero screenshots taken.
-- [X] T022 Repo-hygiene gates: `git diff --stat main...HEAD -- src/` empty (SC-008 — mocks only); `npm run typecheck` and `npm run lint` green (lint is `eslint .` — keep `docs/mocks/040/mocks-walk.mjs` clean under the existing config, change no config); token audit per quickstart §3 (SC-006: only data-model.md §3 hex values appear; background exactly `#0a0e18`, accents exactly `#58c4dd` / `#9d7bd8`).
-
-**Checkpoint**: all measurable success criteria (SC-001…SC-008 except the manual phone review) verified.
-
----
-
-## Phase 9: Unslop Pass + Ship (Polish & Cross-Cutting Concerns)
-
-**Purpose**: Final copy sweep and SDD close-out. Final tasks per the coordinator's order (validation → unslop); the unslop task re-runs the walk so the walk validates final copy (research R11 intent preserved).
-
-- [X] T023 Unslop copy pass over every text string in all nine HTML files per the unslop skill at `C:/Users/danii/.orca/bots/clicker-dev/skills/unslop/SKILL.md` (FR-011): banned filler list, sentence case, plain verbs, specific game vocabulary matching `src/content/mining.ts` exactly, no exclamation marks, no "Welcome to" framing; then re-run `node docs/mocks/040/mocks-walk.mjs` → exit 0.
-- [X] T024 Run `/ponytail-debt` over everything introduced (Constitution X): resolve or promote every `ponytail:` comment created during Phases 1–8 before the feature is "done".
-- [X] T025 Update the Feature Ledger `.specify/memory/roadmap.md`: current state + decision log entry for 040 (mocks-only redesign artifact, self-contained-page decision, R8 CI wiring deferred).
-- [X] T026 Commit + push `HOT5/040-redesign` (speckit.git.commit-push conventions; message e.g. `040: implement — self-contained mock pages + walk`; trailer `Co-Authored-By: Claude Code <noreply@anthropic.com>`). **No PR without owner approval** (FR-014). Completion report describes the logo Phase 7 kit options for the owner's pick (R7).
+- [ ] T021 Unslop pass over every text string in `docs/mocks/040/_pages/index.html` (plan WP5, FR-011, research R11) per the unslop skill at `C:/Users/danii/.orca/bots/clicker-dev/skills/unslop/SKILL.md`: banned filler list ("delve", "enhance", "foster", "landscape", "pivotal", "showcase", "testament", "underscore", "vibrant", "Welcome to"), sentence case, plain verbs, exact `src/content/mining.ts` game terms, no exclamation marks. Must NOT alter the strings the contract §6 walk table asserts (exact game terms stay verbatim).
+- [ ] T022 [P] Rewrite `docs/mocks/040/mocks-walk.mjs` per contract §6 (parallel with T021 — different file): chromium library mode via the installed `playwright` devDependency (`npx playwright install chromium` once if the binary is missing; no new dependencies, no test-runner config); opens the deliverables from `file://` URLs resolved from the repo root; viewport 390×844; **zero screenshots** (owner policy). Assertion groups: (1) layout/self-containment for both deliverables — `scrollWidth <= innerWidth` (SC-003), zero `http:`/`https:` requests and zero relative subresource refs, only `data:`/`#` allowed (SC-002), every visible interactive control ≥44 px on the narrow axis, `getComputedStyle(document.body).backgroundColor === "rgb(10, 14, 24)"` (SC-006); (2) header hooks — brand/credits/rp/backpack present, six `[data-chip]` links in section order, no `[data-shell="settings-gear"]`; (3) paradigm audit SC-009 — zero `[role="tab"], [role="tablist"], [role="tabpanel"], [data-tab], [data-inner-tab], [data-panel], .tabbar`, no `:hover` rule toggling detail visibility, section DOM order exactly `mine,haul,tools,furnace,research,settings,admin` (FR-017); (4) anchor walk — each chip click → `location.hash === "#<id>"`, target section top at or below the header bottom, clicked chip gains `.is-active`; (5) free-scroll walk — every section becomes visible in order, sticky header remains at viewport top while scrolled; (6) per-section content strings per the contract §6 table; (7) dialog walk — each `[data-dialog-open]` → matching `<dialog>` `.open === true`, reset copy states the consequence, export shows a save code, import shows its error state, `[data-dialog-close]` → `.open === false`; (8) micro-sim walk — `[data-action="mine"]` click → pop in `[data-pops]`, ring `stroke-dashoffset` changes, vein channel counter decrements, backpack counter increments; (9) `logo.html` checks unchanged from v1 (three `.concept` marks, `.s64/.s32/.s16` ladder, recommendation badge); (10) copy audit — banned-filler + exclamation-mark scan over all canvas text → zero hits. Exit 0 = pass; failures print `[assertion-id] message`.
+- [ ] T023 Run the walk until exit 0 (depends on T021 + T022): `node docs/mocks/040/build.mjs` then `node docs/mocks/040/mocks-walk.mjs`; fix any page or script issue the failures name. Local verification gate only — **no npm script, no CI step** is added (R8; ponytail rung 1). Zero screenshots taken.
+- [ ] T024 Repo-hygiene gates (depends on T023): token audit per quickstart §4 (SC-006 — only data-model §3 hex values appear; background exactly `#0a0e18`, accents exactly `#58c4dd` / `#9d7bd8`); `git diff --stat main...HEAD -- src/` empty (SC-008 — mocks only); `npm run typecheck` and `npm run lint` green with zero config changes.
+- [ ] T025 Run `/ponytail-debt` over everything introduced (Constitution X): resolve or promote every `ponytail:` comment created during Phases 1–6 before the feature is "done".
+- [ ] T026 Update the Feature Ledger `.specify/memory/roadmap.md`: current state + decision-log entry for 040 v2 (one-scroll-canvas mocks, build-inlines canonical per R12, walk as a manual `node` gate per R8).
+- [ ] T027 Commit + push `HOT5/040-redesign` (speckit.git.commit-push conventions; message e.g. `040: implement v2 — one-scroll-canvas mocks`; trailer `Co-Authored-By: Claude Code <noreply@anthropic.com>`). **No PR without owner approval** (FR-014). The completion report records the T002 design decisions and the T004 port-audit inventory.
 
 ---
 
@@ -162,52 +144,42 @@ All deliverables live under `docs/mocks/040/` (repo root = worktree `C:/Users/da
 
 ### Phase Dependencies
 
-- **Phase 1 (Setup)**: no dependencies — T001 first; T002 (design gate) blocks all page code; T003 feeds T004.
-- **Phase 2 (Foundational)**: depends on Phase 1 — **BLOCKS all page work**. T004 ∥ T005; T006 needs T004+T005; T007 needs T004+T005.
-- **Phases 3–6 (User Stories)**: all depend on Phase 2. US1 (P1) first as the MVP; US2/US3/US4 pages are mutually independent (different files) and may proceed in any order once Phase 2 is done.
-- **Phase 7 (Interactivity)**: each task depends on its page existing (T016→T008, T017→T009, T018→T010, T019→T011+T012); the four tasks are parallel with each other.
-- **Phase 8 (Validation)**: depends on Phases 3–7 (all pages + interactions complete). T020→T021→T022 sequential.
-- **Phase 9 (Unslop + Ship)**: depends on Phase 8; T023→T024→T025→T026 sequential (walk re-run inside T023 must pass before debt/ledger/commit).
+- **Phase 1 (Setup)**: T001 first; T002 ∥ T003 ∥ T004. T002 (design gate) blocks all canvas code (T005+); T004 (port audit) blocks the deletion T019.
+- **Phase 2 (Foundational)**: depends on T002 — **BLOCKS all section work**. T005 ∥ T006 (different files).
+- **Phase 3 (US1)**: depends on Phase 2. T007 → T008 → T009 sequential (one file).
+- **Phases 4–6 (US2/US3/US4)**: each depends on the previous phase's checkpoint — **all edit `_pages/index.html`, so the stories run strictly sequentially** (unlike v1's separate pages). Within each phase the port tasks are ordered by gameplay-loop position (Haul → Tools → Furnace → Research → Settings → dialogs → Admin).
+- **Phase 7 (Polish)**: T021 ∥ T022 (different files); T023 depends on both; T023 → T024 → T025 → T026 → T027 sequential.
 
 ### User Story Dependencies
 
-- **US1 (P1)**: after Foundational — no dependencies on other stories. Alone it is a viable reviewable artifact (MVP).
-- **US2 (P2)**: after Foundational — independent of US1/US3/US4 (separate files; shell blocks already shared).
-- **US3 (P3)**: after Foundational — independent.
-- **US4 (P4)**: after Foundational — cross-links to `dialogs.html`/`admin.html` are within-story (T013 links to T014/T015 targets; write links first, pages land in the same phase).
+- **US1 (P1)**: after Foundational — no dependencies on other stories. Alone it is the viable reviewable artifact (MVP).
+- **US2 (P2)**: after US1 checkpoint — depends on the canvas skeleton + header/nav existing (same file).
+- **US3 (P3)**: after US2 checkpoint — same file.
+- **US4 (P4)**: after US3 checkpoint — same file; the deletion T019 additionally requires the T004 port audit to be complete.
 
 ### Within Each User Story
 
-- Page markup/content before its interaction task (Phase 7).
-- Copy written from `src/content/mining.ts` values with unslop rules inline (FR-008, R11) — the Phase 9 sweep is the backstop, not the first pass.
+- Content values cited from data-model.md §1 (single source — do not restate values in code comments); strings trace to `src/content/mining.ts` (FR-008); unslop rules applied inline, the T021 sweep is the backstop.
+- Build + checkpoint task closes every phase so each story is independently verified before the next begins.
 
-### Parallel Opportunities
+### Parallel Opportunities (v2 is narrow — one canvas file)
 
-- Phase 1: T002 ∥ T003 (T001 first).
-- Phase 2: T004 ∥ T005.
-- Pages: T009 ∥ T010 ∥ T011 ∥ T012 ∥ T013 ∥ T014 ∥ T015 (all different files) once Phase 2 is done; T008 first if delivering the MVP increment alone.
-- Phase 7: T016 ∥ T017 ∥ T018 ∥ T019.
+- Phase 1: T002 ∥ T003 ∥ T004.
+- Phase 2: T005 ∥ T006 (shell.css vs shell.js).
+- Phase 7: T021 (canvas copy) ∥ T022 (walk script) — the only cross-task parallelism in the story/polish region.
 
 ---
 
-## Parallel Example: Pages after Foundational
+## Parallel Example: Foundational Blocks
 
 ```text
-# Once T004–T007 are done, all page tasks touch different files and can run together:
-Task: "Author docs/mocks/040/index.html (US1)"
-Task: "Author docs/mocks/040/haul.html (US2)"
-Task: "Author docs/mocks/040/tools.html (US2)"
-Task: "Author docs/mocks/040/furnace.html (US3)"
-Task: "Author docs/mocks/040/research.html (US3)"
-Task: "Author docs/mocks/040/settings.html (US4)"
-Task: "Author docs/mocks/040/dialogs.html (US4)"
-Task: "Author docs/mocks/040/admin.html (US4)"
+# After the T002 design gate, the two shared-block rewrites touch different files:
+Task: "Rewrite docs/mocks/040/_shared/shell.css (T005)"
+Task: "Rewrite docs/mocks/040/_shared/shell.js (T006)"
 
-# Then all interactivity tasks together (different files):
-Task: "index.html MINE interaction"
-Task: "haul.html sell interaction"
-Task: "tools.html craft/repair interactions"
-Task: "furnace.html + research.html state flips"
+# Phase 7 — unslop (canvas text) and walk rewrite (script) run together:
+Task: "Unslop pass over _pages/index.html copy (T021)"
+Task: "Rewrite docs/mocks/040/mocks-walk.mjs per contract §6 (T022)"
 ```
 
 ---
@@ -216,33 +188,33 @@ Task: "furnace.html + research.html state flips"
 
 ### MVP First (User Story 1 Only)
 
-1. Complete Phase 1: Setup (gate, fonts, cleanup).
-2. Complete Phase 2: Foundational (⚠️ blocks all pages) — shared blocks + logo mark + `logo.html`.
-3. Complete Phase 3: `index.html` (US1) + its interactivity task T016.
-4. **STOP and VALIDATE**: open `index.html` at 390 px — shell, ring-gauge MINE button, tab links all work. P1 alone is the reviewable artifact the spec promises.
+1. Complete Phase 1: Setup (gate, carry-over audit, port inventory).
+2. Complete Phase 2: Foundational (⚠️ blocks all section work) — shell.css + shell.js rewrites.
+3. Complete Phase 3: canvas skeleton + `#mine` hero + build checkpoint (T007–T009).
+4. **STOP and VALIDATE**: open the built `index.html` at 390 px — sticky header, chip jumps, ring-gauge MINE button all work. P1 alone is the reviewable artifact the spec promises.
 
 ### Incremental Delivery
 
 1. Setup + Foundational → foundation ready.
-2. US1 (Mine + shell) → MVP demo on a phone.
-3. US2 (Haul + Tools) → economic loop reviewable.
-4. US3 (Furnace + Research) → full five-tab loop.
-5. US4 (Settings / Dialogs / Admin) → 11-surface coverage complete.
-6. Validation walk + audits → unslop → debt → ledger → commit/push.
+2. US1 (canvas top + nav + Mine hero) → MVP demo on a phone.
+3. US2 (Haul + Tools stacked blocks) → economic loop reviewable.
+4. US3 (Furnace + Research) → full production/progression coverage.
+5. US4 (Settings / dialogs / Admin + source deletion) → 11-surface coverage complete.
+6. Unslop → walk → audits → debt → ledger → commit/push.
 
 ### Model-Tier Routing (Constitution IX, per plan)
 
-- Opus tier: T002 (design gate), T005 (logo concepts), T006 (shell.js), T020 (walk script), review of page output.
-- Sonnet tier: page authoring (T007–T015), interactivity (T016–T019), unslop pass (T023).
-- Haiku tier: mechanical chores (T001, T003, T021–T022, T024–T026 command runs).
+- Opus tier: T002 (design gate), T005/T006 (shared-block rewrites), T022 (walk script).
+- Sonnet tier: canvas skeleton + section ports (T007–T018), unslop pass (T021).
+- Haiku tier: mechanical chores (T001, T003, T004, T009, T012, T015, T020, T023–T027 command runs).
 
 ---
 
 ## Notes
 
-- [P] tasks = different files, no dependencies on incomplete tasks.
-- Every page inlines identical copies of the `_shared` blocks — when a shared block changes, re-inline it into **all** pages (the walk's shell/token assertions are the drift backstop).
+- [P] tasks = different files, no dependencies on incomplete tasks. In v2 almost everything touches `_pages/index.html` — when in doubt, run sequentially.
+- Contract class names and `data-*` hooks are the stable interface between the page source and the walk — changing one side requires changing the other (contract preamble).
 - No combat vocabulary anywhere (Constitution XI); copy stays in mining/extraction terms.
 - FR-016: no reference to, or copying of, any other redesign effort or mock set — everything derives from `src/content/mining.ts`, the mandated palette, and this spec.
-- Self-contained pages mean each file is large (~font payload inlined per page); that duplication is the accepted cost of phone-sharing correctness.
+- The built `index.html` is one large file (base64 fonts inlined once, shared by all sections — smaller than v1's 8× duplication); that is the accepted payload.
 - Commit after each task or logical group; stop at any checkpoint to validate independently.
