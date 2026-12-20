@@ -1,7 +1,7 @@
-# Specification Quality Checklist: Full App Redesign — Singularity UI
+# Specification Quality Checklist: Full App Redesign — Singularity UI (v2)
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-12-20
+**Created**: 2026-12-20 · **Revised**: 2026-12-20 (v2 — hub-map UX paradigm revision)
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -31,15 +31,23 @@
 
 ## Notes
 
+- **v2 revision**: the owner rejected the v1 UX direction (tab-strip shell converged with
+  other redesign efforts). The spec now binds the owner-mandated **hub-map** paradigm:
+  home screen = connected zone nodes; tap opens a zone panel; back control returns to the
+  map; persistent status strip; state-at-a-glance on nodes. Tab strips, per-surface tab
+  navigation, and hover-dependent detail are explicitly forbidden (FR-010, SC-008).
+  Kept binding from v1: Singularity palette, IBM Plex Mono, ring-gauge motif (relocated
+  into the Mine zone panel), strict per-file self-containment, mid-game snapshot approach,
+  11-surface coverage, mocks-only scope, isolation constraint.
 - All items pass. One deliberate, owner-mandated exception class: the deliverable's
-  format constraints (static HTML under `docs/mocks/041/`, base64-inlined fonts,
-  hash-routed walkability, Playwright verification, phone review) are quoted from the
-  owner's task brief — they are acceptance criteria the owner set, not discretionary
-  implementation choices made by this spec. The spec prescribes no React/CSS/framework
-  decisions; those belong to the plan step's `/frontend-design` gate.
-- Zero [NEEDS CLARIFICATION] markers: the owner brief pinned palette, typography,
-  motifs, coverage (11 surfaces), deliverable properties, and scope constraints; the
-  remaining open axes (nav topology details, ring-gauge fill semantics, snapshot values,
-  file layout) all have reasonable defaults documented in the discovered UX direction
-  and Assumptions, and are resolved at the plan/design step.
+  format constraints (strictly self-contained static HTML, base64-inlined fonts,
+  single-artifact-link-per-file, Playwright verification, phone review) are quoted from
+  the owner's task brief — they are acceptance criteria the owner set, not discretionary
+  implementation choices made by this spec. The spec prescribes no framework decisions;
+  those belong to the plan step's `/frontend-design` gate.
+- Zero [NEEDS CLARIFICATION] markers: the owner brief pinned the paradigm, palette,
+  typography, motifs, coverage (11 surfaces), deliverable properties, and scope
+  constraints. The remaining open axes (map metaphor, overlay-vs-pushed zone panels,
+  snapshot values, file layout) all have reasonable defaults documented in the paradigm
+  section and Assumptions, and are resolved at the plan/design step.
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.
