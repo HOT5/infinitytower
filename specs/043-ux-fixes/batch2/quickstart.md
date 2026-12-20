@@ -107,8 +107,10 @@ AutoMinerCard "Assigned Shaft" select (`AutoMinerCard.tsx:91`,
 1. **Fresh** (before assignment): disabled "Sell", "Backpack 0 / 50".
    - **Baseline** (`audit-b → evidence.minerSellProbe`): `freshText: "Sell"`,
      `freshDisabled: true`.
-2. **Sub-credit window** (≈ first 2–13 s post-assignment; poll the button
-   every ~200 ms for ~20 s and record every distinct text): while
+2. **Sub-credit window** (≈ first 20–80 s post-assignment under the 025
+   continuous-fill model — 0.025 units/s × weighted-average price; observed
+   ≈37–38 s in the batch-2/3 probe runs; poll the button every ~200 ms for
+   ~55 s and record every distinct text): while
    `minerBackpackValue ∈ (0, 1)` the button text contains **no "+0"**, and
    `title`/`aria-label` promise no number ("Sell Crawler Drone's ore").
    - **Baseline**: `assignedText: "Sell · +0 cr"`, `assignedDisabled: false`
@@ -134,9 +136,12 @@ permanently ineligible → `isMineDepleted` true regardless of vein spawn):
    - **Baseline** (`audit-a → evidence.mine_initial`):
      `resurveyLabel: "ResurveyFree"`, `resurveyDisabled: true`.
 2. Admin → **"Unlock all"** shafts → select **Iron Shafts** → sub-label
-   reads **"Need {N} cr"** where N = 75 − credits (Furnace shortfall idiom;
-   at 0 credits N = 75), disabled, `--insufficient-funds` class unchanged.
-3. Admin → credits **+1M** → sub-label reads the cost ("75 cr"), button
+   reads **"Need {N} cr"** where N = 73 − credits (Furnace shortfall idiom;
+   at 0 credits N = 73), disabled, `--insufficient-funds` class unchanged.
+   The deterministic refresh cost is **73** (0.28 × tier-2 content-only
+   stock value, middles all 2); 75 is the Iron Shafts **unlock threshold**
+   (`mining.ts` — `unlockHint: "Earn 75 cr to unlock"`), not the cost.
+3. Admin → credits **+1M** → sub-label reads the cost ("73 cr"), button
    **enabled**, `--ready` gold class unchanged, aria-label "Resurvey mine".
 4. Class hooks `mine-refresh--${reason}` and the enabled/disabled semantics
    untouched (data source `selectRefreshQuote` unchanged).

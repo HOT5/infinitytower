@@ -50,7 +50,7 @@
   --ink-font: var(--excali);
   --num-features: tabular-nums;
 
-  /* Shape / motion (legacy tokens kept for shipped ToolPanel/Sidebar CSS) */
+  /* Shape / motion (legacy tokens kept for shipped ToolPanel CSS) */
   --sketch-radius: 8px;
   --sketch-radius-alt: 8px;
   --sketch-stroke: 1px;
@@ -966,6 +966,32 @@ body:has(
   grid-template-columns: minmax(0, 1fr) 190px;
   gap: 14px;
   align-items: stretch;
+}
+
+/* 043 (F-14): first-run hint — the ops-hint idiom extended to the action
+   row (gate decision: ONE new class). Spans both columns as its own row
+   above the buttons; the mine-screen grid's 1fr vein row absorbs the
+   height, so nothing is pushed out of the 1280×720 stage. The dismiss is
+   a scoped quiet text button — the global focus-visible ring applies. */
+.mine-hint {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mine-hint button {
+  font: inherit;
+  color: var(--mut);
+  background: transparent;
+  border: 0;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.mine-hint button:hover {
+  color: var(--txt);
 }
 
 /* Shaft selector */
@@ -2345,8 +2371,10 @@ body:has(
      can never drift apart. The fr weights set the relative column widths;
      at the full-width rows of the 031 follow-up (FR-004) they stretch with
      the grid and the text gaps widen with them — the sell column stays
-     fixed so payout text never shifts the others. */
-  --mkt-cols: minmax(0, 2.1fr) minmax(84px, 1.1fr) minmax(24px, 0.9fr) minmax(92px, 1.2fr) 152px;
+     fixed so payout text never shifts the others.
+     043 (F-15): the trend track was removed (its em-dash placeholder lied
+     about fixed prices) — revisit when real price history lands. */
+  --mkt-cols: minmax(0, 2.1fr) minmax(84px, 1.1fr) minmax(92px, 1.2fr) 152px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2387,7 +2415,7 @@ body:has(
   position: relative;
   display: grid;
   /* Last column fixed: an auto sell-button column grew with the payout text
-     ("Sell · +N cr"), shifting price/trend/est columns between rows. The
+     ("Sell · +N cr"), shifting price/est columns between rows. The
      template comes from .mkt-rows so the header strip matches. Rows span the
      full screen area (031 follow-up FR-004) — only the standard screen
      padding remains at the edges. */
@@ -2435,27 +2463,12 @@ body:has(
   font-variant-numeric: var(--num-features);
 }
 
-.mkt-row__trend {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-}
-
-.mkt-row__trend--up {
-  color: var(--em);
-}
-
-.mkt-row__trend--down {
-  color: var(--accent-danger);
-}
-
 .mkt-row__est {
   font-family: var(--excali);
   font-size: 13px;
   color: var(--gold);
   /* Left-aligned like Price: right-aligning stacks the column's slack on the
-     far side, doubling the trend→value gap relative to its neighbors. */
+     far side, widening the gap to its neighbors. */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2854,7 +2867,7 @@ body:has(
 }
 
 /* ============================================================
-   Shipped-but-unmounted components (ToolPanel, Sidebar) —
+   Shipped-but-unmounted components (ToolPanel) —
    CSS kept verbatim; tokens retint them to the new theme.
    ============================================================ */
 .mine-tools {
@@ -2989,41 +3002,6 @@ body:has(
   color: var(--ink-soft);
 }
 .mine-tools__summary { margin: 0; }
-
-/* Sidebar (unmounted; nav lives in the topbar) */
-.tab-nav__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.tab-nav__item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.2rem;
-  width: 4.75rem;
-  padding: 0.5rem 0.3rem;
-  background: var(--panel);
-  border: 1px solid var(--edge);
-  border-radius: 8px;
-  color: var(--txt);
-  cursor: pointer;
-}
-
-.tab-nav__item--active {
-  border-color: var(--gold);
-}
-
-.tab-nav__icon svg {
-  display: block;
-  width: 22px;
-  height: 22px;
-}
-
 
 /* ==========================================================================
    028 tool rework — durability readout, worn chip, craft materials rows

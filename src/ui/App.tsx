@@ -21,8 +21,7 @@ import { ShopScreen } from "./screens/ShopScreen";
 export type NavScreen = "mine" | "inventory" | "equipment" | "shop" | "market";
 
 // "furnace" (029) / "research" (030) are local widenings, same precedent as
-// "admin" below: the exported union and legacy Sidebar.tsx's exhaustive
-// switch stay untouched.
+// "admin" below: local widenings never touch the exported NavScreen union.
 type AppScreen = NavScreen | "furnace" | "research";
 
 const NAV_ENTRIES: Array<{ screen: AppScreen; label: string }> = [
@@ -46,7 +45,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   // "admin" is a dev-only screen (src/lib/admin.ts gate): never a nav pill,
   // opened from the Settings entry. Local widening keeps the exported
-  // NavScreen union (and legacy Sidebar.tsx's exhaustive switch) untouched.
+  // NavScreen union untouched.
   const [activeScreen, setActiveScreen] = useState<AppScreen | "admin">("mine");
   const [adminReturnTo, setAdminReturnTo] = useState<AppScreen>("mine");
   const [uiSize, setUiSize] = useState<UISizePresetId>(loadUISize);
@@ -281,7 +280,9 @@ export function App() {
                   {formatDecimal(state.mine.credits, 3)}
                 </span>
               </span>
-              <span className="wallet-chip">
+              {/* 043 (F-14): title fallback — what RP is and where it comes
+                  from (research R3; copy agrees with the Research screen). */}
+              <span className="wallet-chip" title="Research points — trade credits for RP on the Research screen, then spend RP on research nodes.">
                 <span className="wallet-chip__glyph wallet-chip__glyph--res" aria-hidden="true">
                   RP
                 </span>
@@ -401,7 +402,10 @@ export function App() {
                 {dialog.kind === "export" && (
                   <>
                     <h2 className="settings-menu__title">Export save</h2>
-                    <textarea className="save-code-area" readOnly value={dialog.code} rows={4} onFocus={(e) => e.currentTarget.select()} />
+                    {/* 043 addendum (a): accessible name — the readonly textarea
+                        had none (axe critical `label`); the Import textarea keeps
+                        passing via its placeholder. One attribute is the diff. */}
+                    <textarea className="save-code-area" aria-label="Save code" readOnly value={dialog.code} rows={4} onFocus={(e) => e.currentTarget.select()} />
                     {/* 043 (F-10): one-click save-code copy. Stacked above Close —
                         the import dialog's action-then-dismissal order, zero CSS.
                         A rejected write leaves "Copy" showing: no false success. */}
