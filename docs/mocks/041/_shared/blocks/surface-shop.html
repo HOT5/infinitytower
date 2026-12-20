@@ -1,0 +1,85 @@
+<!-- surface-shop.html — surface 4: SHOP. Layout: design-record §6.
+     Values: tasks.md Appendix A frozen snapshot + src/content/mining.ts
+     autoMiners: Crawler Drone 50 cr (10s, Wooden, backpack 50), Mining Bot
+     500 cr (6s, Iron, 150), Industrial Rig 6K cr (3s, Steel, 400, prereq
+     Mining Bot), Quantum Array 100K cr (1.5s, Quantum, 1000, prereq
+     Industrial). Wallet 1.2K §A → Industrial affordable-prereq but short
+     "need 4.8K more" (6000 − 1200, FR-012); Quantum locked on prereq.
+     Pickaxe purchase is GONE in the real app (028: crafting replaces it) —
+     the Shop sells rigs only. Fidelity source (read-only):
+     src/ui/screens/ShopScreen.tsx. Wireframe: record §6 "Shop". -->
+<section class="surface" data-route="shop" aria-label="Shop">
+  <h2 class="sec-title">Rigs <span class="caption">Rigs sold here, managed in Equipment</span></h2>
+  <div class="card rows">
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label">Crawler Drone</span>
+        <span class="row-value"><span class="st-ok">Owned</span> · 50 cr</span>
+      </span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Crawler Drone</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Swing</span><b>every 10s</b></div>
+        <div class="popover-row"><span>Backpack</span><b>50</b></div>
+        <div class="popover-row"><span>Tool tier</span><b>Wooden Pickaxe</b></div>
+        <div class="popover-row"><span>Upgrades</span><b>4</b></div>
+        <div class="popover-row"><span>Cost</span><b>50 cr</b></div>
+      </template>
+    </button>
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label">Mining Bot</span>
+        <span class="row-value"><span class="st-ok">Owned</span> · 500 cr</span>
+      </span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Mining Bot</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Swing</span><b>every 6s</b></div>
+        <div class="popover-row"><span>Backpack</span><b>150</b></div>
+        <div class="popover-row"><span>Tool tier</span><b>Iron Pickaxe</b></div>
+        <div class="popover-row"><span>Upgrades</span><b>4</b></div>
+        <div class="popover-row"><span>Cost</span><b>500 cr</b></div>
+      </template>
+    </button>
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label">Industrial Rig</span>
+        <span class="row-value counter">6K cr</span>
+      </span>
+      <span class="row-note">need <b class="st-need">4.8K</b> more</span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Industrial Rig</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Swing</span><b>every 3s</b></div>
+        <div class="popover-row"><span>Backpack</span><b>400</b></div>
+        <div class="popover-row"><span>Tool tier</span><b>Steel Pickaxe</b></div>
+        <div class="popover-row"><span>Upgrades</span><b>4</b></div>
+        <div class="popover-row"><span>Cost</span><b>6K cr</b></div>
+      </template>
+    </button>
+    <button type="button" class="row row--detail" aria-expanded="false">
+      <span class="row-main">
+        <span class="row-label">Quantum Array</span>
+        <span class="row-value counter">100K cr</span>
+      </span>
+      <span class="row-note">Own Industrial Rig first</span>
+      <template class="pop-src">
+        <div class="popover-head">
+          <span class="popover-title">Quantum Array</span>
+          <button type="button" class="popover-close" aria-label="Close">×</button>
+        </div>
+        <div class="popover-row"><span>Swing</span><b>every 1.5s</b></div>
+        <div class="popover-row"><span>Backpack</span><b>1000</b></div>
+        <div class="popover-row"><span>Tool tier</span><b>Quantum Pickaxe</b></div>
+        <div class="popover-row"><span>Upgrades</span><b>4</b></div>
+        <div class="popover-row"><span>Cost</span><b>100K cr</b></div>
+      </template>
+    </button>
+  </div>
+</section>

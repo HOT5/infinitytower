@@ -275,6 +275,13 @@ button.row {
   padding-left: 26px;
 }
 
+/* undiscovered rows (record §6 Market): dimmed name + price */
+.row--dim .row-label,
+.row--dim .row-value,
+.row--dim .row-materials {
+  color: var(--text-muted);
+}
+
 .state-dot {
   display: inline-block;
   width: 6px;
@@ -629,6 +636,17 @@ b {
 .seg {
   display: flex;
   gap: 8px;
+}
+
+/* seg + trailing caption on one line (record §6 Market header) */
+.seg-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.seg-row .seg {
+  flex: 1;
 }
 
 .seg-btn {

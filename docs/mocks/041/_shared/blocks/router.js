@@ -290,6 +290,22 @@
       return;
     }
 
+    var subtab = closest(t, '[data-subtab]');
+    if (subtab) {
+      // Market Ores/Bars: internal show/hide state — never a hash route (C2).
+      var subBtns = document.querySelectorAll('[data-subtab]');
+      for (var si = 0; si < subBtns.length; si++) {
+        var subOn = subBtns[si] === subtab;
+        subBtns[si].setAttribute('aria-pressed', subOn ? 'true' : 'false');
+        subBtns[si].classList.toggle('seg-btn--active', subOn);
+      }
+      var subPanels = document.querySelectorAll('[data-subpanel]');
+      for (var pi = 0; pi < subPanels.length; pi++) {
+        subPanels[pi].hidden = subPanels[pi].getAttribute('data-subpanel') !== subtab.getAttribute('data-subtab');
+      }
+      return;
+    }
+
     if (settingsLayer && t === settingsLayer) {
       location.hash = '#' + lastSurface; // backdrop tap closes the sheet
       return;
