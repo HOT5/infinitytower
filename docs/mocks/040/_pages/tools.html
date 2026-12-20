@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tools — Infinity Miner</title>
+<style>/*@SHARED_CSS@*/
+/* ---- page-local: tools -------------------------------------------------- */
+.inner-tab.is-active{color:var(--ice);border-bottom-color:var(--ice);}
+.hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap;}
+.hero-top h2{font-size:18px;font-weight:700;margin:0;letter-spacing:.02em;}
+.hero-meta{font-size:12px;color:var(--muted);margin:2px 0 10px;}
+.repair-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:9px;border-top:1px solid var(--edge);}
+.ladder-row{display:flex;align-items:center;gap:10px;min-height:44px;padding:9px 8px;}
+.ladder-row + .ladder-row{border-top:1px solid var(--edge);}
+.ladder-row .tier-no{width:20px;color:var(--faint);font-weight:500;flex:0 0 auto;}
+.have{color:var(--teal);font-weight:500;}
+.upgrades-label{margin-bottom:4px;}
+</style>
+</head>
+<body data-page="tools">
+<div id="shell"></div>
+
+<main class="page" data-surface="tools">
+
+  <nav class="inner-tabs" aria-label="Tools sections">
+    <a class="inner-tab is-active" data-inner-tab="pickaxes" href="#pickaxes">Pickaxes</a>
+    <a class="inner-tab" data-inner-tab="rigs" href="#rigs">Rigs</a>
+  </nav>
+
+  <!-- Pickaxes (Equipment) -->
+  <section class="panel-section is-active" data-panel="pickaxes">
+
+    <div class="hero-card">
+      <div class="hero-top">
+        <h2>Iron Pickaxe</h2>
+        <span class="tag">Tier 2 · Equipped</span>
+      </div>
+      <div class="row">
+        <span class="row-label">Durability</span>
+        <div class="bar"><div class="bar-fill" style="width:60%"></div></div>
+        <span class="row-value">240 / 400</span>
+      </div>
+      <div class="hero-meta">Yield 3–5 · 2 hits per swing</div>
+      <div class="repair-row">
+        <span class="row-sub">Repair: Copper 10 <span class="have">✓</span> · Coal 5 <span class="have">✓</span></span>
+        <button class="btn" data-action="repair">Repair</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 class="panel-title accent-ice">Steel Pickaxe</h2>
+      <div class="row">
+        <span class="row-label">Iron</span>
+        <span class="row-value have">41 / 40</span>
+      </div>
+      <div class="row">
+        <span class="row-label">Coal</span>
+        <span class="row-value have">30 / 25</span>
+      </div>
+      <button class="btn primary btn-block" data-action="craft">Craft Steel Pickaxe</button>
+    </div>
+
+    <div class="panel">
+      <h2 class="panel-title accent-ice">Ladder</h2>
+      <div class="ladder-row">
+        <span class="tier-no">1</span>
+        <span class="row-label">Wooden Pickaxe<span class="row-sub"> · 200 / 200</span></span>
+        <span class="tag ok">Owned</span>
+      </div>
+      <div class="ladder-row">
+        <span class="tier-no">2</span>
+        <span class="row-label">Iron Pickaxe</span>
+        <span class="tag">Equipped</span>
+      </div>
+      <div class="ladder-row">
+        <span class="tier-no">3</span>
+        <span class="row-label">Steel Pickaxe</span>
+        <span class="tag ok">Craftable</span>
+      </div>
+      <div class="ladder-row locked">
+        <span class="tier-no">4</span>
+        <span class="row-label">Tungsten Pickaxe</span>
+        <span class="row-sub">Requires Steel Pickaxe</span>
+      </div>
+      <div class="ladder-row locked">
+        <span class="tier-no">5</span>
+        <span class="row-label">Diamond Pickaxe</span>
+        <span class="row-sub">Requires Tungsten Pickaxe</span>
+      </div>
+      <div class="ladder-row locked">
+        <span class="tier-no">6</span>
+        <span class="row-label">Plasma Pickaxe</span>
+        <span class="row-sub">Requires Diamond Pickaxe</span>
+      </div>
+      <div class="ladder-row locked">
+        <span class="tier-no">7</span>
+        <span class="row-label">Quantum Pickaxe</span>
+        <span class="row-sub">Requires Plasma Pickaxe</span>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- Rigs (Shop) -->
+  <section class="panel-section" data-panel="rigs">
+
+    <div class="hero-card">
+      <div class="hero-top">
+        <h2>Crawler Drone</h2>
+        <span class="tag ok">Mining</span>
+      </div>
+      <div class="row">
+        <span class="row-label">Shaft</span>
+        <span class="row-value">Surface</span>
+      </div>
+      <div class="row">
+        <span class="row-label">Backpack</span>
+        <span class="row-value">12 / 50</span>
+      </div>
+      <hr class="divider">
+      <div class="eyebrow upgrades-label">Upgrades</div>
+      <div class="row">
+        <span class="row-label">Faster Drill<span class="row-sub"> · lv 1 / 5</span></span>
+        <span class="row-value">62.5 cr</span>
+        <button class="btn" data-action="upgrade">Upgrade</button>
+      </div>
+      <div class="row">
+        <span class="row-label">Power Strike<span class="row-sub"> · 0 / 3</span></span>
+        <span class="row-value">50 cr</span>
+        <button class="btn" data-action="upgrade">Upgrade</button>
+      </div>
+      <div class="row">
+        <span class="row-label">Deep Scoop<span class="row-sub"> · 0 / 3</span></span>
+        <span class="row-value">75 cr</span>
+        <button class="btn" data-action="upgrade">Upgrade</button>
+      </div>
+      <div class="row">
+        <span class="row-label">Backpack<span class="row-sub"> · 0 / 10</span></span>
+        <span class="row-value">40 cr</span>
+        <button class="btn" data-action="upgrade">Upgrade</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 class="panel-title accent-ice">Buy rigs</h2>
+      <div class="row">
+        <span class="row-label">Mining Bot</span>
+        <span class="row-value">500 cr</span>
+        <button class="btn is-disabled" disabled>Need 500</button>
+      </div>
+      <div class="row locked">
+        <span class="row-label">Industrial Rig</span>
+        <span class="row-sub">Requires Mining Bot</span>
+        <span class="row-value">6000 cr</span>
+      </div>
+      <div class="row locked">
+        <span class="row-label">Quantum Array</span>
+        <span class="row-sub">Requires Industrial Rig</span>
+        <span class="row-value">100K cr</span>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- Edge-state variants (R9) -->
+  <section class="panel">
+    <h2 class="panel-title">Edge states</h2>
+    <div class="variant-card">
+      <div class="variant-copy">No drones yet. A Crawler Drone mines for you while you swing.</div>
+      <button class="btn" data-action="buy">50 cr</button>
+    </div>
+    <div class="variant-card">
+      <div class="variant-copy">Ladder complete. Every tier forged.</div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+//@SHARED_JS@
+/* Craft / repair / upgrade interaction (T018) — decorative state flips only. */
+(function () {
+  "use strict";
+  var LABELS = { repair: "Repaired", craft: "Crafted", upgrade: "Upgraded", buy: "Owned" };
+  Array.prototype.forEach.call(document.querySelectorAll("[data-action]"), function (btn) {
+    var action = btn.getAttribute("data-action");
+    if (!Object.prototype.hasOwnProperty.call(LABELS, action)) return;
+    btn.addEventListener("click", function () {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      btn.classList.add("is-disabled");
+      btn.textContent = LABELS[action];
+      if (action === "repair") {
+        var bar = document.querySelector(".hero-card .bar-fill");
+        if (bar) bar.style.width = "100%";
+        var dur = document.querySelector(".hero-card .row-value");
+        if (dur) dur.textContent = "400 / 400";
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>

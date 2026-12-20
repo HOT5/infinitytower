@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin — Infinity Miner</title>
+<style>/*@SHARED_CSS@*/
+/* ---- page-local: admin -------------------------------------------------- */
+.admin-head{display:flex;align-items:center;gap:10px;margin-bottom:4px;}
+.admin-head .page-title{margin:0;}
+.page-sub{color:var(--muted);font-size:12px;margin:0 0 16px;}
+.grant-row{display:flex;flex-wrap:wrap;gap:8px;}
+</style>
+</head>
+<body data-page="admin">
+<div id="shell"></div>
+
+<main class="page" data-surface="admin">
+  <div class="admin-head">
+    <h1 class="page-title">Admin</h1>
+    <span class="tag dev">dev</span>
+  </div>
+  <p class="page-sub">Dev build only. Grants resources for testing.</p>
+
+  <div class="panel">
+    <h2 class="panel-title">Currency</h2>
+    <div class="grant-row">
+      <button class="btn" data-action="grant">+1,000 cr</button>
+      <button class="btn" data-action="grant">+10K cr</button>
+      <button class="btn" data-action="grant">+100K cr</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 class="panel-title">Ores</h2>
+    <div class="grant-row">
+      <button class="btn" data-action="grant">+10 Copper</button>
+      <button class="btn" data-action="grant">+10 Iron</button>
+      <button class="btn" data-action="grant">+10 Coal</button>
+      <button class="btn" data-action="grant">+10 Chalcopyrite</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 class="panel-title">Equipment</h2>
+    <div class="grant-row">
+      <button class="btn" data-action="grant">Steel Pickaxe</button>
+      <button class="btn" data-action="grant">Tungsten Pickaxe</button>
+      <button class="btn" data-action="grant">All tiers</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 class="panel-title">Backpack</h2>
+    <div class="grant-row">
+      <button class="btn" data-action="grant">+1 Capacity</button>
+      <button class="btn" data-action="grant">Max capacity</button>
+      <button class="btn" data-action="grant">Empty backpack</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 class="panel-title">Robots</h2>
+    <div class="grant-row">
+      <button class="btn" data-action="grant">Crawler Drone</button>
+      <button class="btn" data-action="grant">Mining Bot</button>
+      <button class="btn" data-action="grant">Industrial Rig</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 class="panel-title">Shafts</h2>
+    <div class="grant-row">
+      <button class="btn" data-action="grant">Unlock Iron Shafts</button>
+      <button class="btn" data-action="grant">Unlock Gold Shafts</button>
+    </div>
+  </div>
+
+</main>
+
+<script>//@SHARED_JS@</script>
+</body>
+</html>

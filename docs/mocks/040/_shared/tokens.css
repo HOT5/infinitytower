@@ -1,0 +1,33 @@
+/* ============================================================================
+   Singularity token set — feature 040. Single source for every visual decision.
+   Owner tokens (void / cyan / violet) are non-negotiable; SC-006 audits exact
+   hex values. Derived tokens stay inside the cool blue-gray family of the
+   backdrop. Authoring source: inlined verbatim into every page, never linked.
+   ============================================================================ */
+:root {
+  /* Backdrop + surfaces */
+  --void: #0a0e18;          /* app backdrop (owner) */
+  --panel: #101624;         /* panel surface */
+  --panel-raised: #162030;  /* raised rows / cards */
+  --edge: #223047;          /* hairline bezels, dividers */
+
+  /* Text */
+  --text: #e2eaf4;          /* primary text, cool white */
+  --muted: #8494ab;         /* secondary text, labels */
+  --faint: #5b6880;         /* tertiary text, placeholders */
+
+  /* Accents — per system */
+  --cyan: #58c4dd;          /* primary accent; credits; Mine system (owner) */
+  --violet: #9d7bd8;        /* research / progression (owner) */
+  --teal: #4fd6b8;          /* haul / market accent */
+  --ice: #7fa8e8;           /* tools / rigs accent */
+  --ember: #f09a4e;         /* furnace accent (single warm) */
+  --danger: #ef6a5a;        /* destructive actions only */
+
+  /* Type scale */
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --fs-eyebrow: 11px;
+  --fs-body: 13px;
+  --fs-data: 15px;
+  --fs-hero: 20px;
+}

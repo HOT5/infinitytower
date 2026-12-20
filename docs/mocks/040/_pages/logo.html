@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Infinity Miner — Logo concepts</title>
+<style>/*@SHARED_CSS@*/
+/* ---- logo sheet layout (page-local; concept sheet is exempt from shell) --- */
+.logo-sheet{max-width:960px;margin:0 auto;padding:28px 16px 64px;}
+.logo-head{margin-bottom:28px;}
+.logo-head .eyebrow{color:var(--cyan);}
+.logo-head h1{font-size:24px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin:6px 0 4px;}
+.logo-head p{color:var(--muted);font-size:13px;max-width:60ch;}
+.concept-grid{display:grid;grid-template-columns:1fr;gap:16px;}
+@media (min-width:760px){.concept-grid{grid-template-columns:repeat(3,1fr);}}
+.concept{position:relative;display:flex;flex-direction:column;gap:16px;}
+.concept.is-picked{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan),0 0 24px rgba(88,196,221,.18);}
+.concept-badge{position:absolute;top:-1px;right:-1px;background:var(--cyan);color:var(--void);
+  font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;border-radius:0 4px 0 6px;}
+.concept-mark{display:flex;align-items:center;justify-content:center;height:132px;color:var(--cyan);}
+.concept-mark svg{width:104px;height:104px;}
+.concept-name{font-size:16px;font-weight:700;letter-spacing:.03em;}
+.concept-note{color:var(--muted);font-size:12px;line-height:1.5;}
+.ladder{display:flex;align-items:flex-end;gap:18px;color:var(--text);}
+.ladder .rung{display:flex;flex-direction:column;align-items:center;gap:6px;}
+.ladder .rung span{font-size:10px;color:var(--faint);}
+.ladder svg{display:block;}
+.ladder .s64{width:64px;height:64px;}
+.ladder .s32{width:32px;height:32px;}
+.ladder .s16{width:16px;height:16px;}
+.ladder-note{margin-top:24px;color:var(--faint);font-size:11px;line-height:1.5;}
+</style>
+</head>
+<body data-page="logo">
+<main class="logo-sheet">
+  <header class="logo-head">
+    <div class="eyebrow">Feature 040 · Brand</div>
+    <h1>Logo concepts</h1>
+    <p>Three marks for the Infinity Miner shell, audited for legibility at
+    favicon scale. The recommended mark appears in the status-bar brand slot.</p>
+  </header>
+
+  <div class="concept-grid">
+
+    <section class="panel concept">
+      <div class="concept-mark">
+        <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <title>Descent Vein</title>
+          <path d="M38 48 L128 204 L218 48" />
+          <circle cx="128" cy="112" r="24" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <div class="concept-name">Descent Vein</div>
+      <div class="concept-note">A downward shaft with an ore bead caught mid-fall. Reads as
+      excavation and depth; the bead stays visible at small sizes.</div>
+      <div class="ladder">
+        <div class="rung"><svg class="s64" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M38 48 L128 204 L218 48"/><circle cx="128" cy="112" r="24" fill="currentColor" stroke="none"/></svg><span>64</span></div>
+        <div class="rung"><svg class="s32" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M38 48 L128 204 L218 48"/><circle cx="128" cy="112" r="24" fill="currentColor" stroke="none"/></svg><span>32</span></div>
+        <div class="rung"><svg class="s16" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M38 48 L128 204 L218 48"/><circle cx="128" cy="112" r="24" fill="currentColor" stroke="none"/></svg><span>16</span></div>
+      </div>
+    </section>
+
+    <section class="panel concept is-picked">
+      <div class="concept-badge">Recommended</div>
+      <div class="concept-mark">
+        <svg viewBox="0 0 256 256" aria-hidden="true">
+          <title>Horizon</title>
+          <circle cx="128" cy="128" r="84" fill="none" stroke="currentColor" stroke-width="34"/>
+          <circle cx="187" cy="69" r="28" fill="currentColor"/>
+        </svg>
+      </div>
+      <div class="concept-name">Horizon</div>
+      <div class="concept-note">An open ring with a bead riding its rim, a shaft mouth seen
+      from above, the ore breaking the horizon line. Stays crisp down to 16px and matches the
+      circular MINE gauge in the shell.</div>
+      <div class="ladder">
+        <div class="rung"><svg class="s64" viewBox="0 0 256 256" aria-hidden="true"><circle cx="128" cy="128" r="84" fill="none" stroke="currentColor" stroke-width="34"/><circle cx="187" cy="69" r="28" fill="currentColor"/></svg><span>64</span></div>
+        <div class="rung"><svg class="s32" viewBox="0 0 256 256" aria-hidden="true"><circle cx="128" cy="128" r="84" fill="none" stroke="currentColor" stroke-width="34"/><circle cx="187" cy="69" r="28" fill="currentColor"/></svg><span>32</span></div>
+        <div class="rung"><svg class="s16" viewBox="0 0 256 256" aria-hidden="true"><circle cx="128" cy="128" r="84" fill="none" stroke="currentColor" stroke-width="34"/><circle cx="187" cy="69" r="28" fill="currentColor"/></svg><span>16</span></div>
+      </div>
+    </section>
+
+    <section class="panel concept">
+      <div class="concept-mark">
+        <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="30" stroke-linejoin="round" aria-hidden="true">
+          <title>Crystal</title>
+          <path d="M128 24 L225 80 L225 176 L128 232 L31 176 L31 80 Z" />
+          <circle cx="128" cy="128" r="36" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <div class="concept-name">Crystal</div>
+      <div class="concept-note">A faceted hex gem with a solid core. The most "treasure"
+      reading of the three; heavier at 16px but the clearest at large sizes.</div>
+      <div class="ladder">
+        <div class="rung"><svg class="s64" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="30" stroke-linejoin="round" aria-hidden="true"><path d="M128 24 L225 80 L225 176 L128 232 L31 176 L31 80 Z"/><circle cx="128" cy="128" r="36" fill="currentColor" stroke="none"/></svg><span>64</span></div>
+        <div class="rung"><svg class="s32" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="30" stroke-linejoin="round" aria-hidden="true"><path d="M128 24 L225 80 L225 176 L128 232 L31 176 L31 80 Z"/><circle cx="128" cy="128" r="36" fill="currentColor" stroke="none"/></svg><span>32</span></div>
+        <div class="rung"><svg class="s16" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="30" stroke-linejoin="round" aria-hidden="true"><path d="M128 24 L225 80 L225 176 L128 232 L31 176 L31 80 Z"/><circle cx="128" cy="128" r="36" fill="currentColor" stroke="none"/></svg><span>16</span></div>
+      </div>
+    </section>
+
+  </div>
+
+  <p class="ladder-note">Audit scores: Descent Vein 91 · Horizon 91 · Crystal 91. Horizon is
+  recommended for its rim-bead silhouette, which stays legible at 16px and matches the
+  circular MINE gauge used across the app shell.</p>
+</main>
+</body>
+</html>

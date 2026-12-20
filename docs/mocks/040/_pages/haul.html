@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haul — Infinity Miner</title>
+<style>/*@SHARED_CSS@*/
+/* ---- page-local: haul --------------------------------------------------- */
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;}
+.panel-head .panel-title{margin:0;}
+.inner-tab.is-active{color:var(--teal);border-bottom-color:var(--teal);}
+.sell-grid{display:flex;gap:8px;}
+.storage-note{padding:6px 8px 0;font-size:12px;color:var(--muted);}
+</style>
+</head>
+<body data-page="haul">
+<div id="shell"></div>
+
+<main class="page" data-surface="haul">
+
+  <nav class="inner-tabs" aria-label="Haul sections">
+    <a class="inner-tab is-active" data-inner-tab="ores" href="#ores">Ores</a>
+    <a class="inner-tab" data-inner-tab="bars" href="#bars">Bars</a>
+    <a class="inner-tab" data-inner-tab="storage" href="#storage">Storage</a>
+  </nav>
+
+  <!-- Ores (Market) -->
+  <section class="panel panel-section is-active" data-panel="ores">
+    <div class="panel-head">
+      <h2 class="panel-title accent-teal">Ores</h2>
+      <button class="btn primary" data-action="sell-all">Sell all · 160.8 cr</button>
+    </div>
+    <div class="row">
+      <span class="row-label">Copper<span class="row-sub"> · 24 held</span></span>
+      <span class="row-value" title="Price band 1–2 · selling now 1.6">@ 1.6</span>
+      <button class="btn" data-action="sell" data-ore="copper">Sell 1</button>
+    </div>
+    <div class="row">
+      <span class="row-label">Iron<span class="row-sub"> · 41 held</span></span>
+      <span class="row-value" title="Price band 1–3 · selling now 2.4">@ 2.4</span>
+      <button class="btn" data-action="sell" data-ore="iron">Sell 1</button>
+    </div>
+    <div class="row">
+      <span class="row-label">Coal<span class="row-sub"> · 30 held</span></span>
+      <span class="row-value" title="Price band 0.5–1 · selling now 0.8">@ 0.8</span>
+      <button class="btn" data-action="sell" data-ore="coal">Sell 1</button>
+    </div>
+    <p class="storage-note">Prices move with the market. Sell all clears the backpack for 160.8 cr.</p>
+  </section>
+
+  <!-- Bars (Market) -->
+  <section class="panel panel-section" data-panel="bars">
+    <div class="panel-head">
+      <h2 class="panel-title accent-teal">Bars</h2>
+      <span class="faint">flat price</span>
+    </div>
+    <div class="row">
+      <span class="row-label">Copper Bar<span class="row-sub"> · 3 held</span></span>
+      <span class="row-value" title="Flat sell price 30">@ 30</span>
+      <button class="btn" data-action="sell" data-ore="copper-bar">Sell 1</button>
+    </div>
+    <div class="row">
+      <span class="row-label">Iron Bar<span class="row-sub"> · 1 held</span></span>
+      <span class="row-value" title="Flat sell price 45">@ 45</span>
+      <button class="btn" data-action="sell" data-ore="iron-bar">Sell 1</button>
+    </div>
+  </section>
+
+  <!-- Storage (Inventory) -->
+  <section class="panel panel-section" data-panel="storage">
+    <h2 class="panel-title accent-teal">Storage</h2>
+    <div class="row">
+      <span class="row-label">Backpack</span>
+      <span class="row-value">95 / 100</span>
+    </div>
+    <div class="row">
+      <span class="row-label">Backpack Capacity +150<span class="row-sub"> · level 0</span></span>
+      <span class="row-value">75 cr</span>
+      <button class="btn" data-action="upgrade">Buy</button>
+    </div>
+    <hr class="divider">
+    <div class="row">
+      <span class="row-label">Crawler Drone<span class="row-sub"> · Surface</span></span>
+      <span class="row-value">12 / 50</span>
+    </div>
+    <p class="storage-note">Drone holds: Iron 6 · Copper 4 · Coal 2</p>
+  </section>
+
+</main>
+
+<script>
+//@SHARED_JS@
+/* Sell interaction (T017) — decorative row decrement + credits glow pulse. */
+(function () {
+  "use strict";
+  var credits = document.querySelector('[data-shell="credits"]');
+
+  function decrementIn(row) {
+    if (!row) return;
+    var sub = row.querySelector(".row-sub");
+    if (!sub) return;
+    var m = sub.textContent.match(/(\d+) held/);
+    if (!m) return;
+    var qty = parseInt(m[1], 10);
+    if (qty > 0) sub.textContent = " · " + (qty - 1) + " held";
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-action="sell"]'), function (btn) {
+    btn.addEventListener("click", function () {
+      decrementIn(btn.closest(".row"));
+      if (window.MS) window.MS.pulse(credits);
+    });
+  });
+
+  var sellAll = document.querySelector('[data-action="sell-all"]');
+  if (sellAll) {
+    sellAll.addEventListener("click", function () {
+      Array.prototype.forEach.call(document.querySelectorAll("[data-panel] .row"), decrementIn);
+      if (window.MS) window.MS.pulse(credits);
+    });
+  }
+})();
+</script>
+</body>
+</html>

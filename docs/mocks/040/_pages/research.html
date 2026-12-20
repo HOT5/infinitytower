@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research — Infinity Miner</title>
+<style>/*@SHARED_CSS@*/
+/* ---- page-local: research ----------------------------------------------- */
+.violet-num{color:var(--violet);}
+.tag.done{color:var(--violet);border-color:var(--violet);}
+.tag.short{color:var(--muted);border-color:var(--edge);}
+.node{padding:11px 4px;}
+.node + .node{border-top:1px solid var(--edge);}
+.node-top{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.node-name{font-weight:500;font-size:14px;}
+.node-desc{color:var(--muted);font-size:12px;line-height:1.5;margin:6px 0 8px;}
+.node-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.node-cost{color:var(--violet);font-weight:500;font-size:13px;}
+.node-prereq{color:var(--faint);font-size:11px;}
+.hint-row{padding:6px 8px 0;font-size:12px;color:var(--muted);}
+</style>
+</head>
+<body data-page="research">
+<div id="shell"></div>
+
+<main class="page" data-surface="research">
+
+  <!-- RP balance + conversion -->
+  <div class="panel">
+    <h2 class="panel-title accent-violet">Research points</h2>
+    <div class="row">
+      <span class="row-label">Balance</span>
+      <span class="row-value violet-num">50 RP</span>
+    </div>
+    <div class="row">
+      <span class="row-label">Convert credits</span>
+      <span class="row-value">10,000 cr → 25 RP</span>
+      <button class="btn is-disabled" disabled>Convert</button>
+    </div>
+    <p class="hint-row">Sell ore in Haul to raise credits.</p>
+  </div>
+
+  <!-- Tech tree (content order) -->
+  <div class="panel">
+    <h2 class="panel-title accent-violet">Tech tree</h2>
+
+    <div class="node">
+      <div class="node-top">
+        <span class="node-name">Efficient Mining</span>
+        <span class="tag done">Researched</span>
+      </div>
+      <div class="node-desc">Sharper techniques pay off — every swing yields 25% more ore.</div>
+      <div class="node-foot"><span class="node-cost">25 RP</span></div>
+    </div>
+
+    <div class="node">
+      <div class="node-top">
+        <span class="node-name">Gold Smelting</span>
+        <span class="tag ok">Available</span>
+      </div>
+      <div class="node-desc">Unlock the Gold furnace recipe — gold bars sell far above raw ore.</div>
+      <div class="node-foot">
+        <span class="node-cost">50 RP</span>
+        <button class="btn primary" data-action="research">Research</button>
+      </div>
+    </div>
+
+    <div class="node">
+      <div class="node-top">
+        <span class="node-name">Deep Drilling</span>
+        <span class="tag short">Short · 50 / 60 RP</span>
+      </div>
+      <div class="node-desc">Reinforced shafts reach richer seams — extraction +50%.</div>
+      <div class="node-foot">
+        <span class="node-cost">60 RP</span>
+        <button class="btn is-disabled" disabled>Research</button>
+      </div>
+    </div>
+
+    <div class="node">
+      <div class="node-top">
+        <span class="node-name">Redstone Smelting</span>
+        <span class="tag locked">Locked</span>
+      </div>
+      <div class="node-desc">Unlock the Redstone furnace recipe — redstone bars for the late chain.</div>
+      <div class="node-foot">
+        <span class="node-cost">80 RP</span>
+        <span class="node-prereq">Requires Gold Smelting</span>
+      </div>
+    </div>
+
+    <div class="node">
+      <div class="node-top">
+        <span class="node-name">Neutronium Forging</span>
+        <span class="tag locked">Locked</span>
+      </div>
+      <div class="node-desc">Forge the Neutronium Pickaxe — the strongest tool the shaft has ever seen.</div>
+      <div class="node-foot">
+        <span class="node-cost">150 RP</span>
+        <span class="node-prereq">Requires Deep Drilling + Gold Smelting</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edge-state variant (R9) -->
+  <section class="panel">
+    <h2 class="panel-title">Edge states</h2>
+    <div class="variant-card violet">
+      <div class="variant-copy">No research points. Convert 10,000 cr for 25 RP.</div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+//@SHARED_JS@
+/* Research interaction (T019) — decorative: mark the node researched. */
+(function () {
+  "use strict";
+  Array.prototype.forEach.call(document.querySelectorAll('[data-action="research"]'), function (btn) {
+    btn.addEventListener("click", function () {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      btn.classList.add("is-disabled");
+      btn.textContent = "Researched";
+      var node = btn.closest(".node");
+      if (!node) return;
+      var tag = node.querySelector(".tag");
+      if (tag) {
+        tag.textContent = "Researched";
+        tag.classList.remove("ok");
+        tag.classList.add("done");
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>
