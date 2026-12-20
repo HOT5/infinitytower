@@ -269,8 +269,10 @@ function deserializeOwnedMiner(raw: unknown, idx: number): OwnedMinerState {
 }
 
 /** 028 (v16): pickaxe durability map parse — contracts/save-migration-v16.md §3.
- *  Absent or malformed (non-object) → seed FULL for owned ∪ equipped ids with a
- *  warn. Well-formed → parsed entry-by-entry; a malformed or negative value falls back to
+ *  Absent (undefined — the legitimate fresh-save case: serialize omits the key) →
+ *  seed FULL for owned ∪ equipped ids silently (043 F-11); malformed non-object
+ *  (null / 42 / [] / "str") → the same seed with a warn. Well-formed → parsed
+ *  entry-by-entry; a malformed or negative value falls back to
  *  full for that id with a warn; values above `durabilityMax` clamp to max;
  *  keys that are not owned are kept as-is (dead state degrades gracefully).
  *  Never throws (Constitution V). */
@@ -281,10 +283,13 @@ function parsePickaxeDurability(
 ): Record<string, Decimal> {
   const durabilityMaxOf = (id: string): Decimal | undefined =>
     miningContent.pickaxes.find((p) => p.id === id)?.durabilityMax;
-  if (raw === undefined || raw === null || typeof raw !== "object" || Array.isArray(raw)) {
-    console.warn(
-      "save: mine.pickaxeDurability missing/malformed; seeding full durability for owned tools",
-    );
+  const absent = raw === undefined;
+  if (absent || raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    if (!absent) {
+      console.warn(
+        "save: mine.pickaxeDurability missing/malformed; seeding full durability for owned tools",
+      );
+    }
     const seeded: Record<string, Decimal> = {};
     for (const id of new Set([...ownedIds, equippedId])) {
       const max = durabilityMaxOf(id);

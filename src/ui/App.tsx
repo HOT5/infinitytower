@@ -51,6 +51,10 @@ export function App() {
   const [adminReturnTo, setAdminReturnTo] = useState<AppScreen>("mine");
   const [uiSize, setUiSize] = useState<UISizePresetId>(loadUISize);
   const [dialog, setDialog] = useState<GameDialog>(null);
+  // 043 (F-10): transient export-dialog Copy feedback — truthful by
+  // construction (the label swaps only inside writeText().then()).
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | undefined>(undefined);
   const [tgId, setTgId] = useState<number | null>(null);
   const [cloudSyncing, setCloudSyncing] = useState(false);
   const [lastSyncedMs, setLastSyncedMs] = useState<number | null>(null);
@@ -61,6 +65,11 @@ export function App() {
   const dialogRef = useRef<HTMLDivElement>(null);
   const dialogReturnRef = useRef<HTMLElement | null>(null);
   const layersRef = useRef({ settingsOpen: false, dialogOpen: false });
+
+  // 043 (F-10): the Copy feedback timer belongs to one dialog showing —
+  // clearing it on dialog change keeps a stale timer from flipping a
+  // re-opened dialog's label back to "Copy" early.
+  useEffect(() => () => window.clearTimeout(copyTimerRef.current), [dialog]);
 
   useEffect(() => {
     window.Telegram?.WebApp.ready();
@@ -218,7 +227,7 @@ export function App() {
     setSettingsOpen(false);
   };
 
-  const handleExport = () => setDialog({ kind: "export", code: store.exportSave() });
+  const handleExport = () => { setCopied(false); setDialog({ kind: "export", code: store.exportSave() }); };
   const handleImport = () => setDialog({ kind: "import" });
   const handleImportLoad = () => {
     const code = importRef.current?.value.trim() ?? "";
@@ -343,9 +352,17 @@ export function App() {
                 className="settings-menu__item sketch-btn"
                 onClick={() => { void handleCloudSave(); }}
                 disabled={cloudSyncing || !tgId}
+                aria-describedby={!tgId ? "cloud-sync-hint" : undefined}
               >
                 {cloudSyncing ? "Saving…" : "Save to cloud"}
               </button>
+              {/* 043 (F-09): explain-not-hide — outside Telegram the disabled cloud
+                  row states its environment limit. The hint element IS the
+                  aria-describedby target (one source of truth, FR-002); mutually
+                  exclusive with the "Synced" hint below by construction. */}
+              {!tgId && (
+                <p id="cloud-sync-hint" className="settings-menu__hint">Cloud sync works inside Telegram</p>
+              )}
               {lastSyncedMs && (
                 <p className="settings-menu__hint">Synced {new Date(lastSyncedMs).toLocaleTimeString()}</p>
               )}
@@ -385,6 +402,21 @@ export function App() {
                   <>
                     <h2 className="settings-menu__title">Export save</h2>
                     <textarea className="save-code-area" readOnly value={dialog.code} rows={4} onFocus={(e) => e.currentTarget.select()} />
+                    {/* 043 (F-10): one-click save-code copy. Stacked above Close —
+                        the import dialog's action-then-dismissal order, zero CSS.
+                        A rejected write leaves "Copy" showing: no false success. */}
+                    <button
+                      type="button"
+                      className="settings-menu__item sketch-btn"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(dialog.code).then(() => {
+                          setCopied(true);
+                          copyTimerRef.current = window.setTimeout(() => setCopied(false), 1500);
+                        });
+                      }}
+                    >
+                      {copied ? "Copied" : "Copy"}
+                    </button>
                     <button type="button" className="settings-menu__close sketch-ghost" onClick={() => setDialog(null)}>Close</button>
                   </>
                 )}

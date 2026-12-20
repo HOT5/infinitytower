@@ -260,6 +260,36 @@ describe("scenario 4 — missing/malformed miningXp grace (deserialize, never th
   });
 });
 
+describe("043 F-11 — absent pickaxeDurability grace (console-silent)", () => {
+  it("a fresh v19 save with the map omitted seeds FULL durability for owned ∪ equipped ids and warns zero times", () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const fresh = createInitialMiningState(miningContent, NOW);
+      // serialize() omits the undefined map (schema.ts "absent map stays absent");
+      // the delete pins the contract even if a future state seeds it.
+      const raw = JSON.parse(JSON.stringify(serialize(fresh))) as {
+        mine: Record<string, unknown>;
+      };
+      delete raw.mine.pickaxeDurability;
+      const state = deserialize(raw as never);
+      // (a) the legitimate-absent case is silent (043 F-11) — malformed input
+      // keeps warning (covered by the untouched v16 tests).
+      expect(warnSpy).not.toHaveBeenCalled();
+      // (b) the seeded map carries full durabilityMax for every owned ∪ equipped id.
+      const seeded = state.mine.pickaxeDurability ?? {};
+      const ids = new Set([...(fresh.mine.ownedPickaxeIds ?? []), fresh.mine.equippedPickaxeId]);
+      expect(ids.size).toBeGreaterThan(0);
+      for (const id of ids) {
+        const max = miningContent.pickaxes.find((p) => p.id === id)?.durabilityMax;
+        expect(max).toBeDefined();
+        expect(seeded[id]?.eq(max!)).toBe(true);
+      }
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+});
+
 describe("scenario 5 — walker idempotence at the v19 terminus", () => {
   it("migrating a terminal envelope returns it unchanged", () => {
     const once = migrate(envelope());
