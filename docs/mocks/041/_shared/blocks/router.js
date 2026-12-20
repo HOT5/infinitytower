@@ -361,7 +361,9 @@
 
     var nav = closest(t, '[data-nav]');
     if (nav) {
-      location.hash = '#' + nav.getAttribute('data-nav');
+      var target = nav.getAttribute('data-nav');
+      // "back" → the view beneath (admin: App.tsx adminReturnTo)
+      location.hash = '#' + (target === 'back' ? lastView : target);
       return;
     }
 
