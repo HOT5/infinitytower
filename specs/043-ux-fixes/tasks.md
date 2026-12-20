@@ -145,7 +145,7 @@ description: "Task list for UX Fixes Batch 4 — Onboarding, Visual & Hygiene (F
 
 - [X] T019 Run `/ponytail-debt` and resolve any `ponytail:` comments introduced by T004–T013 — 0 expected (plan Constitution Check X: no ceiling-worthy shortcut; the seed-bound flag has no upgrade path to write). If T004's localStorage read left a guard comment, remove it or take the documented path
 
-- [ ] T020 Commit all changes on `HOT5/043-ux-fixes` — hand-run `git add` of exactly the changed files (never commit_add_all; the untracked `pnpm-lock.yaml` / `pnpm-workspace.yaml` stay untracked, never committed), message e.g. `043: implement — batch 4 onboarding, visual & hygiene`, trailer `Co-Authored-By: Claude Code <noreply@anthropic.com>`; push the branch. **No PR** without owner approval. The post-implement `speckit.git.commit-push` hook (forced auto-run per `.specify/extensions.yml`) covers the same commit. **FINAL batch — do NOT start a next batch chat**: item 55 closes after this; the coordinator records done-means and the cycle ends
+- [X] T020 Commit all changes on `HOT5/043-ux-fixes` — hand-run `git add` of exactly the changed files (never commit_add_all; the untracked `pnpm-lock.yaml` / `pnpm-workspace.yaml` stay untracked, never committed), message e.g. `043: implement — batch 4 onboarding, visual & hygiene`, trailer `Co-Authored-By: Claude Code <noreply@anthropic.com>`; push the branch. **No PR** without owner approval. The post-implement `speckit.git.commit-push` hook (forced auto-run per `.specify/extensions.yml`) covers the same commit. **FINAL batch — do NOT start a next batch chat**: item 55 closes after this; the coordinator records done-means and the cycle ends
 
 ---
 
