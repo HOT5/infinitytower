@@ -203,6 +203,20 @@ body {
   flex: 0 0 auto;
 }
 
+/* hexagonal facet badge (record §6.2): accent ring + tinted fill + quiet facet */
+.node-badge .hex {
+  fill: color-mix(in srgb, var(--accent) 16%, transparent);
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.node-badge .hex-facet {
+  stroke: var(--accent);
+  stroke-width: 1.2;
+  opacity: 0.5;
+}
+
 .node--hero .node-badge {
   width: 68px;
   height: 68px;

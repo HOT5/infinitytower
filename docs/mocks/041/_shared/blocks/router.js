@@ -1,10 +1,11 @@
-/* router.js — hash router, tap-opened popovers, overlay plumbing.
+/* router.js — hash router, hub-map placement, tap-opened popovers, overlay plumbing.
    Vanilla JS, zero dependencies, deterministic: no Math.random(), no
    Date.now()-derived display values (contract C2/C6; frozen-snapshot mocks).
-   Route list is fixed by contract C2: the 7 surface sections + #settings
-   (sheet over the last surface) + #dialogs (review stack) + #admin.
-   Wiring convention: blocks carry data attributes; this file binds clicks
-   by delegation — no inline handlers anywhere. */
+   Route list is fixed by contract C2 (v2): #map (default) + the 7 pushed
+   panel routes + #settings (sheet over the current view) + #dialogs
+   (review stack) + #admin. The NODES table drives node placement AND the
+   SVG edge geometry (research R8). Wiring convention: blocks carry data
+   attributes; this file binds clicks by delegation — no inline handlers. */
 (function () {
   'use strict';
 
@@ -15,8 +16,8 @@
   var dialogLayer = document.getElementById('dialog-layer');
   var gearBtn = document.getElementById('gear');
 
-  // The surface behind the settings sheet; deep-linking #settings defaults to mine.
-  var lastSurface = 'mine';
+  // The view behind the settings sheet; deep-linking #settings defaults to map.
+  var lastView = 'map';
   var popoverOwner = null;
 
   function closest(el, sel) {
@@ -25,10 +26,10 @@
 
   function parseHash() {
     var h = (location.hash || '').replace(/^#/, '');
-    if (SURFACES.indexOf(h) !== -1 || h === 'settings' || h === 'dialogs' || h === 'admin') {
+    if (h === 'map' || SURFACES.indexOf(h) !== -1 || h === 'settings' || h === 'dialogs' || h === 'admin') {
       return h;
     }
-    return 'mine'; // empty or unknown → #mine (C2)
+    return 'map'; // empty or unknown → #map (C2)
   }
 
   function sections() {
@@ -36,25 +37,10 @@
   }
 
   function apply(route) {
-    // The visible surface section: settings shows the sheet over the last surface.
-    var visible = route === 'settings' ? lastSurface : route;
+    // The visible view: settings shows the sheet over the current view (map or panel).
+    var visible = route === 'settings' ? lastView : route;
     sections().forEach(function (sec) {
       sec.hidden = sec.getAttribute('data-route') !== visible;
-    });
-
-    // Tab sync: highlight the surface that is on screen; under
-    // settings/dialogs/admin keep the last gameplay surface (continuity).
-    var highlight = SURFACES.indexOf(route) !== -1 ? route : lastSurface;
-    Array.prototype.slice.call(document.querySelectorAll('.tab')).forEach(function (tab) {
-      var active = tab.getAttribute('data-route') === highlight;
-      tab.classList.toggle('tab--active', active);
-      if (active) {
-        tab.setAttribute('aria-current', 'page');
-        var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        tab.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
-      } else {
-        tab.removeAttribute('aria-current');
-      }
     });
 
     if (settingsLayer) settingsLayer.hidden = route !== 'settings';
@@ -62,9 +48,60 @@
     closeDialog();
     closePopover();
 
-    if (SURFACES.indexOf(route) !== -1) lastSurface = route;
+    if (route === 'map' || SURFACES.indexOf(route) !== -1) lastView = route;
 
     window.scrollTo(0, 0);
+  }
+
+  // ── hub map: one NODES table drives placement AND edge geometry (R8) ──
+  var NODES = [
+    { id: 'mine', x: 50, y: 12 },
+    { id: 'inventory', x: 24, y: 35 },
+    { id: 'equipment', x: 76, y: 35 },
+    { id: 'shop', x: 24, y: 58 },
+    { id: 'market', x: 76, y: 58 },
+    { id: 'furnace', x: 24, y: 81 },
+    { id: 'research', x: 76, y: 81 }
+  ];
+  var MAP_W = 390; // design-space width of the map container (record §6.2)
+  var MAP_H = 640;
+
+  function buildMap() {
+    NODES.forEach(function (n) {
+      var el = document.querySelector('.node[data-node="' + n.id + '"]');
+      if (el) {
+        el.style.left = n.x + '%';
+        el.style.top = n.y + '%';
+      }
+    });
+    var svg = document.querySelector('.map-edges');
+    if (!svg) return;
+    var mine = NODES[0];
+    var spineX = (mine.x / 100) * MAP_W;
+    // pair nodes by row y; the spine descends from the hero to the last row
+    var rows = {};
+    NODES.slice(1).forEach(function (n) {
+      (rows[n.y] = rows[n.y] || []).push(n.x);
+    });
+    var ys = Object.keys(rows).map(Number).sort(function (a, b) { return a - b; });
+    var lastY = (ys[ys.length - 1] / 100) * MAP_H;
+    var d = 'M' + spineX + ' ' + ((mine.y / 100) * MAP_H) + ' V' + lastY;
+    ys.forEach(function (y) {
+      var jy = (y / 100) * MAP_H;
+      var lead = jy - 8; // rounded-corner lead-in on the spine
+      rows[y].sort(function (a, b) { return a - b; }).forEach(function (x) {
+        var ex = (x / 100) * MAP_W;
+        var dir = ex < spineX ? -1 : 1;
+        d += ' M' + spineX + ' ' + lead + ' Q' + spineX + ' ' + jy + ' ' + (spineX + dir * 8) + ' ' + jy + ' H' + ex;
+      });
+    });
+    svg.querySelector('.edge-underlay path').setAttribute('d', d);
+    svg.querySelector('.edge-line path').setAttribute('d', d);
+    var grad = svg.querySelector('#spine-grad');
+    if (grad) {
+      grad.setAttribute('y1', String((mine.y / 100) * MAP_H));
+      grad.setAttribute('y2', String(lastY));
+    }
   }
 
   // ── popover (FR-011: tap-opened row detail, record §5) ─────────────────
@@ -177,6 +214,7 @@
   var xpMiniEl = document.querySelector('[data-xp-mini]');
   var carriedEl = document.querySelector('[data-carried]');
   var haulEl = document.querySelector('[data-haul-value]');
+  var mineHintEl = document.querySelector('.node[data-node="mine"] .node-hint');
   var chanEls = {};
   SIM.channels.forEach(function (ch) {
     chanEls[ch.id] = document.querySelector('[data-chan="' + ch.id + '"]');
@@ -205,6 +243,8 @@
     var haul = 0;
     Object.keys(SIM.qty).forEach(function (k) { haul += SIM.qty[k] * SIM.prices[k]; });
     haulEl.textContent = '+' + Math.round(haul) + ' cr';
+    // depleted state also readable on the map node hint (§A.5 / T008)
+    if (mineHintEl) mineHintEl.textContent = total > 0 ? total + '/' + VEIN_CAP : 'depleted';
   }
 
   function clearFloats() {
@@ -281,35 +321,25 @@
     if (popoverEl && !popoverEl.hidden && !popoverEl.contains(t)) closePopover();
 
     if (closest(t, '#gear')) {
-      // gear toggles (App.tsx gear-btn--open): open settings, or back out
-      location.hash = location.hash === '#settings' ? '#' + lastSurface : '#settings';
+      // gear toggles (App.tsx gear-btn--open): open settings over the current
+      // view, or back out to it
+      location.hash = location.hash === '#settings' ? '#' + lastView : '#settings';
       return;
     }
 
-    var tab = closest(t, '.tab');
-    if (tab) {
-      location.hash = '#' + tab.getAttribute('data-route');
+    var node = closest(t, '.node');
+    if (node) {
+      location.hash = '#' + node.getAttribute('data-node');
       return;
     }
 
-    var subtab = closest(t, '[data-subtab]');
-    if (subtab) {
-      // Market Ores/Bars: internal show/hide state — never a hash route (C2).
-      var subBtns = document.querySelectorAll('[data-subtab]');
-      for (var si = 0; si < subBtns.length; si++) {
-        var subOn = subBtns[si] === subtab;
-        subBtns[si].setAttribute('aria-pressed', subOn ? 'true' : 'false');
-        subBtns[si].classList.toggle('seg-btn--active', subOn);
-      }
-      var subPanels = document.querySelectorAll('[data-subpanel]');
-      for (var pi = 0; pi < subPanels.length; pi++) {
-        subPanels[pi].hidden = subPanels[pi].getAttribute('data-subpanel') !== subtab.getAttribute('data-subtab');
-      }
+    if (closest(t, '.panel-back')) {
+      location.hash = '#map';
       return;
     }
 
     if (settingsLayer && t === settingsLayer) {
-      location.hash = '#' + lastSurface; // backdrop tap closes the sheet
+      location.hash = '#' + lastView; // backdrop tap closes the sheet
       return;
     }
     if (dialogLayer && t === dialogLayer) {
@@ -319,7 +349,7 @@
 
     var closeBtn = closest(t, '[data-close-settings]');
     if (closeBtn) {
-      location.hash = '#' + lastSurface;
+      location.hash = '#' + lastView;
       return;
     }
 
@@ -356,5 +386,6 @@
     apply(parseHash());
   });
 
+  buildMap();
   apply(parseHash());
 })();

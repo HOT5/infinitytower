@@ -1,0 +1,30 @@
+<!-- strip.html — surface 8: the persistent status strip (FR-008/FR-010:
+     strip only, zero tab-rail markup). Values: tasks.md Appendix A.
+     Brand mark = neutral hexagonal-facet placeholder until the owner picks
+     a logo concept (US4). Wiring: router.js (gear opens #settings) — no
+     inline handlers. -->
+<header class="strip-status">
+  <svg class="brand" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M12 2.5 20.5 7.25 V16.75 L12 21.5 3.5 16.75 V7.25 Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M12 12 V2.5 M12 12 L20.5 16.75 M12 12 L3.5 16.75" stroke="currentColor" stroke-width="1.2" opacity="0.65"/>
+  </svg>
+  <span class="chip chip--credits" aria-label="Credits">
+    <span class="chip-value counter">1.2K</span>
+    <span class="chip-unit">CR</span>
+  </span>
+  <span class="chip chip--rp" aria-label="Research points">
+    <span class="chip-value counter">0</span>
+    <span class="chip-unit">RP</span>
+  </span>
+  <span class="level-chip" aria-label="Mining level 8, experience 69 of 976">
+    <span class="counter">Lv 8</span>
+    <span class="xp-mini" aria-hidden="true"><span class="xp-mini-fill" data-xp-mini style="width:7%"></span></span>
+  </span>
+  <button type="button" id="gear" class="gear" aria-label="Settings" aria-haspopup="dialog" aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="6.5"/>
+      <circle cx="12" cy="12" r="2"/>
+      <path d="M12 2 V5 M12 19 V22 M2 12 H5 M19 12 H22 M4.9 4.9 L7 7 M17 17 L19.1 19.1 M19.1 4.9 L17 7 M7 17 L4.9 19.1"/>
+    </svg>
+  </button>
+</header>
