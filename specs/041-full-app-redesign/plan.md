@@ -1,44 +1,64 @@
-# Implementation Plan: Full App Redesign — Singularity UI Mocks
+# Implementation Plan: Full App Redesign — Singularity UI Mocks (v2)
 
-**Branch**: `HOT5/041-redesign` | **Date**: 2026-12-20 | **Spec**: [spec.md](./spec.md)
+**Branch**: `HOT5/041-redesign` | **Date**: 2026-12-20 · **Revised**: 2026-12-20 (v2 — hub-map paradigm) | **Spec**: [spec.md](./spec.md)
 
 ## Summary
 
-Mocks-only deliverable: the One-Thumb Cockpit UX redesign + Singularity visual
-layer for Infinity Miner, shipped as self-contained phone-friendly HTML mock
-pages under `docs/mocks/041/` covering all 11 inventoried surfaces, plus a logo
+Mocks-only deliverable: the **hub-map** UX redesign + Singularity visual layer
+for Infinity Miner, shipped as self-contained phone-friendly HTML mock pages
+under `docs/mocks/041/` covering all 11 inventoried surfaces, plus a logo
 concept presentation at the skill's checkpoint. Nothing under `src/` changes
-(FR-005); no PR without owner approval (FR-006).
+(FR-005); no PR without owner approval (FR-006). The v1 cycle completed on this
+branch but the owner rejected its tab-strip UX direction; v2 replaces the
+navigation paradigm and keeps everything still binding (palette, motifs,
+deliverable properties, scope, mid-game snapshot).
 
-Technical approach (research [research.md](./research.md)):
+Technical approach (research [research.md](./research.md), v2 revisions R1/R3/R4/R8–R10):
 
-1. **Two committed pages** — `index.html` (the complete set: persistent
-   two-tier shell + all surfaces as hash routes + overlays/dialogs/admin) and
-   `logo.html` (concept presentation). Every page is strictly self-contained:
-   all CSS, JS, fonts inlined; zero external or relative subresource
-   references, so each file works as a single artifact link on the phone and
-   over `file://`.
-2. **`_shared/` authoring + tiny build script** — canonical blocks (tokens,
-   shell, per-surface fragments, router JS, raw woff2) authored once under
-   `docs/mocks/041/_shared/`, inlined verbatim into the pages by a
-   dependency-free `build.mjs`. Never linked at runtime.
-3. **Vanilla HTML/CSS/JS interactivity** — hash router, tap-opened popovers,
-   settings/dialog overlays, and one simulated state: the Mine hero swing
-   (vein remainder, ring-gauge fill, yield float, credits/XP tick, depleted →
-   Resurvey guidance). Everything else is a frozen mid-game snapshot.
-4. **Data fidelity** — one coherent mid-game snapshot drawn from the game's
-   own content (`src/content/mining.ts`: 49 ore channels, 9 bars, 9 recipes,
-   8 pickaxe tiers, 4 rig tiers, 3 shafts, 5 research nodes) and the current
-   screens' entries/labels; compact notation mirrors `src/lib/format.ts`.
-5. **Verification** — `_shared/verify.mjs`: Playwright click/hash walk over
-   `file://` (installed dep, chromium present), asserting the contract in
+1. **Two committed pages, v1 files replaced in place (R10)** — `index.html`
+   (home = hub map; all 7 zone panels + utility overlays/routes) and
+   `logo.html` (concept presentation, block unchanged). Every page stays
+   strictly self-contained: all CSS, JS, fonts inlined; zero external or
+   relative subresource references — one artifact link per file, works over
+   `file://` and offline.
+2. **Hub map (R8)** — gameplay zones as nodes on a connected map: HTML node
+   `<button>`s positioned from one coordinate table over an inline-SVG elbow
+   edge layer (central spine, no crossings at 320 px), descent-framed station
+   map default (Mine at the surface, strata bands darkening downward). Nodes
+   show state at a glance — accent ring, alert word, one-line progress hint
+   derived from the same snapshot the panels render (FR-014). Navigation BY
+   SPACE, never by menu: no tab rails anywhere (FR-010).
+3. **Zone panels = pushed views (R9)** — tapping a node opens the zone panel
+   (map hidden, status strip stays fixed on top); a persistent back control
+   returns to the map. Panel header: back breadcrumb + zone title in the
+   system accent. The Mine panel hosts the ring-gauge hero action (motif
+   relocated per FR-009). Modal overlays stay modal: settings sheet, dialogs.
+4. **Assets (R2, carried)** — base64-inlined IBM Plex Mono woff2 (400/600),
+   inline-SVG icons only, Singularity tokens declared once per file in
+   `tokens.css` blocks (anchors `#0a0e18` / `#58c4dd` / `#9d7bd8`, per-system
+   accent map, type scale, glow + ring recipes).
+5. **Interactivity (R3, revised)** — vanilla view router (map↔panel, ~40
+   lines), tap-opened popovers, Market's ore/bar views as stacked sections
+   (sub-tabs forbidden), one simulated state: the Mine micro-sim inside its
+   panel (vein remainder, ring fill, ore floats, XP/backpack tick — wallet
+   frozen per game fidelity, v1 tasks Note B). Everything else is the frozen
+   mid-game snapshot; no `Math.random()`, no live clocks.
+6. **Data fidelity (carried)** — v1 tasks Appendix A snapshot stays binding
+   (content fidelity is paradigm-neutral): 49 ore channels, 9 bars, 9 recipes,
+   8 pickaxe tiers, 4 rig tiers, 3 shafts, 5 research nodes; compact notation
+   mirrors `src/lib/format.ts`. Map-node badges derive from the same values.
+7. **Verification (R4, revised)** — `_shared/verify.mjs`: Playwright walk over
+   `file://` asserting the contract in
    [contracts/mock-page-contract.md](./contracts/mock-page-contract.md):
-   routes, zero external requests, zero console errors, no overflow at
-   390/320 px, token sampling, 44 px targets, combat-regex + unslop text
-   scans.
-6. **Copy + brand passes** — `/unslop` over all drafted copy before
-   verification; `/frontend-design` gate (Principle XII) before any markup;
-   `/logo-design` fast-track to three concepts, stopping at the checkpoint.
+   node-tap→panel→back walk, deep links, zero external requests, zero console
+   errors, no overflow at 390/320 px on map and panels, ≥ 44 px targets
+   including nodes, token sampling, ring gauge in the Mine panel, **structural
+   forbidden-pattern check** (no tablist/tab-strip/sub-tab/hover-only DOM,
+   SC-008), combat-regex + unslop text scans.
+8. **Copy + brand passes (R5/R6, carried)** — `/unslop` over all drafted copy
+   before verification; `/frontend-design` gate (Principle XII) before any
+   markup — T0 revises `design-record.md` for the map paradigm; `/logo-design`
+   fast-track unchanged (logo.html block carries over).
 
 ## Technical Context
 
@@ -47,14 +67,13 @@ TypeScript, no framework, no bundler — pages are authored artifacts). Repo
 tooling unchanged (TypeScript strict + React/Vite for `src/`, untouched).
 
 **Primary Dependencies**: NONE new. Reused: `playwright` ^1.61 devDependency
-(chromium confirmed installed locally; `npx playwright` 1.66.1), node stdlib
-for `build.mjs`/`verify.mjs`, IBM Plex Mono latin-subset woff2 fetched from
-Google Fonts (SIL OFL; measured 14.6 KB + 15.6 KB raw for 400/600 → ~40 KB
-base64), logo-design skill scripts (dependency-free Python, run with `python`
-on Windows), `/unslop` and `/frontend-design` skills.
+(chromium present locally), node stdlib for `build.mjs`/`verify.mjs`, IBM Plex
+Mono latin-subset woff2 already committed under `_shared/fonts/` (~40 KB
+base64 for 400/600), logo-design skill scripts (dependency-free Python, run
+with `python` on Windows), `/unslop` and `/frontend-design` skills.
 
-**Storage**: N/A — static files under `docs/`. Save schema stays **v19**; no
-persistence in the mocks; zero diff outside `docs/` (FR-005).
+**Storage**: N/A — static files under `docs/`. No persistence in the mocks;
+the save schema is untouched; zero diff outside `docs/` + `specs/` (FR-005).
 
 **Testing**: No Vitest tests (no `src/` change; suite stays CI-only per owner
 policy). Feature verification is the owner-mandated Playwright walk (FR-023/
@@ -67,20 +86,24 @@ links, `file://`, or static serving — all with zero external references.
 
 **Project Type**: design deliverable (static mock pages), not app code.
 
-**Performance Goals**: page weight ≤ ~200 KB per file (measured font base64
-~40 KB + markup/CSS/JS); instant first paint on a phone connection.
+**Performance Goals**: page weight ≤ ~200 KB per file (font base64 ~40 KB +
+markup/CSS/JS; the SVG edge layer adds ~1 KB); instant first paint on a phone
+connection.
 
 **Constraints**: strictly self-contained pages (binding phone-review
-constraint); `src/` frozen (FR-005); no PR without owner approval (FR-006);
+constraint); tab strips / per-surface tabs / hover-dependent detail FORBIDDEN
+(FR-010); `src/` frozen (FR-005); no PR without owner approval (FR-006);
 fresh design from the game's own code only (FR-007 isolation); `/frontend-design`
 gate before any mock markup (Principle XII); ponytail skill active for all
-code (Principle X); combat-gate vocabulary banned in rendered copy (FR-022);
-all copy unslop'd (FR-020); npm only; untracked `pnpm-lock.yaml` /
-`pnpm-workspace.yaml` at the worktree root stay untouched and uncommitted.
+code (Principle X); combat-gate vocabulary banned in rendered copy — the gate
+regex includes `zone`, so the paradigm's internal vocabulary never appears in
+rendered UI text (FR-022); all copy unslop'd (FR-020); npm only; untracked
+`pnpm-lock.yaml` / `pnpm-workspace.yaml` at the worktree root stay untouched
+and uncommitted.
 
-**Scale/Scope**: 2 committed pages + ~12 `_shared` block files + 3 logo SVG
-masters + 2 scripts. 10 hash routes on `index.html` covering surfaces 1–7, 9,
-10, 11; the shell (surface 8) is the persistent frame on every route.
+**Scale/Scope**: 2 committed pages + ~13 `_shared` block files + 3 logo SVG
+masters (carried) + 2 scripts (adapted). 11 hash routes on `index.html`:
+`#map` (default) + 7 zone panels + `#settings` + `#dialogs` + `#admin`.
 
 ## Constitution Check
 
@@ -88,24 +111,25 @@ masters + 2 scripts. 10 hash routes on `index.html` covering surfaces 1–7, 9,
 
 | Principle | Status | How |
 |-----------|--------|-----|
-| I. Spec-Driven Development | ✅ Pass | Approved spec exists (`specs/041-full-app-redesign/spec.md`, commit `c1a339d`); this plan follows `constitution → spec → plan → tasks → implement`. |
-| II. Data-Driven Content | ✅ Pass | No content edited. Mock copy is *drawn from* the authored content (`src/content/mining.ts`) with every name/value traceable to it (FR-013); adoption into the app is a later data-driven feature. |
-| III. Decimal Numbers | ✅ Pass (scoped) | No gameplay math exists in the mocks: snapshot values are pre-formatted display strings mirroring `src/lib/format.ts` compact notation. The Mine micro-sim's arithmetic is display-only on frozen integers, never an engine path; `src/` Decimal invariants are untouched. |
+| I. Spec-Driven Development | ✅ Pass | Revised spec exists (`specs/041-full-app-redesign/spec.md`, commit `adb72d4`); this plan follows `constitution → spec → plan → tasks → implement`. |
+| II. Data-Driven Content | ✅ Pass | No content edited. Mock copy is *drawn from* the authored content (`src/content/mining.ts`) with every name/value traceable to it (FR-014); the map itself is data-driven — one `ZoneNode` coordinate/state table drives node placement and edges (R8), not hand-coded per-node CSS. |
+| III. Decimal Numbers | ✅ Pass (scoped) | No gameplay math in the mocks: snapshot values are pre-formatted display strings mirroring `src/lib/format.ts` compact notation. The Mine micro-sim's arithmetic is display-only on frozen integers, never an engine path; `src/` Decimal invariants untouched. |
 | IV. Deterministic Engine | ✅ Pass | `engine/` untouched — zero diff to resolver, RNG, tick. The mocks are static pages; no `Math.random()` in page JS (the swing micro-sim uses authored fixed deltas, not RNG). |
-| V. Save Compatibility | ✅ Pass | Save schema stays v19; no persisted state, no migration. |
-| VI. Incremental Slices | ✅ Pass | US1 (P1 phone walkthrough) is the first shippable increment: shell + Mine + the other tab surfaces render and walk. US2–US5 layer fidelity, visual identity, logo, and handoff structure onto the same set. |
-| VII. Player-Respecting Design | ✅ Pass | Exit guidance on every blocked state (FR-012), honest snapshot numbers, no dark patterns — the mocks model the respect standard the redesign must meet. |
+| V. Save Compatibility | ✅ Pass | Save schema untouched; no persisted state, no migration. |
+| VI. Incremental Slices | ✅ Pass | US1 (P1 phone walkthrough) is the first shippable increment: hub map + status strip + all 7 panels walkable by taps. US2–US5 layer fidelity, visual identity, logo, and handoff structure onto the same set. |
+| VII. Player-Respecting Design | ✅ Pass | Exit guidance on every blocked state (FR-013), honest snapshot numbers, navigation-by-space (the map tells the player where they are and what is next), no dark patterns. |
 | VIII. Knowledge Capture (RETIRED) | ✅ N/A | claude-mem retired 2026-12-17; durable knowledge lives in the Feature Ledger + feature artifacts. |
 | IX. Model-Tiered Delegation | ✅ Pass | Plan step: orchestrator-tier chat (this session). Implement step: markup authoring routes to Sonnet tier, script-running/verification chores to Haiku tier per the matrix; no silent escalation. |
-| X. Ponytail Minimalism | ✅ Pass — **skill ACTIVE (full)** | Recorded per the Constitution Check requirement: every implementation task runs with the ponytail skill engaged. Rung 4 already applied in research: installed Playwright for verification, vanilla platform features (CSS, hash routing, `<dialog>`-free simple overlays) over libraries, no framework/bundler for the mocks. `/ponytail-debt` runs post-implementation and every `ponytail:` comment is resolved before "done". |
-| XI. Composable Extraction | ✅ Pass | Mining resolver/`actionStages` untouched; the mock's swing simulation depicts the extraction flow, it does not implement one. No combat code or vocabulary anywhere (combat gate extended to mock copy, FR-022). |
-| XII. Frontend-Design Gate | ✅ Pass — **scheduled** | This feature IS the visual surface, so the implement step invokes `/frontend-design` **before any mock markup** (scheduled as gate task T0; the binding design record — token system, per-system accent map, type scale, layout wireframes, ring/glow recipes — is committed to `specs/041-full-app-redesign/design-record.md`). The spec pins palette/typography/motifs; the gate decides the free axes and records them. |
+| X. Ponytail Minimalism | ✅ Pass — **skill ACTIVE (full)** | Recorded per the Constitution Check requirement: every implementation task runs with the ponytail skill engaged. Rungs applied in research: HTML buttons + CSS positioning + one SVG layer over canvas/libraries (R8); pushed views over nested-scroll overlays (R9); v1 paradigm-neutral blocks reused in place, not re-authored (R10); installed Playwright for verification. `/ponytail-debt` runs post-implementation and every `ponytail:` comment is resolved before "done". |
+| XI. Composable Extraction | ✅ Pass | Mining resolver/`actionStages` untouched; the Mine panel's swing simulation depicts the extraction flow, it does not implement one. No combat code or vocabulary anywhere — combat gate extended to mock copy including the `zone` word ban in rendered text (FR-022). |
+| XII. Frontend-Design Gate | ✅ Pass — **scheduled** | This feature IS the visual surface, so the implement step invokes `/frontend-design` **before any mock markup** (gate task T0 revises `specs/041-full-app-redesign/design-record.md` for the hub-map paradigm: map wireframe + coordinate layout, node badge design, spine/strata treatment, panel header/back control, motion budget for the map↔panel transition). Paradigm-neutral v1 decisions (accent map, type scale, ring/glow recipes, popover pattern, neutrals, button idiom, quality floor) carry over; the free axes the gate re-decides are map-specific. |
 
 **Gate result**: PASS — no violations; Complexity Tracking empty.
 
-Post-design re-check (after Phase 1): the design adds no runtime dependencies,
-no `src/` surface, no persistence, and no engine behavior; all gates above
-still hold. PASS.
+Post-design re-check (after Phase 1): the revised design adds no runtime
+dependencies, no `src/` surface, no persistence, and no engine behavior; the
+map is ~40 lines of data-driven vanilla JS over platform-native DOM. All gates
+above still hold. PASS.
 
 ## Project Structure
 
@@ -113,126 +137,194 @@ still hold. PASS.
 
 ```text
 specs/041-full-app-redesign/
-├── plan.md              # This file
-├── research.md          # Phase 0 output (R1–R7)
-├── data-model.md        # Phase 1 output (Surface, DesignToken, MidGameSnapshot, LogoConcept, MockPage)
-├── quickstart.md        # Phase 1 validation guide
+├── plan.md              # This file (v2)
+├── research.md          # Phase 0 output (R1–R10; R1/R3/R4 revised, R8–R10 new)
+├── data-model.md        # Phase 1 output (Surface/Zone, ZoneNode §1b v2, DesignToken, MidGameSnapshot, LogoConcept, MockPage)
+├── quickstart.md        # Phase 1 validation guide (v2 map walk)
 ├── contracts/
-│   └── mock-page-contract.md  # Phase 1 output (DOM/behavior invariants verify.mjs asserts)
-├── design-record.md     # /frontend-design gate output (T0, binding design decisions)
+│   └── mock-page-contract.md  # Phase 1 output (C1–C8 v2: map walk, forbidden-pattern check)
+├── design-record.md     # /frontend-design gate output (T0 — v2 revision)
 └── tasks.md             # Phase 2 output (/speckit-tasks — NOT created here)
 ```
 
-### Deliverable (repository root — new `docs/` tree; `src/` ZERO diff)
+### Deliverable (repository root — `docs/mocks/041/`; `src/` ZERO diff)
 
 ```text
 docs/mocks/041/
-├── index.html           # committed: the complete mock set (10 hash routes + shell frame)
-├── logo.html            # committed: logo concept presentation (checkpoint stop)
+├── index.html           # committed: hub map + 7 zone panels + utilities (11 hash routes)
+├── logo.html            # committed: logo concept presentation (block carried from v1)
 └── _shared/             # authoring source — NEVER linked at runtime
-    ├── fonts/           # ibm-plex-mono-400.woff2, -600.woff2 (raw, google latin subset)
+    ├── fonts/           # ibm-plex-mono-400.woff2, -600.woff2 (carried, unchanged)
     ├── blocks/
-    │   ├── tokens.css   # Singularity anchors + derived tints + accent map + type scale + glow/ring recipes
-    │   ├── base.css     # shell, layout, rows, popovers, overlays, focus/reduced-motion rules
-    │   ├── shell.html   # status strip + 7-tab strip fragment
-    │   ├── surface-mine.html … surface-research.html   # 7 gameplay surface fragments
-    │   ├── overlays.html  # settings overlay + 3 dialog states + dev admin screen
-    │   ├── router.js    # hash router, popovers, overlays, Mine micro-sim (display-only)
-    │   └── logo.html    # concept-presentation page block
-    ├── logo/            # concept-a/b/c SVG masters (+ small-size cuts if the skill requires)
-    ├── build.mjs        # node, zero deps: inline fonts/CSS/JS blocks → index.html + logo.html
-    └── verify.mjs       # node + installed playwright: contract walk (quickstart.md)
+    │   ├── tokens.css   # carried: anchors, accent map, type scale, glow/ring recipes
+    │   ├── base.css     # revised: map styles, panel header, node badges, strata; tab-strip styles REMOVED
+    │   ├── strip.html   # NEW (replaces shell.html): status strip fragment (strip only — no tab rail)
+    │   ├── map.html     # NEW: map view — SVG edge layer + 7 node buttons + coordinate table hook
+    │   ├── surface-mine.html … surface-research.html   # carried content, restructured as panels
+    │   │                                       # (back header per panel; Market sub-tabs → stacked sections)
+    │   ├── overlays.html  # carried: settings sheet + 3 dialog states + dev admin panel
+    │   ├── router.js    # revised: map↔panel view machine, popovers, overlays, Mine micro-sim
+    │   └── logo.html    # carried: concept-presentation page block (unchanged)
+    ├── logo/            # concept-a/b/c SVG masters (carried)
+    ├── build.mjs        # revised block list (strip.html, map.html replace shell.html)
+    └── verify.mjs       # revised walk: map navigation + panel opens + forbidden-pattern check
 ```
 
-**Structure Decision**: mocks live entirely under the new `docs/mocks/041/`
-tree. `index.html` and `logo.html` are committed build output (the review
-artifacts — each a single self-contained file); `_shared/` is committed
-authoring source. `src/`, `tests/`, `engine/`, `content/`, and the save schema
-are untouched (FR-005/SC-009). The untracked `pnpm-lock.yaml` /
-`pnpm-workspace.yaml` at the worktree root are not touched or committed.
+**Structure Decision**: mocks live entirely under `docs/mocks/041/`.
+`index.html`/`logo.html` are committed build output (review artifacts);
+`_shared/` is committed authoring source. v1 files are **replaced in place**
+(R10) — git history preserves the v1 pages; paradigm-neutral sources are edited,
+not rewritten. `src/`, `tests/`, `engine/`, `content/`, and the save schema are
+untouched (FR-005/SC-010). The untracked pnpm files at the worktree root are
+not touched or committed.
 
 ## Deliverable Design (binding direction for the tasks step)
 
-### Page structure & navigation (R1)
+### Map structure (FR-008, R8)
 
-- `index.html` is the review artifact: **one file, one artifact link**, the
-  whole set walkable by clicks. Hash routes: `#mine` (default), `#inventory`,
-  `#equipment`, `#shop`, `#market`, `#furnace`, `#research`, `#settings`
-  (overlay above the current surface), `#dialogs` (all three dialog states
-  stacked for review), `#admin` (marked dev-only). Unknown/empty hash → `#mine`.
-- Two-tier persistent shell on every route (FR-008): fixed status strip
-  (brand mark, credits, RP, mining level + XP, gear) above the horizontally
-  scrollable 7-tab strip; tab order keeps Shop adjacent to Equipment with the
-  explicit "rigs sold here, managed in Equipment" cross-reference (direction 8).
-- `logo.html` is standalone (no shell): concept cards with inline SVG at true
-  64/32/16 px, one-line idea each, one-colour + palette variants on `#0a0e18`,
-  stated recommendation, and the kit offer text (checkpoint, FR-021/SC-008).
+- **Rendering**: HTML node `<button>`s absolutely positioned at percentages
+  from one coordinate table (design space ≈ 390×640, `aspect-ratio` box), over
+  a single inline-SVG edge layer — elbow connectors along a central vertical
+  spine with rounded corners; no path crossings at 320 px. The spine carries
+  the signature glow (cyan→violet gradient along the descent).
+- **Metaphor default**: descent-framed station map — Mine top-center (hero
+  node, largest badge), paired rows descend: Inventory·Equipment →
+  Shop·Market → Furnace·Research; subtle strata bands in the backdrop (tints
+  of `#0a0e18` only). The `/frontend-design` gate refines placement, badge
+  shape (hexagonal facet echoing the brand mark vs circle), and strata
+  treatment inside this paradigm — it does not re-decide the paradigm.
+- **Node states at a glance**: accent ring = unlocked system color (FR-018);
+  alert = small badge dot + word (snapshot-driven, e.g. an idle rig on
+  Equipment); progress hint = one mini counter line under the label (Mine
+  "103/146", Inventory "213/400", Furnace "0:41", Market "+595 cr") — all
+  derived from the Appendix A snapshot, never independent numbers (FR-014).
+  Locked-node variant (dimmed badge + unlock-condition caption) is authored in
+  CSS for adoption but not exercised in the snapshot — see Deliberate choices.
+- **Utilities**: settings/admin live on the status strip (gear) and the
+  settings sheet — the map stays a 7-node gameplay graph (FR-012 allows the
+  strip route).
+- **Back/breadcrumb**: each panel header carries a persistent back control
+  ("‹ Map") + zone title; back returns to `#map` (FR-009).
 
-### Visual tokens (R2 + design gate)
+### Zone panels (FR-009/010/011, R9)
 
-- `tokens.css` declares everything once (US5 SA3): anchors `#0a0e18` /
-  `#58c4dd` / `#9d7bd8`; derived tints/shades; per-system accent map (7
-  gameplay systems, hue-positioned between the anchors, gate picks exact hex);
-  IBM Plex Mono type scale via size/weight/letter-spacing; glow recipe
-  (`text-shadow` + `tabular-nums`); ring-gauge recipe (SVG stroke-dash or
-  conic-gradient — gate decides).
-- Ring gauge wraps the Mine hero action and communicates vein remaining
-  (FR-009/SC-005); the micro-sim moves the fill on each swing.
-- Every large number (wallet, yields, prices, counters, timers) renders as a
-  glowing tabular compact-notation counter (FR-017), notation mirroring
-  `src/lib/format.ts` (K/M/B/T/Qa… suffixes, scientific ≥ 1e33).
+- **Pushed views**: the panel replaces the map in the content column; the
+  status strip stays fixed above; single vertical scroll (no nested scroll
+  containers). Panel enter is one quick orchestrated transition (150 ms
+  fade/slide; reduced-motion: instant).
+- **Content**: v1 wireframes carry over as panel sections minus the tab strip
+  and Market sub-tabs; each panel leads with its primary player question
+  (FR-011) and its dominant central action. Market presents ore rows and bar
+  rows as **stacked sections in one scroll** (FR-010 — no segmented
+  sub-tabs).
+- **Mine panel**: ring-gauge hero (208 px SVG ring per design record §3, fill
+  = vein remainder) wraps the MINE action; shafts, vein panel, XP, haul
+  sections per the carried wireframe; depleted state → MINE blocked +
+  Resurvey guidance (US2 SA2), and the same state readable on the map node.
+- **Deep links**: `index.html#<panel>` opens that panel directly with strip +
+  back control intact; empty/unknown hash → `#map`.
 
-### Interactivity (R3)
+### Asset strategy (FR-001/015/016, R2 carried)
 
-- Router, tabs-as-buttons, gear→settings, settings entries→dialogs, tap-opened
-  popovers (FR-011), Mine micro-sim (only simulated state; depleted vein shows
-  Resurvey guidance). Countdowns/prices/queues are frozen snapshot text.
+- Base64-inlined woff2 (IBM Plex Mono 400/600) in every page's `@font-face`;
+  fonts already committed under `_shared/fonts/` — no re-download.
+- Icons: inline SVG / CSS shapes only (state dots, ore chips, arrows, gear);
+  no glyph characters outside the latin subset (design record §10).
+- Tokens declared once per file (`tokens.css` block inlined verbatim):
+  anchors, derived neutrals, 7-system accent map, type scale, glow + ring
+  recipes — applied everywhere (US5 SA3). Authoring blocks inlined verbatim by
+  `build.mjs`; zero runtime external/relative references (strict
+  per-file self-containment).
+
+### Interactivity (FR-010, R3 revised)
+
+- View router (~40 lines): `hashchange` toggles map ↔ panel ↔ utility
+  overlays; node buttons and back control set `location.hash` (click-only
+  walk). No tab system exists in the DOM.
+- Tap-opened popovers (design record §5 pattern carried): row detail on tap,
+  close on ✕/outside/scroll. Hover never carries information.
+- Mine micro-sim (only simulated state): authored fixed deltas per Appendix A
+  — vein −10/swing channel-order, ring fill moves, ore floats, XP +10/swing,
+  backpack ticks, **wallet frozen** (game-faithful: swings award ore + XP, not
+  credits — v1 tasks Note B), depleted at ~11 taps → Resurvey guidance.
+  Display-only arithmetic on frozen integers; no RNG, no clocks.
+- Deterministic: no `Math.random()`, no `Date.now()`-derived display values;
+  countdowns frozen ("18:24 to refresh").
 - Quality floor: visible focus, reduced-motion degradation, ≥ 44 px targets
-  (FR-022/SC-003), no hover-only affordances anywhere.
+  including map nodes (FR-022/SC-003).
 
-### Data fidelity & snapshot (FR-013, data-model.md)
+### Logo sheet (FR-021, R5 carried)
 
-- One coherent mid-game snapshot across all surfaces (edge case "State
-  coherence"): same wallet, haul, rigs, smelt batches, research, shafts, level.
-- Values trace to `src/content/mining.ts` (names, price bounds, costs, tiers,
-  intervals) and the current screens (settings entries, dialog labels, admin
-  grant categories). Exact snapshot numbers are authored at design time within
-  the content's ranges — the tasks step fixes them in `data-model.md`'s
-  snapshot table.
-- Blocked-state guidance on every locked/depleted/empty/idle depiction
-  (FR-012, US2 scenarios): locked shaft/tier/recipe names its unlock; full
-  backpack points to sell; idle rig points to assign; undiscovered ore points
-  to deeper shafts + better pickaxes.
+Unchanged from v1: logo-design fast-track concepts already exist under
+`_shared/logo/` (concept-a/b/c, v1 commit `b6e1813`); `logo.html`'s block
+carries over as-is. The concept checkpoint still stops before any kit work —
+if the owner has not picked a direction, the presentation ships as built; the
+implement step re-audits the size ladder only if the paradigm change touches
+the mark (it does not — the brand-mark placeholder in the strip is neutral).
 
-### Logo concepts (R5)
+### Validation strategy (FR-023/024, R4 revised)
 
-- logo-design fast-track: brief stated from the spec (name "Infinity Miner",
-  subject depth → singularity, palette, phone audience), 8–12 one-sentence
-  concepts → build 3 → audit/preview/size-ladder → present on `logo.html` →
-  **checkpoint stop**: offer the kit, wait for the owner. No kit work this
-  cycle. Concept names/ideas obey the combat gate and unslop rules.
+`verify.mjs` walk, adapted to map navigation (contract C1–C8 v2):
 
-### Copy polish (R6)
+1. Static scans (C1/C8): no external/relative refs; build freshness; zero
+   `src/` diff.
+2. Map: `#map` renders — 7 node buttons, SVG edge layer, strip visible;
+   overflow + 44 px checks at 390/320 including nodes (C3).
+3. Panel walk: click each node → panel visible / map hidden / strip + back
+   present → click back → map. Deep-link every panel route (C2).
+4. Forbidden patterns (C6/SC-008): no `role="tablist"` / tab-strip DOM in any
+   view; Market shows ore + bar sections simultaneously; popovers open on tap.
+5. Tokens (C4): backdrop sampling, font family, anchors, counter recipe.
+6. Ring (C5): gauge present in Mine panel, fill bound to remainder, one swing
+   moves it.
+7. Copy (C7): combat regex (incl. `zone` ban in rendered text) + unslop scans
+   over every view; guidance presence on blocked states.
 
-- Draft all fragments in game voice → `/unslop` pass over `_shared/blocks/` →
-  `verify.mjs` text scans (unslop banned vocabulary + `COMBAT_FORBIDDEN` regex)
-  must come back clean → fix and re-verify until SC-006/SC-007 pass.
+Screenshots stay a last resort per owner policy. `npm run typecheck`/`lint`
+stay green (scripts kept lint-clean, R7).
+
+### Copy polish (FR-020, R6 carried)
+
+Draft all fragments in game voice (real content vocabulary, Appendix A
+values) → `/unslop` pass over `_shared/blocks/` → `verify.mjs` text scans must
+come clean → fix and re-verify until SC-006/SC-007 pass. Placement unchanged
+from v1: after every fragment is drafted, before verification.
+
+### Deliberate choices (flagged, not violations)
+
+- **Locked map nodes not exercised**: the real game gates no screen, so a
+  locked zone in the snapshot would misrepresent the game (FR-013 fidelity
+  outranks exercising the FR-008 locked-state vocabulary). The locked variant
+  ships authored-in-CSS with its unlock-caption pattern, documented for
+  adoption (US5). Locked states inside panels (Gold Shafts, research-gated
+  recipes/tiers) are fully exercised per US2.
+- **Wallet frozen in the micro-sim**: v1 plan wording said "credits + XP
+  tick"; the pinned Appendix A + Note B game-faithful behavior (ore + XP only)
+  wins in v2 — the plan now matches the pinned data.
+- **v1 replacement in place**: no side-by-side v1/v2 shipping (R10) — the
+  owner rejected v1's direction; git history is the comparison.
 
 ### Implementation sequence (for the tasks step to decompose)
 
-1. **T0 gate**: `/frontend-design` → `design-record.md` (tokens, accents, type
-   scale, wireframes, ring/glow recipes, popover pattern). Before any markup.
-2. **Scaffold**: `_shared/` dirs, font download (400/600 woff2), `build.mjs`,
-   `tokens.css` + `base.css` skeletons from the design record.
-3. **Shell + router**: status strip, tab strip, router JS, `#mine` default.
-4. **Surfaces** (one task each): Mine (hero + ring + micro-sim), Inventory,
-   Equipment, Shop, Market, Furnace, Research — each with its primary question
-   leading (FR-010), blocked-state guidance, popovers.
-5. **Overlays**: settings (all current entries), dialogs (3 states), dev admin
-   (marked dev-only).
-6. **Logo**: concepts per R5 → `logo.html` block → audit/preview/size tests.
+1. **T0 gate**: `/frontend-design` → revise `design-record.md` for v2 (map
+   wireframe + coordinate layout, node badge design, spine/strata treatment,
+   panel header/back control, transition motion budget). Paradigm-neutral
+   sections (§1–§5, §7–§8, §10 of the v1 record) carry over. Before any markup.
+2. **Scaffold**: revise `_shared/blocks/` — `tokens.css` carried, `base.css`
+   map/panel styles + tab-strip removal, `strip.html` + `map.html` blocks,
+   `build.mjs` block-list update.
+3. **Map + router**: coordinate table, node buttons, SVG edges, view router
+   (map↔panel), `#map` default, deep-link behavior.
+4. **Panels** (one task each): restructure the 7 surface fragments as pushed
+   panels — back header, primary question lead, stacked sections (Market:
+   sub-tabs → two sections), Mine ring hero + micro-sim, map-node badge values
+   cross-checked against panel content (FR-014).
+5. **Utilities**: settings sheet (carried), dialogs ×3 (carried), dev admin
+   (carried, dev-only marker).
+6. **Logo**: carried block; re-run size-ladder audit only if the mark changed.
 7. **Build + unslop**: run `build.mjs`, `/unslop` pass over all copy.
-8. **Verify**: `verify.mjs` full walk; fix until contract-clean.
+8. **Verify**: `verify.mjs` full walk (validation strategy above); fix until
+   contract-clean.
 9. **Close**: `/ponytail-debt`, Feature Ledger update, commit + push (no PR —
    FR-006).
 

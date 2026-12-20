@@ -1,6 +1,6 @@
 # Quickstart: Mock Set Validation Guide
 
-**Feature**: 041-full-app-redesign | **Date**: 2026-12-20
+**Feature**: 041-full-app-redesign | **Date**: 2026-12-20 · **Revised**: 2026-12-20 (v2 — hub-map paradigm)
 
 How to build, open, walk, and verify the mock set end to end. Contracts and
 entity rules live in [contracts/mock-page-contract.md](./contracts/mock-page-contract.md)
@@ -32,23 +32,29 @@ directly (C8).
 
 1. Open `docs/mocks/041/index.html` (or share it as a single artifact link —
    it is strictly self-contained, works over `file://` and offline).
-2. Tap through the tab strip: Mine → Inventory → Equipment → Shop → Market →
-   Furnace → Research. Expected: each surface renders as a portrait
-   single-column flow, shell (status strip + tabs) stays visible, no
-   horizontal scrolling, every blocked state shows its exit guidance.
-3. On Mine: tap MINE. Expected: vein remainder drops, ring gauge fill moves,
-   yield floats, credits/XP tick; at zero remainder the depleted state shows
-   Resurvey guidance.
-4. Tap the gear → settings overlay with every current entry (UI size, cloud
+2. The home screen is the **hub map**: connected zone nodes with state at a
+   glance (alerts, progress hints), the status strip (credits, RP, mining
+   level, gear) on top, no tab rail anywhere.
+3. Tap each node in turn: Mine → Inventory → Equipment → Shop → Market →
+   Furnace → Research. Expected: each opens its panel as a portrait
+   single-column flow, the strip stays visible, the back control returns to
+   the map, no horizontal scrolling, every blocked state shows its exit
+   guidance. In Market, ore rows and bar rows are stacked sections in one
+   scroll — no sub-tabs.
+4. On the Mine panel: tap MINE. Expected: vein remainder drops, ring gauge
+   fill moves, ore yields float, XP/backpack tick (wallet frozen — the real
+   game pays on selling, not swinging); at zero remainder the depleted state
+   shows Resurvey guidance.
+5. Tap the gear → settings sheet with every current entry (UI size, cloud
    save, export, import, admin panel, reset). Entries open their dialogs;
    `#dialogs` shows all three dialog states stacked. `#admin` is marked
    dev-only.
-5. Deep-link any surface: append the hash (`index.html#market`). Expected:
-   that surface renders standalone with the shell intact.
-6. Open `logo.html`: three concepts, each with its one-line idea, true
+6. Deep-link any panel: append the hash (`index.html#market`). Expected:
+   that panel renders standalone with the strip and back control intact.
+7. Open `logo.html`: three concepts, each with its one-line idea, true
    64/32/16 px tests, one-colour + palette variants, stated recommendation,
    and the kit offer. Stop at the checkpoint — no kit work (FR-021).
-7. Toggle OS reduced-motion: glow/ambient animation suppresses, content stays
+8. Toggle OS reduced-motion: glow/ambient animation suppresses, content stays
    readable (US1 SA4).
 
 ## Automated verification (owner-mandated Playwright walk, FR-023/FR-024)
@@ -62,13 +68,13 @@ needed) and asserts every contract invariant:
 
 | Check | Contract |
 |---|---|
-| All 10 routes render standalone with shell intact; click-only tab walk | C2 |
+| Map renders (7 nodes + edges + strip); node-tap → panel → back walk; deep links; click-only | C2 |
 | Zero external requests (`file:`/`data:` only), zero console errors | C1 |
-| No horizontal overflow at 390×844 and 320×568; ≥ 44 px targets | C3 |
+| No horizontal overflow at 390×844 and 320×568 on map + panels; ≥ 44 px targets incl. nodes | C3 |
 | Backdrop `rgb(10, 14, 24)`; computed font IBM Plex Mono; anchors present; glowing tabular counters | C4 |
-| Ring gauge on `#mine`, fill bound to depicted vein state, swing micro-sim moves it | C5 |
-| Popovers open on tap; focus styles; reduced-motion emulation | C6 |
-| Combat-regex + unslop vocabulary scans over rendered text; guidance presence on blocked states | C7 |
+| Ring gauge in the Mine panel, fill bound to depicted vein state, swing micro-sim moves it | C5 |
+| No tablist/tab-strip/sub-tab/hover-only patterns (structural); popovers open on tap; focus styles; reduced-motion | C6 |
+| Combat-regex (includes `zone` — never in rendered copy) + unslop scans; guidance on blocked states | C7 |
 | Build freshness (`--check` equivalent) and zero `src/` diff | C8 |
 
 Expected outcome: exit 0 with a per-route report, all checks green. Any red

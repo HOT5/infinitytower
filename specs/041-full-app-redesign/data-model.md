@@ -1,6 +1,6 @@
 # Phase 1 Data Model: Full App Redesign Mocks
 
-**Feature**: 041-full-app-redesign | **Date**: 2026-12-20
+**Feature**: 041-full-app-redesign | **Date**: 2026-12-20 · **Revised**: 2026-12-20 (v2 — hub-map paradigm)
 
 The mocks are static artifacts — this model defines the entities the
 deliverable expresses, their fields, validation rules, and the state
@@ -8,24 +8,48 @@ transitions the mock interactivity depicts. No persistence exists; the
 "entities" are authoring-time structures inside `_shared/` blocks and the
 frozen snapshot they render.
 
-## 1. Surface
+## 1. Surface / Zone
 
-One of the 11 covered screens. Hash-addressable (except the shell frame).
+One of the 11 covered screens. Gameplay surfaces 1–7 render as **zone panels**
+opened from hub-map nodes (v2); each is still hash-addressable.
 
 | Field | Type | Rule |
 |---|---|---|
-| `id` | kebab string | matches its hash route (`mine`, `inventory`, …, `admin`); shell has none (persistent frame) |
-| `title` | string | tab/section label; game vocabulary, unslop-clean |
-| `primaryQuestion` | string | the player question the surface leads with (FR-010) |
+| `id` | kebab string | matches its hash route (`mine`, `inventory`, …, `admin`); the map view has route `#map` (default); the status strip frame has none |
+| `title` | string | panel/map label; game vocabulary, unslop-clean |
+| `primaryQuestion` | string | the player question the zone leads with (FR-011) |
 | `primaryVerb` | string | the dominant action (MINE, Sell everything, Smelt, Craft, Convert, Buy) |
-| `systemAccent` | token key | one of the per-system accents from the accent map (FR-018) |
-| `depictedStates` | string[] | states rendered: normal + blocked/empty variants with exit guidance (FR-012) |
+| `systemAccent` | token key | one of the per-system accents from the accent map (FR-018) — visible on the map node AND inside the panel |
+| `depictedStates` | string[] | states rendered: normal + blocked/empty variants with exit guidance (FR-012/013) |
 | `sourceScreen` | path | current game screen the mock is faithful to (`src/ui/screens/*.tsx`) |
-| `route` | string | `#<id>`; `settings`/`dialogs`/`admin` open as overlay/stacked over the current surface |
+| `route` | string | `#<id>`; `settings` opens as an overlay sheet over the current view; `dialogs`/`admin` are stacked/route views |
 
 **Coverage invariant**: all 11 inventory surfaces are represented — surfaces
-1–7 as tab routes, 8 (shell/top bar) as the persistent frame on every route,
-9 (settings overlay), 10 (dialogs), 11 (dev admin, marked dev-only).
+1–7 as map nodes opening zone panels, 8 (shell/top bar) as the persistent
+status-strip frame on every view, 9 (settings overlay), 10 (dialogs, `#dialogs`
+review route), 11 (dev admin, `#admin` route, marked dev-only).
+
+## 1b. ZoneNode (hub-map node — v2 new)
+
+One node per gameplay surface (1–7). The map is the `ZoneNode[]` rendered by
+the map block; there are no map nodes for utilities (they live on the status
+strip, FR-012).
+
+| Field | Type | Rule |
+|---|---|---|
+| `id` | kebab string | matches the zone's panel route (`mine` … `research`) — tapping the node opens `#<id>` |
+| `x, y` | number pair | position in the map's design coordinate space (~390×640); rendered as percentages — one coordinate table drives both node placement and SVG edge paths (research R8) |
+| `sizeClass` | `hero` \| `normal` | Mine is the hero node (largest badge); the rest are normal (FR-011: one dominant surface) |
+| `accent` | token key | the zone's system accent (FR-018) — ring/badge color on the map |
+| `label` | string | zone name, game vocabulary |
+| `hint` | string \| null | one-line progress hint derived from the MidGameSnapshot (e.g. Mine "103/146", Inventory "213/400", Furnace "0:41 left", Market "+595 cr") — never an independent number (FR-014 coherence) |
+| `alert` | string \| null | state-at-a-glance alert word/dot when the snapshot carries one (e.g. Equipment: an idle rig) |
+| `state` | `unlocked` \| `locked` | snapshot depicts all 7 zones unlocked (the game gates no screen); the `locked` variant (dimmed badge + unlock-condition caption) is authored in CSS for adoption (US5) but not exercised — FR-013 fidelity outranks inventing a lock (research R8) |
+
+**Edge/connector rule**: paths are elbow connectors along the central spine
+from `mine` down through paired rows (inventory/equipment → shop/market →
+furnace/research), derived from the same coordinate table — no path crossings
+at 320 px.
 
 ## 2. DesignToken
 
@@ -38,7 +62,7 @@ Declared once in `_shared/blocks/tokens.css`, applied everywhere (US5 SA3).
 | Accent map | 7 gameplay-system accents (mine, inventory, tools, trade, furnace, research, shell) derived from the anchors: hue position between cyan and violet + lightness/saturation steps; exact hex set by the `/frontend-design` gate (design-record.md) |
 | Type scale | IBM Plex Mono sole family (FR-016); scale via size / weight / letter-spacing; roles: hero counter, section title, row label, row value, caption, guidance |
 | Glow recipe | `text-shadow` layer stack + `font-variant-numeric: tabular-nums` for glowing tabular counters (FR-017) |
-| Ring recipe | ring-gauge geometry (SVG `stroke-dasharray` or conic-gradient — gate decides); fill bound to vein-remaining state (FR-009, SC-005) |
+| Ring recipe | ring-gauge geometry (SVG `stroke-dasharray` or conic-gradient — gate decides); wraps the hero action **inside the Mine zone panel** (v2 relocation); fill bound to vein-remaining state (FR-009, SC-005) |
 | Reduced motion | `@media (prefers-reduced-motion: reduce)` degrades glow pulse / float animations to static styling, no information lost (FR-022) |
 
 **Validation**: sampled computed styles on every route match the anchors
@@ -70,7 +94,10 @@ case "State coherence"; FR-013). Frozen — every surface tells the same story.
 `src/content/mining.ts` or the current screens' labels; (2) no placeholder or
 lorem copy anywhere (FR-013); (3) cross-surface consistency — the same wallet,
 haul, rigs, queue appear identically on every surface; (4) compact notation
-never overflows a row at 320 px (edge case "Absurdly large numbers").
+never overflows a row at 320 px (edge case "Absurdly large numbers");
+(5) **v2 — map-node coherence**: every ZoneNode `hint`/`alert` (§1b) is derived
+from the same snapshot values the panels render — map badges and panels never
+disagree (FR-014).
 
 The exact numeric values are authored at implement time within the content's
 bounds; the tasks step pins them into the surface fragments. The implementer
@@ -101,28 +128,33 @@ coordinator with the kit offer — **no kit is built this cycle**.
 
 | Field | Rule |
 |---|---|
-| `file` | `index.html` (complete set) or `logo.html` (concepts) — both committed |
+| `file` | `index.html` (complete set: hub map + zone panels + utilities) or `logo.html` (concepts) — both committed |
 | `selfContained` | all CSS/JS/fonts inlined; zero external or relative subresource references (binding constraint, FR-001); `data:` URIs and inline `<style>/<script>/<svg>` only |
 | `fonts` | base64 `@font-face` for IBM Plex Mono 400/600 (+700 only if the design record requires) |
-| `routes` | index: the 10 hash routes of §1; logo: none (single presentation) |
+| `routes` | index: `#map` (default) + the 7 panel routes + `#settings` + `#dialogs` + `#admin` (11 total, §1); logo: none (single presentation) |
 | `build` | output of `build.mjs` from `_shared/blocks/` — pages are never hand-edited after the build; edits go to blocks, then rebuild |
 
 ## State transitions (mock interactivity)
 
 ```
-route graph (index.html)
-  #mine ←tabs→ #inventory #equipment #shop #market #furnace #research
-  any surface --gear--> #settings (overlay)
+view graph (index.html — v2 hub map; NO tab navigation anywhere, FR-010)
+  #map ──tap node──> #mine #inventory #equipment #shop #market
+                     #furnace #research      (pushed panel views;
+  panel ──back control──> #map                strip stays on top)
+  any view --gear--> #settings (overlay sheet over the current view)
   #settings --reset progress--> reset-confirmation dialog (overlay)
   #settings --export--> export dialog (read-only code)
   #settings --import--> import dialog (+ error state)
   #settings --admin panel--> #admin (dev-only marker)
   #dialogs  → all three dialog states stacked (review view)
-  empty/unknown hash → #mine
+  empty/unknown hash → #map
+  panel deep link (index.html#market) → that panel opens directly, back control intact
 
-Mine micro-sim (only simulated state; display-only, authored fixed deltas)
+Mine micro-sim (only simulated state; display-only, authored fixed deltas;
+lives inside the Mine zone panel — ring gauge wraps the hero action, FR-009)
   idle → tap MINE → vein remainder −Δ → ring fill decreases →
-         yield float + credits/XP tick → remainder ≤ 0 →
+         ore yield float + XP/backpack tick (wallet frozen — game-faithful,
+         v1 tasks Note B) → remainder ≤ 0 →
          depleted state: MINE blocked, Resurvey exit guidance shown
 ```
 
