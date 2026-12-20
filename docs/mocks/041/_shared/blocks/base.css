@@ -1,0 +1,788 @@
+/* base.css — shared chrome, layout primitives, and idiom classes.
+   Source: specs/041-full-app-redesign/design-record.md (§5–§10).
+   Consumes values from tokens.css only. Conventions:
+   - route sections: <section class="surface" data-route="..."> (accent bound in tokens.css)
+   - counters: .counter (+ .counter--hero for the pulsing hero role)
+   - interactive targets ≥ 44 px everywhere (SC-003); no hover-only affordances (FR-011) */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  font-family: var(--font);
+  font-size: var(--fs-body);
+  line-height: 1.4;
+  color: var(--text-primary);
+  background: var(--bg);
+}
+
+/* ── app column (record §6, §8): centered 480 px, full-bleed on phones ── */
+#app {
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 100vh;
+}
+
+/* ── two-tier persistent shell (FR-008) ─────────────────────────────── */
+#shell {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+.strip-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--strip-status-h);
+  padding: 0 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  color: var(--cyan);
+}
+
+.gear {
+  flex: 0 0 auto;
+  margin-left: auto;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--accent-shell);
+  cursor: pointer;
+}
+
+.gear svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* status chips: display-only (record §6 shell) */
+.chip {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.chip-value {
+  font-size: var(--fs-chip);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip--credits .chip-value {
+  color: var(--cyan);
+  text-shadow: var(--glow-mine-sh);
+}
+
+.chip--rp .chip-value {
+  color: var(--violet);
+  text-shadow: var(--glow-research-sh);
+}
+
+.chip-unit {
+  font-size: var(--fs-caption);
+  letter-spacing: var(--ls-caption);
+  color: var(--text-muted);
+}
+
+.level-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-row);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.xp-mini {
+  width: 40px;
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.xp-mini-fill {
+  height: 100%;
+  background: var(--cyan);
+  border-radius: 2px;
+}
+
+/* tab strip: horizontal scroll INSIDE the strip; the document never does (C3) */
+.strip-tabs {
+  display: flex;
+  align-items: stretch;
+  height: var(--strip-tabs-h);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.strip-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: var(--strip-tabs-h);
+  padding: 0 12px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  font: inherit;
+  font-size: var(--fs-tab);
+  font-weight: 600;
+  letter-spacing: var(--ls-tab);
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.tab--active {
+  color: var(--accent, var(--text-primary));
+  border-bottom-color: currentColor;
+}
+
+/* ── content flow (single-column portrait, FR-004) ──────────────────── */
+#content {
+  padding: var(--content-top) var(--pad-surface) 32px;
+}
+
+.surface {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.surface[hidden] {
+  display: none;
+}
+
+/* section titles: instrument-panel voice (record §2) */
+.sec-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: var(--fs-title);
+  font-weight: 600;
+  letter-spacing: var(--ls-title);
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.sec-sum {
+  font-size: var(--fs-caption);
+  font-weight: 400;
+  letter-spacing: var(--ls-caption);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── cards + dense rows (family trait: dense rows, record §8) ───────── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.card--hero {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.card-pad {
+  padding: 12px;
+}
+
+.rows .row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: var(--fs-row);
+  color: var(--text-primary);
+  text-align: left;
+}
+
+button.row {
+  cursor: pointer;
+}
+
+/* detail marker: 6 px accent dot (CSS shape — no glyphs, record §7.2) */
+.row--detail {
+  position: relative;
+  padding-right: 26px;
+}
+
+.row--detail::after {
+  content: '';
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.row-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.row-label {
+  font-weight: 400;
+}
+
+.row-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.row-note {
+  font-size: var(--fs-guidance);
+  font-weight: 400;
+  color: var(--guidance);
+}
+
+.caption {
+  font-size: var(--fs-caption);
+  letter-spacing: var(--ls-caption);
+  color: var(--text-muted);
+}
+
+/* semantic state colors (record §7.3) */
+.st-ok {
+  color: var(--ok);
+}
+
+.st-need {
+  color: var(--need);
+}
+
+.st-done {
+  color: var(--done);
+}
+
+.st-muted {
+  color: var(--text-muted);
+}
+
+/* ── meters (capacity, XP, queue progress) ──────────────────────────── */
+.meter {
+  height: 6px;
+  background: var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 3px;
+}
+
+.meter--xp .meter-fill {
+  background: var(--cyan);
+}
+
+/* ── buttons (record §8): dominant / secondary / hero / disabled ────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-btn);
+  font-weight: 600;
+  letter-spacing: var(--ls-btn);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background var(--dur-press) ease;
+}
+
+.btn--primary {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.btn--primary:active {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.btn--block {
+  width: 100%;
+}
+
+.btn:disabled {
+  border-color: var(--border);
+  color: var(--text-muted);
+  background: none;
+  text-shadow: none;
+  cursor: default;
+}
+
+/* ── ring gauge + Mine hero (record §3) ─────────────────────────────── */
+.ring-wrap {
+  position: relative;
+  align-self: center;
+  width: var(--ring-size);
+  height: var(--ring-size);
+  margin: 4px 0;
+}
+
+.ring-wrap svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ring-track {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: var(--ring-stroke);
+}
+
+.ring-fill {
+  fill: none;
+  stroke: var(--accent-mine);
+  stroke-width: var(--ring-stroke);
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgba(88, 196, 221, 0.55));
+  transition: stroke-dashoffset var(--dur-ring) ease;
+}
+
+.btn-hero {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: var(--ring-hero);
+  height: var(--ring-hero);
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: var(--surface-raised);
+  border: 1px solid rgba(88, 196, 221, 0.35);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+  transition: transform var(--dur-press) ease;
+}
+
+.btn-hero:active {
+  transform: translate(-50%, -50%) scale(0.97);
+}
+
+.btn-hero:disabled {
+  border-color: var(--border);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.hero-label {
+  font-size: var(--fs-hero-label);
+  font-weight: 600;
+  letter-spacing: var(--ls-hero-label);
+  text-transform: uppercase;
+  color: var(--accent-mine);
+  text-shadow: var(--glow-mine-sh);
+}
+
+/* ── glowing tabular counters (FR-017, record §4) ───────────────────── */
+.counter {
+  font-variant-numeric: tabular-nums;
+}
+
+.counter--hero {
+  font-size: var(--fs-hero);
+  font-weight: 600;
+  letter-spacing: var(--ls-hero);
+  color: var(--text-primary);
+  animation: glow-pulse var(--dur-pulse) ease-in-out infinite;
+}
+
+@keyframes glow-pulse {
+  0%,
+  100% {
+    text-shadow: var(--glow-mine-sh);
+  }
+  50% {
+    text-shadow: 0 0 6px rgba(88, 196, 221, 0.35), 0 0 18px rgba(88, 196, 221, 0.15);
+  }
+}
+
+/* yield floats (the swing's orchestrated moment) */
+.float {
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  transform: translateX(-50%);
+  font-size: var(--fs-row);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ok);
+  text-shadow: var(--glow-mine-sh);
+  pointer-events: none;
+  animation: float-up var(--dur-float) ease-out forwards;
+}
+
+@keyframes float-up {
+  from {
+    opacity: 1;
+    translate: 0 0;
+  }
+  to {
+    opacity: 0;
+    translate: 0 -28px;
+  }
+}
+
+/* ── chips and shapes (record §7.2): ore dot / bar chip / state dot ─── */
+.ore-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-shell);
+  flex: 0 0 auto;
+}
+
+.ore-dot--dim {
+  background: #2a3550;
+}
+
+.bar-chip {
+  display: inline-block;
+  width: 10px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--text-secondary);
+  flex: 0 0 auto;
+}
+
+.bar-chip--furnace {
+  border: 1px solid rgba(214, 120, 217, 0.45);
+}
+
+.pill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+/* ── segmented sub-tabs (Market Ores/Bars — internal state, not routes) ── */
+.seg {
+  display: flex;
+  gap: 8px;
+}
+
+.seg-btn {
+  flex: 1;
+  min-height: 44px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-btn);
+  font-weight: 600;
+  letter-spacing: var(--ls-btn);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.seg-btn--active {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* ── tap-opened popover (record §5, FR-011) ─────────────────────────── */
+.popover {
+  position: fixed;
+  z-index: 60;
+  width: min(320px, calc(100vw - 16px));
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pop);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  padding: 8px 12px 10px;
+}
+
+.popover[hidden] {
+  display: none;
+}
+
+.popover-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.popover-title {
+  font-size: var(--fs-title);
+  font-weight: 600;
+  letter-spacing: var(--ls-title);
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.popover-close {
+  width: 44px;
+  height: 44px;
+  margin: -8px -12px -8px 0;
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.popover-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-row);
+}
+
+.popover-row:first-of-type {
+  border-top: none;
+}
+
+/* ── overlays: backdrop layers, bottom sheet, dialogs (record §6) ───── */
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(5, 8, 15, 0.72);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.layer[hidden] {
+  display: none;
+}
+
+.layer--center {
+  align-items: center;
+}
+
+.sheet {
+  width: 100%;
+  max-width: 480px;
+  max-height: 80vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  padding: 12px;
+  animation: sheet-up var(--dur-sheet) ease-out;
+}
+
+@keyframes sheet-up {
+  from {
+    translate: 0 24px;
+    opacity: 0.6;
+  }
+  to {
+    translate: 0 0;
+    opacity: 1;
+  }
+}
+
+.sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sheet-title {
+  font-size: var(--fs-sheet);
+  font-weight: 600;
+  letter-spacing: var(--ls-sheet);
+  text-transform: uppercase;
+}
+
+.dialog {
+  width: min(340px, calc(100vw - 32px));
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pop);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dialog-title {
+  font-size: var(--fs-sheet);
+  font-weight: 600;
+  letter-spacing: var(--ls-sheet);
+  text-transform: uppercase;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.code-well {
+  background: var(--sunk);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+  word-break: break-all;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.field {
+  width: 100%;
+  min-height: 88px;
+  background: var(--sunk);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-body);
+  resize: vertical;
+}
+
+.dev-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--violet);
+  color: var(--violet);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  letter-spacing: var(--ls-btn);
+  text-transform: uppercase;
+}
+
+/* ── tile grid (inventory 49-ore stash, record §6) ──────────────────── */
+.tile-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 44px;
+}
+
+.tile-name {
+  font-size: var(--fs-caption);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.tile-value {
+  font-size: var(--fs-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.tile--dim .tile-name,
+.tile--dim .tile-value {
+  color: var(--text-muted);
+}
+
+/* ── quality floor (record §10) ─────────────────────────────────────── */
+:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+button:hover,
+.tab:hover,
+.seg-btn:hover {
+  filter: brightness(1.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

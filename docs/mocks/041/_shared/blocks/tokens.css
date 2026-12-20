@@ -1,0 +1,122 @@
+/* tokens.css — Singularity design tokens. Declared once, applied everywhere
+   (US5 SA3). Source: specs/041-full-app-redesign/design-record.md (§1–§4, §7, §8, §10).
+   Anchors are owner-mandated and non-negotiable (FR-015); every derived value
+   traces to an anchor (HSL derivation noted inline). Values only — structure
+   lives in base.css, markup in the surface blocks. */
+
+:root {
+  /* ── anchors (given) ─────────────────────────────────────────────── */
+  --bg: #0a0e18; /* cool near-black blue — page backdrop (FR-015) */
+  --cyan: #58c4dd; /* accent 1 — neon cyan (FR-015) */
+  --violet: #9d7bd8; /* accent 2 — violet (FR-015) */
+
+  /* ── per-system accent map (record §1) ───────────────────────────── */
+  --accent-mine: #58c4dd; /* 191° 67% 61% — the cyan anchor */
+  --accent-inventory: #5093ce; /* 208° 56% 56% — azure step, storage depth */
+  --accent-tools: #6f99e2; /* 218° 66% 66% — bright steel (tools = metal) */
+  --accent-trade: #6874de; /* 234° 64% 64% — indigo (commerce), 4.7:1 on bg */
+  --accent-furnace: #d678d9; /* 298° 56% 66% — heat accent, violet rotated +36° */
+  --accent-research: #9d7bd8; /* 262° 55% 66% — the violet anchor */
+  --accent-shell: #7b9ca3; /* 191° 18% 56% — cyan desaturated = quiet chrome */
+
+  /* ── neutrals derived from the bg anchor (record §7.1) ───────────── */
+  --sunk: #05080f; /* 222° 48% 4% — wells: vein interior, code blocks */
+  --surface: #141c2e; /* 222° 40% 13% — chrome strips, cards */
+  --surface-raised: #18243e; /* 222° 44% 17% — popovers, hero button, dialogs */
+  --border: #202b46; /* 222° 38% 20% — separators, meter tracks */
+  --border-strong: #293a60; /* 222° 40% 27% — secondary buttons, strong edges */
+  --text-primary: #e2e7f4; /* 222° 44% 92% — labels, headings */
+  --text-secondary: #98a5c3; /* 222° 26% 68% — inactive tabs, secondary text */
+  --text-muted: #8591ad; /* 222° 22% 60% — captions, units, dimmed tiles */
+  --guidance: #8bd4e4; /* 191° 62% 72% — exit-guidance text (FR-012) */
+  --need: #cb98cd; /* 298° 34% 70% — shortfall quantities, locked hints */
+
+  /* ── semantic states (record §7.3) ───────────────────────────────── */
+  --ok: var(--cyan); /* have-enough / owned / go */
+  --done: var(--violet); /* researched / done */
+
+  /* ── type scale (record §2) — IBM Plex Mono sole family (FR-016) ─── */
+  --font: 'IBM Plex Mono', monospace;
+  --fs-hero: 22px; /* ring remainder, surface hero numbers */
+  --ls-hero: -0.01em;
+  --fs-chip: 14px; /* status-strip counters */
+  --fs-hero-label: 15px; /* MINE */
+  --ls-hero-label: 0.18em;
+  --fs-title: 12px; /* section titles */
+  --ls-title: 0.14em;
+  --fs-tab: 13px; /* tab labels */
+  --ls-tab: 0.08em;
+  --fs-row: 13px; /* row labels + values */
+  --fs-guidance: 12px; /* guidance lines */
+  --fs-caption: 11px; /* captions, units */
+  --ls-caption: 0.02em;
+  --fs-btn: 13px; /* button labels */
+  --ls-btn: 0.1em;
+  --fs-sheet: 14px; /* sheet/dialog titles */
+  --ls-sheet: 0.1em;
+  --fs-body: 13px;
+
+  /* ── glow recipe (record §4) — two-layer stack per accent ────────── */
+  --glow-mine-sh: 0 0 6px rgba(88, 196, 221, 0.5), 0 0 18px rgba(88, 196, 221, 0.22);
+  --glow-inventory-sh: 0 0 6px rgba(80, 147, 206, 0.5), 0 0 18px rgba(80, 147, 206, 0.22);
+  --glow-tools-sh: 0 0 6px rgba(111, 153, 226, 0.5), 0 0 18px rgba(111, 153, 226, 0.22);
+  --glow-trade-sh: 0 0 6px rgba(104, 116, 222, 0.5), 0 0 18px rgba(104, 116, 222, 0.22);
+  --glow-furnace-sh: 0 0 6px rgba(214, 120, 217, 0.5), 0 0 18px rgba(214, 120, 217, 0.22);
+  --glow-research-sh: 0 0 6px rgba(157, 123, 216, 0.5), 0 0 18px rgba(157, 123, 216, 0.22);
+  --glow-shell-sh: 0 0 6px rgba(123, 156, 163, 0.5), 0 0 18px rgba(123, 156, 163, 0.22);
+
+  /* ── ring gauge (record §3) — SVG stroke-dasharray recipe ────────── */
+  --ring-size: 208px; /* SVG box; circle r=101, stroke 6, C ≈ 634.56 */
+  --ring-stroke: 6px;
+  --ring-hero: 152px; /* hero button diameter inside the ring */
+
+  /* ── layout (record §6, §8) ──────────────────────────────────────── */
+  --strip-status-h: 52px;
+  --strip-tabs-h: 48px;
+  --content-top: 112px; /* strips (100 px) + 12 px gap */
+  --pad-surface: 12px;
+  --radius-card: 10px;
+  --radius-pop: 12px;
+  --radius-sheet: 14px;
+
+  /* ── motion (record §4 budget, §10) ──────────────────────────────── */
+  --dur-press: 120ms;
+  --dur-ring: 150ms;
+  --dur-float: 900ms;
+  --dur-pulse: 4s;
+  --dur-sheet: 180ms;
+}
+
+/* ── accent binding: each route section declares its system accent once ──
+   (FR-018 "recognizable at a glance"); everything inside reads var(--accent). */
+.surface {
+  --accent: var(--accent-shell);
+}
+.surface[data-route='mine'] { --accent: var(--accent-mine); }
+.surface[data-route='inventory'] { --accent: var(--accent-inventory); }
+.surface[data-route='equipment'] { --accent: var(--accent-tools); }
+.surface[data-route='shop'] { --accent: var(--accent-trade); }
+.surface[data-route='market'] { --accent: var(--accent-trade); }
+.surface[data-route='furnace'] { --accent: var(--accent-furnace); }
+.surface[data-route='research'] { --accent: var(--accent-research); }
+
+/* active tab tinting — same map on the shell's tab buttons (record §1) */
+.tab[data-route='mine'] { --accent: var(--accent-mine); }
+.tab[data-route='inventory'] { --accent: var(--accent-inventory); }
+.tab[data-route='equipment'] { --accent: var(--accent-tools); }
+.tab[data-route='shop'] { --accent: var(--accent-trade); }
+.tab[data-route='market'] { --accent: var(--accent-trade); }
+.tab[data-route='furnace'] { --accent: var(--accent-furnace); }
+.tab[data-route='research'] { --accent: var(--accent-research); }
+
+/* ── reduced motion (record §10, FR-022): zero every duration token;
+   base.css carries the global animation/transition kill ─────────────── */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-press: 0s;
+    --dur-ring: 0s;
+    --dur-float: 0s;
+    --dur-pulse: 0s;
+    --dur-sheet: 0s;
+  }
+}
