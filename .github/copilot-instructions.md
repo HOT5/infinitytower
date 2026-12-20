@@ -1,7 +1,7 @@
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan at
-specs/024-robot-backpack/plan.md
+specs/040-full-app-redesign/plan.md
 <!-- SPECKIT END -->
 
 ## Spec-Driven Development (SDD) — Mandatory Workflow

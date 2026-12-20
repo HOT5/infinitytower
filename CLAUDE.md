@@ -108,5 +108,5 @@ Active spec: see `.github/copilot-instructions.md` for current plan pointer and 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/036-tier-shafts-mining-exp/plan.md
+at specs/040-full-app-redesign/plan.md
 <!-- SPECKIT END -->
