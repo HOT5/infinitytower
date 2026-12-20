@@ -1,0 +1,825 @@
+{
+  "manifest": [
+    {
+      "t": "0.8",
+      "text": "Loaded app shell at / (capability: navigation + selector query OK)"
+    },
+    {
+      "t": "0.8",
+      "text": "Console read after load: 0 errors/warnings so far"
+    },
+    {
+      "t": "0.8",
+      "text": "Mine screen inventoried: swing=\"Mine\", vein=118, shafts=3 (2 locked)"
+    },
+    {
+      "t": "5.1",
+      "text": "Clicked MINE swing 15× (250ms apart)"
+    },
+    {
+      "t": "5.2",
+      "text": "After swings: haul rows=1, vein=115, hits=\"3 / 6 hits\""
+    },
+    {
+      "t": "5.6",
+      "text": "Vein-channel tooltip on hover: {\"display\":\"flex\",\"opacity\":\"1\",\"visibility\":\"visible\"}"
+    },
+    {
+      "t": "5.6",
+      "text": "Focus after Tab on Mine: ui-size-option__input"
+    },
+    {
+      "t": "5.6",
+      "text": "Resurvey disabled at start (label: \"ResurveyFree\") — not clicked"
+    },
+    {
+      "t": "6.1",
+      "text": "Navigated to Inventory via topbar pill"
+    },
+    {
+      "t": "6.1",
+      "text": "Inventory: title=\"Inventory · 1 ore type\", cards=49, upgrades=[{\"text\":\"75 cr\",\"disabled\":true}]"
+    },
+    {
+      "t": "6.6",
+      "text": "Inventory card tooltip on hover: {\"opacity\":\"1\",\"display\":\"flex\"}"
+    },
+    {
+      "t": "7.1",
+      "text": "Navigated to Equipment via topbar pill"
+    },
+    {
+      "t": "7.1",
+      "text": "Equipment: hero=\"Wooden Pickaxe\", ladder=[{\"tier\":\"1\",\"locked\":false,\"buttons\":[\"Repair(disabled)\"]},{\"tier\":\"2\",\"locked\":true,\"buttons\":[]},{\"tier\":\"3\",\"locked\":true,\"buttons\":[]},{\"tier\":\"4\",\"locked\":true,\"buttons\":[]},{\"tier\":\"5\",\"locked\":true,\"buttons\":[]},{\"tier\":\"6\",\"locked\":true,\"buttons\":[]},{\"tier\":\"7\",\"locked\":true,\"buttons\":[]},{\"tier\":\"8\",\"locked\":true,\"buttons\":[]}]"
+    },
+    {
+      "t": "7.6",
+      "text": "Navigated to Shop via topbar pill"
+    },
+    {
+      "t": "7.6",
+      "text": "Shop rows at 0 credits: [{\"name\":\"Crawler Drone\",\"price\":\"50 cr\",\"buyText\":\"Locked\",\"buyDisabled\":true,\"buyClass\":\"shop-row__buy shop-row__buy--no\"},{\"name\":\"Mining Bot\",\"price\":\"500 cr\",\"buyText\":\"Locked\",\"buyDisabled\":true,\"buyClass\":\"shop-row__buy shop-row__buy--no\"},{\"name\":\"Industrial Rig\",\"price\":\"6K cr\",\"buyText\":\"Locked\",\"buyDisabled\":true,\"buyClass\":\"shop-row__buy shop-row__buy--no\"},{\"name\":\"Quantum Array\",\"price\":\"100K cr\",\"buyText\":\"Locked\",\"buyDisabled\":true,\"buyClass\":\"shop-row__buy shop-row__buy--no\"}]"
+    },
+    {
+      "t": "8.1",
+      "text": "Navigated to Market via topbar pill"
+    },
+    {
+      "t": "8.1",
+      "text": "Market: countdown=59:52, sellAll={\"text\":\"Sell everything · +3 cr\",\"disabled\":false}"
+    },
+    {
+      "t": "8.6",
+      "text": "Market Bars tab (no bars held): {\"rows\":[{\"name\":\"Copper Bar\",\"held\":\"none held\",\"sellDisabled\":true},{\"name\":\"Iron Bar\",\"held\":\"none held\",\"sellDisabled\":true},{\"name\":\"Magnetite Bar\",\"held\":\"none held\",\"sellDisabled\":true},{\"name\":\"Cassiterite Bar\",\"held\":\"none held\",\"sellDisabled\":true},{\"name\":\"Cinnabar Bar\",\"held\":\"none held\",\"sellDisabled\":true},{\"name\":\"Sulfur Bar\",\"held\":\"none held\",\"sellDisabled\":true},{\"name\":\"Ruby Bar\",\"held\":\"none held\",\"sellDisabled\":true},{\"name\":\"Gold Bar\",\"held\":\"none held\",\"sellDisabled\":true},{\"name\":\"Redstone Bar\",\"held\":\"none held\",\"sellDisabled\":true}],\"sellAllDisabled\":true}"
+    },
+    {
+      "t": "9.4",
+      "text": "Navigated to Furnace via topbar pill"
+    },
+    {
+      "t": "9.4",
+      "text": "Furnace: tier=\"Basic Furnace\", recipes=[{\"name\":\"Copper Bar\",\"queueDisabled\":true,\"ariaLabel\":\"Smelt Copper: Need 10 more Copper\"},{\"name\":\"Iron Bar\",\"queueDisabled\":true,\"ariaLabel\":\"Smelt Iron: Need 12 more Iron\"},{\"name\":\"Magnetite Bar\",\"queueDisabled\":true,\"ariaLabel\":\"Smelt Magnetite: Need 12 more Magnetite\"},{\"name\":\"Cassiterite Bar\",\"queueDisabled\":true,\"ariaLabel\":\"Smelt Cassiterite: Need 12 more Cassiterite\"},{\"name\":\"Cinnabar Bar\",\"queueDisabled\":true,\"ariaLabel\":\"Smelt Cinnabar: Need 10 more Cinnabar\"},{\"name\":\"Sulfur Bar\",\"queueDisabled\":true,\"ariaLabel\":\"Smelt Sulfur: Need 10 more Sulfur\"},{\"name\":\"Ruby Bar\",\"queueDisabled\":true,\"ariaLabel\":\"Smelt Ruby: Need 10 more Ruby\"}]"
+    },
+    {
+      "t": "9.9",
+      "text": "Navigated to Research via topbar pill"
+    },
+    {
+      "t": "9.9",
+      "text": "Research: points=0 RP, nodes=[{\"name\":\"Efficient Mining\",\"status\":\"available\",\"badge\":\"Available\"},{\"name\":\"Gold Smelting\",\"status\":\"locked\",\"badge\":\"Locked\"},{\"name\":\"Deep Drilling\",\"status\":\"locked\",\"badge\":\"Locked\"},{\"name\":\"Redstone Smelting\",\"status\":\"locked\",\"badge\":\"Locked\"},{\"name\":\"Neutronium Forging\",\"status\":\"locked\",\"badge\":\"Locked\"}]"
+    },
+    {
+      "t": "10.4",
+      "text": "Opened Settings overlay via gear button"
+    },
+    {
+      "t": "10.4",
+      "text": "Settings: {\"adminVisible\":true,\"cloudDisabled\":true,\"cloudText\":\"Save to cloud\",\"uiSizeOptions\":[\"Small (960×540)\",\"Default (1280×720)\",\"Large (1600×900)\"]}"
+    },
+    {
+      "t": "10.9",
+      "text": "Opened Admin panel via Settings"
+    },
+    {
+      "t": "20.3",
+      "text": "Admin grants: +1M credits, +100 of each ore (49 ores)"
+    },
+    {
+      "t": "23.2",
+      "text": "Admin: clicked 11 Grant buttons (pickaxes/robots)"
+    },
+    {
+      "t": "23.7",
+      "text": "Admin → Back returned to previous screen"
+    },
+    {
+      "t": "24.2",
+      "text": "Navigated to Equipment via topbar pill"
+    },
+    {
+      "t": "24.2",
+      "text": "Equipment after grants: {\"craft\":[],\"ladderButtons\":[{\"text\":\"Repair\",\"disabled\":true,\"label\":\"Repair Wooden Pickaxe\"},{\"text\":\"Repair\",\"disabled\":true,\"label\":\"Repair Iron Pickaxe\"},{\"text\":\"Equip\",\"disabled\":false,\"label\":\"Equip Iron Pickaxe\"},{\"text\":\"Repair\",\"disabled\":true,\"label\":\"Repair Steel Pickaxe\"},{\"text\":\"Equip\",\"disabled\":false,\"label\":\"Equip Steel Pickaxe\"},{\"text\":\"Repair\",\"disabled\":true,\"label\":\"Repair Tungsten Pickaxe\"},{\"text\":\"Equip\",\"disabled\":false,\"label\":\"Equip Tungsten Pickaxe\"},{\"text\":\"Repair\",\"disabled\":true,\"label\":\"Repair Diamond Pickaxe\"},{\"text\":\"Equip\",\"disabled\":false,\"label\":\"Equip Diamond Pickaxe\"},{\"text\":\"Repair\",\"disabled\":true,\"label\":\"Repair Plasma Pickaxe\"},{\"text\":\"Equip\",\"disabled\":false,\"label\":\"Equip Plasma Pickaxe\"},{\"text\":\"Repair\",\"disabled\":true,\"label\":\"Repair Quantum Pickaxe\"},{\"text\":\"Equip\",\"disabled\":false,\"label\":\"Equip Quantum Pickaxe\"},{\"text\":\"Repair\",\"disabled\":true,\"label\":\"Repair Neutronium Pickaxe\"},{\"text\":\"Equip\",\"disabled\":false,\"label\":\"Equip Neutronium Pickaxe\"}]}"
+    },
+    {
+      "t": "24.6",
+      "text": "Equipped: Equip Wooden Pickaxe"
+    },
+    {
+      "t": "25.0",
+      "text": "Assigned miner shaft via <select>: options=[\"— Unassigned —\",\"Surface Shafts\",\"Iron Shafts\",\"Gold Shafts\"], picked index 1"
+    },
+    {
+      "t": "25.0",
+      "text": "Miner card: {\"interval\":\"swing every 10.0s\",\"sellText\":\"Sell · +0 cr\",\"upgrades\":[{\"label\":\"Faster Drill\",\"buy\":\"25 cr\",\"disabled\":false},{\"label\":\"Power Strike\",\"buy\":\"50 cr\",\"disabled\":false},{\"label\":\"Deep Scoop\",\"buy\":\"75 cr\",\"disabled\":false},{\"label\":\"Backpack\",\"buy\":\"40 cr\",\"disabled\":false},{\"label\":\"Faster Drill\",\"buy\":\"150 cr\",\"disabled\":false},{\"label\":\"Power Strike\",\"buy\":\"300 cr\",\"disabled\":false},{\"label\":\"Deep Scoop\",\"buy\":\"450 cr\",\"disabled\":false},{\"label\":\"Backpack\",\"buy\":\"250 cr\",\"disabled\":false},{\"label\":\"Faster Drill\",\"buy\":\"2K cr\",\"disabled\":false},{\"label\":\"Power Strike\",\"buy\":\"4K cr\",\"disabled\":false},{\"label\":\"Deep Scoop\",\"buy\":\"6K cr\",\"disabled\":false},{\"label\":\"Backpack\",\"buy\":\"3K cr\",\"disabled\":false},{\"label\":\"Faster Drill\",\"buy\":\"30K cr\",\"disabled\":false},{\"label\":\"Power Strike\",\"buy\":\"60K cr\",\"disabled\":false},{\"label\":\"Deep Scoop\",\"buy\":\"90K cr\",\"disabled\":false},{\"label\":\"Backpack\",\"buy\":\"45K cr\",\"disabled\":false}]}"
+    },
+    {
+      "t": "25.4",
+      "text": "Bought a miner upgrade"
+    },
+    {
+      "t": "25.9",
+      "text": "Navigated to Mine via topbar pill"
+    },
+    {
+      "t": "25.9",
+      "text": "Shafts after unlock: [{\"name\":\"Surface Shafts\",\"disabled\":false},{\"name\":\"Iron Shafts\",\"disabled\":false},{\"name\":\"Gold Shafts\",\"disabled\":false}]"
+    },
+    {
+      "t": "26.5",
+      "text": "Switched to 2nd shaft: {\"active\":\"Iron Shafts\",\"veinTitle\":\"Iron Veins\",\"veinTotal\":\"132\"}"
+    },
+    {
+      "t": "26.5",
+      "text": "Backpack-full swing state verified: {\"ariaLabel\":\"Backpack full\",\"label\":\"Backpack Full\",\"hint\":\"Backpack is full — sell ore to free space.\",\"hintRole\":\"status\"}"
+    },
+    {
+      "t": "27.0",
+      "text": "Switched back to first shaft"
+    },
+    {
+      "t": "27.5",
+      "text": "Navigated to Inventory via topbar pill"
+    },
+    {
+      "t": "28.0",
+      "text": "Bought backpack upgrade: \"Carried 5K / 100 — over capacity, sell ore to mine againBackpack CapacityLv 0/2075 cr\" → \"Carried 5K / 250 — over capacity, sell ore to mine againBackpack CapacityLv 1/20188 cr\""
+    },
+    {
+      "t": "28.5",
+      "text": "Navigated to Furnace via topbar pill"
+    },
+    {
+      "t": "29.1",
+      "text": "Queued smelt: {\"rows\":[{\"meta\":\"10 Copper → 1 Copper BarSmelting\",\"status\":\"Smelting\"}],\"chip\":\"1/1\"}"
+    },
+    {
+      "t": "31.6",
+      "text": "Furnace progress after 2.5s: [\"5.19333%\"]"
+    },
+    {
+      "t": "32.2",
+      "text": "Navigated to Market via topbar pill"
+    },
+    {
+      "t": "32.6",
+      "text": "Market Bars after smelt: [{\"name\":\"Copper Bar\",\"held\":\"none held\",\"sellDisabled\":true},{\"name\":\"Iron Bar\",\"held\":\"none held\",\"sellDisabled\":true},{\"name\":\"Magnetite Bar\",\"held\":\"none held\",\"sellDisabled\":true},{\"name\":\"Cassiterite Bar\",\"held\":\"none held\",\"sellDisabled\":true},{\"name\":\"Cinnabar Bar\",\"held\":\"none held\",\"sellDisabled\":true},{\"name\":\"Sulfur Bar\",\"held\":\"none held\",\"sellDisabled\":true},{\"name\":\"Ruby Bar\",\"held\":\"none held\",\"sellDisabled\":true},{\"name\":\"Gold Bar\",\"held\":\"none held\",\"sellDisabled\":true},{\"name\":\"Redstone Bar\",\"held\":\"none held\",\"sellDisabled\":true}]"
+    },
+    {
+      "t": "33.6",
+      "text": "Sell everything: credits 1M → 1M; button now \"undefined\""
+    },
+    {
+      "t": "34.1",
+      "text": "Navigated to Research via topbar pill"
+    },
+    {
+      "t": "34.6",
+      "text": "Converted credits→RP: points now \"25 RP\""
+    },
+    {
+      "t": "35.1",
+      "text": "Bought research node: [{\"name\":\"Efficient Mining\",\"badge\":\"Researched\"},{\"name\":\"Gold Smelting\",\"badge\":\"Available\"},{\"name\":\"Deep Drilling\",\"badge\":\"Available\"},{\"name\":\"Redstone Smelting\",\"badge\":\"Locked\"},{\"name\":\"Neutronium Forging\",\"badge\":\"Locked\"}]"
+    },
+    {
+      "t": "35.1",
+      "text": "Topbar: active=\"Research\", chips=[\"Credits1M\",\"RPResearch0\"]"
+    }
+  ],
+  "consoleErrors": [],
+  "consoleWarnings": [],
+  "pageErrors": [],
+  "netBad": [],
+  "perf": {
+    "lcp": 300,
+    "cls": 0
+  },
+  "evidence": {
+    "mine_initial": {
+      "swingLabel": "Mine",
+      "credits": "0",
+      "veinTotal": "118",
+      "xpBarWidth": null,
+      "shaftItems": [
+        {
+          "name": "Surface Shafts",
+          "disabled": false,
+          "meta": "Surface · Copper, Chalcopyrite, Coal, Lignite"
+        },
+        {
+          "name": "Iron Shafts",
+          "disabled": true,
+          "meta": "Earn 75 cr to unlock"
+        },
+        {
+          "name": "Gold Shafts",
+          "disabled": true,
+          "meta": "Earn 2500 cr to unlock"
+        }
+      ],
+      "resurveyLabel": "ResurveyFree",
+      "resurveyDisabled": true
+    },
+    "mine_afterSwings": {
+      "credits": "0",
+      "haulRows": [
+        "Coal3"
+      ],
+      "xpBarWidth": null,
+      "veinTotal": "115",
+      "floatPops": 1,
+      "swingLabel": "Mine",
+      "hitsProgress": "3 / 6 hits"
+    },
+    "tooltipHover": {
+      "display": "flex",
+      "opacity": "1",
+      "visibility": "visible"
+    },
+    "resurvey": {
+      "clicked": false,
+      "label": "ResurveyFree"
+    },
+    "inventory": {
+      "title": "Inventory · 1 ore type",
+      "capacityHint": "Carried 3 / 100",
+      "cards": 49,
+      "undiscoveredTiles": 48,
+      "upgradeButtons": [
+        {
+          "text": "75 cr",
+          "disabled": true
+        }
+      ],
+      "emptyHint": null
+    },
+    "invTooltip": {
+      "opacity": "1",
+      "display": "flex"
+    },
+    "equipment": {
+      "heroName": "Wooden Pickaxe",
+      "durability": "185 / 2000/5Repair",
+      "repairDisabled": true,
+      "craftDisabled": [
+        {
+          "text": "Craft",
+          "disabled": true
+        }
+      ],
+      "ladderCards": [
+        {
+          "tier": "1",
+          "locked": false,
+          "buttons": [
+            "Repair(disabled)"
+          ]
+        },
+        {
+          "tier": "2",
+          "locked": true,
+          "buttons": []
+        },
+        {
+          "tier": "3",
+          "locked": true,
+          "buttons": []
+        },
+        {
+          "tier": "4",
+          "locked": true,
+          "buttons": []
+        },
+        {
+          "tier": "5",
+          "locked": true,
+          "buttons": []
+        },
+        {
+          "tier": "6",
+          "locked": true,
+          "buttons": []
+        },
+        {
+          "tier": "7",
+          "locked": true,
+          "buttons": []
+        },
+        {
+          "tier": "8",
+          "locked": true,
+          "buttons": []
+        }
+      ],
+      "automationHint": "No auto-miners yet — the Shop sells them. Assigned rigs swing for you on their shaft."
+    },
+    "shop": {
+      "rows": [
+        {
+          "name": "Crawler Drone",
+          "price": "50 cr",
+          "buyText": "Locked",
+          "buyDisabled": true,
+          "buyClass": "shop-row__buy shop-row__buy--no"
+        },
+        {
+          "name": "Mining Bot",
+          "price": "500 cr",
+          "buyText": "Locked",
+          "buyDisabled": true,
+          "buyClass": "shop-row__buy shop-row__buy--no"
+        },
+        {
+          "name": "Industrial Rig",
+          "price": "6K cr",
+          "buyText": "Locked",
+          "buyDisabled": true,
+          "buyClass": "shop-row__buy shop-row__buy--no"
+        },
+        {
+          "name": "Quantum Array",
+          "price": "100K cr",
+          "buyText": "Locked",
+          "buyDisabled": true,
+          "buyClass": "shop-row__buy shop-row__buy--no"
+        }
+      ],
+      "credits": "0"
+    },
+    "market": {
+      "countdown": "59:52",
+      "haulValue": "3 cr",
+      "rows": [
+        {
+          "name": "Lignite",
+          "price": "1 cr",
+          "sellText": "Sell",
+          "sellDisabled": true
+        },
+        {
+          "name": "Coal",
+          "price": "1 cr",
+          "sellText": "Sell · +3 cr",
+          "sellDisabled": false
+        },
+        {
+          "name": "Chalcopyrite",
+          "price": "1 cr",
+          "sellText": "Sell",
+          "sellDisabled": true
+        }
+      ],
+      "sellAll": {
+        "text": "Sell everything · +3 cr",
+        "disabled": false
+      }
+    },
+    "marketBarsTab": {
+      "rows": [
+        {
+          "name": "Copper Bar",
+          "held": "none held",
+          "sellDisabled": true
+        },
+        {
+          "name": "Iron Bar",
+          "held": "none held",
+          "sellDisabled": true
+        },
+        {
+          "name": "Magnetite Bar",
+          "held": "none held",
+          "sellDisabled": true
+        },
+        {
+          "name": "Cassiterite Bar",
+          "held": "none held",
+          "sellDisabled": true
+        },
+        {
+          "name": "Cinnabar Bar",
+          "held": "none held",
+          "sellDisabled": true
+        },
+        {
+          "name": "Sulfur Bar",
+          "held": "none held",
+          "sellDisabled": true
+        },
+        {
+          "name": "Ruby Bar",
+          "held": "none held",
+          "sellDisabled": true
+        },
+        {
+          "name": "Gold Bar",
+          "held": "none held",
+          "sellDisabled": true
+        },
+        {
+          "name": "Redstone Bar",
+          "held": "none held",
+          "sellDisabled": true
+        }
+      ],
+      "sellAllDisabled": true
+    },
+    "furnace": {
+      "level": "Basic Furnace",
+      "upgradeText": "Next: Improved Furnace · need 500 more cr",
+      "upgradeDisabled": true,
+      "queueEmpty": "Nothing smelting — queue a recipe below.",
+      "recipes": [
+        {
+          "name": "Copper Bar",
+          "queueDisabled": true,
+          "ariaLabel": "Smelt Copper: Need 10 more Copper"
+        },
+        {
+          "name": "Iron Bar",
+          "queueDisabled": true,
+          "ariaLabel": "Smelt Iron: Need 12 more Iron"
+        },
+        {
+          "name": "Magnetite Bar",
+          "queueDisabled": true,
+          "ariaLabel": "Smelt Magnetite: Need 12 more Magnetite"
+        },
+        {
+          "name": "Cassiterite Bar",
+          "queueDisabled": true,
+          "ariaLabel": "Smelt Cassiterite: Need 12 more Cassiterite"
+        },
+        {
+          "name": "Cinnabar Bar",
+          "queueDisabled": true,
+          "ariaLabel": "Smelt Cinnabar: Need 10 more Cinnabar"
+        },
+        {
+          "name": "Sulfur Bar",
+          "queueDisabled": true,
+          "ariaLabel": "Smelt Sulfur: Need 10 more Sulfur"
+        },
+        {
+          "name": "Ruby Bar",
+          "queueDisabled": true,
+          "ariaLabel": "Smelt Ruby: Need 10 more Ruby"
+        }
+      ]
+    },
+    "research": {
+      "points": "0 RP",
+      "convertText": "Need 10K more cr",
+      "convertDisabled": true,
+      "nodes": [
+        {
+          "name": "Efficient Mining",
+          "status": "available",
+          "badge": "Available"
+        },
+        {
+          "name": "Gold Smelting",
+          "status": "locked",
+          "badge": "Locked"
+        },
+        {
+          "name": "Deep Drilling",
+          "status": "locked",
+          "badge": "Locked"
+        },
+        {
+          "name": "Redstone Smelting",
+          "status": "locked",
+          "badge": "Locked"
+        },
+        {
+          "name": "Neutronium Forging",
+          "status": "locked",
+          "badge": "Locked"
+        }
+      ]
+    },
+    "settings": {
+      "adminVisible": true,
+      "cloudDisabled": true,
+      "cloudText": "Save to cloud",
+      "uiSizeOptions": [
+        "Small (960×540)",
+        "Default (1280×720)",
+        "Large (1600×900)"
+      ]
+    },
+    "adminCreditsAfter": "Equipped",
+    "equipmentAfterGrant": {
+      "craft": [],
+      "ladderButtons": [
+        {
+          "text": "Repair",
+          "disabled": true,
+          "label": "Repair Wooden Pickaxe"
+        },
+        {
+          "text": "Repair",
+          "disabled": true,
+          "label": "Repair Iron Pickaxe"
+        },
+        {
+          "text": "Equip",
+          "disabled": false,
+          "label": "Equip Iron Pickaxe"
+        },
+        {
+          "text": "Repair",
+          "disabled": true,
+          "label": "Repair Steel Pickaxe"
+        },
+        {
+          "text": "Equip",
+          "disabled": false,
+          "label": "Equip Steel Pickaxe"
+        },
+        {
+          "text": "Repair",
+          "disabled": true,
+          "label": "Repair Tungsten Pickaxe"
+        },
+        {
+          "text": "Equip",
+          "disabled": false,
+          "label": "Equip Tungsten Pickaxe"
+        },
+        {
+          "text": "Repair",
+          "disabled": true,
+          "label": "Repair Diamond Pickaxe"
+        },
+        {
+          "text": "Equip",
+          "disabled": false,
+          "label": "Equip Diamond Pickaxe"
+        },
+        {
+          "text": "Repair",
+          "disabled": true,
+          "label": "Repair Plasma Pickaxe"
+        },
+        {
+          "text": "Equip",
+          "disabled": false,
+          "label": "Equip Plasma Pickaxe"
+        },
+        {
+          "text": "Repair",
+          "disabled": true,
+          "label": "Repair Quantum Pickaxe"
+        },
+        {
+          "text": "Equip",
+          "disabled": false,
+          "label": "Equip Quantum Pickaxe"
+        },
+        {
+          "text": "Repair",
+          "disabled": true,
+          "label": "Repair Neutronium Pickaxe"
+        },
+        {
+          "text": "Equip",
+          "disabled": false,
+          "label": "Equip Neutronium Pickaxe"
+        }
+      ]
+    },
+    "equipHero": "Iron Pickaxe",
+    "minerCard": {
+      "interval": "swing every 10.0s",
+      "sellText": "Sell · +0 cr",
+      "upgrades": [
+        {
+          "label": "Faster Drill",
+          "buy": "25 cr",
+          "disabled": false
+        },
+        {
+          "label": "Power Strike",
+          "buy": "50 cr",
+          "disabled": false
+        },
+        {
+          "label": "Deep Scoop",
+          "buy": "75 cr",
+          "disabled": false
+        },
+        {
+          "label": "Backpack",
+          "buy": "40 cr",
+          "disabled": false
+        },
+        {
+          "label": "Faster Drill",
+          "buy": "150 cr",
+          "disabled": false
+        },
+        {
+          "label": "Power Strike",
+          "buy": "300 cr",
+          "disabled": false
+        },
+        {
+          "label": "Deep Scoop",
+          "buy": "450 cr",
+          "disabled": false
+        },
+        {
+          "label": "Backpack",
+          "buy": "250 cr",
+          "disabled": false
+        },
+        {
+          "label": "Faster Drill",
+          "buy": "2K cr",
+          "disabled": false
+        },
+        {
+          "label": "Power Strike",
+          "buy": "4K cr",
+          "disabled": false
+        },
+        {
+          "label": "Deep Scoop",
+          "buy": "6K cr",
+          "disabled": false
+        },
+        {
+          "label": "Backpack",
+          "buy": "3K cr",
+          "disabled": false
+        },
+        {
+          "label": "Faster Drill",
+          "buy": "30K cr",
+          "disabled": false
+        },
+        {
+          "label": "Power Strike",
+          "buy": "60K cr",
+          "disabled": false
+        },
+        {
+          "label": "Deep Scoop",
+          "buy": "90K cr",
+          "disabled": false
+        },
+        {
+          "label": "Backpack",
+          "buy": "45K cr",
+          "disabled": false
+        }
+      ]
+    },
+    "shaftsAfterUnlock": [
+      {
+        "name": "Surface Shafts",
+        "disabled": false
+      },
+      {
+        "name": "Iron Shafts",
+        "disabled": false
+      },
+      {
+        "name": "Gold Shafts",
+        "disabled": false
+      }
+    ],
+    "shaftSwitch": {
+      "active": "Iron Shafts",
+      "veinTitle": "Iron Veins",
+      "veinTotal": "132"
+    },
+    "backpackFullState": {
+      "ariaLabel": "Backpack full",
+      "label": "Backpack Full",
+      "hint": "Backpack is full — sell ore to free space.",
+      "hintRole": "status"
+    },
+    "backpackUpgrade": {
+      "before": "Carried 5K / 100 — over capacity, sell ore to mine againBackpack CapacityLv 0/2075 cr",
+      "after": "Carried 5K / 250 — over capacity, sell ore to mine againBackpack CapacityLv 1/20188 cr"
+    },
+    "furnaceQueue": {
+      "rows": [
+        {
+          "meta": "10 Copper → 1 Copper BarSmelting",
+          "status": "Smelting"
+        }
+      ],
+      "chip": "1/1"
+    },
+    "furnaceProgress": [
+      "5.19333%"
+    ],
+    "barsAfterSmelt": [
+      {
+        "name": "Copper Bar",
+        "held": "none held",
+        "sellDisabled": true
+      },
+      {
+        "name": "Iron Bar",
+        "held": "none held",
+        "sellDisabled": true
+      },
+      {
+        "name": "Magnetite Bar",
+        "held": "none held",
+        "sellDisabled": true
+      },
+      {
+        "name": "Cassiterite Bar",
+        "held": "none held",
+        "sellDisabled": true
+      },
+      {
+        "name": "Cinnabar Bar",
+        "held": "none held",
+        "sellDisabled": true
+      },
+      {
+        "name": "Sulfur Bar",
+        "held": "none held",
+        "sellDisabled": true
+      },
+      {
+        "name": "Ruby Bar",
+        "held": "none held",
+        "sellDisabled": true
+      },
+      {
+        "name": "Gold Bar",
+        "held": "none held",
+        "sellDisabled": true
+      },
+      {
+        "name": "Redstone Bar",
+        "held": "none held",
+        "sellDisabled": true
+      }
+    ],
+    "sellAll": {
+      "before": "1M",
+      "after": "1M",
+      "sellAllText": "Sell everything"
+    },
+    "researchAfterBuy": [
+      {
+        "name": "Efficient Mining",
+        "badge": "Researched"
+      },
+      {
+        "name": "Gold Smelting",
+        "badge": "Available"
+      },
+      {
+        "name": "Deep Drilling",
+        "badge": "Available"
+      },
+      {
+        "name": "Redstone Smelting",
+        "badge": "Locked"
+      },
+      {
+        "name": "Neutronium Forging",
+        "badge": "Locked"
+      }
+    ],
+    "topbar": {
+      "navActive": "Research",
+      "ariaCurrent": [
+        "Research"
+      ],
+      "walletChips": [
+        "Credits1M",
+        "RPResearch0"
+      ]
+    }
+  }
+}
