@@ -73,9 +73,9 @@ NOT touched (verify in T026): `src/`, `tests/`, `engine/`, `content/`, `package.
 
 **Purpose**: The persistent frame (surface 8, FR-008) and the click-only walk substrate (FR-003). Serves US1; the shell is present on every route.
 
-- [ ] T008 [P] Write `docs/mocks/041/_shared/blocks/shell.html`: status strip (brand mark, credits chip "1.2K", RP chip "0", mining level "8" + XP bar §A, gear button) + 7-tab strip — order **Mine, Inventory, Equipment, Shop, Market, Furnace, Research** (Shop adjacent to Equipment, direction 8), tabs as real `<button>`s, gear opens `#settings`. Values from Appendix A §A. [US1]
+- [x] T008 [P] Write `docs/mocks/041/_shared/blocks/shell.html`: status strip (brand mark, credits chip "1.2K", RP chip "0", mining level "8" + XP bar §A, gear button) + 7-tab strip — order **Mine, Inventory, Equipment, Shop, Market, Furnace, Research** (Shop adjacent to Equipment, direction 8), tabs as real `<button>`s, gear opens `#settings`. Values from Appendix A §A. [US1]
 
-- [ ] T009 [P] Write `docs/mocks/041/_shared/blocks/router.js`: hash router for all 10 routes (`#mine #inventory #equipment #shop #market #furnace #research #settings #dialogs #admin`; empty/unknown → `#mine`, C2); tab buttons set `location.hash`; route section show/hide with all other sections hidden; gear → settings overlay; popover open/close (tap-outside/✕, FR-011); overlay plumbing for settings/dialogs/admin. Vanilla JS only, no `Math.random()` (deterministic mocks). [US1]
+- [x] T009 [P] Write `docs/mocks/041/_shared/blocks/router.js`: hash router for all 10 routes (`#mine #inventory #equipment #shop #market #furnace #research #settings #dialogs #admin`; empty/unknown → `#mine`, C2); tab buttons set `location.hash`; route section show/hide with all other sections hidden; gear → settings overlay; popover open/close (tap-outside/✕, FR-011); overlay plumbing for settings/dialogs/admin. Vanilla JS only, no `Math.random()` (deterministic mocks). [US1]
 
 **Checkpoint**: `#mine` renders the shell with all route scaffolding; deep-linking any hash works; zero external references.
 
