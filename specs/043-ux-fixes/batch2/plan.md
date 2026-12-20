@@ -99,7 +99,7 @@ screens, dialogs, dependencies, content entries, or test files.
 
 | Principle | Status | How |
 |-----------|--------|-----|
-| I. Spec-Driven | ✅ | Spec exists (`specs/043-ux-fixes/spec.md`, commit `33a7655`); this plan follows the `constitution → spec → plan → tasks → implement` flow. |
+| I. Spec-Driven | ✅ | Spec exists (`specs/043-ux-fixes/batch2/spec.md`, commit `33a7655`); this plan follows the `constitution → spec → plan → tasks → implement` flow. |
 | II. Data-Driven Content | ✅ N/A | No game content touched — pure UI presentation/copy fixes. No new node types, tools, or recipes. |
 | III. Decimal Everywhere | ✅ | All reads of credits/backpack value stay `Decimal` (`sellValue.gte(1)`, `cost − credits`); formatting only — no native-number conversions introduced. `format.ts` untouched. |
 | IV. Deterministic Engine | ✅ | Zero diff under `src/engine/`; no resolver, RNG, or tick change. F-08's reason comes from the existing pure selector. |

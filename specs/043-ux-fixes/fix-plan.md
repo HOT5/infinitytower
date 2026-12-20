@@ -27,7 +27,7 @@ The audit's "Fail" verdict comes entirely from this group: axe Serious violation
 - **Likely files**: `src/ui/styles.css` (overlay visibility, contrast token), `src/ui/App.tsx` (overlay/dialog keyboard behavior), `src/ui/components/Inventory.tsx` (tile role)
 - **Verification**: axe-core (CDN v4.10.2, as audited) on all 7 screens + dialogs → 0 Serious violations; 25-stop keyboard walk → 0 `::HIDDEN-OVERLAY` stops; Escape/focus-trap probes mirroring `audit-b.json` (Escape closes, 4 Tabs inside open overlay → 0 `::OUTSIDE-DIALOG`); computed-style contrast check on `--mut2` consumers ≥ 4.5:1 on both panel backgrounds. Programmatic only — no screenshots (owner rule).
 
-### Batch 2 — Feedback & copy accuracy (4 findings)
+### Batch 2 — Feedback & copy accuracy (4 findings) · spec: [batch2/spec.md](batch2/spec.md) · plan: [batch2/plan.md](batch2/plan.md) · tasks: [batch2/tasks.md](batch2/tasks.md)
 
 The "UI promises something it doesn't deliver" group: misleading labels, silent disabled reasons, invisible reward feedback. All Medium, all one-expression/small diffs.
 
