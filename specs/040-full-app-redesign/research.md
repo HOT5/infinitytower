@@ -1,11 +1,12 @@
 # Phase 0 Research: Full App Redesign — Mock Pages
 
-**Feature**: 040-full-app-redesign | **Date**: 2026-12-20 | **Spec**: [spec.md](./spec.md)
+**Feature**: 040-full-app-redesign | **Date**: 2026-12-20 | **Revised**: 2026-12-20 — revision 2 (one-scroll-canvas paradigm) | **Spec**: [spec.md](./spec.md)
 
 All NEEDS CLARIFICATION resolved. Every decision below is binding for the tasks and
-implement steps.
+implement steps. Revision 2 adds R12–R17 and supersedes R1, R3, R4 (tab structure);
+R2, R5, R6, R7, R8, R9, R10, R11 carry over with the notes marked inline.
 
-## R1 — Shared assets vs per-page inline (FR-002 interpretation)
+## R1 — Shared assets vs per-page inline (FR-002 interpretation) — SUPERSEDED by R12
 
 **Decision**: Shared local assets under `docs/mocks/040/assets/` (`mocks.css`,
 `mocks.js`), referenced by relative `<link>` / `<script src>` from every page.
@@ -41,7 +42,7 @@ the Vite-served React app — the mocks have no server dependency.
 — works, but adds a server lifecycle (WMI detached per standing rules) to verify
 files whose whole point is server-free operation; rejected.
 
-## R3 — Shell rendered by shared JS, content per page
+## R3 — Shell rendered by shared JS, content per page — SUPERSEDED (R12/R13)
 
 **Decision**: `mocks.js` renders the persistent shell (brand slot + status strip +
 tab bar) into a mount point on every page; each page file contains only its
@@ -56,7 +57,7 @@ run (mocks are reviewed in a browser; the Playwright walk runs JS).
 **Alternatives considered**: duplicated static shell markup per page — no JS
 dependency, but drift risk and 8× edit surface for every shell tweak; rejected.
 
-## R4 — Navigation mechanics: real links for tabs, hash + tiny JS for inner tabs
+## R4 — Navigation mechanics: real links for tabs, hash + tiny JS for inner tabs — SUPERSEDED (R14)
 
 **Decision**: Top-level tabs are real `<a href="haul.html">` links (clickable,
 walkable, work without JS). Inner tabs (Haul `Ores | Bars | Storage`, Tools
@@ -159,4 +160,108 @@ list of exact game terms (SC-007: terms match `mining.ts` exactly) and scans for
 banned filler phrases.
 
 **Rationale**: FR-011 binds the unslop skill; ordering the pass before the walk
-means the walk validates final copy, not draft copy.
+means the walk validates final copy, not draft copy. (Carries over to v2 unchanged.)
+
+---
+
+# Revision 2 Decisions (one-scroll-canvas paradigm)
+
+## R12 — Build-inlines approach is canonical (supersedes R1's relative-link reading)
+
+**Decision**: The v1 implement-step mechanism becomes the canonical asset strategy:
+`build.mjs` reads the `_shared/` authoring blocks (tokens.css, shell.css, shell.js,
+logo.svg) and the `fonts/*.woff2`, base64-inlines the fonts, and writes each
+`_pages/*.html` source out as a fully self-contained deliverable via the
+`/*@SHARED_CSS@*/` and `//@SHARED_JS@` markers. `build.mjs` itself is unchanged in v2.
+
+**Rationale**: v2 FR-002 demands strict per-file self-containment ("zero external
+or relative subresource references" — the v1 walk already asserts exactly this).
+The v1 implementation pivoted to this build approach and it is walk-proven; the
+v2 spec's single-canvas deliverable only shrinks the page count (2 built files),
+so the mechanism stays and the file count drops. build.mjs globs `_pages/*.html`,
+so deleting the seven superseded sources needs no build edit.
+
+**Alternatives considered**: (a) v1 plan's relative `<link>`/`<script src>` assets
+(R1) — fails FR-002's literal per-file reading and the walk's own zero-relative-ref
+assertion; superseded. (b) Hand-inlining per page without a build — 8×-style drift
+risk disappears with one page, but the base64 font payload (~44 KB) still must be
+generated, and the marker mechanism is already built and tested; kept (rung 2).
+
+## R13 — Single canvas source; port-then-delete the seven page sources
+
+**Decision**: One `_pages/index.html` source holds the whole canvas: sticky header
+markup (static — a renderer is no longer needed since there is one page), seven
+`<section>` anchors in loop order, and the three `<dialog>` overlays. `_pages/logo.html`
+carries over unchanged. The v1 content blocks of `haul/tools/furnace/research/settings/dialogs/admin`
+are ported into canvas sections (WP2–WP4), then those sources and their built
+outputs are deleted. A WP0 port audit (data-model §1 tables as the checklist)
+guarantees FR-018's "merges relocate, never drop".
+
+**Rationale**: R3's drift argument (shared shell across 8 pages) is void with one
+page; static header markup is smaller than a JS renderer (rung 1). The `_shared/`
+file names stay so build.mjs needs zero edits.
+
+## R14 — Native anchor mechanics over JS jumps
+
+**Decision**: Anchor chips are real `<a class="nav-chip" data-chip="…" href="#section">`
+links. Jump behavior is pure CSS: `html { scroll-behavior: smooth }` (collapsed to
+`auto` under `prefers-reduced-motion`) plus `scroll-margin-top: var(--header-h)` on
+every section so a jump lands with the eyebrow fully visible below the sticky
+header (spec Edge Cases). JS contributes only the passive scrollspy highlight
+(IntersectionObserver, ~15 lines, toggles `.is-active` on the chip for the section
+in view — a scroll-position indicator, not a mode switch, no tab roles).
+
+**Rationale**: Ladder rung 4 — native anchor + CSS scroll behavior covers jumps,
+offsets, and reduced motion with zero JS; hash links work under `file://` and are
+click-walkable (FR-010). Chips are navigation anchors, so SC-009's "no tab
+semantics" audit asserts on roles/attributes, not on the chip elements themselves.
+
+**Alternatives considered**: JS `scrollIntoView` with manual offset — duplicates
+what `scroll-margin-top` does natively; rejected.
+
+## R15 — Native `<dialog>` for the three save overlays
+
+**Decision**: Reset confirm, export save, and import save are `<dialog>` elements
+mounted at the end of `<body>`, opened from Settings-row buttons via `showModal()`
+and closed by their Cancel/Close controls. Backdrop, Esc-to-close, and focus
+containment come from the platform.
+
+**Rationale**: Ladder rung 4 — `<dialog>` is a native platform feature that removes
+hand-rolled overlay CSS/focus code; it renders "as a modal overlay on the canvas"
+exactly as the spec requires (FR-017). Chromium (owner phone + walk) supports it.
+
+**Alternatives considered**: div + `hidden` + hand-rolled backdrop/focus — more CSS
+and JS for behavior the platform gives free; rejected.
+
+## R16 — Native `<details>/<summary>` for tap-opened detail
+
+**Decision**: Every v1 detail that relied on hover (e.g. price-band tooltips on
+ore rows) becomes a `<details>/<summary>` disclosure inside the row: tap opens,
+tap closes, works without JS. No `:hover`-gated visibility anywhere.
+
+**Rationale**: Ladder rung 4 — native disclosure element satisfies FR-007/SC-009's
+"tap-opened or always-visible" rule with zero JS and zero hover CSS; the walk
+clicks a `<summary>` and asserts `[open]`.
+
+## R17 — Logo sheet carries over from v1 unchanged
+
+**Decision**: The v2 spec did not change FR-013. Keep the built `logo.html` concept
+sheet (3 concepts, 64/32/16 px ladder, recommendation marker) and the recommended
+mark ("Horizon") in the brand slot. No new logo-design-skill run unless WP0's
+carry-over audit finds the sheet broken.
+
+**Rationale**: Rung 1 — the work already exists and is walk-verified; re-running
+the concept process would be churn against an unchanged requirement.
+
+## R8/R9 carry-over notes (v2)
+
+- **R8 (walk location)**: v2 keeps the v1 implement reality — the walk lives at
+  `docs/mocks/040/mocks-walk.mjs` and runs as `node docs/mocks/040/mocks-walk.mjs`
+  (a local verification gate). The v1 contract's `scripts/mocks-walk.mjs` path,
+  the `"mocks:walk"` npm script, and the `pr-checks.yml` step were never wired in
+  the v1 implement commit and are NOT added in v2 (ponytail rung 1: nothing needs
+  them; the owner runs the gate manually). Contract §6/§7 updated accordingly.
+- **R9 (edge variants)**: the variant cards move from "per page" to "in section":
+  depleted vein + backpack full live in `#mine` (the backpack-full card anchors to
+  `#haul`), no-rigs + max-tier in `#tools`, empty queue in `#furnace`, zero RP in
+  `#research`. Copy directions in data-model §2 are unchanged.
