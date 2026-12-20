@@ -79,7 +79,7 @@ screens, dialogs, or dependencies.
 
 | Principle | Status | How |
 |-----------|--------|-----|
-| I. Spec-Driven | ✅ | Spec exists (`specs/043-ux-fixes/spec.md`, commit `d57c77f`); this plan follows the `constitution → spec → plan → tasks → implement` flow. |
+| I. Spec-Driven | ✅ | Spec exists (`specs/043-ux-fixes/batch1/spec.md`, commit `d57c77f`; relocated under `batch1/` when batch 2 specified); this plan follows the `constitution → spec → plan → tasks → implement` flow. |
 | II. Data-Driven Content | ✅ N/A | No game content touched — pure UI presentation/behavior fixes. |
 | III. Decimal Everywhere | ✅ N/A | No gameplay quantities read or written. |
 | IV. Deterministic Engine | ✅ | Zero diff under `src/engine/`; no resolver, RNG, or tick change. |

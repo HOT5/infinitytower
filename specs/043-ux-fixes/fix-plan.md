@@ -13,7 +13,7 @@ Every finding below lands in **exactly one batch**. Batches run **sequentially**
 
 ## Batch grouping
 
-### Batch 1 — Accessibility hard gates (4 findings) · spec: [spec.md](spec.md)
+### Batch 1 — Accessibility hard gates (4 findings) · spec: [batch1/spec.md](batch1/spec.md) · plan: [batch1/plan.md](batch1/plan.md) · tasks: [batch1/tasks.md](batch1/tasks.md)
 
 The audit's "Fail" verdict comes entirely from this group: axe Serious violations on every screen plus focusable hidden-overlay controls. All P1/P2, all small contained diffs, all verifiable by re-running the audit's own probes.
 
