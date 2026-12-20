@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IRONWORKS · 038 direction mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* IRONWORKS token plan (brand/NOTES.md): light zinc paper, steel ink, blueprint
+   navy signage plates, safety-yellow controls, engraved nameplates, bolt dots. */
+:root{
+  --zinc:#E8EAED; --ink:#202A33; --navy:#173A5E; --yellow:#F2C230; --teal:#17858B; --alert:#D2494A;
+  --plate:#D6DBE1; --line:#B9C1CA; --muted:#5D6B78;
+  --sign:"Big Shoulders Display",sans-serif; --sans:"Public Sans",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#9AA3AD;font-family:var(--sans);color:var(--ink);overflow:hidden}
+#fit{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+.stage{width:1280px;height:720px;position:relative;background:var(--zinc);
+  transform-origin:center center;outline:1px solid #6B7683;
+  background-image:linear-gradient(rgba(23,58,94,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(23,58,94,.05) 1px,transparent 1px);
+  background-size:32px 32px}
+.shell{display:grid;grid-template-rows:64px 52px 1fr;height:100%}
+/* header plate, bolted */
+.plate{background:var(--navy);color:#EAF0F6;display:flex;align-items:center;gap:18px;padding:0 18px;position:relative}
+.plate::before,.plate::after{content:"";position:absolute;top:50%;transform:translateY(-50%);width:8px;height:8px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#8FA6BC,#22405E 70%)}
+.plate::before{left:8px}
+.plate::after{right:8px}
+.brand{font-family:var(--sign);font-weight:800;font-size:30px;letter-spacing:.04em;text-transform:uppercase;display:flex;align-items:center;gap:10px}
+.brand svg{width:26px;height:26px;color:var(--yellow)}
+.sub{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#9FB3C8}
+/* switchboard nav */
+.switch{display:flex;background:var(--plate);border-bottom:1px solid var(--line);padding:6px 12px;gap:6px}
+.sw{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);background:#F3F5F7;
+  border-radius:4px;font-family:var(--sign);font-weight:600;font-size:19px;letter-spacing:.05em;text-transform:uppercase;
+  color:var(--muted);cursor:pointer;position:relative}
+.sw .lamp{width:9px;height:9px;border-radius:50%;background:#AEB7C0;box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+.sw:hover{background:#fff;color:var(--ink)}
+.sw.on{background:var(--navy);color:#fff;border-color:#0F2942}
+.sw.on .lamp{background:var(--yellow);box-shadow:0 0 6px var(--yellow)}
+.sw:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+/* body: instrument grid + right rail */
+.body{display:grid;grid-template-columns:1fr 300px;min-height:0}
+main{padding:16px;overflow:auto;min-height:0}
+.card{background:#fff;border:1px solid var(--line);border-radius:4px;padding:14px 16px;position:relative;
+  box-shadow:0 1px 2px rgba(32,42,51,.08)}
+.card+.card{margin-top:14px}
+/* engraved nameplate heading */
+.nm{display:inline-flex;align-items:center;gap:8px;background:linear-gradient(#F5F7F9,#DDE2E8);border:1px solid var(--line);
+  border-radius:3px;padding:5px 12px;font-family:var(--sign);font-weight:800;font-size:18px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--navy);box-shadow:inset 0 1px 0 #fff,0 1px 1px rgba(0,0,0,.12);margin-bottom:12px}
+.nm::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--teal);box-shadow:inset 0 1px 1px rgba(0,0,0,.4)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cols.c3{grid-template-columns:1fr 1fr 1fr}
+/* gauges (signature): SVG dial */
+.gauges{display:flex;gap:16px}
+.gauge{text-align:center}
+.gauge svg{width:92px;height:92px}
+.gauge .gv{font-family:var(--sign);font-weight:800;font-size:17px;color:var(--ink);margin-top:-6px}
+.gauge .gl{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+/* meters as machine strips */
+.meter{height:20px;border:1px solid var(--line);border-radius:3px;background:repeating-linear-gradient(90deg,#E4E8EC 0 8px,#EDF0F3 8px 16px);position:relative;overflow:hidden}
+.meter i{position:absolute;inset:0;background:linear-gradient(var(--teal),#0F6C71);transform-origin:left}
+.meter.y i{background:linear-gradient(var(--yellow),#C79E1A)}
+.meter em{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-style:normal;font-size:11px;font-weight:700;color:var(--ink);z-index:2}
+/* right rail */
+.rail{border-left:1px solid var(--line);background:#F3F5F7;padding:16px;overflow:auto;min-height:0}
+.wchip{display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid var(--line);border-radius:4px;padding:10px 12px;margin-bottom:8px}
+.wchip .k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.wchip .v{font-family:var(--sign);font-weight:800;font-size:22px}
+.wchip .v.cr{color:var(--navy)}
+.wchip .v.rp{color:var(--teal)}
+/* controls */
+.btn{font-family:var(--sans);font-weight:700;font-size:13px;padding:9px 16px;border-radius:4px;cursor:pointer;
+  border:1px solid var(--navy);background:var(--navy);color:#fff;box-shadow:0 2px 0 #0F2942}
+.btn:active{transform:translateY(1px);box-shadow:0 1px 0 #0F2942}
+.btn:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+.btn.y{background:var(--yellow);border-color:#C79E1A;color:var(--ink);box-shadow:0 2px 0 #A8860F}
+.btn.o{background:#fff;color:var(--navy);border-color:var(--line);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.btn.d{background:var(--alert);border-color:#A53334;color:#fff}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+/* tables: switchboard readouts */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;padding:6px 8px;border-bottom:2px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid var(--line)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:3px}
+.tag.ok{background:#E2F1F2;color:var(--teal);border:1px solid var(--teal)}
+.tag.no{background:#FBEAEA;color:var(--alert);border:1px solid var(--alert)}
+.tag.lock{background:#EDEFF2;color:var(--muted);border:1px solid var(--line)}
+.tag.on{background:var(--navy);color:#fff}
+.screen{display:none}
+.screen.on{display:block}
+.lamp-strip{display:flex;gap:14px;font-size:11px;color:var(--muted);margin-top:10px}
+.lamp-strip span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--teal)}
+.lamp-strip .off::before{background:#AEB7C0}
+.lamp-strip .warn::before{background:var(--yellow)}
+.lamp-strip .bad::before{background:var(--alert)}
+/* mine board */
+.vein-rows{display:grid;gap:8px}
+.vrow{display:grid;grid-template-columns:170px 1fr 120px;gap:10px;align-items:center;font-size:13px}
+.vrow .lbl{font-weight:700}
+.vrow .rng{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+/* furnace queue */
+.qrow{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.qrow:last-child{border-bottom:0}
+.flowchip{background:#fff;border:1px solid var(--line);border-radius:4px;padding:5px 10px;font-size:12px;font-weight:600}
+.flowchip.raw{border-left:4px solid var(--teal)}
+.flowchip.bar{border-left:4px solid var(--yellow)}
+/* settings */
+.menu{width:440px}
+.opt{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:4px;background:#fff;padding:9px 12px;margin-bottom:8px;font-size:13px;cursor:pointer}
+.opt.on{border-color:var(--navy);box-shadow:0 0 0 1px var(--navy)}
+.stack{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+textarea.code{width:100%;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:4px;font-family:ui-monospace,monospace;font-size:12px;padding:8px;resize:none}
+.err{color:var(--alert);font-size:12px;font-weight:700}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-pick" viewBox="0 0 24 24"><path d="M4 20 15 9M10 4c5-1 9 3 10 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+<div id="fit">
+<div class="stage">
+  <div class="shell">
+    <header class="plate">
+      <span class="brand"><svg><use href="#i-pick"/></svg>IRONWORKS</span>
+      <span class="sub">Shaft operations console</span>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:12px">
+        <span class="wchip" style="margin:0;background:#1F4A75;border-color:#2C5A87"><span class="k" style="color:#9FB3C8">Credits</span><span class="v" style="color:var(--yellow)">1,240</span></span>
+        <span class="wchip" style="margin:0;background:#1F4A75;border-color:#2C5A87"><span class="k" style="color:#9FB3C8">Research</span><span class="v" style="color:#7FD4D8">30</span></span>
+        <button class="btn o" aria-label="Settings" style="padding:8px 10px"><svg width="16" height="16"><use href="#i-gear"/></svg></button>
+      </div>
+    </header>
+    <nav class="switch" aria-label="Screens">
+      <button class="sw on" data-go="mine"><span class="lamp"></span>Mine</button>
+      <button class="sw" data-go="inventory"><span class="lamp"></span>Stores</button>
+      <button class="sw" data-go="equipment"><span class="lamp"></span>Tool Room</button>
+      <button class="sw" data-go="shop"><span class="lamp"></span>Purchasing</button>
+      <button class="sw" data-go="market"><span class="lamp"></span>Exchange</button>
+      <button class="sw" data-go="furnace"><span class="lamp"></span>Furnace</button>
+      <button class="sw" data-go="research"><span class="lamp"></span>R and D</button>
+    </nav>
+    <div class="body">
+      <main>
+        <!-- MINE -->
+        <section class="screen on" id="s-mine">
+          <div class="cols">
+            <div class="card" style="grid-column:span 2">
+              <span class="nm">Active Shaft</span>
+              <div class="vein-rows">
+                <div class="vrow"><span class="lbl">Surface Shafts</span><span class="meter"><i style="transform:scaleX(0.67)"></i><em>84 / 125 ore</em></span><span class="tag on">Active</span></div>
+                <div class="vrow"><span class="lbl">Iron Shafts</span><span class="meter"><i style="transform:scaleX(0)"></i></span><span class="tag lock">Unlock 75 cr</span></div>
+                <div class="vrow"><span class="lbl">Gold Shafts</span><span class="meter"><i style="transform:scaleX(0)"></i></span><span class="tag lock">Unlock 2.5K cr</span></div>
+              </div>
+              <div class="lamp-strip"><span>Vein online</span><span class="warn">Iron locked</span><span class="bad">Gold locked</span></div>
+            </div>
+            <div class="card">
+              <span class="nm">Vein Profile · Copper Body</span>
+              <div class="vein-rows">
+                <div class="vrow"><span class="lbl">Chalcopyrite</span><span class="meter"><i style="transform:scaleX(0.78)"></i><em>primary</em></span><span class="rng">65-90</span></div>
+                <div class="vrow"><span class="lbl">Iron</span><span class="meter"><i style="transform:scaleX(0.33)"></i><em>secondary</em></span><span class="rng">26-38</span></div>
+                <div class="vrow"><span class="lbl">Pyrite</span><span class="meter"><i style="transform:scaleX(0.17)"></i><em>between</em></span><span class="rng">13-21</span></div>
+                <div class="vrow"><span class="lbl">Copper</span><span class="meter"><i style="transform:scaleX(0.09)"></i><em>sporadic</em></span><span class="rng">6-12</span></div>
+              </div>
+            </div>
+            <div class="card">
+              <span class="nm">Swing Console</span>
+              <div class="gauges">
+                <div class="gauge">
+                  <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="#F3F5F7" stroke="#B9C1CA"/><circle cx="50" cy="50" r="42" fill="none" stroke="#17858B" stroke-width="6" stroke-dasharray="198 264" transform="rotate(135 50 50)"/><line x1="50" y1="50" x2="76" y2="34" stroke="#202A33" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="50" r="4" fill="#202A33"/></svg>
+                  <div class="gv">312 / 400</div><div class="gl">Iron Pickaxe</div>
+                </div>
+                <div class="gauge">
+                  <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="#F3F5F7" stroke="#B9C1CA"/><circle cx="50" cy="50" r="42" fill="none" stroke="#F2C230" stroke-width="6" stroke-dasharray="114 264" transform="rotate(135 50 50)"/><line x1="50" y1="50" x2="62" y2="24" stroke="#202A33" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="50" r="4" fill="#202A33"/></svg>
+                  <div class="gv">LV 12</div><div class="gl">106 / 249 XP</div>
+                </div>
+                <div class="gauge">
+                  <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="#F3F5F7" stroke="#B9C1CA"/><circle cx="50" cy="50" r="42" fill="none" stroke="#17858B" stroke-width="6" stroke-dasharray="66 264" transform="rotate(135 50 50)"/><line x1="50" y1="50" x2="38" y2="26" stroke="#202A33" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="50" r="4" fill="#202A33"/></svg>
+                  <div class="gv">+4</div><div class="gl">Last swing ore</div>
+                </div>
+              </div>
+              <div style="margin-top:14px"><button class="btn y">Start swing</button> <span style="font-size:12px;color:var(--muted);margin-left:8px">Player swings only. 1 wear per swing.</span></div>
+            </div>
+          </div>
+        </section>
+        <!-- INVENTORY -->
+        <section class="screen" id="s-inventory">
+          <div class="card">
+            <span class="nm">Stores · Backpack</span>
+            <div class="meter" style="margin-bottom:14px"><i style="transform:scaleX(0.41)"></i><em>164 / 400</em></div>
+            <table>
+              <tr><th>Item</th><th>Class</th><th class="num">Held</th><th class="num">Est. value</th></tr>
+              <tr><td>Lignite</td><td><span class="tag lock">Common</span></td><td class="num">148</td><td class="num">74 cr</td></tr>
+              <tr><td>Coal</td><td><span class="tag lock">Common</span></td><td class="num">96</td><td class="num">96 cr</td></tr>
+              <tr><td>Chalcopyrite</td><td><span class="tag lock">Common</span></td><td class="num">212</td><td class="num">170 cr</td></tr>
+              <tr><td>Copper</td><td><span class="tag ok">Uncommon</span></td><td class="num">64</td><td class="num">102 cr</td></tr>
+              <tr><td>Iron</td><td><span class="tag ok">Uncommon</span></td><td class="num">130</td><td class="num">286 cr</td></tr>
+              <tr><td>Pyrite</td><td><span class="tag ok">Uncommon</span></td><td class="num">88</td><td class="num">132 cr</td></tr>
+              <tr><td>Magnetite</td><td><span class="tag no">Rare</span></td><td class="num">42</td><td class="num">84 cr</td></tr>
+              <tr><td>Ruby</td><td><span class="tag no">Epic</span></td><td class="num">6</td><td class="num">57 cr</td></tr>
+              <tr><td>Gold</td><td><span class="tag on">Legendary</span></td><td class="num">3</td><td class="num">363 cr</td></tr>
+              <tr><td>Redstone</td><td><span class="tag on">Legendary</span></td><td class="num">5</td><td class="num">315 cr</td></tr>
+              <tr><td>Copper Bar</td><td><span class="tag ok">Bar</span></td><td class="num">12</td><td class="num">360 cr</td></tr>
+              <tr><td>Iron Bar</td><td><span class="tag ok">Bar</span></td><td class="num">8</td><td class="num">360 cr</td></tr>
+              <tr><td>Gold Bar</td><td><span class="tag on">Bar</span></td><td class="num">2</td><td class="num">3,400 cr</td></tr>
+            </table>
+          </div>
+        </section>
+        <!-- EQUIPMENT -->
+        <section class="screen" id="s-equipment">
+          <div class="card">
+            <span class="nm">Tool Room · Pickaxe Racking</span>
+            <table>
+              <tr><th>Tier</th><th>Tool</th><th>Yield</th><th>Max durability</th><th>Status</th></tr>
+              <tr><td>1</td><td>Wooden</td><td>1-2</td><td class="num">200</td><td><span class="tag lock">Retired</span></td></tr>
+              <tr><td>2</td><td>Iron</td><td>3-5</td><td class="num">400</td><td><span class="tag on">Equipped · 312/400</span></td></tr>
+              <tr><td>3</td><td>Steel</td><td>8-12</td><td class="num">600</td><td><span class="tag ok">Craftable · Iron 40, Coal 25</span></td></tr>
+              <tr><td>4</td><td>Tungsten</td><td>14-20</td><td class="num">800</td><td><span class="tag lock">Needs Steel</span></td></tr>
+              <tr><td>5</td><td>Diamond</td><td>24-32</td><td class="num">1,000</td><td><span class="tag lock">Needs Tungsten</span></td></tr>
+              <tr><td>6</td><td>Plasma</td><td>40-52</td><td class="num">1,200</td><td><span class="tag lock">Needs Diamond</span></td></tr>
+              <tr><td>7</td><td>Quantum</td><td>64-80</td><td class="num">1,500</td><td><span class="tag lock">Needs Plasma</span></td></tr>
+              <tr><td>8</td><td>Neutronium</td><td>96-120</td><td class="num">2,000</td><td><span class="tag lock">Needs research</span></td></tr>
+            </table>
+          </div>
+          <div class="cols">
+            <div class="card">
+              <span class="nm">Repair Bay · Iron</span>
+              <p style="font-size:13px;margin-bottom:10px">Copper ×10 (have 64) · Coal ×5 (have 96)</p>
+              <button class="btn y">Repair +40 durability</button>
+              <div class="meter" style="margin-top:12px"><i style="transform:scaleX(0.78)"></i><em>312 / 400</em></div>
+            </div>
+            <div class="card">
+              <span class="nm">Automation Line</span>
+              <div class="vein-rows">
+                <div class="vrow"><span class="lbl">Crawler Drone ×2</span><span class="meter y"><i style="transform:scaleX(0.2)"></i><em>10 s</em></span><span class="tag ok">Owned</span></div>
+                <div class="vrow"><span class="lbl">Mining Bot ×1</span><span class="meter y"><i style="transform:scaleX(0.6)"></i><em>6 s</em></span><span class="tag ok">Owned</span></div>
+                <div class="vrow"><span class="lbl">Industrial Rig</span><span class="meter"><i style="transform:scaleX(0)"></i></span><span class="tag lock">6,000 cr</span></div>
+                <div class="vrow"><span class="lbl">Quantum Array</span><span class="meter"><i style="transform:scaleX(0)"></i></span><span class="tag lock">100K cr</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- SHOP -->
+        <section class="screen" id="s-shop">
+          <div class="card">
+            <span class="nm">Purchasing · Units</span>
+            <table>
+              <tr><th>Unit</th><th>Cadence</th><th class="num">Price</th><th>Order</th></tr>
+              <tr><td>Crawler Drone</td><td>10 s/swing</td><td class="num">50 cr</td><td><button class="btn y">Buy</button></td></tr>
+              <tr><td>Mining Bot</td><td>6 s/swing</td><td class="num">500 cr</td><td><span class="tag on">Owned ×1</span></td></tr>
+              <tr><td>Industrial Rig</td><td>3 s/swing</td><td class="num">6,000 cr</td><td><span class="tag lock">Needs Mining Bot</span></td></tr>
+              <tr><td>Quantum Array</td><td>1.5 s/swing</td><td class="num">100K cr</td><td><span class="tag lock">Needs Industrial Rig</span></td></tr>
+            </table>
+          </div>
+          <div class="card">
+            <span class="nm">Purchasing · Upgrades for Crawler Drone</span>
+            <table>
+              <tr><th>Module</th><th>Effect</th><th>Level</th><th class="num">Next cost</th><th>Order</th></tr>
+              <tr><td>Faster Drill</td><td>+15% speed / level</td><td class="num">2</td><td class="num">156 cr</td><td><button class="btn o">Order</button></td></tr>
+              <tr><td>Power Strike</td><td>+1 hit / level</td><td class="num">0</td><td class="num">50 cr</td><td><button class="btn o">Order</button></td></tr>
+              <tr><td>Deep Scoop</td><td>+20% yield / level</td><td class="num">0</td><td class="num">75 cr</td><td><button class="btn o">Order</button></td></tr>
+              <tr><td>Backpack</td><td>+25 capacity / level</td><td class="num">0</td><td class="num">40 cr</td><td><button class="btn o">Order</button></td></tr>
+              <tr><td>Capacity</td><td>+150 capacity / level · max 20</td><td class="num">4</td><td class="num">2,930 cr</td><td><button class="btn o">Order</button></td></tr>
+            </table>
+          </div>
+        </section>
+        <!-- MARKET -->
+        <section class="screen" id="s-market">
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:14px">
+              <span class="nm" style="margin:0">Exchange Board</span>
+              <span class="tag ok">Next re-roll 21:47</span>
+              <span style="font-size:12px;color:var(--muted)">30-minute grid. Ore prices re-roll inside their band.</span>
+              <button class="btn y" style="margin-left:auto">Sell all bars</button>
+            </div>
+          </div>
+          <div class="cols">
+            <div class="card">
+              <span class="nm">Bars · Fixed Price</span>
+              <table>
+                <tr><th>Bar</th><th class="num">Price</th><th class="num">Held</th><th class="num">Total</th></tr>
+                <tr><td>Copper Bar</td><td class="num">30 cr</td><td class="num">12</td><td class="num">360</td></tr>
+                <tr><td>Iron Bar</td><td class="num">45 cr</td><td class="num">8</td><td class="num">360</td></tr>
+                <tr><td>Gold Bar</td><td class="num">1,700 cr</td><td class="num">2</td><td class="num">3,400</td></tr>
+              </table>
+            </div>
+            <div class="card">
+              <span class="nm">Ore · Band Price</span>
+              <table>
+                <tr><th>Ore</th><th class="num">Band</th><th class="num">Now</th><th class="num">Held</th><th class="num">Total</th></tr>
+                <tr><td>Chalcopyrite</td><td class="num">0.5-1</td><td class="num">0.8</td><td class="num">212</td><td class="num">170</td></tr>
+                <tr><td>Copper</td><td class="num">1-2</td><td class="num">1.6</td><td class="num">64</td><td class="num">102</td></tr>
+                <tr><td>Iron</td><td class="num">1-3</td><td class="num">2.2</td><td class="num">130</td><td class="num">286</td></tr>
+                <tr><td>Ruby</td><td class="num">6-12</td><td class="num">9.5</td><td class="num">6</td><td class="num">57</td></tr>
+                <tr><td>Redstone</td><td class="num">40-80</td><td class="num">63</td><td class="num">5</td><td class="num">315</td></tr>
+                <tr><td>Gold</td><td class="num">80-160</td><td class="num">121</td><td class="num">3</td><td class="num">363</td></tr>
+              </table>
+            </div>
+          </div>
+        </section>
+        <!-- FURNACE -->
+        <section class="screen" id="s-furnace">
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:14px">
+              <span class="nm" style="margin:0">Furnace Hall</span>
+              <span class="tag ok">Basic · queue 1/1 · speed ×1</span>
+              <span style="font-size:12px;color:var(--muted)">Improved 500 cr (queue 2) · Industrial 5,000 cr (queue 3, ×0.65)</span>
+            </div>
+            <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn o">Copper</button><button class="btn o">Iron</button><button class="btn o">Magnetite</button>
+              <button class="btn o">Cassiterite</button><button class="btn o">Cinnabar</button><button class="btn o">Sulfur</button>
+              <button class="btn o">Ruby</button>
+              <button class="btn" disabled>Gold · research</button><button class="btn" disabled>Redstone · research</button>
+            </div>
+          </div>
+          <div class="card">
+            <span class="nm">Smelt Queue</span>
+            <div class="qrow"><span class="flowchip raw">Copper ore ×10</span><span>→</span><span class="flowchip bar">Copper bar ×1</span>
+              <div class="meter" style="flex:1"><i style="transform:scaleX(0.7)"></i><em>42 s / 60 s</em></div></div>
+            <div class="qrow"><span style="font-size:12px;color:var(--muted)">Slot 2 opens with the Improved furnace.</span></div>
+          </div>
+          <div class="card">
+            <span class="nm">Heat Gauge</span>
+            <div class="gauges">
+              <div class="gauge">
+                <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="#F3F5F7" stroke="#B9C1CA"/><circle cx="50" cy="50" r="42" fill="none" stroke="#D2494A" stroke-width="6" stroke-dasharray="150 264" transform="rotate(135 50 50)"/><line x1="50" y1="50" x2="70" y2="30" stroke="#202A33" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="50" r="4" fill="#202A33"/></svg>
+                <div class="gv">×1</div><div class="gl">Furnace speed</div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- RESEARCH -->
+        <section class="screen" id="s-research">
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:14px">
+              <span class="nm" style="margin:0">R and D Program</span>
+              <span class="tag ok">RP 30</span>
+              <span style="font-size:12px;color:var(--muted)">Convert 10,000 cr → 25 RP</span>
+              <button class="btn o" disabled style="margin-left:auto">Need 10,000 cr</button>
+            </div>
+            <table style="margin-top:10px">
+              <tr><th>Project</th><th>Effect</th><th class="num">Cost</th><th>Prereq</th><th>Status</th></tr>
+              <tr><td>Efficient Mining</td><td>Every swing yields 25% more ore</td><td class="num">25 RP</td><td>None</td><td><span class="tag ok">Researched</span></td></tr>
+              <tr><td>Gold Smelting</td><td>Unlock the Gold furnace recipe</td><td class="num">50 RP</td><td>Efficient Mining</td><td><span class="tag no">Need 50 RP</span></td></tr>
+              <tr><td>Deep Drilling</td><td>Extraction +50%</td><td class="num">60 RP</td><td>Efficient Mining</td><td><span class="tag no">Need 60 RP</span></td></tr>
+              <tr><td>Redstone Smelting</td><td>Unlock the Redstone recipe</td><td class="num">80 RP</td><td>Gold Smelting</td><td><span class="tag lock">Locked</span></td></tr>
+              <tr><td>Neutronium Forging</td><td>Forge the Neutronium Pickaxe</td><td class="num">150 RP</td><td>Deep Drilling + Gold Smelting</td><td><span class="tag lock">Locked</span></td></tr>
+            </table>
+          </div>
+        </section>
+        <!-- SHELL -->
+        <section class="screen" id="s-shell">
+          <div class="card">
+            <span class="nm">Header Plate Treatment</span>
+            <div class="plate" style="border-radius:4px">
+              <span class="brand"><svg><use href="#i-pick"/></svg>IRONWORKS</span>
+              <div style="margin-left:auto;display:flex;gap:12px">
+                <span class="wchip" style="margin:0;background:#1F4A75;border-color:#2C5A87"><span class="k" style="color:#9FB3C8">Credits</span><span class="v" style="color:var(--yellow)">1,240</span></span>
+                <span class="wchip" style="margin:0;background:#1F4A75;border-color:#2C5A87"><span class="k" style="color:#9FB3C8">Research</span><span class="v" style="color:#7FD4D8">30</span></span>
+              </div>
+            </div>
+            <div class="lamp-strip"><span>Bolt corners anchor the plate</span><span>Switchboard lamps show active screen</span><span class="off">Wallet chips invert to navy plate</span><span class="warn">Nameplates are engraved, not floating</span></div>
+          </div>
+        </section>
+        <!-- SETTINGS -->
+        <section class="screen" id="s-settings">
+          <div class="card menu">
+            <span class="nm">Console Settings</span>
+            <span style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)">Interface size</span>
+            <div style="margin:8px 0 14px">
+              <label class="opt"><input type="radio" name="uiz"> Small · 960×540</label>
+              <label class="opt on"><input type="radio" name="uiz" checked> Default · 1280×720</label>
+              <label class="opt"><input type="radio" name="uiz"> Large · 1600×900</label>
+            </div>
+            <div class="stack">
+              <button class="btn">Save to cloud</button>
+              <button class="btn o">Export save</button>
+              <button class="btn o">Import save</button>
+              <button class="btn o">Admin panel (dev)</button>
+              <button class="btn d">Reset progress</button>
+              <button class="btn o">Close</button>
+            </div>
+          </div>
+        </section>
+        <!-- DIALOGS -->
+        <section class="screen" id="s-dialogs">
+          <div class="cols c3">
+            <div class="card">
+              <span class="nm">Abandon the mine?</span>
+              <p style="font-size:13px;margin-bottom:10px">You lose all ore, credits, and upgrades. There is no going back.</p>
+              <button class="btn d">Yes, reset</button> <button class="btn o">Cancel</button>
+            </div>
+            <div class="card">
+              <span class="nm">Export save</span>
+              <textarea class="code" rows="4" readonly>IT6-eyJ2Ijo2LCJtaW5lIjp7ImNyZWRpdHMiOjEyNDB9fQ</textarea>
+              <div style="margin-top:8px"><button class="btn o">Close</button></div>
+            </div>
+            <div class="card">
+              <span class="nm">Import save</span>
+              <textarea class="code" rows="4" placeholder="Paste save code here"></textarea>
+              <span class="err">That save code could not be loaded.</span>
+              <div style="margin-top:8px"><button class="btn">Load</button> <button class="btn o">Cancel</button></div>
+            </div>
+          </div>
+        </section>
+        <!-- ADMIN -->
+        <section class="screen" id="s-admin">
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+              <span class="nm" style="margin:0">Grant Console</span><span class="tag no">Dev only</span>
+            </div>
+            <div class="cols c3">
+              <div><span class="tag lock">Currency</span><div class="stack" style="margin-top:8px"><button class="btn o">+1,000 cr</button><button class="btn o">+10,000 cr</button><button class="btn o">+25 RP</button></div></div>
+              <div><span class="tag lock">Ores</span><div class="stack" style="margin-top:8px"><button class="btn o">+50 Copper</button><button class="btn o">+200 Chalcopyrite</button><button class="btn o">+40 Iron</button></div></div>
+              <div><span class="tag lock">Equipment</span><div class="stack" style="margin-top:8px"><button class="btn o">Grant Steel Pickaxe</button><button class="btn o">Full repair all</button></div></div>
+              <div><span class="tag lock">Backpack</span><div class="stack" style="margin-top:8px"><button class="btn o">+150 capacity</button><button class="btn o">Fill to cap</button></div></div>
+              <div><span class="tag lock">Robots</span><div class="stack" style="margin-top:8px"><button class="btn o">Grant Crawler</button><button class="btn o">Grant Mining Bot</button></div></div>
+              <div><span class="tag lock">Shafts</span><div class="stack" style="margin-top:8px"><button class="btn o">Unlock Iron</button><button class="btn o">Unlock Gold</button></div></div>
+            </div>
+          </div>
+        </section>
+      </main>
+      <aside class="rail">
+        <span class="nm">Shift Monitor</span>
+        <div class="wchip"><span class="k">Credits</span><span class="v cr">1,240</span></div>
+        <div class="wchip"><span class="k">Research points</span><span class="v rp">30</span></div>
+        <div class="wchip"><span class="k">Mining level</span><span class="v">12</span></div>
+        <div class="wchip"><span class="k">Equipped</span><span class="v" style="font-size:15px">Iron Pickaxe</span></div>
+        <div class="gauge" style="margin-top:16px">
+          <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="#F3F5F7" stroke="#B9C1CA"/><circle cx="50" cy="50" r="42" fill="none" stroke="#17858B" stroke-width="6" stroke-dasharray="198 264" transform="rotate(135 50 50)"/><line x1="50" y1="50" x2="76" y2="34" stroke="#202A33" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="50" r="4" fill="#202A33"/></svg>
+          <div class="gv">312 / 400</div><div class="gl">Tool durability</div>
+        </div>
+        <div class="gauge" style="margin-top:14px">
+          <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="#F3F5F7" stroke="#B9C1CA"/><circle cx="50" cy="50" r="42" fill="none" stroke="#F2C230" stroke-width="6" stroke-dasharray="120 264" transform="rotate(135 50 50)"/><line x1="50" y1="50" x2="58" y2="22" stroke="#202A33" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="50" r="4" fill="#202A33"/></svg>
+          <div class="gv">21:47</div><div class="gl">Market re-roll</div>
+        </div>
+        <div style="margin-top:16px;font-size:12px;color:var(--muted);line-height:1.5">
+          Status lamps read left to right: vein online, shafts locked, furnace queue. Every gauge ticks discretely, never smoothly.
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+</div>
+<script>
+// Hash navigation + stage fit (deliberate ceiling: static mock, no game state).
+function go(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("on"));
+  const el=document.getElementById("s-"+id)||document.getElementById("s-mine");
+  el.classList.add("on");
+  document.querySelectorAll(".sw").forEach(b=>b.classList.toggle("on",b.dataset.go===id));
+}
+document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>{location.hash=b.dataset.go}));
+addEventListener("hashchange",()=>go(location.hash.slice(1)));
+go(location.hash.slice(1)||"mine");
+function fit(){
+  const s=Math.min(innerWidth/1280,innerHeight/720);
+  document.querySelector(".stage").style.transform=`scale(${s})`;
+}
+addEventListener("resize",fit);fit();
+</script>
+</body>
+</html>

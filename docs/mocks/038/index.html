@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>038 UI mock designs · pick one direction</title>
+<style>
+:root{--bg:#10141C;--card:#1A2130;--line:#2C3648;--txt:#E7ECF3;--mut:#8B98AC}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;background:var(--bg);color:var(--txt);font:16px/1.5 system-ui,Segoe UI,sans-serif;
+  display:flex;align-items:center;justify-content:center;padding:32px}
+.wrap{max-width:1080px;width:100%}
+h1{font-size:22px;margin-bottom:6px}
+p.sub{color:var(--mut);margin-bottom:28px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+@media (max-width:900px){.cards{grid-template-columns:1fr}}
+a.card{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;
+  color:var(--txt);text-decoration:none;transition:border-color .15s}
+a.card:hover{border-color:#5B6B85}
+a.card:focus-visible{outline:2px solid #7C93FF;outline-offset:2px}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin-bottom:12px}
+h2{font-size:19px;margin-bottom:8px}
+p.idea{color:var(--mut);font-size:14px}
+.swatches{display:flex;gap:6px;margin-top:14px}
+.swatches i{width:18px;height:18px;border-radius:4px;display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>038 UI mock designs</h1>
+  <p class="sub">Three independent design directions for Infinity Miner. Every direction covers the entire app: 7 screens plus settings, dialogs, and the dev admin console. Open a card, then use the in-page navigation to walk all surfaces.</p>
+  <div class="cards">
+    <a class="card" href="pickel/index.html">
+      <span class="tag">Direction A · dark pixel-craft</span>
+      <h2>PICKEL</h2>
+      <p class="idea">A retro mining rig HUD: bitmap display type, chunky 2px borders, dithered pixel vein bands, and a game-console action bar with a hard SWING button.</p>
+      <div class="swatches"><i style="background:#131722"></i><i style="background:#232C42"></i><i style="background:#FFB454"></i><i style="background:#52D6C8"></i></div>
+    </a>
+    <a class="card" href="ironworks/index.html">
+      <span class="tag">Direction B · light industrial</span>
+      <h2>IRONWORKS</h2>
+      <p class="idea">A factory operations console: bolted signage plates, switchboard navigation with status lamps, engraved nameplates, and SVG dial gauges for every key readout.</p>
+      <div class="swatches"><i style="background:#E8EAED"></i><i style="background:#173A5E"></i><i style="background:#F2C230"></i><i style="background:#17858B"></i></div>
+    </a>
+    <a class="card" href="orbital-survey/index.html">
+      <span class="tag">Direction C · bright cosmic</span>
+      <h2>ORBITAL SURVEY</h2>
+      <p class="idea">A mission-control survey chart: starlight field, floating reticle-marked panels, trajectory navigation, and tier-grouped shafts drawn as orbital shells.</p>
+      <div class="swatches"><i style="background:#F4F7FB"></i><i style="background:#0E1830"></i><i style="background:#6C5CE7"></i><i style="background:#0FB5CE"></i></div>
+    </a>
+  </div>
+</div>
+</body>
+</html>
