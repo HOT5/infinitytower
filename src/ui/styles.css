@@ -23,7 +23,11 @@
   /* Text */
   --txt: #e9e4d6;
   --mut: #8b93a4;
-  --mut2: #6b7385;
+  /* 043 F-03: audit candidate #828a9c measures 4.49:1 on the panel+surf
+     background #20242d (missed by research R3's four tabulated backgrounds);
+     #848c9e is the smallest in-family bump that clears 4.5:1 there (4.61:1)
+     while staying darker than --mut on every background (hierarchy kept). */
+  --mut2: #848c9e;
 
   /* Accents */
   --gold: #f2b135;
@@ -95,6 +99,9 @@ body {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+    /* F-01: zero transition delays too, so the overlay's visibility hide-delay
+       cannot keep a closed overlay visible/tabbable under reduced motion. */
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }
@@ -368,12 +375,20 @@ body {
   padding: 66px 24px 24px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s ease;
+  /* F-01: hidden state drops the closed overlay (and its subtree) out of the
+     tab order + a11y tree. visibility flips discretely mid-transition (it is
+     NOT visible-from-t0 on open — measured), so instead of transitioning it:
+     snap visible on open (below) and snap to hidden only AFTER the opacity
+     fade-out via the 0.2s delay here, so the close fade is not clipped. */
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0s linear 0.2s;
 }
 
 .settings-overlay--open {
   opacity: 1;
   pointer-events: auto;
+  visibility: visible;
+  transition: opacity 0.2s ease, visibility 0s;
 }
 
 .settings-menu {
@@ -1187,7 +1202,11 @@ body:has(
   background: var(--surf2);
 }
 
-.vein-channel--blocked {
+/* 043 F-03 (batch 1): dim blocked-vein GRAPHICS per child instead of the whole
+   card — card-level opacity composites name/sub/remaining text below 4.5:1
+   (axe Serious). Mirrors the .eq-ladder-card--locked idiom; the de-emphasis
+   signal stays (icon dimmed, "Blocked" sub still reads). */
+.vein-channel--blocked > :not(.vein-channel__info):not(.vein-channel__remaining):not(.tip) {
   opacity: 0.45;
 }
 
@@ -1876,8 +1895,11 @@ body:has(
 }
 
 /* Dim locked-card content per child: group opacity on the card would
-   flatten the tooltip inside it to the same translucency. */
-.eq-ladder-card--locked > :not(.tip) {
+   flatten the tooltip inside it to the same translucency.
+   043 F-03 (batch 1): the meta line is exempted too — at 0.55 it
+   composites to 2.5:1 on the page bg (axe Serious); graphics/tier/name
+   stay dimmed and pass. */
+.eq-ladder-card--locked > :not(.tip):not(.eq-ladder-card__meta) {
   opacity: 0.55;
 }
 

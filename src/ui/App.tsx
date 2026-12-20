@@ -57,6 +57,10 @@ export function App() {
   const gearRef = useRef<HTMLButtonElement>(null);
   const importRef = useRef<HTMLTextAreaElement>(null);
   const stopRef = useRef<(() => void) | null>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogReturnRef = useRef<HTMLElement | null>(null);
+  const layersRef = useRef({ settingsOpen: false, dialogOpen: false });
 
   useEffect(() => {
     window.Telegram?.WebApp.ready();
@@ -124,6 +128,72 @@ export function App() {
       window.Telegram?.WebApp.offEvent("viewportChanged", apply);
     };
   }, [uiSize]);
+
+  // F-02 (043): modal keyboard contract — Escape closes the topmost open
+  // layer, Tab wraps within it, focus enters on open and returns on close
+  // (research.md R2). Native DOM events only; no focus-trap dependency.
+  useEffect(() => {
+    const prev = layersRef.current;
+    const dialogOpen = dialog !== null;
+    layersRef.current = { settingsOpen, dialogOpen };
+
+    // Remember the menu control that opened a dialog — its focus-restore
+    // target when the dialog closes (settings layer keeps the gear below).
+    if (!prev.dialogOpen && dialogOpen) {
+      dialogReturnRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+
+    const layerEl = dialog ? dialogRef.current : settingsOpen ? overlayRef.current : null;
+    const focusables = (el: HTMLElement) =>
+      Array.from(
+        el.querySelectorAll<HTMLElement>(
+          "button:not([disabled]), input:not([disabled]), textarea, select",
+        ),
+      );
+
+    // Focus enters the topmost layer on open, skipped when focus is already
+    // inside (stacked-dialog graceful close). The confirm dialog autofocuses
+    // Cancel — never the destructive "Yes, reset".
+    if (layerEl && !layerEl.contains(document.activeElement)) {
+      const target =
+        dialog?.kind === "confirm"
+          ? layerEl.querySelector<HTMLElement>(".settings-menu__close")
+          : focusables(layerEl)[0];
+      target?.focus();
+    }
+
+    // Focus returns on close: settings layer → gear (Close-button idiom);
+    // dialog layer → the menu control that opened it.
+    if (prev.settingsOpen && !settingsOpen) {
+      gearRef.current?.focus();
+    } else if (prev.dialogOpen && !dialogOpen && dialogReturnRef.current?.isConnected) {
+      dialogReturnRef.current.focus();
+    }
+
+    if (!layerEl) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (dialog) setDialog(null);
+        else setSettingsOpen(false);
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const list = focusables(layerEl);
+      if (list.length === 0) return;
+      const active = document.activeElement;
+      // Wrap at the ends; anything outside the layer wraps back in.
+      const atWrap =
+        !layerEl.contains(active) ||
+        (e.shiftKey ? active === list[0] : active === list[list.length - 1]);
+      if (atWrap) {
+        e.preventDefault();
+        (e.shiftKey ? list[list.length - 1] : list[0]).focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [settingsOpen, dialog]);
 
   const handleUiSizeChange = (id: UISizePresetId) => {
     setUiSize(id);
@@ -242,6 +312,7 @@ export function App() {
           </div>
 
           <div
+            ref={overlayRef}
             className={`settings-overlay${settingsOpen ? " settings-overlay--open" : ""}`}
             role="dialog"
             aria-modal="true"
@@ -293,6 +364,7 @@ export function App() {
           </div>
           {dialog && (
             <div
+              ref={dialogRef}
               className="settings-overlay settings-overlay--open"
               role="dialog"
               aria-modal="true"
