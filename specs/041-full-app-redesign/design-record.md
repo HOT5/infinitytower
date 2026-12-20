@@ -88,7 +88,7 @@ Geometry (Mine hero):
 - Track circle: stroke `--border` `#202b46`, full circle.
 - Progress circle: stroke `--accent-mine`, `stroke-linecap="round"`,
   `transform="rotate(-90 104 104)"` (fill starts at 12 o'clock),
-  `stroke-dasharray = C ≈ 634.56` (2π×101), `stroke-dashoffset = C × (1 − fill)`.
+  `stroke-dasharray = C ≈ 634.60` (2π×101), `stroke-dashoffset = C × (1 − fill)`.
   Start fill = 103/146 ≈ 0.70 (§A). Glow: `filter: drop-shadow(0 0 6px rgba(88,196,221,.55))`.
 - Transition: `stroke-dashoffset 150ms ease` (reduced-motion: none — instant update).
 - Hero button: 152×152 circle centered in the ring (`border-radius: 50%`), bg

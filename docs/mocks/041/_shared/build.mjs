@@ -91,7 +91,7 @@ ${sections.map((s) => s.trim()).join('\n')}
 ${overlays.trim()}
 </main>
 </div>
-<div id="popover" class="popover" hidden></div>
+<div id="popover" class="popover" role="dialog" aria-label="Row detail" hidden></div>
 <script>
 ${router}
 </script>

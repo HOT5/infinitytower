@@ -1,0 +1,151 @@
+<!-- surface-mine.html — surface 1: MINE (hero surface). Layout: design-record
+     §3 (ring geometry) + §6 (wireframe). Values: tasks.md Appendix A frozen
+     snapshot, transcribed verbatim. Micro-sim wiring lives at the end of
+     router.js (C5: ring fill binds to vein remainder; Note B: the wallet chip
+     does NOT tick on swing — display-only fixed deltas, no RNG).
+     Fidelity sources (read-only): MineScreen.tsx, VeinPanel.tsx, SwingButton.tsx,
+     OpsColumn.tsx. Glyphs: latin subset only — dots/markers are CSS shapes. -->
+<section class="surface" data-route="mine" aria-label="Mine">
+  <h2 class="sec-title">Shafts</h2>
+  <div class="card rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Surface Shafts</span>
+        <span class="row-value st-muted">open</span>
+      </div>
+      <span class="caption">Surface · Copper, Chalcopyrite, Coal, Lignite</span>
+    </div>
+    <div class="row row--active">
+      <div class="row-main">
+        <span class="row-label">Iron Shafts</span>
+        <span class="row-value st-ok">ACTIVE <span class="state-dot"></span></span>
+      </div>
+      <span class="caption">Rich · Magnetite, Brown Limonite, Banded Iron</span>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Gold Shafts</span>
+      </div>
+      <span class="row-note">Earn <b class="st-need">2500</b> cr to unlock</span>
+    </div>
+  </div>
+
+  <!-- ring hero (record §3): SVG box 208, r=101, stroke 6, C ≈ 634.60,
+       dashoffset = C × (1 − fill); fill 103/146 ≈ 0.70 → offset ≈ 186.90 -->
+  <div class="mine-hero">
+    <div class="ring-wrap">
+      <svg viewBox="0 0 208 208" aria-hidden="true">
+        <circle class="ring-track" cx="104" cy="104" r="101"></circle>
+        <circle class="ring-fill" data-ring-fill cx="104" cy="104" r="101"
+                transform="rotate(-90 104 104)"
+                stroke-dasharray="634.6" stroke-dashoffset="186.9"></circle>
+      </svg>
+      <button type="button" class="btn-hero" data-swing aria-label="Mine">
+        <span class="hero-label">Mine</span>
+        <span><span class="counter counter--hero" data-remainder>103</span><span class="caption">/146</span></span>
+      </button>
+    </div>
+    <div class="mine-depleted" data-depleted-panel hidden>
+      <p class="row-note">Vein depleted</p>
+      <button type="button" class="btn" data-resurvey aria-label="Resurvey mine"><strong>Resurvey</strong> <span class="btn-sub">Free</span></button>
+    </div>
+  </div>
+
+  <h2 class="sec-title">Vein Panel <span class="sec-sum counter" data-vein-sum>103 / 146</span></h2>
+  <div class="card">
+    <div class="vein-head">
+      <div class="row-main">
+        <span class="row-label">Iron Veins</span>
+        <span class="caption">Iron Shafts · Rich</span>
+      </div>
+      <div class="row-main">
+        <span class="caption">Equipped · Steel Pickaxe</span>
+        <span class="caption counter">412/600</span>
+      </div>
+    </div>
+    <div class="rows">
+      <button type="button" class="row row--detail" aria-expanded="false">
+        <span class="row-main">
+          <span class="row-label"><span class="ore-dot"></span> Magnetite</span>
+          <span class="row-value counter" data-chan="magnetite">78/110</span>
+        </span>
+        <span class="caption">hits 6/9</span>
+        <template class="pop-src">
+          <div class="popover-head">
+            <span class="popover-title">Magnetite</span>
+            <button type="button" class="popover-close" aria-label="Close">×</button>
+          </div>
+          <div class="popover-row"><span>Hardness</span><b>Hard</b></div>
+          <div class="popover-row"><span>Density</span><b>Heavy</b></div>
+          <div class="popover-row"><span>Block hits</span><b>6 / 9</b></div>
+          <div class="popover-row"><span>Remaining</span><b>78</b></div>
+        </template>
+      </button>
+      <button type="button" class="row row--detail" aria-expanded="false">
+        <span class="row-main">
+          <span class="row-label"><span class="ore-dot"></span> Iron</span>
+          <span class="row-value counter" data-chan="iron">19/24</span>
+        </span>
+        <template class="pop-src">
+          <div class="popover-head">
+            <span class="popover-title">Iron</span>
+            <button type="button" class="popover-close" aria-label="Close">×</button>
+          </div>
+          <div class="popover-row"><span>Hardness</span><b>Hard</b></div>
+          <div class="popover-row"><span>Density</span><b>Heavy</b></div>
+          <div class="popover-row"><span>Remaining</span><b>19</b></div>
+        </template>
+      </button>
+      <button type="button" class="row row--detail" aria-expanded="false">
+        <span class="row-main">
+          <span class="row-label"><span class="ore-dot"></span> Vanadium Magnetite</span>
+          <span class="row-value counter" data-chan="vanadium-magnetite">6/12</span>
+        </span>
+        <template class="pop-src">
+          <div class="popover-head">
+            <span class="popover-title">Vanadium Magnetite</span>
+            <button type="button" class="popover-close" aria-label="Close">×</button>
+          </div>
+          <div class="popover-row"><span>Hardness</span><b>Stony</b></div>
+          <div class="popover-row"><span>Density</span><b>Solid</b></div>
+          <div class="popover-row"><span>Remaining</span><b>6</b></div>
+        </template>
+      </button>
+    </div>
+  </div>
+
+  <!-- XP bar idiom (MineScreen): eyebrow + level + formatPair readout -->
+  <h2 class="sec-title">Mining <span class="sec-sum"><span class="counter">Lv 8</span> · <span class="counter" data-xp-readout>69 / 976</span></span></h2>
+  <div class="meter meter--xp" data-xp-meter role="progressbar" aria-label="Mining XP toward next level" aria-valuemin="0" aria-valuemax="976" aria-valuenow="69">
+    <span class="meter-fill" data-xp-bar style="width:7%"></span>
+  </div>
+
+  <h2 class="sec-title">Haul</h2>
+  <div class="card rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Carried</span>
+        <span class="row-value counter" data-carried>213/400 · 53%</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Haul value</span>
+        <span class="row-value counter glow-cyan" data-haul-value>+595 cr</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Next pickaxe</span>
+        <span class="row-value">Tungsten</span>
+      </div>
+      <span class="caption">Yield 14–20 per swing · craft it in Equipment</span>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Automation</span>
+        <span class="row-value">2 rigs · 1 idle</span>
+      </div>
+    </div>
+  </div>
+</section>

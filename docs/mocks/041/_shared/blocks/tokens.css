@@ -66,7 +66,7 @@
   --glow-shell-sh: 0 0 6px rgba(123, 156, 163, 0.5), 0 0 18px rgba(123, 156, 163, 0.22);
 
   /* ── ring gauge (record §3) — SVG stroke-dasharray recipe ────────── */
-  --ring-size: 208px; /* SVG box; circle r=101, stroke 6, C ≈ 634.56 */
+  --ring-size: 208px; /* SVG box; circle r=101, stroke 6, C ≈ 634.60 */
   --ring-stroke: 6px;
   --ring-hero: 152px; /* hero button diameter inside the ring */
 
