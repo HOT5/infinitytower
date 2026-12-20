@@ -1,0 +1,12 @@
+<!-- concept-b "Strata" — pictorial-abstract. Ore bands narrow band by band
+     to a single point below: a mine cross-section collapsing into its
+     singularity. Three solid masses survive true 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <title>Strata</title>
+  <g fill="currentColor">
+    <rect x="28" y="30" width="200" height="28" rx="14"/>
+    <rect x="44" y="82" width="152" height="28" rx="14"/>
+    <rect x="72" y="134" width="104" height="28" rx="14"/>
+    <circle cx="128" cy="210" r="17"/>
+  </g>
+</svg>

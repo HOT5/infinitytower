@@ -1,0 +1,9 @@
+<!-- concept-c "Core" — pictorial negative space. A solid mineral rhombus
+     pierced at the centre by a circular event horizon (fill-rule evenodd):
+     the ore body wraps a point of infinite density. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <title>Core</title>
+  <path fill="currentColor" fill-rule="evenodd"
+        d="M 128 20 L 236 128 L 128 236 L 20 128 Z
+           M 128 82 A 46 46 0 1 0 128 174 A 46 46 0 1 0 128 82 Z"/>
+</svg>

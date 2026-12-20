@@ -11,7 +11,8 @@
  * Block conventions:
  *   - surface-*.html / overlays.html fragments carry their own
  *     <section class="surface" data-route="..."> (or overlay layers).
- *   - logo.html block may inline SVG masters via <!--INLINE:logo/<name>.svg-->.
+ *   - logo.html block may inline SVG masters via <!--INLINE:logo/<name>.svg-->
+ *     markers; markers are repeatable (every occurrence is replaced).
  *   - tokens.css + base.css are required; every other block is optional with a
  *     warning (the scaffold checkpoint builds an empty-but-valid page before
  *     surfaces exist — verify.mjs C2 is the completeness gate at T024).
@@ -108,10 +109,10 @@ function buildLogo() {
     const marker = `<!--INLINE:logo/${c}.svg-->`;
     const p = join(LOGO_DIR, `${c}.svg`);
     if (existsSync(p)) {
-      out = out.replace(marker, readFileSync(p, 'utf8'));
+      out = out.replaceAll(marker, readFileSync(p, 'utf8'));
     } else {
       warnings.push(`missing logo master: logo/${c}.svg`);
-      out = out.replace(marker, `<!-- missing ${c}.svg -->`);
+      out = out.replaceAll(marker, `<!-- missing ${c}.svg -->`);
     }
   }
   return `${head('Infinity Miner — Logo Concepts')}

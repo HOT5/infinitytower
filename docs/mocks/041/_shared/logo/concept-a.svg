@@ -1,0 +1,9 @@
+<!-- concept-a "Descent" — abstract geometric. A two-turn spiral winds into
+     the centre point: the shaft descent read as a gravity well. One stroke,
+     one idea; the winding centre doubles as the singularity dot. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <title>Descent</title>
+  <!-- stroke-based variant (audit INFO): the kit phase expands to filled outlines -->
+  <path d="M 228 116 A 100 100 0 0 1 28 116 A 75 75 0 0 1 178 116 A 50 50 0 0 1 78 116 A 25 25 0 0 1 128 116"
+        stroke="currentColor" stroke-width="22" stroke-linecap="round"/>
+</svg>

@@ -1144,3 +1144,88 @@ button:hover,
     transition: none !important;
   }
 }
+
+/* ── logo presentation page (logo.html only; dead CSS in index.html) ── */
+.logo-page {
+  --accent: var(--accent-shell);
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px 12px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.logo-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.logo-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 10px;
+}
+
+.logo-ladder,
+.logo-variants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.logo-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-primary);
+}
+
+.logo-cell--light {
+  background: #ffffff;
+  color: #000000;
+}
+
+.logo-cell--black {
+  background: #000000;
+  color: #ffffff;
+}
+
+.logo-cell--cyan {
+  color: var(--accent-mine);
+}
+
+.logo-cell--violet {
+  color: var(--accent-research);
+}
+
+.logo-cell .lbl {
+  font-size: var(--fs-caption);
+  letter-spacing: var(--ls-caption);
+  color: inherit;
+  opacity: 0.75;
+}
+
+.logo-box {
+  display: inline-flex;
+}
+
+.logo-box svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.logo-rec {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
