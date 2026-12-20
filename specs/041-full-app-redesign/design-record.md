@@ -285,7 +285,7 @@ CAPACITY                                        ← title, inventory accent
 │ Backpack            213/400 · 53% ▓▓░░░░░   │  meter + hero counter
 │ Upgrade to 550          468.75 cr  [ Buy ]  │  buy row (dominant-small button)
 └─────────────────────────────────────────────┘
-pointer row: "Haul +595 cr — sell at Market"   ← guidance (FR-012 cross-ref)
+pointer row: "Haul +595 cr · sell at Market"   ← guidance (FR-012 cross-ref)
 CARRIED ORE                                      ← title
 ┌─────────────────────────────────────────────┐
 │ ● Magnetite          84 · est 179.76 cr  ·  │  7 rows: qty + estimate + popover
@@ -299,7 +299,7 @@ CARRIED ORE                                      ← title
 HELD BARS: (Iron Bar ×2) (Magnetite Bar ×5)     ← ingot chips (§7.2)
 ROBOT PACKS                                     ← title
 ┌─────────────────────────────────────────────┐
-│ Crawler Drone     idle — Assign a shaft     │  guidance
+│ Crawler Drone     idle · Assign a shaft     │  guidance
 │ Mining Bot        Iron Shafts · 34/50 Mag   │
 └─────────────────────────────────────────────┘
 ALL ORES (49)                                   ← title
@@ -324,7 +324,7 @@ EQUIPPED                                        ← title, tools accent
 │ REPAIR — Iron 46/15 ok · Coal 0/8 need      │  ok=cyan, need=orchid
 │ "Coal is mined at Surface Shafts"            │  guidance (FR-012)
 └─────────────────────────────────────────────┘
-NEXT TIER — CRAFT                               ← title
+NEXT TIER · CRAFT                               ← title
 ┌─────────────────────────────────────────────┐
 │ Tungsten Pickaxe                            │  hero card
 │ Magnetite 40 · have 84 ok                   │
@@ -337,7 +337,7 @@ quantum "Own Plasma Pickaxe" · neutronium → locked, names research
 "Neutronium Forging", NOT craftable (US2 SA5)
 RIGS                                            ← title
 ┌─────────────────────────────────────────────┐
-│ Crawler Drone   idle — Assign a shaft       │
+│ Crawler Drone   idle · Assign a shaft       │
 │ Mining Bot      Iron Shafts · upgrade rows  │
 └─────────────────────────────────────────────┘
 ```
@@ -407,9 +407,9 @@ RECIPES (9 rows, icon-flow: ore dot → svg arrow → ingot chip → name → co
 ┌─────────────────────────────────────────────┐
 │ ● Copper →▮ Copper Bar    10 in · 60 s  [Smelt] │
 │ ● Iron   →▮ Iron Bar     …  [Smelt]          │  available rows
-│ ● Ruby   →▮ Ruby Bar     0/10 Ruby — found in Gold Shafts │  shortfall (need orchid)
-│ ● Gold   →▮ Gold Bar     locked — Gold Smelting research  │
-│ ● Redstone →▮ …        locked — Redstone Smelting research │
+│ ● Ruby   →▮ Ruby Bar     0/10 Ruby · found in Gold Shafts │  shortfall (need orchid)
+│ ● Gold   →▮ Gold Bar     locked · Gold Smelting research  │
+│ ● Redstone →▮ …        locked · Redstone Smelting research │
 └─────────────────────────────────────────────┘
 ```
 
@@ -426,10 +426,10 @@ Arrow between chips = inline SVG (12 px), never a glyph (unslop rule 33 + latin 
 TREE (5 rows, display order)
 ┌─────────────────────────────────────────────┐
 │ Efficient Mining   researched (Done, violet)│  description from content
-│ Gold Smelting      50 RP — convert 50 RP    │  available, short (guidance)
-│ Deep Drilling      60 RP — convert 60 RP    │  available, short
-│ Redstone Smelting  locked — needs Gold Smelting │
-│ Neutronium Forging locked — needs Deep Drilling + Gold Smelting │
+│ Gold Smelting      50 RP · convert 50 RP    │  available, short (guidance)
+│ Deep Drilling      60 RP · convert 60 RP    │  available, short
+│ Redstone Smelting  locked · needs Gold Smelting │
+│ Neutronium Forging locked · needs Deep Drilling + Gold Smelting │
 └─────────────────────────────────────────────┘
 ```
 
@@ -453,7 +453,7 @@ strips stay above it in DOM, sheet max-height 80vh, top radius 14px, slide-up 18
 #dialogs — review route: the three dialog states STACKED in content flow,
 each in a labeled card: "Reset confirmation" (text + Reset/Cancel),
 "Export save" (read-only code block in --sunk well + Copy),
-"Import save — error state" (textarea + Import + error line in --need)
+"Import save · error state" (textarea + Import + error line in --need)
 
 #admin — route with DEV ONLY chip (violet border/text, 11px 600 upper) at top;
 grant console categories per AdminScreen.tsx (verify at T017): currency, ores,

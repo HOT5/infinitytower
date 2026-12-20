@@ -115,7 +115,7 @@ NOT touched (verify in T022): `src/`, `tests/`, `engine/`, `content/`, `package.
 
 **Purpose**: US4 — the concept presentation carries over from v1 unchanged; the checkpoint already stopped before kit work.
 
-- [ ] T016 [US4] Confirm the logo sheet carries over: `docs/mocks/041/_shared/blocks/logo.html` and `_shared/logo/concept-{a,b,c}.svg` are unchanged (the paradigm change does not touch the mark — the strip's brand-mark placeholder is neutral, per the v2 plan "Logo sheet"). No size-ladder re-audit needed (mark unchanged; R5 carried). Rebuild confirms `logo.html` matches the v1 output; the v1 checkpoint (recommendation + full-kit offer, delivered through the coordinator) stands — **stop at the concept checkpoint, no kit work this cycle** (FR-021, US4 SA3; citations: `data-model.md` §4 `LogoConcept` fields — carried as-is).
+- [x] T016 [US4] Confirm the logo sheet carries over: `docs/mocks/041/_shared/blocks/logo.html` and `_shared/logo/concept-{a,b,c}.svg` are unchanged (the paradigm change does not touch the mark — the strip's brand-mark placeholder is neutral, per the v2 plan "Logo sheet"). No size-ladder re-audit needed (mark unchanged; R5 carried). Rebuild confirms `logo.html` matches the v1 output; the v1 checkpoint (recommendation + full-kit offer, delivered through the coordinator) stands — **stop at the concept checkpoint, no kit work this cycle** (FR-021, US4 SA3; citations: `data-model.md` §4 `LogoConcept` fields — carried as-is).
 
 **Checkpoint**: `logo.html` committed as carried build output; cycle stops before kit work.
 
@@ -125,9 +125,9 @@ NOT touched (verify in T022): `src/`, `tests/`, `engine/`, `content/`, `package.
 
 **Purpose**: Committed pages + clean copy (FR-020, SC-006/SC-007). Cross-cutting — no story tag. Unslop runs BEFORE the final verification walk (R6: after every fragment is drafted, before verification — the dispatch's "unslop pass before the final walk/commit").
 
-- [ ] T017 Run `node docs/mocks/041/_shared/build.mjs` → commit `docs/mocks/041/index.html` + `logo.html` as build output. Pages are NEVER hand-edited after the build (C8) — any copy/markup fix lands in `_shared/blocks/` then rebuilds. `node build.mjs --check` must pass against the committed pages. Authoring blocks are inlined verbatim — zero runtime external/relative references in either page (C1, FR-001).
+- [x] T017 Run `node docs/mocks/041/_shared/build.mjs` → commit `docs/mocks/041/index.html` + `logo.html` as build output. Pages are NEVER hand-edited after the build (C8) — any copy/markup fix lands in `_shared/blocks/` then rebuilds. `node build.mjs --check` must pass against the committed pages. Authoring blocks are inlined verbatim — zero runtime external/relative references in either page (C1, FR-001).
 
-- [ ] T018 Run the **`/unslop` skill pass** over ALL drafted copy in `docs/mocks/041/_shared/blocks/` (game voice, plain and specific — FR-020; unslop rules including banned arrow glyphs per R2), then rebuild. Fix-and-rebuild until the C7 text scans (unslop banned vocabulary + `COMBAT_FORBIDDEN` regex mirroring `tests/smoke/app.test.tsx`, **including the `zone` ban in rendered copy**) come back clean.
+- [x] T018 Run the **`/unslop` skill pass** over ALL drafted copy in `docs/mocks/041/_shared/blocks/` (game voice, plain and specific — FR-020; unslop rules including banned arrow glyphs per R2), then rebuild. Fix-and-rebuild until the C7 text scans (unslop banned vocabulary + `COMBAT_FORBIDDEN` regex mirroring `tests/smoke/app.test.tsx`, **including the `zone` ban in rendered copy**) come back clean.
 
 ---
 
