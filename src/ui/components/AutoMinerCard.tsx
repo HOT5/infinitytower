@@ -35,11 +35,17 @@ export function AutoMinerCard({ miner, tier, state }: Props) {
   const fillPct = Math.min(100, (carried.toNumber() / capacity.toNumber()) * 100);
   const isFull = carried.gte(capacity);
   const canSell = sellValue.gt(ZERO);
+  // 043 (F-07): one shared payout gate feeds face + hint so they agree at
+  // every instant — below 1 cr the CTA promises no number (never "+0");
+  // canSell stays gt(ZERO): selling is never blocked.
+  const showPayout = sellValue.gte(1);
   const sellHint = carried.lte(0)
     ? "Robot backpack is empty"
     : isFull
       ? "Backpack full — sell to resume the robot"
-      : `Sell ${tier.displayName}'s ore for ${formatInt(sellValue)} cr`;
+      : showPayout
+        ? `Sell ${tier.displayName}'s ore for ${formatInt(sellValue)} cr`
+        : `Sell ${tier.displayName}'s ore`;
   const unlockedShafts = content.mines.filter((m) => state.mine.unlockedShaftIds.includes(m.id));
   const ladderIdx = content.autoMiners.findIndex((t) => t.id === tier.id);
 
@@ -65,7 +71,7 @@ export function AutoMinerCard({ miner, tier, state }: Props) {
             aria-label={sellHint}
             onClick={() => store.dispatch({ type: "sellMiner", minerTierId: tier.id })}
           >
-            {canSell ? `Sell · +${formatInt(sellValue)} cr` : "Sell"}
+            {canSell && showPayout ? `Sell · +${formatInt(sellValue)} cr` : "Sell"}
           </button>
         </div>
         <div

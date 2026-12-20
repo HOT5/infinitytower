@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react
 import { useSyncExternalStore } from "react";
 import { content } from "../content";
 import { ZERO } from "../lib/decimal";
-import { formatInt } from "../lib/format";
+import { formatDecimal, formatInt } from "../lib/format";
 import { fitScale, loadUISize, resolveUISizePreset, saveUISize, UI_SIZE_PRESETS } from "../lib/viewport";
 import type { UISizePresetId } from "../lib/viewport";
 import { store } from "../state/store";
@@ -267,7 +267,9 @@ export function App() {
                 <CoinIcon size={18} />
                 <span className="wallet-chip__label">Credits</span>
                 <span className="wallet-chip__value wallet-chip__value--credits">
-                  {formatInt(state.mine.credits)}
+                  {/* 043 (F-06): 3 decimals — a ~5K sale at ~1M scale must be
+                      visible (2-dec fails the 1.005M float boundary, research R2). */}
+                  {formatDecimal(state.mine.credits, 3)}
                 </span>
               </span>
               <span className="wallet-chip">

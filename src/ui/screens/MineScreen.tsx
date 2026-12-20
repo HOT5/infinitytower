@@ -38,6 +38,15 @@ export function MineScreen() {
   const remainingTotal = sumDecimalMap(site.remaining);
   const oreRows = selectActiveMineOreRows(state);
   const refreshQuote = selectRefreshQuote(state);
+  // 043 (F-08): the disabled sub-label mirrors the existing selector reason —
+  // one shared string feeds the visible label + aria-label so they agree.
+  // ready/unknown-mine fall through to today's cost display (null).
+  const refreshReasonCopy =
+    refreshQuote.reason === "not-depleted"
+      ? "Vein healthy"
+      : refreshQuote.reason === "insufficient-funds"
+        ? `Need ${formatInt(refreshQuote.cost.sub(state.mine.credits))} cr`
+        : null;
 
   const bp = site.blockProgress;
   const blockOre = bp ? (content.oreTypes.find((o) => o.id === bp.oreId) ?? null) : null;
@@ -166,10 +175,12 @@ export function MineScreen() {
           className={`mine-refresh mine-refresh--${refreshQuote.reason}`}
           onClick={() => store.dispatch({ type: "refreshMine" })}
           disabled={!refreshQuote.canRefresh}
-          aria-label="Resurvey mine"
+          aria-label={refreshReasonCopy ? `Resurvey mine: ${refreshReasonCopy}` : "Resurvey mine"}
         >
           <strong>Resurvey</strong>
-          <span>{refreshQuote.cost.eq(0) ? "Free" : `${formatInt(refreshQuote.cost)} cr`}</span>
+          <span>
+            {refreshReasonCopy ?? (refreshQuote.cost.eq(0) ? "Free" : `${formatInt(refreshQuote.cost)} cr`)}
+          </span>
         </button>
       </div>
     </div>
