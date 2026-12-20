@@ -153,13 +153,13 @@ NOT touched (verify in T026): `src/`, `tests/`, `engine/`, `content/`, `package.
 
 **Purpose**: Debt sweep, ledger, hygiene, commit + push. NO PR (FR-006). Sequential.
 
-- [ ] T025 Run the **`/ponytail-debt`** skill: resolve every `ponytail:` comment introduced by this feature (Principle X) — fix, remove, or record the ceiling+upgrade path per the skill; none may remain when done.
+- [X] T025 Run the **`/ponytail-debt`** skill: resolve every `ponytail:` comment introduced by this feature (Principle X) — fix, remove, or record the ceiling+upgrade path per the skill; none may remain when done.
 
-- [ ] T026 Repo-hygiene gates: `npm run typecheck` + `npm run lint` green (repo `src/` unchanged; `_shared` scripts lint-clean per R7); zero `src/` diff — `git diff --name-only origin/main...HEAD | grep ^src/` returns nothing (SC-009); the committed tree matches the plan's Project Structure exactly; stray pnpm files still absent and uncommitted.
+- [X] T026 Repo-hygiene gates: `npm run typecheck` + `npm run lint` green (repo `src/` unchanged; `_shared` scripts lint-clean per R7); zero `src/` diff — `git diff --name-only origin/main...HEAD | grep ^src/` returns nothing (SC-009); the committed tree matches the plan's Project Structure exactly; stray pnpm files still absent and uncommitted.
 
-- [ ] T027 Update the Feature Ledger `.specify/memory/roadmap.md` — current state + decision log entries: mocks-only deliverable under `docs/mocks/041/`, snapshot pinned in tasks.md Appendix A (plan suggested data-model.md — flagged in Note B/C for coordinator), micro-sim fidelity override (Note B), logo checkpoint status (recommendation delivered, kit offer pending owner).
+- [X] T027 Update the Feature Ledger `.specify/memory/roadmap.md` — current state + decision log entries: mocks-only deliverable under `docs/mocks/041/`, snapshot pinned in tasks.md Appendix A (plan suggested data-model.md — flagged in Note B/C for coordinator), micro-sim fidelity override (Note B), logo checkpoint status (recommendation delivered, kit offer pending owner).
 
-- [ ] T028 Commit + push: stage EXPLICIT paths only (`docs/mocks/041/`, `specs/041-full-app-redesign/design-record.md`, `.specify/memory/roadmap.md`); message `041: implement — Singularity UI mock pages`; trailer `Co-Authored-By: Claude Code <noreply@anthropic.com>`; verify with `git show --stat`; push the branch. **Do NOT open a PR** (FR-006 — owner approval required first). Report completion to the coordinator via `worker_done`.
+- [X] T028 Commit + push: stage EXPLICIT paths only (`docs/mocks/041/`, `specs/041-full-app-redesign/design-record.md`, `.specify/memory/roadmap.md`); message `041: implement — Singularity UI mock pages`; trailer `Co-Authored-By: Claude Code <noreply@anthropic.com>`; verify with `git show --stat`; push the branch. **Do NOT open a PR** (FR-006 — owner approval required first). Report completion to the coordinator via `worker_done`.
 
 ---
 
