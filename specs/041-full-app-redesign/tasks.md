@@ -121,7 +121,7 @@ NOT touched (verify in T026): `src/`, `tests/`, `engine/`, `content/`, `package.
 
 - [X] T019 [US4] Build the three SVG masters `docs/mocks/041/_shared/logo/concept-a.svg` / `concept-b.svg` / `concept-c.svg` (`viewBox="0 0 256 256"`, black first, no live `<text>`, no rasters/filters per data-model §4); run `python "C:/Users/danii/.orca/bots/clicker-dev/skills/logo-design/scripts/svg_audit.py"` on all three + `preview_sheet.py` (Windows: `python`, not `python3`); true size ladder 64/32/16 px — legible at 16 px (US4 SA1, SC-008) — plus one-colour (greyscale) test and palette variants on `#0a0e18` (cyan/violet anchor variants). [US4]
 
-- [ ] T020 [US4] Write `docs/mocks/041/_shared/blocks/logo.html` (concept-presentation block, standalone — no game shell): three concept cards with inline SVG at true 64/32/16 px, one-line idea each, one-colour + palette variants on `#0a0e18`, and **exactly one stated recommendation** (data-model §4). Build (`build.mjs` → `logo.html`), then deliver the checkpoint to the owner THROUGH THE COORDINATOR (orchestration mail: recommendation + full-kit offer) and **STOP — no kit work this cycle** (FR-021, SC-008, US4 SA3). [US4]
+- [X] T020 [US4] Write `docs/mocks/041/_shared/blocks/logo.html` (concept-presentation block, standalone — no game shell): three concept cards with inline SVG at true 64/32/16 px, one-line idea each, one-colour + palette variants on `#0a0e18`, and **exactly one stated recommendation** (data-model §4). Build (`build.mjs` → `logo.html`), then deliver the checkpoint to the owner THROUGH THE COORDINATOR (orchestration mail: recommendation + full-kit offer) and **STOP — no kit work this cycle** (FR-021, SC-008, US4 SA3). [US4]
 
 **Checkpoint**: `logo.html` committed; concepts pass audit + size ladder; checkpoint message delivered; cycle stops before kit work.
 
@@ -131,7 +131,7 @@ NOT touched (verify in T026): `src/`, `tests/`, `engine/`, `content/`, `package.
 
 **Purpose**: Committed pages + clean copy (FR-020, SC-006/SC-007). Cross-cutting — no story tag.
 
-- [ ] T021 Run `node docs/mocks/041/_shared/build.mjs` → commit `docs/mocks/041/index.html` + `logo.html` as build output. Pages are NEVER hand-edited after the build (C8) — any copy/markup fix lands in `_shared/blocks/` then rebuilds. `node build.mjs --check` must pass against the committed pages.
+- [X] T021 Run `node docs/mocks/041/_shared/build.mjs` → commit `docs/mocks/041/index.html` + `logo.html` as build output. Pages are NEVER hand-edited after the build (C8) — any copy/markup fix lands in `_shared/blocks/` then rebuilds. `node build.mjs --check` must pass against the committed pages.
 
 - [ ] T022 Run the **`/unslop` skill pass** over ALL drafted copy in `docs/mocks/041/_shared/blocks/` (game voice, plain and specific — FR-020; unslop rules including banned arrow glyphs per R2), then rebuild. Fix-and-rebuild until the C7 text scans (unslop banned vocabulary + `COMBAT_FORBIDDEN` regex mirroring `tests/smoke/app.test.tsx`) come back clean.
 
