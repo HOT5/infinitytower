@@ -3694,10 +3694,11 @@ button:hover,
       sec.hidden = sec.getAttribute('data-route') !== visible;
     });
 
-    // Tab sync: the active tab is always the last surface (continuity under
-    // settings/dialogs/admin).
+    // Tab sync: highlight the surface that is on screen; under
+    // settings/dialogs/admin keep the last gameplay surface (continuity).
+    var highlight = SURFACES.indexOf(route) !== -1 ? route : lastSurface;
     Array.prototype.slice.call(document.querySelectorAll('.tab')).forEach(function (tab) {
-      var active = tab.getAttribute('data-route') === lastSurface;
+      var active = tab.getAttribute('data-route') === highlight;
       tab.classList.toggle('tab--active', active);
       if (active) {
         tab.setAttribute('aria-current', 'page');

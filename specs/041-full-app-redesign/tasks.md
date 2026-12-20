@@ -133,7 +133,7 @@ NOT touched (verify in T026): `src/`, `tests/`, `engine/`, `content/`, `package.
 
 - [X] T021 Run `node docs/mocks/041/_shared/build.mjs` → commit `docs/mocks/041/index.html` + `logo.html` as build output. Pages are NEVER hand-edited after the build (C8) — any copy/markup fix lands in `_shared/blocks/` then rebuilds. `node build.mjs --check` must pass against the committed pages.
 
-- [ ] T022 Run the **`/unslop` skill pass** over ALL drafted copy in `docs/mocks/041/_shared/blocks/` (game voice, plain and specific — FR-020; unslop rules including banned arrow glyphs per R2), then rebuild. Fix-and-rebuild until the C7 text scans (unslop banned vocabulary + `COMBAT_FORBIDDEN` regex mirroring `tests/smoke/app.test.tsx`) come back clean.
+- [X] T022 Run the **`/unslop` skill pass** over ALL drafted copy in `docs/mocks/041/_shared/blocks/` (game voice, plain and specific — FR-020; unslop rules including banned arrow glyphs per R2), then rebuild. Fix-and-rebuild until the C7 text scans (unslop banned vocabulary + `COMBAT_FORBIDDEN` regex mirroring `tests/smoke/app.test.tsx`) come back clean.
 
 ---
 
@@ -141,9 +141,9 @@ NOT touched (verify in T026): `src/`, `tests/`, `engine/`, `content/`, `package.
 
 **Purpose**: The owner-mandated verification (FR-023/FR-024). Cross-cutting.
 
-- [ ] T023 [P] Write `docs/mocks/041/_shared/verify.mjs` — node ESM + the INSTALLED playwright devDependency (zero new packages), loading both committed pages over `file://` (no server) at phone viewports, asserting every contract clause: C1 request interception (any non-`file:`/`data:` request fails) + static scan for external refs; C2 all 10 routes standalone with shell intact + click-only tab walk; C3 no horizontal overflow at 390×844 and 320×568 + ≥ 44 px interactive targets + 1280 px desktop intact; C4 computed backdrop `rgb(10, 14, 24)`, computed font IBM Plex Mono, anchors present, glowing tabular counters, font-load check; C5 ring on `#mine` + fill bound to depicted remainder + one swing changes remainder/ring; C6 popover opens on tap, focus styles, reduced-motion emulation → no running animations; C7 combat-regex + unslop scans of `document.body.textContent` per route + guidance presence on depicted blocked states; C8 build freshness (`--check` equivalent) + zero `src/` diff. Exit 0/1 with a printed per-route report (research R4, quickstart table). Keep eslint-clean.
+- [X] T023 [P] Write `docs/mocks/041/_shared/verify.mjs` — node ESM + the INSTALLED playwright devDependency (zero new packages), loading both committed pages over `file://` (no server) at phone viewports, asserting every contract clause: C1 request interception (any non-`file:`/`data:` request fails) + static scan for external refs; C2 all 10 routes standalone with shell intact + click-only tab walk; C3 no horizontal overflow at 390×844 and 320×568 + ≥ 44 px interactive targets + 1280 px desktop intact; C4 computed backdrop `rgb(10, 14, 24)`, computed font IBM Plex Mono, anchors present, glowing tabular counters, font-load check; C5 ring on `#mine` + fill bound to depicted remainder + one swing changes remainder/ring; C6 popover opens on tap, focus styles, reduced-motion emulation → no running animations; C7 combat-regex + unslop scans of `document.body.textContent` per route + guidance presence on depicted blocked states; C8 build freshness (`--check` equivalent) + zero `src/` diff. Exit 0/1 with a printed per-route report (research R4, quickstart table). Keep eslint-clean.
 
-- [ ] T024 Run `node docs/mocks/041/_shared/verify.mjs`; fix EVERY failure in `_shared/blocks/` (never in the built pages), rebuild, re-verify — until exit 0 with all checks green (SC-001…SC-008). Any remaining red line is reported, not papered over.
+- [X] T024 Run `node docs/mocks/041/_shared/verify.mjs`; fix EVERY failure in `_shared/blocks/` (never in the built pages), rebuild, re-verify — until exit 0 with all checks green (SC-001…SC-008). Any remaining red line is reported, not papered over.
 
 **Checkpoint**: Verification walk green — the feature's acceptance gate short of owner phone review (SC-010).
 
