@@ -136,7 +136,7 @@ All deliverables live under `docs/mocks/040/` (repo root = worktree `C:/Users/da
 ^- [X] T024 Repo-hygiene gates (depends on T023): token audit per quickstart §4 (SC-006 — only data-model §3 hex values appear; background exactly `#0a0e18`, accents exactly `#58c4dd` / `#9d7bd8`); `git diff --stat main...HEAD -- src/` empty (SC-008 — mocks only); `npm run typecheck` and `npm run lint` green with zero config changes.
 ^- [X] T025 Run `/ponytail-debt` over everything introduced (Constitution X): resolve or promote every `ponytail:` comment created during Phases 1–6 before the feature is "done".
 ^- [X] T026 Update the Feature Ledger `.specify/memory/roadmap.md`: current state + decision-log entry for 040 v2 (one-scroll-canvas mocks, build-inlines canonical per R12, walk as a manual `node` gate per R8).
-- [ ] T027 Commit + push `HOT5/040-redesign` (speckit.git.commit-push conventions; message e.g. `040: implement v2 — one-scroll-canvas mocks`; trailer `Co-Authored-By: Claude Code <noreply@anthropic.com>`). **No PR without owner approval** (FR-014). The completion report records the T002 design decisions and the T004 port-audit inventory.
+- [X] T027 Commit + push `HOT5/040-redesign` (speckit.git.commit-push conventions; message e.g. `040: implement v2 — one-scroll-canvas mocks`; trailer `Co-Authored-By: Claude Code <noreply@anthropic.com>`). **No PR without owner approval** (FR-014). The completion report records the T002 design decisions and the T004 port-audit inventory.
 
 ---
 
