@@ -194,3 +194,7 @@ Note: this session runs the cycle sequentially per the owner rule (one task = on
 - §6 Scope proof: `git diff --stat origin/main...HEAD -- src/ tests/` empty; `git status --short` limited to `docs/mocks/` and `specs/038-ui-mock-designs/` paths.
 - §7 Renders: 33 PNGs (11 surfaces x 3 directions) under each `renders/` directory at 1280x720.
 - §8 Handoff: coordinator posts results on Item 49; worker_done sent once under task `task_0d6a289565dd`, dispatch `ctx_05e2f9c36087`.
+
+### Owner-report fix log (2026-12-20, post-delivery)
+
+Owner report: only one page loaded (owner reviews from a phone). Diagnosis: the deliverable was a multi-file site on this PC, not reachable from a phone; on desktop, all entry links and the 7 screen nav buttons worked under file://, but the gear button was dead, so settings, dialogs, admin, and shell were unreachable by clicks, and dialog exit buttons were dead ends. Fixes: (1) gear wired to settings, settings menu buttons wired to dialogs/admin/mine, every dialog exit wired to mine (11 surfaces clickable per direction, zero dead ends); (2) entry page reworked with an explicit "Open X" affordance, a how-to-open line, and per-direction surface links; (3) each direction page made fully self-contained: Google Fonts replaced by inlined base64 woff2 latin subsets (114-266 KB per page), brand lockup embedded on the shell surface, zero external references; (4) full re-validation green: click-walk 11 surfaces x 3 directions, hash-walk 33/33, independence check, font-load check, zero console errors, copy scans clean.
