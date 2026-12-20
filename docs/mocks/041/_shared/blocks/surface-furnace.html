@@ -1,0 +1,164 @@
+<!-- surface-furnace.html — surface 6: FURNACE. Layout: design-record §6.
+     Values: tasks.md T015 frozen state — Basic Furnace (queue 1/1 busy,
+     speed ×1) + Improved Furnace 500 cr upgrade (affordable at wallet 1.2K
+     §A); queue = Copper batch (10 Copper → 1 Copper Bar, base 60 s from
+     src/content/mining.ts smeltRecipes) frozen "0:41 left" + 19/60 s bar
+     (41 + 19 = 60 ✓). Recipe rows in icon-flow idiom: ore dot → 12 px inline
+     SVG arrow → furnace-tinted ingot chip → names → cost → [Smelt]/state.
+     Per T015: copper/iron/magnetite/cassiterite/cinnabar/sulfur rows are
+     AVAILABLE; Ruby short → "0/10 Ruby — found in Gold Shafts" guidance
+     (US2 SA4, orchid on the qty); Gold/Redstone research-locked → names the
+     prerequisite research ("Gold Smelting" / "Redstone Smelting"), never
+     advertised as smeltable. Durations = recipe base × speed ×1.
+     Fidelity source (read-only): src/ui/screens/FurnaceScreen.tsx.
+     Wireframe: record §6 "Furnace". -->
+<section class="surface" data-route="furnace" aria-label="Furnace">
+  <div class="card rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label hero-name">Basic Furnace</span>
+        <span class="caption counter">queue 1/1 · speed ×1</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Improved Furnace</span>
+        <span class="row-value counter">500 cr</span>
+        <button type="button" class="btn btn--primary" aria-label="Upgrade to Improved Furnace for 500 credits">Upgrade</button>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec-title">Smelt Queue</h2>
+  <div class="card card--hero card-pad">
+    <div class="flow-line">
+      <span class="ore-dot"></span>
+      <span class="row-label">Copper</span>
+      <svg class="flow-arrow" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h7 M6.5 3.5 L9.5 6 L6.5 8.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="bar-chip bar-chip--furnace"></span>
+      <span class="row-value counter">1 Copper Bar</span>
+      <span class="caption counter">· 0:41 left</span>
+    </div>
+    <div class="flow-meter">
+      <span class="meter" role="progressbar" aria-label="Copper smelting progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="32">
+        <span class="meter-fill" style="width:32%"></span>
+      </span>
+      <span class="caption counter">19/60 s</span>
+    </div>
+  </div>
+
+  <h2 class="sec-title">Recipes</h2>
+  <div class="card rows">
+    <div class="row">
+      <span class="flow-line">
+        <span class="ore-dot"></span>
+        <span class="row-label">Copper</span>
+        <svg class="flow-arrow" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h7 M6.5 3.5 L9.5 6 L6.5 8.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="bar-chip bar-chip--furnace"></span>
+        <span class="row-label">Copper Bar</span>
+      </span>
+      <div class="row-main">
+        <span class="row-materials counter">10 in · 60 s</span>
+        <button type="button" class="btn" aria-label="Smelt Copper Bar">Smelt</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="flow-line">
+        <span class="ore-dot"></span>
+        <span class="row-label">Iron</span>
+        <svg class="flow-arrow" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h7 M6.5 3.5 L9.5 6 L6.5 8.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="bar-chip bar-chip--furnace"></span>
+        <span class="row-label">Iron Bar</span>
+      </span>
+      <div class="row-main">
+        <span class="row-materials counter">12 in · 90 s</span>
+        <button type="button" class="btn" aria-label="Smelt Iron Bar">Smelt</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="flow-line">
+        <span class="ore-dot"></span>
+        <span class="row-label">Magnetite</span>
+        <svg class="flow-arrow" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h7 M6.5 3.5 L9.5 6 L6.5 8.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="bar-chip bar-chip--furnace"></span>
+        <span class="row-label">Magnetite Bar</span>
+      </span>
+      <div class="row-main">
+        <span class="row-materials counter">12 in · 90 s</span>
+        <button type="button" class="btn" aria-label="Smelt Magnetite Bar">Smelt</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="flow-line">
+        <span class="ore-dot"></span>
+        <span class="row-label">Cassiterite</span>
+        <svg class="flow-arrow" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h7 M6.5 3.5 L9.5 6 L6.5 8.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="bar-chip bar-chip--furnace"></span>
+        <span class="row-label">Cassiterite Bar</span>
+      </span>
+      <div class="row-main">
+        <span class="row-materials counter">12 in · 90 s</span>
+        <button type="button" class="btn" aria-label="Smelt Cassiterite Bar">Smelt</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="flow-line">
+        <span class="ore-dot"></span>
+        <span class="row-label">Cinnabar</span>
+        <svg class="flow-arrow" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h7 M6.5 3.5 L9.5 6 L6.5 8.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="bar-chip bar-chip--furnace"></span>
+        <span class="row-label">Cinnabar Bar</span>
+      </span>
+      <div class="row-main">
+        <span class="row-materials counter">10 in · 120 s</span>
+        <button type="button" class="btn" aria-label="Smelt Cinnabar Bar">Smelt</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="flow-line">
+        <span class="ore-dot"></span>
+        <span class="row-label">Sulfur</span>
+        <svg class="flow-arrow" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h7 M6.5 3.5 L9.5 6 L6.5 8.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="bar-chip bar-chip--furnace"></span>
+        <span class="row-label">Sulfur Bar</span>
+      </span>
+      <div class="row-main">
+        <span class="row-materials counter">10 in · 120 s</span>
+        <button type="button" class="btn" aria-label="Smelt Sulfur Bar">Smelt</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="flow-line">
+        <span class="ore-dot"></span>
+        <span class="row-label">Ruby</span>
+        <svg class="flow-arrow" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h7 M6.5 3.5 L9.5 6 L6.5 8.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="bar-chip bar-chip--furnace"></span>
+        <span class="row-label">Ruby Bar</span>
+      </span>
+      <div class="row-main">
+        <span class="row-note"><b class="st-need">0/10</b> Ruby — found in Gold Shafts</span>
+        <button type="button" class="btn" disabled aria-label="Smelt Ruby Bar: 0 of 10 Ruby held">Smelt</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="flow-line">
+        <span class="ore-dot"></span>
+        <span class="row-label">Gold</span>
+        <svg class="flow-arrow" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h7 M6.5 3.5 L9.5 6 L6.5 8.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="bar-chip bar-chip--furnace"></span>
+        <span class="row-label">Gold Bar</span>
+      </span>
+      <span class="row-note">locked — Gold Smelting research</span>
+    </div>
+    <div class="row">
+      <span class="flow-line">
+        <span class="ore-dot"></span>
+        <span class="row-label">Redstone</span>
+        <svg class="flow-arrow" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h7 M6.5 3.5 L9.5 6 L6.5 8.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="bar-chip bar-chip--furnace"></span>
+        <span class="row-label">Redstone Bar</span>
+      </span>
+      <span class="row-note">locked — Redstone Smelting research</span>
+    </div>
+  </div>
+</section>

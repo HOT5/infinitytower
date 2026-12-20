@@ -1,0 +1,68 @@
+<!-- surface-research.html — surface 7: RESEARCH. Layout: design-record §6.
+     Values: tasks.md Appendix A frozen snapshot — 0 RP (EM researched and
+     spent its 25 RP), wallet 1.2K → Convert (10,000 cr → 25 RP) short
+     "need 8.8K more credits" (§7.3 blocked: disabled visual + guidance).
+     Tree = 5 researchNodes in display order (EM, GS, DD, RS, NF); node
+     descriptions quoted verbatim from src/content/mining.ts (caption role
+     under each name). Gold Smelting / Deep Drilling available but short →
+     "convert N RP" guidance; Redstone Smelting locked → names missing
+     prerequisite "Gold Smelting" (US2 SA3); Neutronium Forging locked →
+     "Deep Drilling + Gold Smelting". Locked hints carry orchid on the
+     missing prereq (§7.3); Done chip violet (§7.3 done/researched).
+     Fidelity source (read-only): src/ui/screens/ResearchScreen.tsx.
+     Wireframe: record §6 "Research". -->
+<section class="surface" data-route="research" aria-label="Research">
+  <div class="card card--hero rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-value st-done counter">0 RP</span>
+        <span class="row-materials counter">Convert: 10,000 cr to 25 RP</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-note">need <b class="st-need">8.8K</b> more credits</span>
+        <button type="button" class="btn" disabled aria-label="Convert 10,000 credits to 25 research points — not enough credits">Convert</button>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec-title">Tree</h2>
+  <div class="card rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Efficient Mining</span>
+        <span class="pill-chip chip--done">Done</span>
+      </div>
+      <span class="caption">Sharper techniques pay off — every swing yields 25% more ore.</span>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Gold Smelting</span>
+        <span class="row-materials counter">50 RP <span class="row-note">— convert 50 RP</span></span>
+      </div>
+      <span class="caption">Unlock the Gold furnace recipe — gold bars sell far above raw ore.</span>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Deep Drilling</span>
+        <span class="row-materials counter">60 RP <span class="row-note">— convert 60 RP</span></span>
+      </div>
+      <span class="caption">Reinforced shafts reach richer seams — extraction +50%.</span>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Redstone Smelting</span>
+        <span class="row-note">locked — needs <b class="st-need">Gold Smelting</b></span>
+      </div>
+      <span class="caption">Unlock the Redstone furnace recipe — redstone bars for the late chain.</span>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Neutronium Forging</span>
+        <span class="row-note">locked — needs <b class="st-need">Deep Drilling + Gold Smelting</b></span>
+      </div>
+      <span class="caption">Forge the Neutronium Pickaxe — the strongest tool the shaft has ever seen.</span>
+    </div>
+  </div>
+</section>

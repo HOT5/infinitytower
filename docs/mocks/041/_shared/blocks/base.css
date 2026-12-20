@@ -624,12 +624,43 @@ b {
   color: var(--text-secondary);
 }
 
+/* done state chip (record §7.3: done/researched = violet) */
+.chip--done {
+  border-color: color-mix(in srgb, var(--done) 45%, transparent);
+  color: var(--done);
+}
+
 /* held-bars strip: caption + ingot chips on one wrapped line */
 .bars-strip {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+/* icon-flow lines (furnace queue + recipe rows — record §6/§7.2):
+   ore dot → 12 px inline SVG arrow → furnace-tinted ingot chip → names.
+   Arrows are SVG only; glyph arrows are banned (latin coverage). */
+.flow-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.flow-arrow {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.flow-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.flow-meter .meter {
+  flex: 1;
 }
 
 /* ── segmented sub-tabs (Market Ores/Bars — internal state, not routes) ── */
