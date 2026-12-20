@@ -30,6 +30,7 @@
   --text-muted: #8591ad; /* 222° 22% 60% — captions, units, dimmed tiles */
   --guidance: #8bd4e4; /* 191° 62% 72% — exit-guidance text (FR-012) */
   --need: #cb98cd; /* 298° 34% 70% — shortfall quantities, locked hints */
+  --danger: #f27d72; /* destructive actions (reset confirm) — fidelity value: src/ui/styles.css --accent-danger */
 
   /* ── semantic states (record §7.3) ───────────────────────────────── */
   --ok: var(--cyan); /* have-enough / owned / go */

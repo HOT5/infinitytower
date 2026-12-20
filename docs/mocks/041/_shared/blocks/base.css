@@ -36,7 +36,9 @@ body {
 #shell {
   position: sticky;
   top: 0;
-  z-index: 40;
+  /* record §6: overlay backdrops dim the content area — the strips stay
+     above them (layer z-50, popover z-60) */
+  z-index: 55;
 }
 
 .strip-status {
@@ -394,6 +396,17 @@ button.row {
 
 .btn--primary:active {
   background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+/* destructive confirm (reset dialog / settings entry — App.tsx danger item) */
+.btn--danger {
+  border-color: var(--danger);
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+.btn--danger:active {
+  background: color-mix(in srgb, var(--danger) 24%, transparent);
 }
 
 .btn--block {
@@ -758,6 +771,13 @@ b {
 }
 
 /* ── overlays: backdrop layers, bottom sheet, dialogs (record §6) ───── */
+/* overlay layers are chrome, not one of the 7 systems: bind the shell
+   accent so .btn--primary / radio tint resolve inside them (record §1) */
+#settings-layer,
+#dialog-layer {
+  --accent: var(--accent-shell);
+}
+
 .layer {
   position: fixed;
   inset: 0;
@@ -863,6 +883,196 @@ b {
   font: inherit;
   font-size: var(--fs-body);
   resize: vertical;
+}
+
+/* settings sheet: ✕ + 52 px entry rows (record §6, §A order per App.tsx) */
+.sheet-close {
+  width: 44px;
+  height: 44px;
+  margin: -8px -12px -8px 0;
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 12px;
+  background: none;
+  border: none;
+  border-top: 1px solid var(--border);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-row);
+  text-align: left;
+  cursor: pointer;
+}
+
+.entry--danger {
+  color: var(--danger);
+}
+
+.entry--close {
+  color: var(--text-secondary);
+}
+
+.entry:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+/* UI size presets — App.tsx radio fieldset; the label carries the hit area */
+.ui-size {
+  border: none;
+  margin: 0;
+  padding: 8px 0 4px;
+}
+
+.ui-size-legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: var(--fs-row);
+  color: var(--text-primary);
+}
+
+.ui-size-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ui-size-opt {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 10px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: var(--fs-btn);
+  font-weight: 600;
+  letter-spacing: var(--ls-btn);
+  cursor: pointer;
+}
+
+.ui-size-opt input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.ui-size-opt:has(input:checked) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.ui-size-opt:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* dialog body + error line (record §6: error line in --need) */
+.dialog[hidden] {
+  display: none;
+}
+
+.dlg-msg {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--text-secondary);
+}
+
+.dlg-err {
+  color: var(--need);
+}
+
+/* #dialogs review stack: the three dialog states in content flow */
+.review-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.review-item .dialog {
+  margin: 0 auto;
+}
+
+.review-label {
+  font-size: var(--fs-title);
+  font-weight: 600;
+  letter-spacing: var(--ls-title);
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+/* #admin grant console (AdminScreen.tsx: header stamp + category cards) */
+.admin-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-head .sec-title {
+  margin-top: 0;
+}
+
+.admin-back {
+  margin-left: auto;
+  padding: 0 12px;
+}
+
+.admin-back svg {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.grant-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.grant-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-btn);
+  font-weight: 600;
+  letter-spacing: var(--ls-btn);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.grant-btn--primary {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.grant-btn:disabled {
+  border-color: var(--border);
+  color: var(--text-muted);
+  cursor: default;
 }
 
 .dev-chip {

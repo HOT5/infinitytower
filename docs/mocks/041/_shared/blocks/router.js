@@ -280,7 +280,8 @@
     if (popoverEl && !popoverEl.hidden && !popoverEl.contains(t)) closePopover();
 
     if (closest(t, '#gear')) {
-      location.hash = '#settings';
+      // gear toggles (App.tsx gear-btn--open): open settings, or back out
+      location.hash = location.hash === '#settings' ? '#' + lastSurface : '#settings';
       return;
     }
 

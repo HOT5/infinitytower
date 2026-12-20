@@ -1,0 +1,888 @@
+<!-- overlays.html — surfaces 9–11: the settings sheet (route #settings, over
+     the last surface), the three dialog overlays, the #dialogs review stack,
+     and the #admin dev grant console. Copy fidelity (read-only sources):
+     src/ui/App.tsx (settings entries + dialog texts, verbatim) and
+     src/ui/AdminScreen.tsx (categories, rows, grant buttons). Snapshot values:
+     tasks.md Appendix A — credits 1,200 · backpack Lv 2/20 (400 = 100 + 2×150)
+     · Steel equipped · Crawler Drone + Mining Bot owned (upgrades Lv 0) ·
+     1 shaft locked (Gold Shafts). Export code = base64 of an illustrative v6
+     save JSON (exportSave shape, storage.ts); decodes to
+     {"version":6,"mine":{"credits":"1200","inventory":{"iron":"46","magnetite":"84"}}}.
+     Wiring: router.js (#settings-layer / #dialog-layer, data-open-dialog,
+     data-dialog-action, data-nav, data-close-settings). Glyphs: latin subset. -->
+
+<!-- (a) settings sheet — every current entry from App.tsx, §A order (FR-014) -->
+<div id="settings-layer" class="layer" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="sheet-head">
+      <span class="sheet-title">Settings</span>
+      <button type="button" class="sheet-close" data-close-settings aria-label="Close settings">×</button>
+    </div>
+    <fieldset class="ui-size">
+      <legend class="ui-size-legend">UI size</legend>
+      <div class="ui-size-opts">
+        <label class="ui-size-opt"><input type="radio" name="ui-size" value="small">Small (960×540)</label>
+        <label class="ui-size-opt"><input type="radio" name="ui-size" value="default" checked>Default (1280×720)</label>
+        <label class="ui-size-opt"><input type="radio" name="ui-size" value="large">Large (1600×900)</label>
+      </div>
+    </fieldset>
+    <button type="button" class="entry" disabled>Save to cloud</button>
+    <button type="button" class="entry" data-open-dialog="export">Export save</button>
+    <button type="button" class="entry" data-open-dialog="import">Import save</button>
+    <button type="button" class="entry" data-nav="admin">Admin panel (dev)</button>
+    <button type="button" class="entry entry--danger" data-open-dialog="reset">Reset progress</button>
+    <button type="button" class="entry entry--close" data-close-settings>Close</button>
+  </div>
+</div>
+
+<!-- (b) dialog overlays — opened from the settings entries; backdrop tap
+     closes (router). Action order per record §6: Cancel secondary, action
+     accent/danger rightmost. ✕-free — actions close. -->
+<div id="dialog-layer" class="layer layer--center" hidden>
+  <div class="dialog" data-dialog-state="reset" role="dialog" aria-label="Confirm" hidden>
+    <span class="dialog-title">Abandon the mine?</span>
+    <p class="dlg-msg">You'll lose all ore, credits, and upgrades. There's no going back.</p>
+    <div class="dialog-actions">
+      <button type="button" class="btn" data-dialog-action="dialog-close">Cancel</button>
+      <button type="button" class="btn btn--danger" data-dialog-action="reset-ok">Yes, reset</button>
+    </div>
+  </div>
+  <div class="dialog" data-dialog-state="export" role="dialog" aria-label="Export save" hidden>
+    <span class="dialog-title">Export save</span>
+    <div class="code-well">eyJ2ZXJzaW9uIjo2LCJtaW5lIjp7ImNyZWRpdHMiOiIxMjAwIiwiaW52ZW50b3J5Ijp7Imlyb24iOiI0NiIsIm1hZ25ldGl0ZSI6Ijg0In19fQ==</div>
+    <div class="dialog-actions">
+      <button type="button" class="btn" data-dialog-action="dialog-close">Close</button>
+    </div>
+  </div>
+  <div class="dialog" data-dialog-state="import" role="dialog" aria-label="Import save" hidden>
+    <span class="dialog-title">Import save</span>
+    <textarea class="field" rows="4" placeholder="Paste save code here…"></textarea>
+    <p class="dlg-msg dlg-err" data-import-error hidden>That save code could not be loaded.</p>
+    <div class="dialog-actions">
+      <button type="button" class="btn" data-dialog-action="dialog-close">Cancel</button>
+      <button type="button" class="btn btn--primary" data-dialog-action="import-load">Load</button>
+    </div>
+  </div>
+</div>
+
+<!-- (c1) #dialogs — review route: all three dialog states STACKED in content
+     flow, each in a labeled card (record §6). Static review copies — the
+     action buttons are inert here; the live overlays are the layers above.
+     Export shows the read-only code well; FR-014 fidelity (App.tsx has no
+     Copy button) overrides the record §6 "+ Copy" sketch. -->
+<section class="surface" data-route="dialogs" aria-label="Dialogs">
+  <h2 class="sec-title">Dialogs</h2>
+  <span class="caption">Review stack — in the app each state opens from its Settings entry.</span>
+
+  <div class="review-item">
+    <span class="review-label">Reset confirmation</span>
+    <div class="dialog">
+      <span class="dialog-title">Abandon the mine?</span>
+      <p class="dlg-msg">You'll lose all ore, credits, and upgrades. There's no going back.</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn">Cancel</button>
+        <button type="button" class="btn btn--danger">Yes, reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="review-item">
+    <span class="review-label">Export save</span>
+    <div class="dialog">
+      <span class="dialog-title">Export save</span>
+      <div class="code-well">eyJ2ZXJzaW9uIjo2LCJtaW5lIjp7ImNyZWRpdHMiOiIxMjAwIiwiaW52ZW50b3J5Ijp7Imlyb24iOiI0NiIsIm1hZ25ldGl0ZSI6Ijg0In19fQ==</div>
+      <div class="dialog-actions">
+        <button type="button" class="btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="review-item">
+    <span class="review-label">Import save — error state</span>
+    <div class="dialog">
+      <span class="dialog-title">Import save</span>
+      <textarea class="field" rows="4" placeholder="Paste save code here…"></textarea>
+      <p class="dlg-msg dlg-err">That save code could not be loaded.</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn">Cancel</button>
+        <button type="button" class="btn btn--primary">Load</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- (c2) #admin — dev-only grant console, marked per the standing gate.
+     Categories + rows verified against AdminScreen.tsx: Currency (5 grants),
+     Ores (all 49, content order, §A held quantities), Equipment (8 pickaxes:
+     Owned / Equipped / Grant), Backpack (Lv 2/20), Robots (owned rigs carry
+     their upgrade sub-rows; unowned rigs show Grant), Shafts (1 locked). -->
+<section class="surface" data-route="admin" aria-label="Admin">
+  <div class="admin-head">
+    <h2 class="sec-title">Admin</h2>
+    <span class="dev-chip">Dev only</span>
+    <button type="button" class="btn admin-back" data-nav="settings">
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M10 6H3 M5.5 3.5 L2.5 6 L5.5 8.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Back
+    </button>
+  </div>
+
+  <h2 class="sec-title">Currency</h2>
+  <div class="card rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Credits</span>
+        <span class="row-value counter">1,200</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+        <button type="button" class="grant-btn">+10k</button>
+        <button type="button" class="grant-btn">+1M</button>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec-title">Ores</h2>
+  <div class="card rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Lignite</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Coal</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Chalcopyrite</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Copper</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Iron</span>
+        <span class="row-value counter">46</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Pyrite</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Magnetite</span>
+        <span class="row-value counter">84</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Rock Salt</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Salt</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Lepidolite</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Spodumene</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Cinnabar</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Soapstone</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Talc</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Glauconite</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Pentlandite</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Oilsands</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Vermiculite</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Cassiterite</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Alunite</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Basaltic Mineral Sand</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Granitic Mineral Sand</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Fullers Earth</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Gypsum</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Cassiterite Sand</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Garnet Sand</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Asbestos</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Diatomite</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Kaolinite</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Zeolite</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Glauconite Sand</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Kyanite</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Mica</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Pollucite</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Dolomite</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Wollastonite</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Trona</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Andradite</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Magnesite</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Sulfur</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Opal</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Brown Limonite</span>
+        <span class="row-value counter">28</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Yellow Limonite</span>
+        <span class="row-value counter">9</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Banded Iron</span>
+        <span class="row-value counter">16</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Malachite</span>
+        <span class="row-value counter">6</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Vanadium Magnetite</span>
+        <span class="row-value counter">24</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Ruby</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Gold</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label"><span class="ore-dot"></span> Redstone</span>
+        <span class="row-value counter">0</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+        <button type="button" class="grant-btn">+100</button>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec-title">Equipment</h2>
+  <div class="card rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Wooden Pickaxe</span>
+        <span class="row-value st-ok">Owned</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Iron Pickaxe</span>
+        <span class="row-value st-ok">Owned</span>
+      </div>
+    </div>
+    <div class="row row--active">
+      <div class="row-main">
+        <span class="row-label">Steel Pickaxe</span>
+        <span class="row-value st-ok">Equipped</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Tungsten Pickaxe</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn grant-btn--primary">Grant</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Diamond Pickaxe</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn grant-btn--primary">Grant</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Plasma Pickaxe</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn grant-btn--primary">Grant</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Quantum Pickaxe</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn grant-btn--primary">Grant</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Neutronium Pickaxe</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn grant-btn--primary">Grant</button>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec-title">Backpack</h2>
+  <div class="card rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Backpack Capacity</span>
+        <span class="row-value counter">Lv 2/20</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec-title">Robots</h2>
+  <div class="card rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Crawler Drone</span>
+        <span class="row-value st-ok">Owned</span>
+      </div>
+    </div>
+    <div class="row row--sub">
+      <div class="row-main">
+        <span class="row-label">Faster Drill</span>
+        <span class="row-value counter">Lv 0/5</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+      </div>
+    </div>
+    <div class="row row--sub">
+      <div class="row-main">
+        <span class="row-label">Power Strike</span>
+        <span class="row-value counter">Lv 0/3</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+      </div>
+    </div>
+    <div class="row row--sub">
+      <div class="row-main">
+        <span class="row-label">Deep Scoop</span>
+        <span class="row-value counter">Lv 0/3</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+      </div>
+    </div>
+    <div class="row row--sub">
+      <div class="row-main">
+        <span class="row-label">Backpack</span>
+        <span class="row-value counter">Lv 0/10</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Mining Bot</span>
+        <span class="row-value st-ok">Owned</span>
+      </div>
+    </div>
+    <div class="row row--sub">
+      <div class="row-main">
+        <span class="row-label">Faster Drill</span>
+        <span class="row-value counter">Lv 0/5</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+      </div>
+    </div>
+    <div class="row row--sub">
+      <div class="row-main">
+        <span class="row-label">Power Strike</span>
+        <span class="row-value counter">Lv 0/3</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+      </div>
+    </div>
+    <div class="row row--sub">
+      <div class="row-main">
+        <span class="row-label">Deep Scoop</span>
+        <span class="row-value counter">Lv 0/3</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+      </div>
+    </div>
+    <div class="row row--sub">
+      <div class="row-main">
+        <span class="row-label">Backpack</span>
+        <span class="row-value counter">Lv 0/10</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn">+1</button>
+        <button type="button" class="grant-btn">+2</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Industrial Rig</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn grant-btn--primary">Grant</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Quantum Array</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn grant-btn--primary">Grant</button>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec-title">Shafts <span class="sec-sum counter">1 locked</span></h2>
+  <div class="card rows">
+    <div class="row">
+      <div class="row-main">
+        <span class="row-label">Unlock all shafts</span>
+      </div>
+      <div class="grant-row">
+        <button type="button" class="grant-btn grant-btn--primary">Unlock all</button>
+      </div>
+    </div>
+  </div>
+</section>
