@@ -1,13 +1,17 @@
 /* ============================================================================
-   Shell layout + shared components — feature 040.
+   Shell layout + shared components — feature 040 v2 (one-scroll-canvas).
    Deep-space mining console: hairline bezels, glow only on live numbers and
-   the primary action. Bottom tab bar <=900px, left rail above (FR-004).
-   Authoring source: inlined verbatim into every page, never linked.
+   the primary action. The sticky two-row header (status strip + anchor-chip
+   row) is the only navigation (FR-004/FR-005); tab rails, mode switches, and
+   inner tabs are forbidden (SC-009). Sections stack in gameplay-loop order on
+   one continuous scroll; jump mechanics are CSS-only (R14).
+   Authoring source: inlined verbatim into the canvas page, never linked.
    ============================================================================ */
 
 /* ---- reset + base ------------------------------------------------------- */
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
 body {
   background-color: var(--void);
   color: var(--text);
@@ -23,39 +27,34 @@ a { color: inherit; text-decoration: none; }
 button { font-family: inherit; }
 img, svg { display: block; }
 
+/* visible keyboard focus (quality floor) */
+a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
 /* Layout constants (not design tokens) */
 :root {
-  --bar-status: 52px;   /* fixed status strip height */
-  --bar-tabs: 60px;     /* bottom tab bar height (narrow) */
-  --rail-w: 76px;       /* left rail width (wide) */
-  --pad: 12px;          /* page side padding */
+  --header-h: 101px;   /* sticky header: 52px status strip + 48px chip row + 1px bezel */
+  --pad: 12px;         /* canvas side padding */
+  --measure: 760px;    /* centered content measure on wide viewports */
 }
 
-/* ---- page container ----------------------------------------------------- */
-.page {
-  padding: calc(var(--bar-status) + 14px) var(--pad) calc(var(--bar-tabs) + 20px);
-  max-width: 760px;
-  margin: 0 auto;
-}
-.page-title {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  margin: 0 0 14px;
-}
-
-/* ---- status strip (fixed top) ------------------------------------------- */
-.statusbar {
+/* ---- sticky header (contract §3) ----------------------------------------- */
+.canvas-header {
   position: fixed;
   top: 0; left: 0; right: 0;
-  height: var(--bar-status);
+  z-index: 100;
+  background: var(--panel);
+  border-bottom: 1px solid var(--edge);
+}
+.status-strip {
+  height: 52px;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 0 10px;
-  background: var(--panel);
   border-bottom: 1px solid var(--edge);
-  z-index: 100;
 }
 .brand {
   display: flex;
@@ -66,7 +65,7 @@ img, svg { display: block; }
   color: var(--text);
 }
 .brand-logo { width: 26px; height: 26px; flex: 0 0 auto; color: var(--cyan); }
-.brand-logo svg, .brand-logo path { width: 100%; height: 100%; }
+.brand-logo svg { width: 100%; height: 100%; }
 .brand-word {
   font-size: 12px;
   font-weight: 700;
@@ -81,7 +80,7 @@ img, svg { display: block; }
 .status-counters {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   margin-left: auto;
 }
 .counter {
@@ -91,7 +90,7 @@ img, svg { display: block; }
   white-space: nowrap;
   display: inline-flex;
   align-items: baseline;
-  gap: 4px;
+  gap: 3px;
 }
 .counter .counter-label {
   font-size: var(--fs-eyebrow);
@@ -103,58 +102,82 @@ img, svg { display: block; }
 .counter.glow-cyan { color: var(--cyan); text-shadow: 0 0 8px rgba(88, 196, 221, 0.55); }
 .counter.glow-violet { color: var(--violet); text-shadow: 0 0 8px rgba(157, 123, 216, 0.55); }
 .counter.is-full { color: var(--ember); text-shadow: 0 0 8px rgba(240, 154, 78, 0.5); }
-.gear {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  flex: 0 0 auto;
-  color: var(--muted);
-  border-radius: 8px;
-}
-.gear:hover { color: var(--text); background: var(--panel-raised); }
-.gear svg { width: 22px; height: 22px; }
 
-/* ---- tab bar (fixed bottom narrow / left rail wide) --------------------- */
-.tabbar {
-  position: fixed;
-  bottom: 0; left: 0; right: 0;
-  height: var(--bar-tabs);
+/* ---- anchor-chip row (contract §3): scrolls within its own row only ------ */
+.nav-chip-row {
+  height: 48px;
   display: flex;
-  align-items: stretch;
-  background: var(--panel);
-  border-top: 1px solid var(--edge);
-  z-index: 100;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  overflow-x: auto;
+  scrollbar-width: none;   /* the page never scrolls horizontally (SC-003) */
 }
-.tab {
-  flex: 1 1 0;
-  display: flex;
-  flex-direction: column;
+.nav-chip-row::-webkit-scrollbar { display: none; }
+.nav-chip {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
   min-height: 44px;
   min-width: 44px;
-  color: var(--faint);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: 22px;
+  background: var(--panel-raised);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  border-top: 2px solid transparent;
+  white-space: nowrap;
+  flex: 0 0 auto;
   transition: color 0.15s ease, border-color 0.15s ease;
 }
-.tab svg { width: 22px; height: 22px; }
-.tab:hover { color: var(--muted); }
-.tab.is-active { color: var(--tab-accent, var(--cyan)); border-top-color: var(--tab-accent, var(--cyan)); }
-/* Per-system tab accent tint */
-.tab[data-tab="mine"]     { --tab-accent: var(--cyan); }
-.tab[data-tab="haul"]     { --tab-accent: var(--teal); }
-.tab[data-tab="tools"]    { --tab-accent: var(--ice); }
-.tab[data-tab="furnace"]  { --tab-accent: var(--ember); }
-.tab[data-tab="research"] { --tab-accent: var(--violet); }
+/* Per-system chip tint (style-family trait, remapped from tabs to chips). */
+.nav-chip[data-chip="mine"]     { --chip-accent: var(--cyan); }
+.nav-chip[data-chip="haul"]     { --chip-accent: var(--teal); }
+.nav-chip[data-chip="tools"]    { --chip-accent: var(--ice); }
+.nav-chip[data-chip="furnace"]  { --chip-accent: var(--ember); }
+.nav-chip[data-chip="research"] { --chip-accent: var(--violet); }
+.nav-chip[data-chip="settings"] { --chip-accent: var(--muted); }
+/* Passive scroll-position indicator — not a mode switch, no tab roles (SC-009). */
+.nav-chip.is-active {
+  color: var(--chip-accent, var(--cyan));
+  border-color: var(--chip-accent, var(--cyan));
+}
 
-/* ---- panels + dense rows ------------------------------------------------ */
+/* ---- canvas container + section rhythm (contract §4) --------------------- */
+.canvas {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: calc(var(--header-h) + 14px) var(--pad) 36px;
+}
+.canvas > section {
+  padding: 24px 0 32px;
+  border-bottom: 1px solid var(--edge);   /* hairline divider — steady scroll rhythm */
+  scroll-margin-top: calc(var(--header-h) + 10px);  /* eyebrow lands below the header */
+}
+.canvas > section:last-of-type { border-bottom: 0; }
+
+/* Section eyebrow — system name (display role), per-system accent tint. */
+.section-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-eyebrow);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 16px;
+}
+[data-section="mine"]     > .section-eyebrow { color: var(--cyan); }
+[data-section="haul"]     > .section-eyebrow { color: var(--teal); }
+[data-section="tools"]    > .section-eyebrow { color: var(--ice); }
+[data-section="furnace"]  > .section-eyebrow { color: var(--ember); }
+[data-section="research"] > .section-eyebrow { color: var(--violet); }
+
+/* ---- panels + dense rows (carried from v1) ------------------------------- */
 .panel {
   background: var(--panel);
   border: 1px solid var(--edge);
@@ -190,7 +213,7 @@ img, svg { display: block; }
 .row .row-value { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .row.raised { background: var(--panel-raised); }
 
-/* ---- chips (shaft selector) --------------------------------------------- */
+/* ---- shaft chips (in-section state indicators, NOT navigation, §4) ------- */
 .chip-row {
   display: flex;
   gap: 8px;
@@ -217,7 +240,7 @@ img, svg { display: block; }
 .chip.is-locked { color: var(--faint); }
 .chip .chip-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
 
-/* ---- ring gauge (signature element) ------------------------------------- */
+/* ---- ring gauge (signature element, FR-006) ------------------------------ */
 .mine-stage {
   display: flex;
   flex-direction: column;
@@ -291,7 +314,7 @@ img, svg { display: block; }
   100% { transform: scale(1); filter: brightness(1); }
 }
 
-/* ---- progress bars ------------------------------------------------------ */
+/* ---- progress bars ------------------------------------------------------- */
 .bar {
   height: 6px;
   background: var(--edge);
@@ -303,7 +326,7 @@ img, svg { display: block; }
 .bar-fill.violet { background: var(--violet); }
 .bar-fill.ember { background: var(--ember); }
 
-/* ---- buttons ------------------------------------------------------------ */
+/* ---- buttons -------------------------------------------------------------- */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -333,34 +356,7 @@ img, svg { display: block; }
 }
 .btn-block { width: 100%; }
 
-/* ---- inner tabs (haul / tools) ------------------------------------------ */
-.inner-tabs {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 12px;
-  border-bottom: 1px solid var(--edge);
-}
-.inner-tab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 12px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-}
-.inner-tab.is-active { color: var(--cyan); border-bottom-color: var(--cyan); }
-.panel-section { display: none; }
-.panel-section.is-active { display: block; animation: fade 0.15s ease; }
-@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-
-/* ---- edge-state variant cards (R9) -------------------------------------- */
+/* ---- edge-state variant cards (R9, in-section) ---------------------------- */
 .variant-card {
   display: flex;
   align-items: center;
@@ -377,7 +373,7 @@ img, svg { display: block; }
 .variant-card.violet { border-left-color: var(--violet); }
 .variant-card.teal { border-left-color: var(--teal); }
 
-/* ---- misc --------------------------------------------------------------- */
+/* ---- misc ----------------------------------------------------------------- */
 .muted { color: var(--muted); }
 .faint { color: var(--faint); }
 .data { font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -414,31 +410,9 @@ img, svg { display: block; }
 .tag.locked { color: var(--faint); }
 .tag.dev { color: var(--ember); border-color: var(--ember); }
 
-/* ---- wide viewport: left rail (FR-004) ---------------------------------- */
-@media (min-width: 901px) {
-  .tabbar {
-    top: var(--bar-status);
-    bottom: 0;
-    left: 0;
-    right: auto;
-    width: var(--rail-w);
-    height: auto;
-    flex-direction: column;
-    border-top: 0;
-    border-right: 1px solid var(--edge);
-  }
-  .tab {
-    flex: 0 0 auto;
-    min-height: 72px;
-    border-top: 0;
-    border-left: 2px solid transparent;
-  }
-  .tab.is-active { border-top-color: transparent; border-left-color: var(--tab-accent, var(--cyan)); }
-  .page { padding-left: calc(var(--rail-w) + var(--pad)); padding-bottom: 32px; }
-}
-
-/* ---- reduced motion (FR-012) -------------------------------------------- */
+/* ---- reduced motion (FR-012): every animation collapses, jumps instant --- */
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
   *, *::before, *::after {
     animation-duration: 0.001s !important;
     animation-iteration-count: 1 !important;

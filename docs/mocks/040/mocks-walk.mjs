@@ -1,11 +1,12 @@
 /* ============================================================================
-   mocks-walk.mjs — Playwright validation walk for the feature 040 mock pages.
-   Run: node docs/mocks/040/mocks-walk.mjs   (from the repo root)
-   Opens each page from file:// at 390x844 and asserts contract §6:
-   no horizontal scroll, zero http(s) requests, zero relative subresource
-   refs, shell hooks, >=44px tap targets, body backdrop, navigation, per-page
-   content strings, logo sheet, and the unslop banned-filler scan.
-   Exit 0 = all pass; any failure prints "page [assertion-id] message".
+   mocks-walk.mjs — Playwright validation walk for the feature 040 v2 mocks.
+   Run: node docs/mocks/040/mocks-walk.mjs   (after node docs/mocks/040/build.mjs)
+   Opens the two deliverables (index.html canvas + logo.html) from file:// at
+   390x844 and asserts contract §6: layout/self-containment, header hooks,
+   paradigm audit (SC-009), anchor walk, free-scroll walk, per-section content
+   strings, dialog walk, micro-sim walk, logo sheet, and the unslop scan.
+   Zero screenshots (owner policy).
+   Exit 0 = all pass; any failure prints "[assertion-id] message".
    ============================================================================ */
 import { chromium } from "playwright";
 import { pathToFileURL, fileURLToPath } from "node:url";
@@ -13,101 +14,82 @@ import { join, dirname } from "node:path";
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const urlFor = (name) => pathToFileURL(join(DIR, name)).href;
-
 const VIEWPORT = { width: 390, height: 844 };
-const NAV_PAGES = [
-  "index.html", "haul.html", "tools.html", "furnace.html",
-  "research.html", "settings.html", "dialogs.html", "admin.html"
-];
-const PAGE_FOR_FILE = {
-  "index.html": "mine", "haul.html": "haul", "tools.html": "tools",
-  "furnace.html": "furnace", "research.html": "research", "settings.html": "settings",
-  "dialogs.html": "dialogs", "admin.html": "admin"
-};
-const TABS = [
-  ["mine", "index.html"], ["haul", "haul.html"], ["tools", "tools.html"],
-  ["furnace", "furnace.html"], ["research", "research.html"]
-];
-const TAB_IDS = TABS.map((t) => t[0]);
+
+const CHIPS = ["mine", "haul", "tools", "furnace", "research", "settings"];
+const SECTIONS = ["mine", "haul", "tools", "furnace", "research", "settings", "admin"];
 const BANNED = [
   "delve", "enhance", "foster", "landscape", "pivotal", "showcase",
   "testament", "underscore", "vibrant", "welcome to"
 ];
 
-/* content strings asserted per page (contract §6) */
+/* contract §6 per-section content strings (exact game terms, SC-007) */
 const CONTENT = {
-  "index.html": ["MINE", "Chalcopyrite", "Pyrite", "Surface Shafts", "Iron Shafts", "Gold Shafts", "Earn 2500 cr", "Resurvey"],
-  "haul.html": ["Copper", "Iron", "Coal", "@ 1.6", "@ 2.4", "@ 0.8", "Copper Bar", "@ 30", "95 / 100", "Backpack Capacity"],
-  "tools.html": ["Iron Pickaxe", "Steel Pickaxe", "41 / 40", "30 / 25", "Crawler Drone", "Mining Bot", "500", "Requires Mining Bot"],
-  "furnace.html": ["Basic Furnace", "23s", "Copper Bar", "Requires Gold Smelting", "Requires Redstone Smelting", "500"],
-  "research.html": ["Efficient Mining", "Gold Smelting", "Deep Drilling", "Redstone Smelting", "Neutronium Forging", "10,000", "Researched", "Available", "Locked"],
-  "settings.html": ["Display", "Save", "Danger", "Dev"],
-  "dialogs.html": ["This erases all progress. There is no undo.", "Save code is not valid. Check for typos."],
-  "admin.html": ["Currency", "Ores", "Equipment", "Backpack", "Robots", "Shafts", "dev"],
-  "logo.html": ["64", "32", "16", "Recommended"]
+  mine: ["Chalcopyrite", "Pyrite", "Surface Shafts", "Iron Shafts", "Gold Shafts", "Earn 2500 cr", "Resurvey"],
+  haul: ["Copper", "Iron", "Coal", "@ 1.6", "@ 2.4", "@ 0.8", "Copper Bar", "@ 30", "95 / 100", "Backpack Capacity"],
+  tools: ["Iron Pickaxe", "Steel Pickaxe", "41 / 40", "30 / 25", "Crawler Drone", "Mining Bot", "500", "Requires Mining Bot"],
+  furnace: ["Basic Furnace", "23s", "Copper Bar", "Requires Gold Smelting", "Requires Redstone Smelting", "500"],
+  research: ["Efficient Mining", "Gold Smelting", "Deep Drilling", "Redstone Smelting", "Neutronium Forging", "10,000", "Researched", "Available", "Locked"],
+  settings: ["Display", "Save", "Danger", "Dev"],
+  admin: ["Currency", "Ores", "Equipment", "Backpack", "Robots", "Shafts"]
 };
 
 const failures = [];
-function fail(page, id, message) {
-  failures.push(`${page} [${id}] ${message}`);
+function fail(id, message) {
+  failures.push(`[${id}] ${message}`);
 }
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: VIEWPORT });
-
 let requests = [];
 page.on("request", (req) => requests.push(req.url()));
 
-async function loadPage(url) {
+async function load(name) {
   requests.length = 0;
-  await page.goto(url, { waitUntil: "load" });
-  await page.waitForTimeout(80);
+  await page.goto(urlFor(name), { waitUntil: "load" });
+  await page.waitForTimeout(100);
 }
 
-async function pageText() {
-  return page.evaluate(() => {
-    const clone = document.body.cloneNode(true);
+/* visible text only: drop scripts/styles/comments from the textContent */
+async function textOf(selector) {
+  return page.evaluate((sel) => {
+    const root = sel ? document.querySelector(sel) : document.body;
+    const clone = root.cloneNode(true);
     clone.querySelectorAll("script, style").forEach((el) => el.remove());
     return clone.textContent;
-  });
+  }, selector);
 }
 
-/* ---- shared layout / self-containment / tap-target checks ---------------- */
+/* ---- group 1: layout / self-containment (both deliverables) --------------- */
 async function checkLayout(name) {
   const geo = await page.evaluate(() => ({
     scrollW: document.documentElement.scrollWidth,
     innerW: window.innerWidth,
     bg: getComputedStyle(document.body).backgroundColor
   }));
-  if (geo.scrollW > geo.innerW) {
-    fail(name, "SC-003", `horizontal scroll: scrollWidth ${geo.scrollW} > innerWidth ${geo.innerW}`);
-  }
-  if (geo.bg !== "rgb(10, 14, 24)") {
-    fail(name, "SC-006", `body background ${geo.bg} !== rgb(10, 14, 24)`);
-  }
+  if (geo.scrollW > geo.innerW) fail("SC-003", `${name}: horizontal scroll ${geo.scrollW} > ${geo.innerW}`);
+  if (geo.bg !== "rgb(10, 14, 24)") fail("SC-006", `${name}: body background ${geo.bg}`);
 
   const subs = await page.evaluate(() => {
     const sel = 'link[href], script[src], img[src], iframe[src], video[src], audio[src], source[src], embed[src], object[data]';
     const bad = [];
     document.querySelectorAll(sel).forEach((el) => {
       const ref = el.getAttribute("href") || el.getAttribute("src") || el.getAttribute("data") || "";
-      if (ref && !ref.startsWith("data:") && !ref.startsWith("#")) {
-        bad.push(el.tagName.toLowerCase() + " " + ref);
-      }
+      if (ref && !ref.startsWith("data:") && !ref.startsWith("#")) bad.push(el.tagName.toLowerCase() + " " + ref);
     });
     return bad;
   });
-  if (subs.length) fail(name, "SC-002", `relative subresource refs: ${subs.join(", ")}`);
+  if (subs.length) fail("SC-002", `${name}: relative subresource refs: ${subs.join(", ")}`);
 
   const http = requests.filter((u) => /^https?:/i.test(u));
-  if (http.length) fail(name, "SC-002", `http(s) requests: ${http.join(", ")}`);
+  if (http.length) fail("SC-002", `${name}: http(s) requests: ${http.join(", ")}`);
 
   const small = await page.evaluate(() => {
     const sel = 'a, button, input, textarea, select, [role="tab"], [role="button"]';
     const out = [];
     document.querySelectorAll(sel).forEach((el) => {
       const r = el.getBoundingClientRect();
-      if (r.width === 0 && r.height === 0) return; // hidden, not tappable
+      if (r.width === 0 && r.height === 0) return; /* hidden, not tappable */
       const min = Math.min(r.width, r.height);
       if (min < 44) {
         const cls = String(el.className || "").split(" ")[0] || el.tagName.toLowerCase();
@@ -116,193 +98,208 @@ async function checkLayout(name) {
     });
     return out;
   });
-  if (small.length) fail(name, "SC-003", `tap targets < 44px: ${small.join(", ")}`);
+  if (small.length) fail("SC-003", `${name}: tap targets < 44px: ${small.join(", ")}`);
 }
 
-/* ---- shell hook checks (nav pages only) ---------------------------------- */
-async function checkShell(name) {
-  const r = await page.evaluate(() => {
-    const active = document.querySelector("[data-tab].is-active");
-    return {
-      brand: !!document.querySelector('[data-shell="brand"]'),
-      credits: !!document.querySelector('[data-shell="credits"]'),
-      rp: !!document.querySelector('[data-shell="rp"]'),
-      backpack: !!document.querySelector('[data-shell="backpack"]'),
-      gear: !!document.querySelector('[data-shell="settings-gear"]'),
-      nav: !!document.querySelector("[data-nav]"),
-      tabs: document.querySelectorAll("[data-tab]").length,
-      activeCount: document.querySelectorAll("[data-tab].is-active").length,
-      activeTab: active ? active.getAttribute("data-tab") : null,
-      bodyPage: document.body.getAttribute("data-page")
-    };
-  });
-  if (!r.brand) fail(name, "shell", "missing brand slot");
-  if (!r.credits) fail(name, "shell", "missing credits counter");
-  if (!r.rp) fail(name, "shell", "missing rp counter");
-  if (!r.backpack) fail(name, "shell", "missing backpack counter");
-  if (!r.gear) fail(name, "shell", "missing settings gear");
-  if (!r.nav) fail(name, "shell", "missing nav container");
-  if (r.tabs !== 5) fail(name, "shell", `expected 5 tabs, got ${r.tabs}`);
-  // The active tab matches body[data-page]; secondary surfaces (settings /
-  // dialogs / admin) are not one of the five tabs, so no tab is active there.
-  if (TAB_IDS.indexOf(r.bodyPage) !== -1) {
-    if (r.activeCount !== 1) fail(name, "shell", `expected 1 active tab on "${r.bodyPage}", got ${r.activeCount}`);
-    if (r.activeTab !== r.bodyPage) fail(name, "shell", `active tab "${r.activeTab}" !== body page "${r.bodyPage}"`);
-  } else if (r.activeCount !== 0) {
-    fail(name, "shell", `expected 0 active tabs on non-tab page "${r.bodyPage}", got ${r.activeCount}`);
-  }
-  if (r.bodyPage !== PAGE_FOR_FILE[name]) fail(name, "shell", `body data-page "${r.bodyPage}" !== expected "${PAGE_FOR_FILE[name]}"`);
-}
-
-/* ---- per-page structural assertions -------------------------------------- */
-async function checkStructural(name) {
-  if (name === "index.html") {
-    const mine = await page.evaluate(() => {
-      const btn = document.querySelector('[data-action="mine"]');
-      return {
-        hasButton: !!btn,
-        hasLabel: !!btn && /MINE/.test(btn.textContent),
-        hasRing: !!document.querySelector(".ring-fill")
-      };
-    });
-    if (!mine.hasButton) fail(name, "content", "missing [data-action=mine] button");
-    if (!mine.hasLabel) fail(name, "content", "MINE button missing label");
-    if (!mine.hasRing) fail(name, "content", "missing ring-gauge element");
-    const level = await page.$$eval(".progress-strip .stat b", (els) => els.map((e) => e.textContent.trim()));
-    if (level[0] !== "2") fail(name, "content", `mining level expected "2", got "${level[0]}"`);
-  }
-
-  if (name === "settings.html") {
-    const hasDanger = await page.evaluate(() => !!document.querySelector("a.danger, .danger-item, [class~='danger']"));
-    if (!hasDanger) fail(name, "content", "danger item missing danger class");
-  }
-
-  if (name === "dialogs.html") {
-    const panels = await page.evaluate(() => ({
-      reset: !!document.getElementById("reset"),
-      export: !!document.getElementById("export"),
-      import: !!document.getElementById("import"),
-      errorVisible: (() => {
-        const el = document.querySelector(".error-text");
-        if (!el) return false;
-        const r = el.getBoundingClientRect();
-        return r.width > 0 && r.height > 0;
-      })()
-    }));
-    if (!panels.reset || !panels.export || !panels.import) {
-      fail(name, "content", "missing one of #reset/#export/#import panels");
-    }
-    if (!panels.errorVisible) fail(name, "content", "import error state not visible");
-  }
-
-  if (name === "admin.html") {
-    const hasDev = await page.evaluate(() => !!document.querySelector(".tag.dev"));
-    if (!hasDev) fail(name, "content", "missing dev badge");
-  }
-
-  if (name === "logo.html") {
-    const logo = await page.evaluate(() => ({
-      concepts: document.querySelectorAll(".concept").length,
-      marks: document.querySelectorAll(".concept-mark svg").length,
-      badge: (document.querySelector(".concept-badge") || {}).textContent || "",
-      has64: !!document.querySelector(".s64"),
-      has32: !!document.querySelector(".s32"),
-      has16: !!document.querySelector(".s16")
-    }));
-    if (logo.concepts !== 3) fail(name, "logo", `expected 3 concepts, got ${logo.concepts}`);
-    if (logo.marks !== 3) fail(name, "logo", `expected 3 concept marks, got ${logo.marks}`);
-    if (!/recommended/i.test(logo.badge)) fail(name, "logo", "recommendation marker missing");
-    if (!logo.has64 || !logo.has32 || !logo.has16) fail(name, "logo", "size ladder 64/32/16 incomplete");
-  }
-}
-
-/* ---- banned-filler (unslop) scan ----------------------------------------- */
+/* ---- group 10: unslop copy audit ------------------------------------------ */
 async function checkUnslop(name) {
-  const text = await pageText();
+  const text = await textOf(null);
   const lower = text.toLowerCase();
   for (const word of BANNED) {
-    if (lower.includes(word)) fail(name, "unslop", `banned filler "${word}" found`);
+    if (lower.includes(word)) fail("unslop", `${name}: banned filler "${word}" found`);
   }
-  if (text.includes("!")) fail(name, "unslop", "exclamation mark in UI copy");
+  if (text.includes("!")) fail("unslop", `${name}: exclamation mark in UI copy`);
 }
 
-/* ---- content strings ------------------------------------------------------ */
-async function checkContent(name) {
-  const text = await pageText();
-  for (const s of CONTENT[name] || []) {
-    if (!text.includes(s)) fail(name, "content", `missing string "${s}"`);
+/* ---- settle helper: wait until smooth scrolling stops --------------------- */
+async function settleScroll() {
+  let prev = -1;
+  for (let i = 0; i < 60; i++) {
+    await page.waitForTimeout(50);
+    const y = await page.evaluate(() => window.scrollY);
+    if (y === prev) return;
+    prev = y;
   }
 }
 
-/* ---- per-page driver ------------------------------------------------------ */
-for (const name of NAV_PAGES) {
-  await loadPage(urlFor(name));
-  await checkLayout(name);
-  await checkShell(name);
-  await checkContent(name);
-  await checkStructural(name);
-  await checkUnslop(name);
-  console.log(`checked ${name}`);
+/* ---- main canvas ---------------------------------------------------------- */
+await load("index.html");
+await checkLayout("index.html");
+
+/* group 2: header hooks */
+const header = await page.evaluate(() => ({
+  brand: !!document.querySelector('[data-shell="brand"]'),
+  credits: !!document.querySelector('[data-shell="credits"]'),
+  rp: !!document.querySelector('[data-shell="rp"]'),
+  backpack: !!document.querySelector('[data-shell="backpack"]'),
+  chips: [...document.querySelectorAll("[data-chip]")].map((c) => c.getAttribute("data-chip")),
+  gear: !!document.querySelector('[data-shell="settings-gear"]')
+}));
+if (!header.brand) fail("header", "missing [data-shell=brand]");
+if (!header.credits) fail("header", "missing [data-shell=credits]");
+if (!header.rp) fail("header", "missing [data-shell=rp]");
+if (!header.backpack) fail("header", "missing [data-shell=backpack]");
+if (header.chips.join() !== CHIPS.join()) fail("header", `chip order ${header.chips.join()} !== ${CHIPS.join()}`);
+if (header.gear) fail("header", "[data-shell=settings-gear] present (v1 leftover)");
+
+/* group 3: paradigm audit (SC-009, FR-017) */
+const paradigm = await page.evaluate(() => ({
+  tabMarkup: document.querySelectorAll(
+    '[role="tab"], [role="tablist"], [role="tabpanel"], [data-tab], [data-inner-tab], [data-panel], .tabbar'
+  ).length,
+  order: [...document.querySelectorAll("[data-section]")].map((s) => s.id).join(),
+  hoverRules: [...document.querySelectorAll("style")].flatMap((st) =>
+    (st.textContent.match(/:hover[^{]*\{[^}]*\}/g) || [])
+      .filter((rule) => /display\s*:|visibility\s*:|opacity\s*:/.test(rule))
+  )
+}));
+if (paradigm.tabMarkup !== 0) fail("SC-009", `${paradigm.tabMarkup} inner-tab structures present`);
+if (paradigm.order !== SECTIONS.join()) fail("FR-017", `section order "${paradigm.order}"`);
+if (paradigm.hoverRules.length) fail("SC-009", `hover-gated visibility rules: ${paradigm.hoverRules.join(" | ")}`);
+
+/* group 4: anchor walk — hash, landing below header, clicked chip active */
+for (const id of CHIPS) {
+  await page.click(`[data-chip="${id}"]`);
+  await settleScroll();
+  const r = await page.evaluate((s) => {
+    const sec = document.getElementById(s).getBoundingClientRect();
+    const hb = document.querySelector(".canvas-header").getBoundingClientRect().bottom;
+    return {
+      hash: location.hash,
+      top: sec.top,
+      hb,
+      active: [...document.querySelectorAll("[data-chip].is-active")].map((c) => c.dataset.chip)
+    };
+  }, id);
+  if (r.hash !== `#${id}`) fail("anchor", `chip ${id}: hash "${r.hash}"`);
+  if (r.top < r.hb - 1) fail("anchor", `chip ${id}: section top ${r.top.toFixed(1)} above header bottom ${r.hb}`);
+  if (r.active.join() !== id) fail("anchor", `chip ${id}: active [${r.active.join()}]`);
+}
+console.log("checked index.html: layout, header, paradigm, anchors");
+
+/* group 5: free-scroll walk — sections appear in order, header stays pinned */
+await page.evaluate(() => window.scrollTo(0, 0));
+await settleScroll();
+const seen = await page.evaluate(async () => {
+  const ids = [...document.querySelectorAll("[data-section]")].map((s) => s.id);
+  const firstSeen = [];
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  const headerTop = [];
+  for (let y = 0; y <= max; y += 300) {
+    window.scrollTo({ top: y, behavior: "instant" }); /* bypass CSS smooth scroll */
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    headerTop.push(Math.round(document.querySelector(".canvas-header").getBoundingClientRect().top));
+    document.querySelectorAll("[data-section]").forEach((s) => {
+      const r = s.getBoundingClientRect();
+      if (r.top < window.innerHeight && r.bottom > 0 && !firstSeen.includes(s.id)) firstSeen.push(s.id);
+    });
+  }
+  return { ids, firstSeen, headerTop: [...new Set(headerTop)] };
+});
+if (seen.firstSeen.join() !== SECTIONS.join()) fail("scroll", `section visibility order "${seen.firstSeen.join()}"`);
+if (seen.headerTop.some((t) => t !== 0)) fail("scroll", `header not pinned at viewport top: tops ${seen.headerTop.join()}`);
+
+/* group 6: per-section content strings */
+for (const id of SECTIONS) {
+  const text = await textOf(`#${id}`);
+  for (const s of CONTENT[id]) {
+    if (!text.includes(s)) fail("content", `#${id}: missing string "${s}"`);
+  }
+}
+const mineExtra = await page.evaluate(() => {
+  const btn = document.querySelector('[data-action="mine"]');
+  const stats = [...document.querySelectorAll(".progress-strip .stat b")].map((e) => e.textContent.trim());
+  return {
+    mineBtn: !!btn && /MINE/.test(btn.textContent),
+    ring: !!document.querySelector(".ring-fill"),
+    level: stats[0]
+  };
+});
+if (!mineExtra.mineBtn) fail("content", "#mine: MINE button missing");
+if (!mineExtra.ring) fail("content", "#mine: ring-gauge element missing");
+if (mineExtra.level !== "2") fail("content", `#mine: mining level "${mineExtra.level}" !== "2"`);
+const haulDetail = await page.evaluate(() => document.querySelectorAll("#haul details").length);
+if (haulDetail < 1) fail("content", "#haul: no <details> disclosure");
+await page.click('[data-chip="haul"]');
+await settleScroll();
+const det = page.locator("#haul details").first();
+await det.locator("summary").click();
+await page.waitForTimeout(120);
+if (!(await det.evaluate((d) => d.open))) fail("content", "#haul: <details> does not open on summary click");
+const dangerClass = await page.evaluate(() => !!document.querySelector("#settings .danger-zone .row.danger"));
+if (!dangerClass) fail("content", "#settings: danger item missing danger class");
+const devBadge = await page.evaluate(() => document.querySelector("#admin .tag.dev")?.textContent || "");
+if (!devBadge.includes("dev")) fail("content", "#admin: dev badge missing");
+console.log("checked index.html: free-scroll, content strings");
+
+/* group 7: dialog walk */
+for (const name of ["export", "import", "reset"]) {
+  await page.click(`[data-dialog-open="${name}"]`);
+  await page.waitForTimeout(100);
+  const state = await page.evaluate((n) => {
+    const dlg = document.getElementById("dlg-" + n);
+    return { open: dlg.open, text: dlg.textContent, hasCode: !!dlg.querySelector(".save-code"), hasError: !!dlg.querySelector(".error-text") };
+  }, name);
+  if (!state.open) fail("dialogs", `dlg-${name}: not open after row click`);
+  if (name === "reset" && !state.text.includes("This erases all progress. There is no undo.")) {
+    fail("dialogs", "reset: consequence copy missing");
+  }
+  if (name === "export" && !state.hasCode) fail("dialogs", "export: save code block missing");
+  if (name === "import" && !state.hasError) fail("dialogs", "import: error state missing");
+  await page.click(`#dlg-${name} [data-dialog-close]`);
+  await page.waitForTimeout(100);
+  const closed = await page.evaluate((n) => !document.getElementById("dlg-" + n).open, name);
+  if (!closed) fail("dialogs", `dlg-${name}: still open after close click`);
 }
 
-await loadPage(urlFor("logo.html"));
+/* group 8: micro-sim walk — deterministic mine sequence */
+await page.click('[data-chip="mine"]');
+await settleScroll();
+const simBefore = await page.evaluate(() => ({
+  offset: document.querySelector(".ring-fill").getAttribute("stroke-dashoffset"),
+  channel: document.querySelector('[data-vein-channel="chalcopyrite"]').textContent,
+  pack: document.querySelector('[data-shell="backpack"]').textContent
+}));
+await page.click('[data-action="mine"]');
+await page.waitForTimeout(120);
+const simAfter = await page.evaluate(() => ({
+  pops: document.querySelectorAll("[data-pops] .pop").length,
+  offset: document.querySelector(".ring-fill").getAttribute("stroke-dashoffset"),
+  channel: document.querySelector('[data-vein-channel="chalcopyrite"]').textContent,
+  pack: document.querySelector('[data-shell="backpack"]').textContent
+}));
+if (simAfter.pops < 1) fail("micro-sim", "no ore pop in [data-pops] after MINE click");
+if (simAfter.offset === simBefore.offset) fail("micro-sim", `ring dashoffset unchanged (${simBefore.offset})`);
+if (simAfter.channel === simBefore.channel) fail("micro-sim", `vein channel unchanged (${simBefore.channel})`);
+if (simAfter.pack === simBefore.pack) fail("micro-sim", `backpack unchanged (${simBefore.pack})`);
+console.log("checked index.html: dialogs, micro-sim");
+
+await checkUnslop("index.html");
+
+/* ---- logo.html (unchanged sheet, R17) ------------------------------------- */
+await load("logo.html");
 await checkLayout("logo.html");
-await checkContent("logo.html");
-await checkStructural("logo.html");
+const logo = await page.evaluate(() => ({
+  concepts: document.querySelectorAll(".concept").length,
+  marks: document.querySelectorAll(".concept-mark svg").length,
+  badge: (document.querySelector(".concept-badge") || {}).textContent || "",
+  has64: !!document.querySelector(".s64"),
+  has32: !!document.querySelector(".s32"),
+  has16: !!document.querySelector(".s16")
+}));
+if (logo.concepts !== 3) fail("logo", `expected 3 concepts, got ${logo.concepts}`);
+if (logo.marks !== 3) fail("logo", `expected 3 concept marks, got ${logo.marks}`);
+if (!/recommended/i.test(logo.badge)) fail("logo", "recommendation badge missing");
+if (!logo.has64 || !logo.has32 || !logo.has16) fail("logo", "size ladder 64/32/16 incomplete");
 await checkUnslop("logo.html");
-console.log("checked logo.html");
-
-/* ---- navigation walk ----------------------------------------------------- */
-for (const [tab, file] of TABS) {
-  await loadPage(urlFor("index.html"));
-  await page.click(`[data-tab="${tab}"]`);
-  await page.waitForLoadState("load");
-  await page.waitForTimeout(60);
-  const cur = page.url();
-  if (!cur.endsWith(file)) fail("nav", "tab", `tab "${tab}" -> expected ${file}, got ${decodeURIComponent(cur)}`);
-  const active = await page.$eval("[data-tab].is-active", (el) => el.getAttribute("data-tab")).catch(() => null);
-  if (active !== tab) fail("nav", "tab", `after clicking "${tab}", active tab is "${active}"`);
-}
-console.log("checked navigation (5 tabs)");
-
-/* ---- inner-tab walk ------------------------------------------------------ */
-async function panelDisplay(panel) {
-  return page.$eval(`[data-panel="${panel}"]`, (el) => getComputedStyle(el).display).catch(() => "missing");
-}
-async function assertPanel(panel, shouldVisible) {
-  const disp = await panelDisplay(panel);
-  const visible = disp !== "none" && disp !== "missing";
-  if (visible !== shouldVisible) {
-    fail("nav", "inner-tab", `panel "${panel}" visible=${visible}, expected ${shouldVisible}`);
-  }
-}
-
-await loadPage(urlFor("haul.html"));
-await page.click('[data-inner-tab="bars"]');
-await page.waitForTimeout(60);
-await assertPanel("bars", true);
-await assertPanel("ores", false);
-await assertPanel("storage", false);
-await page.click('[data-inner-tab="storage"]');
-await page.waitForTimeout(60);
-await assertPanel("storage", true);
-await assertPanel("ores", false);
-await assertPanel("bars", false);
-
-await loadPage(urlFor("tools.html"));
-await page.click('[data-inner-tab="rigs"]');
-await page.waitForTimeout(60);
-await assertPanel("rigs", true);
-await assertPanel("pickaxes", false);
-console.log("checked inner tabs (haul, tools)");
+console.log("checked logo.html: layout, concepts, size ladder, badge");
 
 await browser.close();
 
-/* ---- report -------------------------------------------------------------- */
+/* ---- report ---------------------------------------------------------------- */
 if (failures.length) {
   console.error(`\n${failures.length} failure(s):`);
   for (const f of failures) console.error("  " + f);
   process.exit(1);
 }
-console.log(`\nALL PASS — ${NAV_PAGES.length + 1} pages, navigation + inner tabs, 0 failures.`);
-process.exit(0);
+console.log("\nALL PASS — one-scroll canvas + logo sheet, contract §6 groups 1-10, 0 failures, 0 screenshots.");
