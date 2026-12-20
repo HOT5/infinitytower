@@ -1,11 +1,12 @@
 # Design Record: 041 Full App Redesign — Singularity UI
 
-**Gate**: Constitution Principle XII / tasks T003 — binding design decisions for all mock markup.
-**Date**: 2026-12-20 · **Branch**: `HOT5/041-redesign` · **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md)
+**Gate**: Constitution Principle XII / tasks T002 — binding design decisions for all mock markup.
+**Date**: 2026-12-20 · **Revised**: 2026-12-20 (v2 — hub-map paradigm) · **Branch**: `HOT5/041-redesign` · **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md)
 
 This record decides the FREE axes only. Everything the spec pins is restated in §0 as
-non-negotiable; no decision below overrides it. `tokens.css` (T006) and `base.css` (T007)
-are transcriptions of this record; surface tasks (T008–T017) apply it without re-deciding.
+non-negotiable; no decision below overrides it. `tokens.css` is carried unchanged; `base.css`
+(T004) and the map/strip blocks (T005–T006) transcribe this record; surface tasks (T008–T014)
+apply it without re-deciding.
 
 ---
 
@@ -13,9 +14,9 @@ are transcriptions of this record; surface tasks (T008–T017) apply it without 
 
 - Anchors: backdrop `#0a0e18`, accent 1 `#58c4dd` (cyan), accent 2 `#9d7bd8` (violet) (FR-015).
 - IBM Plex Mono is the sole typeface family, every role, base64-inlined (FR-016).
-- Signature motifs: softly glowing tabular counters; ring-fill gauge around the Mine hero action (FR-009/FR-017).
-- Phone-first portrait single-column flows; two-tier persistent shell (status strip + scrollable tab strip); one dominant central action per surface (FR-004/FR-008, direction 1/2/4).
-- Family feel: Idling to Rule the Gods / Revolution Idle — dark backdrop, luminous compact numbers, persistent tabbed panels, always-visible progression state, per-system accents, dense rows with tap-level detail (FR-019).
+- Signature motifs: softly glowing tabular counters; ring-fill gauge around the Mine hero action, relocated into the Mine panel (FR-009/FR-017).
+- Phone-first portrait single-column flows; hub-map home (connected nodes over an SVG edge layer) + persistent status strip only — no tab rails anywhere; navigation BY SPACE (FR-008/FR-010).
+- Family feel: Idling to Rule the Gods / Revolution Idle — dark backdrop, luminous compact numbers, always-visible progression state, per-system accents, dense rows with tap-level detail (FR-019). The family's persistent tabbed panels are NOT carried (FR-010).
 - Quality floor: visible focus, reduced motion respected, no hover-only affordances, targets ≥ 44 px (FR-022/SC-003).
 
 ## 1. Per-system accent map (free axis — decided)
@@ -41,8 +42,9 @@ the game's accretion disk; magenta-on-near-black is exactly the Singularity voca
 (the black-hole image family). It sits in the violet anchor's L/S neighborhood, so the
 family holds. If it ever reads off-family, the fallback is `#c77fd0` (same hue, −8% sat).
 
-Active-tab tinting: each tab, when active, renders in its surface's accent (FR-018
-"recognizable at a glance"); inactive tabs render `--text-secondary`.
+Node + panel tinting (v2): each map node's badge ring + label renders in its surface's
+accent (FR-018 "recognizable at a glance"); the pushed panel's title renders in the same
+accent. Quiet chrome (hints, captions) stays `--text-muted`/`--text-secondary`.
 
 ## 2. Type scale + weight decision (free axis — decided)
 
@@ -96,6 +98,7 @@ Geometry (Mine hero):
   MINE label (15 px hero-action role) over the remainder "103/146" — "103" as the hero
   counter (22 px, tabular, glow), "/146" as caption (11 px `--text-muted`).
 - 208 + 2×12 surface padding = 232 px < 320 px viewport ✓.
+- (v2: the ring wraps the Mine panel's hero action — relocated per FR-009; geometry unchanged.)
 
 ## 4. Glow recipe (free axis — decided)
 
@@ -114,7 +117,9 @@ hero remainder cyan). Ring glow uses `drop-shadow` (§3); no `box-shadow` glows 
 **Motion budget — one orchestrated moment**: the swing. Float rise-fade (900 ms), ring
 dashoffset (150 ms), button press scale (0.97, 120 ms). Ambient exception: `.counter--hero`
 gets a slow 4 s glow breathe (alpha .5/.22 → .35/.15), max two elements (Mine remainder,
-Market haul total). Everything else is static. Reduced motion (§10) kills all of it.
+Market haul total). **Map↔panel transition (v2)**: 150 ms fade + 6 px rise on panel enter
+(CSS animation, display-swap triggered); the map fades out instantly (no exit animation);
+reduced-motion instant (§10). Everything else is static. Reduced motion (§10) kills all of it.
 
 ## 5. Tap-opened popover pattern (free axis — decided)
 
@@ -143,17 +148,16 @@ FR-011: the review device has no hover; row detail opens on tap.
 ## 6. Wireframes — single-column portrait (free axis — decided)
 
 Global frame: app column `max-width: 480px`, centered (desktop = centered column, phone =
-full-bleed). Status strip sticky top (52 px), tab strip sticky below it (48 px), content
-padded below. Depth stack: page `--bg` < chrome `--surface` < cards `--surface` < popovers
-`--surface-raised`; wells (vein panel interior, export code) `--sunk`.
+full-bleed). Status strip sticky top (52 px); NO tab strip — the hub map replaces it
+(FR-010). Content padded below (map: 12 px gap under the strip; panels: sticky panel
+header under the strip, §6.3). Depth stack: page `--bg` < chrome `--surface` < cards
+`--surface` < popovers `--surface-raised`; wells (vein panel interior, export code) `--sunk`.
 
-### Shell (surface 8 — persistent frame)
+### 6.1 Status strip (surface 8 — persistent frame)
 
 ```
 ┌───────────────────────────────────────────┐
 │ [mark]    1.2K CR   0 RP   Lv 8 ▓▓░░░  [gear] │  surface bg, 52px, sticky
-├───────────────────────────────────────────┤
-│ MINE  INVENTORY  EQUIPMENT  SHOP  MARKET  FURNACE  RESEARCH │  bg bg, 48px, h-scroll
 └───────────────────────────────────────────┘
 ```
 
@@ -163,14 +167,87 @@ padded below. Depth stack: page `--bg` < chrome `--surface` < cards `--surface` 
 - Chips: value 14 px 600 tabular glow (credits cyan, RP violet) + 11 px muted unit label.
   Chips are display-only (non-interactive); the gear (44×44 SVG) is the only chrome control.
 - XP mini-bar: 40×4 px, track `--border`, fill cyan, beside "Lv 8" (13 px 600).
-- Tab strip: tabs = `<button>`s, 48 px tall, padding 0 14 px, horizontal scroll container
-  (scrollbar hidden; the DOCUMENT never scrolls horizontally — C3), active tab accent-tinted
-  + 2 px underline + `scrollIntoView({ inline: 'center', behavior: reduced ? 'auto' : 'smooth' })`.
-- Gear → `#settings`. Tabs set `location.hash` (§9 router).
+- Gear → `#settings`. The strip is the ONLY persistent chrome; there is no tab rail
+  anywhere (FR-010) — navigation is by space (map → panel → back).
+
+### 6.2 Hub map (home — `#map`, the signature surface)
+
+```
+┌─────────────────────────────────────────────┐
+│ strata band 1 (crust)                       │
+│                 ╭─hex─╮                     │
+│                 │ MINE │  ← hero node 68px  │
+│                 ╰─103/146─╯                 │
+│  ────────────── spine ──────────────        │
+│  ╭─╮ INVENTORY          ╭─╮ EQUIPMENT       │
+│  │ │ 213/400            │ │ ● RIG IDLE      │
+│  ╰─╯                    ╰─╯                 │
+│  ╭─╮ SHOP               ╭─╮ MARKET          │
+│  │ │                    │ │ +595 cr         │
+│  ╰─╯                    ╰─╯                 │
+│  ╭─╮ FURNACE            ╭─╮ RESEARCH        │
+│  │ │ 0:41               │ │                 │
+│  ╰─╯                    ╰─╯                 │
+│ strata band 4 (deep)                        │
+└─────────────────────────────────────────────┘
+```
+
+- **Coordinate layout** (one `NODES` table in router.js drives placement AND the edge
+  layer): design space ≈ 390×640; positions are percentages of the map container
+  (aspect-ratio 390/640; each node centered on its point).
+
+| Node | x | y | Badge | Accent | Hint / alert (§A.5) |
+|---|---|---|---|---|---|
+| mine | 50% | 12% | hero 68 px | cyan | 103/146 |
+| inventory | 24% | 35% | 56 px | inventory azure | 213/400 |
+| equipment | 76% | 35% | 56 px | steel-blue | ● RIG IDLE |
+| shop | 24% | 58% | 56 px | trade indigo | — |
+| market | 76% | 58% | 56 px | trade indigo | +595 cr |
+| furnace | 24% | 81% | 56 px | furnace magenta | 0:41 |
+| research | 76% | 81% | 56 px | violet anchor | — |
+
+  All 7 unlocked (§A.5); the locked-node variant is authored in CSS but NOT exercised
+  (deliberate — the mock's state has everything unlocked).
+- **Node anatomy** (badge shape decision): hexagonal facet badge — inline SVG hexagon
+  (viewBox 56/68), 2 px accent stroke ring + accent-tinted fill (~16% alpha) + one quiet
+  inner facet line; echoes the ore-chip brand mark (§7.2) and the game's crystal
+  vocabulary. Hero badge 68 px, normal 56 px (≥ 44 px hit floor, SC-003). Below the
+  badge: label (13 px 600 uppercase 0.08em, node accent) then hint (12 px tabular
+  `--text-muted`); alert row = 6 px orchid dot + 11 px 600 uppercase `--need` word.
+- **Spine** (glow decision): central vertical spine from the mine down to the last row,
+  horizontal elbow branches to the paired nodes, rounded corners (`stroke-linejoin:
+  round`), stroke = cyan→violet linear gradient along the descent (y 12%→81%), 2 px crisp
+  stroke over a 6 px `rgba(88,196,221,.12)` underlay — soft glow without any blur filter.
+- **Strata bands**: the map container paints 4 discrete horizontal bands — tints/shades
+  of `#0a0e18` only: `rgba(20,28,46,.40)` (surface tint) → `rgba(16,23,38,.35)` →
+  `rgba(11,16,28,.30)` → `rgba(6,9,17,.50)` (toward sunk), each 25% of the container height.
+- **No map title**: "‹ Map" is the only map wording in rendered copy; nodes speak for
+  themselves (labels are surface names, FR-008/FR-010). Node tap → panel hash (§9).
+
+### 6.3 Pushed panel frame (R9)
+
+```
+┌───────────────────────────────────────────┐
+│ ‹ Map            SURFACE TITLE            │  sticky under the strip, 44px, surface bg
+├───────────────────────────────────────────┤
+│ panel content (single vertical scroll)    │
+└───────────────────────────────────────────┘
+```
+
+- Panel header = back control ("‹ Map", 13 px 600, `--text-secondary`, hover brightens;
+  44×44 hit) + surface title (12 px 600 uppercase 0.14em, system accent) — the panel's
+  identity in the system accent (FR-018).
+- The panel REPLACES the map in the content column; the strip stays fixed on top; ONE
+  vertical scroll (no nested scroll containers — C3).
+- Enter transition: 150 ms opacity 0→1 + translateY 6→0 (display-swap triggered CSS
+  animation); reduced-motion instant (§10). The map has no exit animation.
+- Each surface wireframe below opens with this header row ("‹ Map  MINE" etc.), then the
+  surface's content blocks.
 
 ### Mine (surface 1 — hero surface, detailed)
 
 ```
+‹ Map  MINE                                     ← panel header (§6.3)
 SHAFTS                                          ← title, mine accent
 ┌─────────────────────────────────────────────┐
 │ Surface Shafts                    open      │  row: state word right
@@ -202,6 +279,7 @@ guidance "Vein depleted" + [ Resurvey ] secondary button (resets the sim vein)
 ### Inventory (surface 2)
 
 ```
+‹ Map  INVENTORY                                ← panel header (§6.3)
 CAPACITY                                        ← title, inventory accent
 ┌─────────────────────────────────────────────┐
 │ Backpack            213/400 · 53% ▓▓░░░░░   │  meter + hero counter
@@ -236,6 +314,7 @@ each to 2 decimals from the pinned price — arithmetic, not new data.
 ### Equipment (surface 3)
 
 ```
+‹ Map  EQUIPMENT                                ← panel header (§6.3)
 EQUIPPED                                        ← title, tools accent
 ┌─────────────────────────────────────────────┐
 │ Steel Pickaxe                    tier 3      │  hero card, tools-accent border
@@ -266,6 +345,7 @@ RIGS                                            ← title
 ### Shop (surface 4)
 
 ```
+‹ Map  SHOP                                     ← panel header (§6.3)
 RIGS            "Rigs sold here, managed in Equipment"  ← cross-ref caption (direction 8)
 ┌─────────────────────────────────────────────┐
 │ Crawler Drone        OWNED · 50 cr          │  owned state: cyan "Owned"
@@ -279,7 +359,9 @@ row detail (popover): swing interval 10s/6s/3s/1.5s · backpack 50/150/400/1000 
 ### Market (surface 5)
 
 ```
-[ ORES | BARS ]   18:24 to refresh              ← segmented sub-tabs (44px) + frozen countdown
+‹ Map  MARKET                                   ← panel header (§6.3)
+18:24 to refresh                                ← frozen countdown, caption role
+ORES                                            ← title, trade accent
 ┌─────────────────────────────────────────────┐
 │ ● Magnetite        2.14 · 84 held · 179.76 · │  49 rows; carried rows: price + held + est
 │ ○ Chalcopyrite     0.92                       │  undiscovered: dimmed name + price
@@ -289,16 +371,29 @@ row detail (popover): swing interval 10s/6s/3s/1.5s · backpack 50/150/400/1000 
 │ Haul +595 cr (hero counter, glow)           │
 │ [ Sell everything ]                         │  dominant button (trade accent), 52px
 └─────────────────────────────────────────────┘
-BARS sub-tab: 9 flat-price rows (Copper 30 · Iron 45 · Magnetite 45 · Cassiterite 45 ·
-Cinnabar 70 · Sulfur 70 · Ruby 130 · Gold 1700 · Redstone 850) + held chips
-(Iron Bar ×2, Magnetite Bar ×5) + [ Sell everything · +315 cr ]
+BARS                                            ← title, trade accent
+┌─────────────────────────────────────────────┐
+│ Copper Bar        30 cr                       │  9 flat-price rows, 44px
+│ Iron Bar          45 cr                       │
+│ Magnetite Bar     45 cr                       │
+│ Cassiterite Bar   45 cr                       │
+│ Cinnabar Bar      70 cr                       │
+│ Sulfur Bar        70 cr                       │
+│ Ruby Bar          130 cr                      │
+│ Gold Bar          1700 cr                     │
+│ Redstone Bar      850 cr                      │
+└─────────────────────────────────────────────┘
+held: (Iron Bar ×2) (Magnetite Bar ×5)          ← ingot chips (§7.2)
+[ Sell everything · +315 cr ]                   ← dominant button (trade accent)
 ```
 
-Sub-tabs are internal show/hide state (not new hash routes — C2 fixes exactly 10).
+Sub-tabs are FORBIDDEN (FR-010): the ORES and BARS sections stack in ONE scroll — no
+segmented control, no per-surface sub-tabs anywhere (C2 fixes exactly 11 routes).
 
 ### Furnace (surface 6)
 
 ```
+‹ Map  FURNACE                                  ← panel header (§6.3)
 ┌─────────────────────────────────────────────┐
 │ Basic Furnace · queue 1/1 · speed ×1        │  header card, furnace accent
 │ Improved Furnace 500 cr        [ Upgrade ]  │  affordable row (wallet 1.2K)
@@ -323,6 +418,7 @@ Arrow between chips = inline SVG (12 px), never a glyph (unslop rule 33 + latin 
 ### Research (surface 7)
 
 ```
+‹ Map  RESEARCH                                 ← panel header (§6.3)
 ┌─────────────────────────────────────────────┐
 │ 0 RP   Convert: 10,000 cr to 25 RP          │  hero card, research accent
 │ need 8.8K more credits        [ Convert ]   │  disabled button + guidance
@@ -342,7 +438,7 @@ Node descriptions quoted from `researchNodes` content at T016 (caption role unde
 ### Settings / dialogs / admin (surfaces 9–11)
 
 ```
-#settings — bottom sheet over the last surface (backdrop dims content area;
+#settings — bottom sheet over the CURRENT view (map or panel; backdrop dims content area;
 strips stay above it in DOM, sheet max-height 80vh, top radius 14px, slide-up 180ms)
 ┌─────────────────────────────────────────────┐
 │ SETTINGS                              [×]   │  sheet header
@@ -428,18 +524,20 @@ Blocked buttons never hide the reason: the guidance line sits directly under the
   accent text (button role) + glow text-shadow; pressed = bg @26%. Secondary = transparent,
   1px `--border-strong`, `--text-secondary`. Disabled = `--border` / `--text-muted`, no
   pointer, guidance below. All ≥ 44 px in the smallest dimension (SC-003).
-- **Sticky strips**: status 52 px + tab 48 px = content `padding-top: 112px` (+12 px gap).
+- **Sticky chrome (v2)**: status strip 52 px sticky top; panel header 44 px sticky below
+  it (panels only); map content starts 12 px below the strip. No tab rail.
 - **Desktop** (≥ 600 px): centered 480 px column; nothing else changes; no overflow.
 
-## 9. Router contract (T009 implements; C2 fixes the route list)
+## 9. Router contract (T007 implements; C2 fixes the route list)
 
-- Routes: `#mine #inventory #equipment #shop #market #furnace #research` (surface sections)
-  · `#settings` (sheet over the LAST surface; deep-link defaults to `#mine` beneath) ·
-  `#dialogs` (stacked review route) · `#admin` (route, dev chip). Empty/unknown → `#mine`.
-- Surface route: hide sheet, show section, sync active tab. `#settings`: keep the underlying
-  surface section visible behind the sheet; the underlying tab stays active.
-- Gear → `#settings`; sheet ✕/backdrop → back to `#'+lastSurface`; settings entries →
-  dialog overlays (state, not routes) except Admin → `#admin`; tab click → surface hash.
+- Routes (11): `#map` (default home) · `#mine #inventory #equipment #shop #market #furnace
+  #research` (pushed panels) · `#settings` (sheet over the CURRENT view) · `#dialogs`
+  (stacked review route) · `#admin` (dev chip). Empty/unknown → `#map`.
+- Node tap (map) → panel hash; panel back control ("‹ Map") → `#map`. `#settings`: keep the
+  underlying view (map or panel) visible behind the sheet; the underlying view stays put.
+- Gear → `#settings`; sheet ✕/backdrop → close (return to the view beneath); settings
+  entries → dialog overlays (state, not routes) except Admin → `#admin`; deep links open
+  the panel with strip + back intact.
 - Vanilla JS, no `Math.random()` (deterministic mocks), no `Date.now()`-derived display
   values (countdowns frozen per §A).
 
@@ -454,28 +552,29 @@ Blocked buttons never hide the reason: the guidance line sits directly under the
 - No hover-only affordance anywhere: hover states may brighten (opacity .9) but never
   carry information; all information is visible at rest or reachable by tap.
 - **Glyph coverage (binding for all copy)**: latin-subset only — A–Z a–z 0–9, basic
-  punctuation, `·` (U+00B7), `×` (U+00D7), `–` `—` (U+2013/2014). NO arrow glyphs (unslop
+  punctuation, `·` (U+00B7), `×` (U+00D7), `‹` (U+2039, within the latin subset's
+  U+2000–206F range), `–` `—` (U+2013/2014). NO arrow glyphs (unslop
   rule 33 + not in subset), NO `✓ ✗ ● ○ ⚙` etc. (not in subset → tofu). State markers are
   CSS shapes, words ("ok"/"need"/"locked"), or inline SVG. Icons are hand-authored SVG.
 - `viewport` meta: `width=device-width, initial-scale=1`; `theme-color: #0a0e18`; `lang="en"`.
 
-## 11. Self-critique (gate review pass)
+## 11. Self-critique (gate review pass — v2)
 
-- **AI-default check**: the "near-black + single acid accent" template is overridden by the
-  owner's dual-anchor palette (brief's words win). What remains is brief-specific:
-  instrument-panel uppercase tracking, the magenta heat accent, the circular ring hero,
-  bottom-sheet settings, orchid shortfall semantic — none of these are template answers.
-- **The risk, spent once**: furnace magenta (§1). Everything around it stays quiet: flat
-  buttons (no gradients), one pulse, no ambient decoration.
-- **Accessory removal**: no wordmark on the strip, no tab icons (text-only tabs), no
-  box-shadow glows, chips display-only, per-ore colors dropped in favor of names.
-- **Specificity check**: selectors stay class-scoped (`.row`, `.card`, `.counter`); no
-  element+class cancellations expected; `base.css` owns chrome/layout, fragment blocks own
-  surface markup, `tokens.css` owns values only.
+- **AI-default check**: a node-graph map IS a common pattern — the descent framing is the
+  subject-specific answer: nodes sit on strata bands of the mine's depth, the spine is the
+  shaft descent, the hexagonal facet badges echo the ore-chip brand mark (§7.2), and the
+  cyan→violet spine traces the palette anchors. Nothing here is a generic dashboard map.
+- **The risk, spent once**: furnace magenta (§1). The map adds one more glow source (the
+  spine) — kept as a 2 px crisp stroke over a 6 px quiet underlay, never a blur filter.
+- **Accessory removal**: no map title ("‹ Map" is the only map wording in rendered copy),
+  no node icons beyond the facet badge, no box-shadow glows, hints quiet-muted, no ambient
+  decoration beyond the spine underlay.
+- **Specificity check**: selectors stay class-scoped (`.node`, `.panel-header`, `.spine`);
+  base.css owns map chrome/layout, the map block owns node markup, tokens.css owns values only.
 
 ---
 
-**Binding for**: T004–T007 (scaffold transcribes §1–§8, §10), T008–T009 (shell/router per
-§6 shell + §9), T010–T016 (surfaces per §6 wireframes + §A values), T017 (overlays per §6),
-T020 (logo presentation sits on §7.1 neutrals), T023–T024 (verify asserts §3 ring geometry,
+**Binding for**: T003–T004 (scaffold transcribes §1–§8, §10), T005–T007 (map/strip/router per
+§6 + §9), T008–T014 (surfaces per §6 wireframes + §A values), T015 (overlays per §6),
+T016 (logo presentation sits on §7.1 neutrals), T019–T020 (verify asserts §3 ring geometry,
 §4 glow classes, §10 floors). Values in §A of tasks.md remain the only content source.
