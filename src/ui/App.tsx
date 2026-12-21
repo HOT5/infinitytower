@@ -17,12 +17,16 @@ import { MineScreen } from "./screens/MineScreen";
 import { FurnaceScreen } from "./screens/FurnaceScreen";
 import { ResearchScreen } from "./screens/ResearchScreen";
 import { ShopScreen } from "./screens/ShopScreen";
+import { PrestigeScreen } from "./screens/PrestigeScreen";
+import { xpProgress } from "../engine/mining/xp";
+import { xpFillPercent } from "../lib/format";
 
 export type NavScreen = "mine" | "inventory" | "equipment" | "shop" | "market";
 
-// "furnace" (029) / "research" (030) are local widenings, same precedent as
-// "admin" below: local widenings never touch the exported NavScreen union.
-type AppScreen = NavScreen | "furnace" | "research";
+// "furnace" (029) / "research" (030) / "prestige" (057) are local widenings,
+// same precedent as "admin" below: local widenings never touch the exported
+// NavScreen union.
+type AppScreen = NavScreen | "furnace" | "research" | "prestige";
 
 const NAV_ENTRIES: Array<{ screen: AppScreen; label: string }> = [
   { screen: "mine",      label: "Mine"      },
@@ -32,6 +36,7 @@ const NAV_ENTRIES: Array<{ screen: AppScreen; label: string }> = [
   { screen: "market",    label: "Market"    },
   { screen: "furnace",   label: "Furnace"   },
   { screen: "research",  label: "Research"  },
+  { screen: "prestige",  label: "Prestige"  },
 ];
 
 type GameDialog =
@@ -239,6 +244,9 @@ export function App() {
     }
   };
 
+  const levelProgress = xpProgress(state.mine.miningXp ?? ZERO);
+  const levelPct = levelProgress.nextLevelXp === null ? 100 : xpFillPercent(levelProgress.intoLevel, levelProgress.nextLevelXp);
+
   return (
     <div className="viewport-backdrop">
       <div className="stage">
@@ -271,6 +279,22 @@ export function App() {
 
             {/* Wallet chips */}
             <div className="wallet-chips" aria-label="Resources">
+              <span
+                className="wallet-chip level-chip"
+                title="Mining level — XP toward the next level"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(levelPct)}
+                aria-label={`Mining level ${levelProgress.level}, ${Math.round(levelPct)} percent toward the next level`}
+              >
+                <span className="wallet-chip__label">Mining</span>
+                <span className="wallet-chip__value level-chip__value">Lv {levelProgress.level}</span>
+                <span className="level-chip__bar">
+                  <span className="level-chip__fill" style={{ width: `${levelPct}%` }} />
+                </span>
+                <span className="level-chip__pct">{Math.round(levelPct)}%</span>
+              </span>
               <span className="wallet-chip">
                 <CoinIcon size={18} />
                 <span className="wallet-chip__label">Credits</span>
@@ -320,6 +344,7 @@ export function App() {
             {activeScreen === "market"    && <MarketScreen />}
             {activeScreen === "furnace"   && <FurnaceScreen />}
             {activeScreen === "research"  && <ResearchScreen />}
+            {activeScreen === "prestige"  && <PrestigeScreen />}
             {activeScreen === "admin"     && ADMIN_ENABLED && <AdminScreen onBack={() => setActiveScreen(adminReturnTo)} />}
           </div>
 
