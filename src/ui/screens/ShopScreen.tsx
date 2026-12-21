@@ -14,7 +14,7 @@ export function ShopScreen() {
       {/* 028 (SC-002): the Pickaxes purchase section is GONE — crafting
           replaces credit purchase entirely; tool tiers live in Equipment. */}
       {/* ---- Auto Miners ---- */}
-      <section className="panel-face shop-col" aria-label="Auto-miner shop">
+      <section className="panel-face shop-col" aria-label="Auto-miner store">
         <header className="panel-face__head shop-col__header">
           <span className="shop-col__title">Auto Miners</span>
           <span className="shop-col__summary">{ownedMinerIds.size} / {content.autoMiners.length} owned</span>

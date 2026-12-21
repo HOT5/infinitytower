@@ -32,7 +32,7 @@ const NAV_ENTRIES: Array<{ screen: AppScreen; label: string }> = [
   { screen: "mine",      label: "Mine"      },
   { screen: "inventory", label: "Inventory" },
   { screen: "equipment", label: "Equipment" },
-  { screen: "shop",      label: "Shop"      },
+  { screen: "shop",      label: "Store"     },
   { screen: "market",    label: "Market"    },
   { screen: "furnace",   label: "Furnace"   },
   { screen: "research",  label: "Research"  },

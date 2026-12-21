@@ -76,7 +76,7 @@ export function OpsColumn() {
           <span className="eyebrow">Automation</span>
         </header>
         <div className="panel-face__body">
-          {miners.length === 0 && <p className="ops-hint">No auto-miners yet. The Shop sells them.</p>}
+          {miners.length === 0 && <p className="ops-hint">No auto-miners yet. The Store sells them.</p>}
           {miners.map(({ owned, tier }) => {
             const shaft = content.mines.find((m) => m.id === owned.assignedShaftId);
             return (
