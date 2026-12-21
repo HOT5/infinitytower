@@ -1,7 +1,7 @@
 /**
  * Mining level feedback UI (036, T018 / contracts/mining-xp.md §4–§5, design
- * record R8): the survey stamp + XP bar render the DERIVED level from
- * persisted XP (level is never stored — FR-013); a level-up gain fires ONE
+ * record R8; 057: the level moved to the top-bar chip): the chip renders the
+ * DERIVED level from persisted XP (level is never stored — FR-013); a level-up gain fires ONE
  * toast naming the NEW level; a multi-level jump in a single observed event
  * still fires exactly one toast; level 99 shows MAX.
  *
@@ -84,26 +84,31 @@ function renderMine() {
   return container;
 }
 
-const numeral = (container: HTMLElement) =>
-  (container.querySelector(".mine-level__numeral") as HTMLElement).textContent;
+/** 057: the level lives in the top-bar chip, not on the Mine screen. */
+const chipLevel = (container: HTMLElement) =>
+  (container.querySelector(".level-chip__value") as HTMLElement).textContent;
 
-describe("survey stamp + XP bar — derived level from persisted XP (FR-011/FR-013)", () => {
+const chipPct = (container: HTMLElement) =>
+  (container.querySelector(".level-chip__pct") as HTMLElement).textContent;
+
+describe("top-bar level chip — derived level from persisted XP (FR-011/FR-013)", () => {
   it("renders the level derived from the persisted XP (no stored level)", () => {
     seedMiningXp(String(LEVEL_XP[5]));
     const container = renderMine();
-    expect(numeral(container)).toBe("5");
-    // Eyebrow + accessible bar present (R8 idiom).
-    expect((container.querySelector(".mine-level__eyebrow") as HTMLElement).textContent).toBe("MINING");
+    expect(chipLevel(container)).toBe("Lv 5");
+    expect(chipPct(container)).toBe("0%");
+    // The Mine screen no longer carries the level panel (057).
+    expect(container.querySelector(".mine-level")).toBeNull();
     const bar = container.querySelector('[role="progressbar"]') as HTMLElement;
     expect(bar).not.toBeNull();
-    expect(bar.getAttribute("aria-label")).toBeTruthy();
+    expect(bar.getAttribute("aria-label")).toBe("Mining level 5, 0 percent toward the next level");
   });
 
-  it("level 99: numeral 99, readout MAX, and NO toast on mere mount with high XP", () => {
+  it("level 99: chip shows 99 at 100%, and NO toast on mere mount with high XP", () => {
     seedMiningXp(String(LEVEL_XP[99]));
     const container = renderMine();
-    expect(numeral(container)).toBe("99");
-    expect((container.querySelector(".mine-level__readout") as HTMLElement).textContent).toBe("MAX");
+    expect(chipLevel(container)).toBe("Lv 99");
+    expect(chipPct(container)).toBe("100%");
     expect(container.querySelectorAll(".mine-level-toast")).toHaveLength(0);
   });
 });
@@ -113,7 +118,7 @@ describe("level-up toast — one per gain, names the NEW level", () => {
     // 82 XP = one unit below the level-2 threshold (83).
     seedMiningXp("82");
     const container = renderMine();
-    expect(numeral(container)).toBe("1");
+    expect(chipLevel(container)).toBe("Lv 1");
     expect(container.querySelectorAll(".mine-level-toast")).toHaveLength(0);
 
     act(() => {
@@ -123,13 +128,13 @@ describe("level-up toast — one per gain, names the NEW level", () => {
     const toasts = container.querySelectorAll(".mine-level-toast");
     expect(toasts).toHaveLength(1);
     expect(toasts[0].textContent).toContain("Mining Level 2");
-    expect(numeral(container)).toBe("2");
+    expect(chipLevel(container)).toBe("Lv 2");
   });
 
   it("a multi-level jump observed in ONE event fires a single toast naming the new level", () => {
     seedMiningXp("0");
     const container = renderMine();
-    expect(numeral(container)).toBe("1");
+    expect(chipLevel(container)).toBe("Lv 1");
     expect(container.querySelectorAll(".mine-level-toast")).toHaveLength(0);
 
     // One store event jumping the persisted XP from level 1 to 99 — the
@@ -141,6 +146,6 @@ describe("level-up toast — one per gain, names the NEW level", () => {
     const toasts = container.querySelectorAll(".mine-level-toast");
     expect(toasts).toHaveLength(1);
     expect(toasts[0].textContent).toContain("Mining Level 99");
-    expect(numeral(container)).toBe("99");
+    expect(chipLevel(container)).toBe("Lv 99");
   });
 });
