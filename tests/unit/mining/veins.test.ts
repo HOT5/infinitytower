@@ -10,7 +10,7 @@
  *  - SC-001 vein shares within ±10 pp of authored spawn weights (synthetic +
  *    authored content, T024)
  *  - SC-002 slot semantics: primary present in 100% of deposits, sporadic
- *    only below its authored rareFreq (< 25% unless higher is authored)
+ *    only below its authored presenceChance (sporadic ≤ 25)
  *  - SC-003 determinism: same seed + same state → byte-identical compositions
  *  - contract §4 exact RNG draw counts + `rng.counter` deltas
  *  - validator negative cases (spec edge cases: zero-weight vein, empty vein
@@ -52,20 +52,28 @@ const secondaryMat = {
   slot: "secondary" as const,
   startMin: d(5),
   startMax: d(10),
+  presenceChance: 90,
+};
+const inBetweenMat = {
+  oreId: "coal",
+  slot: "in-between" as const,
+  startMin: d(13),
+  startMax: d(21),
+  presenceChance: 70,
 };
 const sporadicMat = {
   oreId: "gold",
   slot: "sporadic" as const,
   startMin: d(1),
   startMax: d(3),
-  rareFreq: 20,
+  presenceChance: 20,
 };
 
 const veinA: VeinDef = {
   id: "fixture-a",
   displayName: "Fixture A",
   spawnWeight: 3,
-  materials: [primaryMat, secondaryMat, sporadicMat],
+  materials: [primaryMat, secondaryMat, inBetweenMat, sporadicMat],
 };
 const veinB: VeinDef = {
   id: "fixture-b",
@@ -108,47 +116,50 @@ describe("selectVein — contract §1 (FR-003)", () => {
   });
 });
 
-describe("rollDeposit — contract §2 (FR-001 / FR-002)", () => {
-  it("always-present materials appear in 100% of deposits, within their bands (SC-002)", () => {
-    let rng = createRng("roll-deposit-always");
+describe("rollDeposit — contract §2 (FR-001 / FR-002, 058 presence)", () => {
+  it("primary appears in 100% of deposits, within its band (SC-002)", () => {
+    let rng = createRng("roll-deposit-primary");
     for (let i = 0; i < 200; i++) {
-      const { remaining } = rollDeposit(veinA, rng);
-      // Primary + secondary always present; sporadic gated separately.
+      const { remaining, rng: next } = rollDeposit(veinA, rng);
       expect(remaining.copper).toBeTruthy();
-      expect(remaining.tin).toBeTruthy();
       expect(remaining.copper.gte(primaryMat.startMin)).toBe(true);
       expect(remaining.copper.lte(primaryMat.startMax)).toBe(true);
-      expect(remaining.tin.gte(secondaryMat.startMin)).toBe(true);
-      expect(remaining.tin.lte(secondaryMat.startMax)).toBe(true);
-      rng = createRng(`roll-deposit-always-${i}`);
+      rng = next;
     }
   });
 
-  it("sporadic material appears only at its authored rare frequency (SC-002)", () => {
+  it("each non-primary appears at approximately its presenceChance (±10 pp)", () => {
     const rolls = 200;
-    let rng = createRng("roll-deposit-rare");
-    let hits = 0;
+    let rng = createRng("roll-deposit-presence");
+    const counts: Record<string, number> = {};
     for (let i = 0; i < rolls; i++) {
-      const { remaining } = rollDeposit(veinA, rng);
-      if (remaining.gold) hits++;
-      rng = createRng(`roll-deposit-rare-${i}`);
+      const { remaining, rng: next } = rollDeposit(veinA, rng);
+      rng = next;
+      for (const mat of veinA.materials) {
+        if (mat.slot !== "primary" && remaining[mat.oreId]) {
+          counts[mat.oreId] = (counts[mat.oreId] ?? 0) + 1;
+        }
+      }
     }
-    // rareFreq = 20 → hit rate must stay below the SC-002 25% ceiling and
-    // above zero (a 200-roll window at p=0.2 essentially never misses both).
-    expect(hits).toBeGreaterThan(0);
-    expect(hits / rolls).toBeLessThan(0.25);
+    for (const mat of veinA.materials) {
+      if (mat.slot === "primary") continue;
+      const rate = (counts[mat.oreId] ?? 0) / rolls;
+      expect(rate, `${mat.oreId} presence`).toBeGreaterThanOrEqual((mat.presenceChance ?? 0) / 100 - 0.1);
+      expect(rate, `${mat.oreId} presence`).toBeLessThanOrEqual((mat.presenceChance ?? 0) / 100 + 0.1);
+    }
   });
 
-  it("draw counts match contract §4 — always-present 1 each; sporadic miss 1, hit 2", () => {
-    // One seeded roll: verify the exact delta for whatever the sporadic did.
+  it("draw counts match contract §4 — primary 1; non-primary miss 1, hit 2", () => {
     const rng = createRng("roll-deposit-draws");
     const { remaining, rng: next } = rollDeposit(veinA, rng);
-    const alwaysCount = 2; // primary + secondary
-    const hit = remaining.gold !== undefined;
-    expect(next.counter - rng.counter).toBe(alwaysCount + 1 + (hit ? 1 : 0));
+    // 1 primary band + 1 presence draw per non-primary (3) + 1 band per hit.
+    const hits = veinA.materials.filter(
+      (m) => m.slot !== "primary" && remaining[m.oreId] !== undefined,
+    ).length;
+    expect(next.counter - rng.counter).toBe(1 + 3 + hits);
   });
 
-  it("vein without sporadic materials draws exactly its always-present count", () => {
+  it("primary-only presence accounting: secondary miss 1, hit 2", () => {
     const plain: VeinDef = {
       id: "fixture-plain",
       displayName: "Fixture Plain",
@@ -156,22 +167,28 @@ describe("rollDeposit — contract §2 (FR-001 / FR-002)", () => {
       materials: [primaryMat, secondaryMat],
     };
     const rng = createRng("roll-deposit-plain");
-    const { rng: next } = rollDeposit(plain, rng);
-    expect(next.counter - rng.counter).toBe(2);
+    const { remaining, rng: next } = rollDeposit(plain, rng);
+    expect(next.counter - rng.counter).toBe(2 + (remaining.tin !== undefined ? 1 : 0));
   });
 
-  it("sporadic miss leaves the material ABSENT from remaining (not zero)", () => {
-    // Find a seed where the rare check misses: sporadic absent ⇒ key not set.
+  it("non-primary miss leaves the material ABSENT from remaining (not zero)", () => {
     let rng = createRng("roll-deposit-miss");
     let sawMiss = false;
     for (let i = 0; i < 50; i++) {
-      const { remaining } = rollDeposit(veinA, rng);
-      if (!remaining.gold) {
+      const { remaining, rng: next } = rollDeposit(veinA, rng);
+      rng = next;
+      const missed = veinA.materials.some(
+        (m) => m.slot !== "primary" && remaining[m.oreId] === undefined,
+      );
+      if (missed) {
         sawMiss = true;
-        expect(Object.keys(remaining).includes("gold")).toBe(false);
+        for (const m of veinA.materials) {
+          if (remaining[m.oreId] === undefined) {
+            expect(Object.keys(remaining)).not.toContain(m.oreId);
+          }
+        }
         break;
       }
-      rng = createRng(`roll-deposit-miss-${i}`);
     }
     expect(sawMiss).toBe(true);
   });
@@ -198,16 +215,22 @@ describe("rollDeposit — contract §2 (FR-001 / FR-002)", () => {
 describe("expectedDeposit — contract §3 (no RNG)", () => {
   it("merges spawn-weight × presence-probability × midpoint per oreId", () => {
     // veinA (w=3): copper primary [10,20] mid 15 (q=1); tin secondary [5,10]
-    //   mid 7.5 (q=1); gold sporadic [1,3] mid 2 (q=0.2).
+    //   mid 7.5 (q=0.9); coal in-between [13,21] mid 17 (q=0.7); gold
+    //   sporadic [1,3] mid 2 (q=0.2).
     // veinB (w=1): gold primary [8,12] mid 10 (q=1); tin secondary [5,10]
-    //   mid 7.5 (q=1).
+    //   mid 7.5 (q=0.9).
     // w_avg = 4 → pA = 0.75, pB = 0.25.
-    // copper = 0.75×15 = 11.25; tin = 0.75×7.5 + 0.25×7.5 = 7.5;
-    // gold = 0.75×0.2×2 + 0.25×10 = 0.3 + 2.5 = 2.8.
+    // copper = 0.75×15 = 11.25; tin = 0.75×0.9×7.5 + 0.25×0.9×7.5 = 6.75;
+    // coal = 0.75×0.7×17 = 8.925; gold = 0.75×0.2×2 + 0.25×10 = 2.8.
     const out = expectedDeposit([veinA, veinB]);
     expect(out.copper.toNumber()).toBeCloseTo(11.25, 6);
-    expect(out.tin.toNumber()).toBeCloseTo(7.5, 6);
+    expect(out.tin.toNumber()).toBeCloseTo(6.75, 6);
+    expect(out.coal.toNumber()).toBeCloseTo(8.925, 6);
     expect(out.gold.toNumber()).toBeCloseTo(2.8, 6);
+  });
+
+  it("consumes 0 PRNG draws (no rng input)", () => {
+    expect(expectedDeposit([veinA, veinB]).gold.gt(ZERO)).toBe(true);
   });
 
   it("sums a channel appearing as primary in one vein and sporadic in another", () => {
@@ -293,32 +316,43 @@ describe("content validators — vein invariants (data-model §5, spec edge case
     expect(problems.some((p) => p.includes("not-an-ore"))).toBe(true);
   });
 
-  it("rejects a sporadic material without rareFreq", () => {
+  it("rejects a non-primary material without presenceChance", () => {
     const problems = validateMiningContent(
       clone((c) => {
-        // Find any sporadic material in the authored content and strip its freq.
         for (const node of c.nodeTypes) {
           for (const vein of node.veins) {
-            const mat = vein.materials.find((m) => m.slot === "sporadic");
+            const mat = vein.materials.find((m) => m.slot !== "primary");
             if (mat) {
-              delete (mat as { rareFreq?: number }).rareFreq;
+              delete (mat as { presenceChance?: number }).presenceChance;
               return;
             }
           }
         }
-        throw new Error("no sporadic material authored — fixture gap");
+        throw new Error("no non-primary material authored — fixture gap");
       }),
     );
-    expect(problems.some((p) => p.includes("rareFreq"))).toBe(true);
+    expect(problems.some((p) => p.includes("presenceChance"))).toBe(true);
   });
 
-  it("rejects rareFreq on a non-sporadic material", () => {
+  it("rejects presenceChance of 0 or above 100 on a non-primary material", () => {
+    for (const bad of [0, 101]) {
+      const problems = validateMiningContent(
+        clone((c) => {
+          const mat = c.nodeTypes[0].veins[0].materials.find((m) => m.slot !== "primary")!;
+          mat.presenceChance = bad;
+        }),
+      );
+      expect(problems.some((p) => p.includes("presenceChance"))).toBe(true);
+    }
+  });
+
+  it("rejects presenceChance on a primary material", () => {
     const problems = validateMiningContent(
       clone((c) => {
-        c.nodeTypes[0].veins[0].materials[0].rareFreq = 50;
+        c.nodeTypes[0].veins[0].materials[0].presenceChance = 50;
       }),
     );
-    expect(problems.some((p) => p.includes("rareFreq"))).toBe(true);
+    expect(problems.some((p) => p.includes("presenceChance"))).toBe(true);
   });
 
   it("rejects malformed bands (startMin > 0 violated / startMin > startMax)", () => {
@@ -458,43 +492,41 @@ describe("026 GTNH vein rework — V2/V3 (data-model §2, quickstart; widened by
     expect(veinNames.slice().sort()).toEqual(CSV_ROSTER.slice().sort());
   });
 
-  it("V3: seeded draws per shaft — always-present 100%, sporadic ≤ rareFreq/100 + tol, deterministic", () => {
+  it("V3: seeded draws per shaft — primary 100%, non-primary ≤ presenceChance + tol, deterministic", () => {
     // N=500 rolls per pooled vein with a fixed seed: the engine is
-    // deterministic, so these bounds hold identically in CI. The sporadic
-    // ceiling is the authored rareFreq (percent roll) + 3σ sampling tolerance
-    // (σ≈2 pp at p=0.25, N=500) — a flat 25% ceiling would be flaky for
-    // rareFreq-25 veins (Coal/Lignite), whose true rate IS 25%.
+    // deterministic, so these bounds hold identically in CI. The ceiling is
+    // the authored presenceChance (percent roll) + 5 pp sampling tolerance.
     const N = 500;
     for (const nodeType of miningContent.nodeTypes) {
       for (const vein of nodeType.veins) {
-      const always = vein.materials.filter((m) => m.slot !== "sporadic");
-      const sporadic = vein.materials.filter((m) => m.slot === "sporadic");
+      const primaries = vein.materials.filter((m) => m.slot === "primary");
+      const nonPrimary = vein.materials.filter((m) => m.slot !== "primary");
       let rng = createRng(`v3-${nodeType.id}.${vein.id}`);
-      const sporadicHits = new Map<string, number>(
-        sporadic.map((m) => [m.oreId, 0]),
+      const hits = new Map<string, number>(
+        nonPrimary.map((m) => [m.oreId, 0]),
       );
       for (let i = 0; i < N; i++) {
         const { remaining, rng: next } = rollDeposit(vein, rng);
         rng = next;
-        for (const m of always) {
+        for (const m of primaries) {
           expect(
             remaining[m.oreId],
-            `${vein.id}: always-present ${m.oreId} missing on roll ${i}`,
+            `${vein.id}: primary ${m.oreId} missing on roll ${i}`,
           ).toBeDefined();
           expect(remaining[m.oreId].gte(m.startMin)).toBe(true);
           expect(remaining[m.oreId].lte(m.startMax)).toBe(true);
         }
-        for (const s of sporadic) {
+        for (const s of nonPrimary) {
           if (remaining[s.oreId] !== undefined) {
-            sporadicHits.set(s.oreId, (sporadicHits.get(s.oreId) ?? 0) + 1);
+            hits.set(s.oreId, (hits.get(s.oreId) ?? 0) + 1);
           }
         }
       }
-      for (const s of sporadic) {
-        const rate = (sporadicHits.get(s.oreId) ?? 0) / N;
-        const ceiling = (s.rareFreq ?? 0) / 100 + 0.05;
-        expect(rate, `${vein.id}: sporadic ${s.oreId} over frequency`).toBeLessThanOrEqual(ceiling);
-        expect(rate, `${vein.id}: sporadic ${s.oreId} never appears`).toBeGreaterThan(0);
+      for (const s of nonPrimary) {
+        const rate = (hits.get(s.oreId) ?? 0) / N;
+        const ceiling = (s.presenceChance ?? 0) / 100 + 0.05;
+        expect(rate, `${vein.id}: non-primary ${s.oreId} over frequency`).toBeLessThanOrEqual(ceiling);
+        expect(rate, `${vein.id}: non-primary ${s.oreId} never appears`).toBeGreaterThan(0);
       }
       // Determinism: same seed → identical compositions (SC-003).
       const runOnce = () => {

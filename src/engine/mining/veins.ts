@@ -39,11 +39,10 @@ export function selectVein(
 
 /**
  * Roll a fresh deposit composition for one vein (contract §2 — FR-001/002).
- * Materials iterate in authored order: always-present slots (primary /
- * secondary / in-between) draw their Decimal band once; a sporadic material
- * draws 1 rare-check percent roll and — only on hit (`value × 100 <
- * rareFreq`) — 1 band roll. A miss leaves the material ABSENT from
- * `remaining` (not zero — matches the pre-025 subset convention).
+ * Materials iterate in authored order: primary draws its Decimal band once
+ * (always present); every non-primary material draws 1 presence roll first
+ * and — only on hit (`value × 100 < presenceChance`) — 1 band roll. A miss
+ * leaves the material ABSENT from `remaining` (not zero).
  *
  * Independence: the only inputs are `(vein, rng)` — a new composition never
  * depends on the previous deposit (spec edge case).
@@ -55,10 +54,10 @@ export function rollDeposit(
   let cur = rng;
   const remaining: Record<string, Decimal> = {};
   for (const mat of vein.materials) {
-    if (mat.slot === "sporadic") {
+    if (mat.slot !== "primary") {
       const check = nextRng(cur);
       cur = check.rng;
-      if (check.value * 100 >= (mat.rareFreq ?? 0)) continue; // miss → absent
+      if (check.value * 100 >= (mat.presenceChance ?? 0)) continue; // miss → absent
     }
     const roll = rollDecimal(cur, mat.startMin, mat.startMax);
     remaining[mat.oreId] = roll.value;
@@ -72,7 +71,7 @@ export function rollDeposit(
  * stock-quote basis (`computeMineStockValue`) and robot fill weights
  * (`robotFillRates`, research R5). Per vein: spawn-weight share
  * `p = spawnWeight / Σ spawnWeight`; per material: presence probability
- * `q` = 1 (always-present) or `rareFreq / 100` (sporadic); expected amount
+ * `q` = 1 (primary) or `presenceChance / 100` (every non-primary); expected amount
  * `q × midpoint`. Contributions merge per `oreId` across veins. Draws: 0.
  */
 export function expectedDeposit(veins: VeinDef[]): Record<string, Decimal> {
@@ -82,7 +81,7 @@ export function expectedDeposit(veins: VeinDef[]): Record<string, Decimal> {
     const share = d(vein.spawnWeight).div(d(weightSum));
     for (const mat of vein.materials) {
       const presence =
-        mat.slot === "sporadic" ? d(mat.rareFreq ?? 0).div(100) : d(1);
+        mat.slot === "primary" ? d(1) : d(mat.presenceChance ?? 0).div(100);
       const midpoint = mat.startMin.add(mat.startMax).div(2);
       const contribution = share.mul(presence).mul(midpoint);
       out[mat.oreId] = (out[mat.oreId] ?? ZERO).add(contribution);
