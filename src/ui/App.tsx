@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react
 import { useSyncExternalStore } from "react";
 import { content } from "../content";
 import { ZERO } from "../lib/decimal";
-import { formatInt } from "../lib/format";
+import { formatDecimal, formatInt } from "../lib/format";
 import { fitScale, loadUISize, resolveUISizePreset, saveUISize, UI_SIZE_PRESETS } from "../lib/viewport";
 import type { UISizePresetId } from "../lib/viewport";
 import { store } from "../state/store";
@@ -21,8 +21,7 @@ import { ShopScreen } from "./screens/ShopScreen";
 export type NavScreen = "mine" | "inventory" | "equipment" | "shop" | "market";
 
 // "furnace" (029) / "research" (030) are local widenings, same precedent as
-// "admin" below: the exported union and legacy Sidebar.tsx's exhaustive
-// switch stay untouched.
+// "admin" below: local widenings never touch the exported NavScreen union.
 type AppScreen = NavScreen | "furnace" | "research";
 
 const NAV_ENTRIES: Array<{ screen: AppScreen; label: string }> = [
@@ -46,17 +45,30 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   // "admin" is a dev-only screen (src/lib/admin.ts gate): never a nav pill,
   // opened from the Settings entry. Local widening keeps the exported
-  // NavScreen union (and legacy Sidebar.tsx's exhaustive switch) untouched.
+  // NavScreen union untouched.
   const [activeScreen, setActiveScreen] = useState<AppScreen | "admin">("mine");
   const [adminReturnTo, setAdminReturnTo] = useState<AppScreen>("mine");
   const [uiSize, setUiSize] = useState<UISizePresetId>(loadUISize);
   const [dialog, setDialog] = useState<GameDialog>(null);
+  // 043 (F-10): transient export-dialog Copy feedback — truthful by
+  // construction (the label swaps only inside writeText().then()).
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | undefined>(undefined);
   const [tgId, setTgId] = useState<number | null>(null);
   const [cloudSyncing, setCloudSyncing] = useState(false);
   const [lastSyncedMs, setLastSyncedMs] = useState<number | null>(null);
   const gearRef = useRef<HTMLButtonElement>(null);
   const importRef = useRef<HTMLTextAreaElement>(null);
   const stopRef = useRef<(() => void) | null>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogReturnRef = useRef<HTMLElement | null>(null);
+  const layersRef = useRef({ settingsOpen: false, dialogOpen: false });
+
+  // 043 (F-10): the Copy feedback timer belongs to one dialog showing —
+  // clearing it on dialog change keeps a stale timer from flipping a
+  // re-opened dialog's label back to "Copy" early.
+  useEffect(() => () => window.clearTimeout(copyTimerRef.current), [dialog]);
 
   useEffect(() => {
     window.Telegram?.WebApp.ready();
@@ -125,6 +137,72 @@ export function App() {
     };
   }, [uiSize]);
 
+  // F-02 (043): modal keyboard contract — Escape closes the topmost open
+  // layer, Tab wraps within it, focus enters on open and returns on close
+  // (research.md R2). Native DOM events only; no focus-trap dependency.
+  useEffect(() => {
+    const prev = layersRef.current;
+    const dialogOpen = dialog !== null;
+    layersRef.current = { settingsOpen, dialogOpen };
+
+    // Remember the menu control that opened a dialog — its focus-restore
+    // target when the dialog closes (settings layer keeps the gear below).
+    if (!prev.dialogOpen && dialogOpen) {
+      dialogReturnRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+
+    const layerEl = dialog ? dialogRef.current : settingsOpen ? overlayRef.current : null;
+    const focusables = (el: HTMLElement) =>
+      Array.from(
+        el.querySelectorAll<HTMLElement>(
+          "button:not([disabled]), input:not([disabled]), textarea, select",
+        ),
+      );
+
+    // Focus enters the topmost layer on open, skipped when focus is already
+    // inside (stacked-dialog graceful close). The confirm dialog autofocuses
+    // Cancel — never the destructive "Yes, reset".
+    if (layerEl && !layerEl.contains(document.activeElement)) {
+      const target =
+        dialog?.kind === "confirm"
+          ? layerEl.querySelector<HTMLElement>(".settings-menu__close")
+          : focusables(layerEl)[0];
+      target?.focus();
+    }
+
+    // Focus returns on close: settings layer → gear (Close-button idiom);
+    // dialog layer → the menu control that opened it.
+    if (prev.settingsOpen && !settingsOpen) {
+      gearRef.current?.focus();
+    } else if (prev.dialogOpen && !dialogOpen && dialogReturnRef.current?.isConnected) {
+      dialogReturnRef.current.focus();
+    }
+
+    if (!layerEl) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (dialog) setDialog(null);
+        else setSettingsOpen(false);
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const list = focusables(layerEl);
+      if (list.length === 0) return;
+      const active = document.activeElement;
+      // Wrap at the ends; anything outside the layer wraps back in.
+      const atWrap =
+        !layerEl.contains(active) ||
+        (e.shiftKey ? active === list[0] : active === list[list.length - 1]);
+      if (atWrap) {
+        e.preventDefault();
+        (e.shiftKey ? list[list.length - 1] : list[0]).focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [settingsOpen, dialog]);
+
   const handleUiSizeChange = (id: UISizePresetId) => {
     setUiSize(id);
     saveUISize(id);
@@ -148,7 +226,7 @@ export function App() {
     setSettingsOpen(false);
   };
 
-  const handleExport = () => setDialog({ kind: "export", code: store.exportSave() });
+  const handleExport = () => { setCopied(false); setDialog({ kind: "export", code: store.exportSave() }); };
   const handleImport = () => setDialog({ kind: "import" });
   const handleImportLoad = () => {
     const code = importRef.current?.value.trim() ?? "";
@@ -197,10 +275,14 @@ export function App() {
                 <CoinIcon size={18} />
                 <span className="wallet-chip__label">Credits</span>
                 <span className="wallet-chip__value wallet-chip__value--credits">
-                  {formatInt(state.mine.credits)}
+                  {/* 043 (F-06): 3 decimals — a ~5K sale at ~1M scale must be
+                      visible (2-dec fails the 1.005M float boundary, research R2). */}
+                  {formatDecimal(state.mine.credits, 3)}
                 </span>
               </span>
-              <span className="wallet-chip">
+              {/* 043 (F-14): title fallback — what RP is and where it comes
+                  from (research R3; copy agrees with the Research screen). */}
+              <span className="wallet-chip" title="Research points — trade credits for RP on the Research screen, then spend RP on research nodes.">
                 <span className="wallet-chip__glyph wallet-chip__glyph--res" aria-hidden="true">
                   RP
                 </span>
@@ -242,6 +324,7 @@ export function App() {
           </div>
 
           <div
+            ref={overlayRef}
             className={`settings-overlay${settingsOpen ? " settings-overlay--open" : ""}`}
             role="dialog"
             aria-modal="true"
@@ -270,9 +353,17 @@ export function App() {
                 className="settings-menu__item sketch-btn"
                 onClick={() => { void handleCloudSave(); }}
                 disabled={cloudSyncing || !tgId}
+                aria-describedby={!tgId ? "cloud-sync-hint" : undefined}
               >
                 {cloudSyncing ? "Saving…" : "Save to cloud"}
               </button>
+              {/* 043 (F-09): explain-not-hide — outside Telegram the disabled cloud
+                  row states its environment limit. The hint element IS the
+                  aria-describedby target (one source of truth, FR-002); mutually
+                  exclusive with the "Synced" hint below by construction. */}
+              {!tgId && (
+                <p id="cloud-sync-hint" className="settings-menu__hint">Cloud sync works inside Telegram</p>
+              )}
               {lastSyncedMs && (
                 <p className="settings-menu__hint">Synced {new Date(lastSyncedMs).toLocaleTimeString()}</p>
               )}
@@ -293,6 +384,7 @@ export function App() {
           </div>
           {dialog && (
             <div
+              ref={dialogRef}
               className="settings-overlay settings-overlay--open"
               role="dialog"
               aria-modal="true"
@@ -310,7 +402,25 @@ export function App() {
                 {dialog.kind === "export" && (
                   <>
                     <h2 className="settings-menu__title">Export save</h2>
-                    <textarea className="save-code-area" readOnly value={dialog.code} rows={4} onFocus={(e) => e.currentTarget.select()} />
+                    {/* 043 addendum (a): accessible name — the readonly textarea
+                        had none (axe critical `label`); the Import textarea keeps
+                        passing via its placeholder. One attribute is the diff. */}
+                    <textarea className="save-code-area" aria-label="Save code" readOnly value={dialog.code} rows={4} onFocus={(e) => e.currentTarget.select()} />
+                    {/* 043 (F-10): one-click save-code copy. Stacked above Close —
+                        the import dialog's action-then-dismissal order, zero CSS.
+                        A rejected write leaves "Copy" showing: no false success. */}
+                    <button
+                      type="button"
+                      className="settings-menu__item sketch-btn"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(dialog.code).then(() => {
+                          setCopied(true);
+                          copyTimerRef.current = window.setTimeout(() => setCopied(false), 1500);
+                        });
+                      }}
+                    >
+                      {copied ? "Copied" : "Copy"}
+                    </button>
                     <button type="button" className="settings-menu__close sketch-ghost" onClick={() => setDialog(null)}>Close</button>
                   </>
                 )}

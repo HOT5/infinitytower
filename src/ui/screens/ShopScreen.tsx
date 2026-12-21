@@ -50,14 +50,20 @@ export function ShopScreen() {
                     Locked
                   </button>
                 ) : (
+                  /* 043 (F-05): available-but-unaffordable reads "Buy" (disabled)
+                     with the shortfall in the accessible name — never "Locked". */
                   <button
                     type="button"
                     className={`shop-row__buy ${canBuy ? "shop-row__buy--ok" : "shop-row__buy--no"}`}
                     onClick={() => store.dispatch({ type: "buyAutoMiner" })}
                     disabled={!canBuy}
-                    aria-label={`Buy ${tier.displayName}`}
+                    aria-label={
+                      canBuy
+                        ? `Buy ${tier.displayName}`
+                        : `Buy ${tier.displayName}: Need ${formatInt(tier.cost.sub(state.mine.credits))} cr`
+                    }
                   >
-                    {canBuy ? "Buy" : "Locked"}
+                    Buy
                   </button>
                 )}
                 <span className="tip tip--below" role="tooltip">

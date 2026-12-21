@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useSyncExternalStore } from "react";
 import { content } from "../../content";
 import { Decimal, ZERO } from "../../lib/decimal";
@@ -20,6 +20,23 @@ function sumDecimalMap(map: Record<string, Decimal>): Decimal {
   return Object.values(map).reduce((a, x) => a.add(x), ZERO);
 }
 
+// 043 (F-14): first-run hint dismissal — a UI-local flag bound to the mine's
+// RNG seed (research R2): the stored value is the seed at dismiss time. The
+// hint renders iff the stored value ≠ the current seed, or is absent/corrupt
+// (fail-open toward onboarding). Reset re-seeds a fresh starter mine, so the
+// hint returns by construction — no cleanup hooks. Never rides in the save
+// payload (schema stays v19); the viewport lib's try/catch idiom guards both
+// sides (private mode / quota can throw).
+const HINT_FLAG_KEY = "infinity-tower/mine-hint-dismissed";
+
+function readHintFlag(): string | null {
+  try {
+    return localStorage.getItem(HINT_FLAG_KEY);
+  } catch {
+    return null;
+  }
+}
+
 interface YieldFloat {
   items: FloatItem[];
   key: number;
@@ -38,6 +55,37 @@ export function MineScreen() {
   const remainingTotal = sumDecimalMap(site.remaining);
   const oreRows = selectActiveMineOreRows(state);
   const refreshQuote = selectRefreshQuote(state);
+  // 043 (F-08): the disabled sub-label mirrors the existing selector reason —
+  // one shared string feeds the visible label + aria-label so they agree.
+  // ready/unknown-mine fall through to today's cost display (null).
+  const refreshReasonCopy =
+    refreshQuote.reason === "not-depleted"
+      ? "Vein healthy"
+      : refreshQuote.reason === "insufficient-funds"
+        ? `Need ${formatInt(refreshQuote.cost.sub(state.mine.credits))} cr`
+        : null;
+
+  // 043 (F-14): hint visibility = the stored flag vs the CURRENT seed, read
+  // at render; dismiss writes the flag once and mirrors it into local state
+  // so the row disappears without a store dispatch. A reset/import brings a
+  // different seed → the hint returns by construction.
+  const seed = state.rng.seed;
+  const [dismissedSeed, setDismissedSeed] = useState<string | null>(() => readHintFlag());
+  const showHint = dismissedSeed !== seed;
+  const dismissHint = () => {
+    setDismissedSeed(seed);
+    try {
+      localStorage.setItem(HINT_FLAG_KEY, seed);
+    } catch {
+      /* storage unavailable — the hint may re-show next visit (fail-open) */
+    }
+  };
+
+  // 043 (F-14): the hint's N — the active shaft's dominant ore (load-time
+  // validated: ≥1 entry, known ids); hits per block = densityTier × tuning,
+  // the same formula as the block-progress readout below.
+  const hintOre = content.oreTypes.find((o) => o.id === shaftDef.summary.dominantOreIds[0]);
+  const hintHits = (hintOre?.densityTier ?? 0) * content.tuning.hitsPerDensityTier;
 
   const bp = site.blockProgress;
   const blockOre = bp ? (content.oreTypes.find((o) => o.id === bp.oreId) ?? null) : null;
@@ -148,8 +196,16 @@ export function MineScreen() {
         />
       </div>
       <OpsColumn />
-      {/* Action row: MINE + Resurvey */}
+      {/* Action row: first-run hint (043 F-14) + MINE + Resurvey */}
       <div className="mine-screen__bottom">
+        {showHint && (
+          <p className="ops-hint mine-hint">
+            Swing to break blocks — each block needs {hintHits} hits.
+            <button type="button" onClick={dismissHint}>
+              Got it
+            </button>
+          </p>
+        )}
         <SwingButton
           depleted={remainingTotal.lte(0)}
           full={backpackHeadroom(state.mine.backpackCapacity, state.mine.inventory).lte(ZERO)}
@@ -161,15 +217,20 @@ export function MineScreen() {
           blockOreName={blockOre?.displayName ?? null}
           blockOreId={blockOre?.id ?? null}
         />
+        {/* 043 (F-14): title fallback for the jargon control — mirrors the
+            aria-label + sub-label semantics (research R3, gate decision). */}
         <button
           type="button"
           className={`mine-refresh mine-refresh--${refreshQuote.reason}`}
           onClick={() => store.dispatch({ type: "refreshMine" })}
           disabled={!refreshQuote.canRefresh}
-          aria-label="Resurvey mine"
+          title="Regenerate the vein — a fresh ore lay to swing at. Available once the vein is depleted; the label shows the current reason or cost."
+          aria-label={refreshReasonCopy ? `Resurvey mine: ${refreshReasonCopy}` : "Resurvey mine"}
         >
           <strong>Resurvey</strong>
-          <span>{refreshQuote.cost.eq(0) ? "Free" : `${formatInt(refreshQuote.cost)} cr`}</span>
+          <span>
+            {refreshReasonCopy ?? (refreshQuote.cost.eq(0) ? "Free" : `${formatInt(refreshQuote.cost)} cr`)}
+          </span>
         </button>
       </div>
     </div>

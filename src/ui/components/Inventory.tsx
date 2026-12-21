@@ -229,7 +229,7 @@ export function Inventory({
             </p>
             <div className="inv-undiscovered__tiles">
               {undiscovered.map((ore) => (
-                <span key={ore.id} className="inv-card inv-card--undiscovered" aria-label="Undiscovered ore">
+                <span key={ore.id} className="inv-card inv-card--undiscovered" role="img" aria-label="Undiscovered ore">
                   <OreIcon oreId={ore.id} size={36} />
                 </span>
               ))}

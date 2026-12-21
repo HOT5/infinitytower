@@ -77,13 +77,11 @@ export function MarketPanel({
       {/* Per-ore rows */}
       <div className="mkt-rows panel-face">
         {/* Column headers for the row grid below — a decorative alignment aid;
-            rows carry their full text + tooltips for AT. The trend column is a
-            placeholder (always an em-dash, aria-hidden) and the sell column is
-            self-explanatory, so those cells stay unlabeled. */}
+            rows carry their full text + tooltips for AT. The sell column is
+            self-explanatory, so its cell stays unlabeled. */}
         <div className="mkt-head" aria-hidden="true">
           <span>Ore</span>
           <span>Price</span>
-          <span />
           <span>Value</span>
           <span />
         </div>
@@ -110,8 +108,6 @@ export function MarketPanel({
                 </div>
                 {/* Price */}
                 <span className="mkt-row__price">{formatInt(price)} cr</span>
-                {/* Trend placeholder */}
-                <span className="mkt-row__trend mkt-row__trend--up" aria-hidden="true">—</span>
                 {/* Est value */}
                 <span className="mkt-row__est">{hasStock ? `${formatInt(est)} cr` : "—"}</span>
                 {/* Sell button */}
