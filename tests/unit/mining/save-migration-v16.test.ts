@@ -93,7 +93,7 @@ describe("migrateV15toV16 — scenario 1: rusty equipped AND owned (dedupe)", ()
     const out = migrate(
       envelope({ mine: { equippedPickaxeId: "rusty", ownedPickaxeIds: ["rusty"] } }),
     );
-    expect(out.version).toBe(19); // 036: walker chains v15 → … → v18 → v19
+    expect(out.version).toBe(20); // 036: walker chains v15 → … → v18 → v19
     const mine = migratedMine(out);
     expect(mine.equippedPickaxeId).toBe("wood");
     expect(mine.ownedPickaxeIds).toEqual(["wood"]);
@@ -205,7 +205,7 @@ describe("migrateV15toV16 — scenario 5: malformed input degrades gracefully", 
   it("hand-edited v16 with garbage pickaxeDurability deserializes to full, never throws", () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
-      expect(CURRENT_SAVE_VERSION).toBe(19);
+      expect(CURRENT_SAVE_VERSION).toBe(20);
       // 036: the walker chains v16 → … → v19 (seed steps zero-delta; the v19
       // reshape remaps ids); deserialize seeds the malformed map.
       const env = envelope({
@@ -213,7 +213,7 @@ describe("migrateV15toV16 — scenario 5: malformed input degrades gracefully", 
         mine: { pickaxeDurability: 42 },
       });
       const walked = migrate(env);
-      expect(walked.version).toBe(19);
+      expect(walked.version).toBe(20);
       const state = deserialize(walked.state as never);
       expect(warnSpy).toHaveBeenCalled();
       expect(state.mine.pickaxeDurability).toEqual({
@@ -250,7 +250,7 @@ describe("migrateV15toV16 — scenario 6: walker idempotence at v16", () => {
   it("migrating the walked output is a no-op at the current version", () => {
     const once = migrate(envelope());
     const twice = migrate(once as unknown as RawEnvelope);
-    expect(twice.version).toBe(19);
+    expect(twice.version).toBe(20);
     expect(JSON.stringify(twice)).toBe(JSON.stringify(once));
   });
 });
@@ -281,7 +281,7 @@ describe("migrateV15toV16 — scenario 7: v14 → v15 → v16 full-chain smoke",
       },
     };
     const out = migrate(v14);
-    expect(out.version).toBe(19); // 036: walker chains v15 → … → v18 → v19
+    expect(out.version).toBe(20); // 036: walker chains v15 → … → v18 → v19
     const mine = migratedMine(out);
     // rusty → wood on both references; iron preserved (R8 convergence).
     expect(mine.equippedPickaxeId).toBe("wood");

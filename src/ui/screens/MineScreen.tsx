@@ -8,6 +8,7 @@ import { SwingButton, type FloatItem } from "../components/SwingButton";
 import { VeinPanel } from "../components/VeinPanel";
 import { backpackHeadroom } from "../../engine/mining/backpack";
 import { xpProgress } from "../../engine/mining/xp";
+import { automationViews, PRESTIGE_MIN_LEVEL, prestigePointsForLevel } from "../../engine/prestige";
 import { formatInt, formatPair, xpFillPercent } from "../../lib/format";
 
 function firstSite(activeShaftId: string) {
@@ -117,6 +118,9 @@ export function MineScreen() {
   // crossed, naming the NEW level. No engine state, no timers, no store
   // changes — transient UI state keyed by a counter, like floatRef.
   const xp = xpProgress(state.mine.miningXp ?? ZERO);
+  const prestigeGrant = xp.level >= PRESTIGE_MIN_LEVEL ? prestigePointsForLevel(xp.level) : 0;
+  const autoViews = automationViews(state, content);
+  const prestige = state.mine.prestige ?? { points: 0, ownedUpgradeIds: [], hasPrestiged: false };
   const xpPct = xp.nextLevelXp === null ? 100 : xpFillPercent(xp.intoLevel, xp.nextLevelXp);
   const prevLevelRef = useRef(xp.level);
   const levelToastRef = useRef<{ level: number; key: number } | null>(null);
@@ -153,6 +157,44 @@ export function MineScreen() {
           <span className="mine-level__readout">
             {xp.nextLevelXp === null ? "MAX" : formatPair(xp.intoLevel, xp.nextLevelXp)}
           </span>
+          <button
+            type="button"
+            className="mine-prestige-btn"
+            disabled={xp.level < PRESTIGE_MIN_LEVEL}
+            onClick={() => store.dispatch({ type: "prestige" })}
+            aria-label={
+              xp.level >= PRESTIGE_MIN_LEVEL
+                ? `Prestige — grant ${prestigeGrant} prestige point${prestigeGrant === 1 ? "" : "s"}`
+                : `Prestige requires Mining level ${PRESTIGE_MIN_LEVEL}`
+            }
+          >
+            {xp.level >= PRESTIGE_MIN_LEVEL
+              ? `Prestige — grant ${prestigeGrant} point${prestigeGrant === 1 ? "" : "s"}`
+              : `Prestige — requires level ${PRESTIGE_MIN_LEVEL}`}
+          </button>
+          <span className="mine-prestige-points">
+            Prestige points: {prestige.points}
+          </span>
+        </section>
+        <section className="automation-tree" aria-label="Automation tree">
+          {!autoViews[0]?.locked ? null : (
+            <p>Automation tree unlocks on first prestige.</p>
+          )}
+          <ul>
+            {autoViews.map(({ upgrade, owned, affordable, locked }) => (
+              <li key={upgrade.id}>
+                <span>{upgrade.displayName}</span>
+                <span>{owned ? "Owned" : `${upgrade.cost} point${upgrade.cost === 1 ? "" : "s"}`}</span>
+                <button
+                  type="button"
+                  disabled={locked || owned || !affordable}
+                  onClick={() => store.dispatch({ type: "buyAutomationUpgrade", upgradeId: upgrade.id })}
+                >
+                  {owned ? "Owned" : "Buy"}
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
         <section className="shaft-selector" aria-label="Shaft selector">
           <ul className="shaft-selector__list">

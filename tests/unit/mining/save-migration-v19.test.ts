@@ -214,7 +214,7 @@ describe("scenario 3 — pre-v18 fixtures reach v19 through the walker", () => {
   it("a v17 envelope chains v17 → v18 → v19 without error", () => {
     const v17 = envelope({ version: 17 });
     const walked = migrate(v17);
-    expect(walked.version).toBe(19);
+    expect(walked.version).toBe(20);
     expect(() => deserialize(walked.state)).not.toThrow();
   });
 });
@@ -255,8 +255,8 @@ describe("scenario 4 — missing/malformed miningXp grace (deserialize, never th
     }
   });
 
-  it("CURRENT_SAVE_VERSION is 19", () => {
-    expect(CURRENT_SAVE_VERSION).toBe(19);
+  it("CURRENT_SAVE_VERSION is 20", () => {
+    expect(CURRENT_SAVE_VERSION).toBe(20);
   });
 });
 
@@ -294,7 +294,7 @@ describe("scenario 5 — walker idempotence at the v19 terminus", () => {
   it("migrating a terminal envelope returns it unchanged", () => {
     const once = migrate(envelope());
     const twice = migrate(once as unknown as RawEnvelope);
-    expect(twice.version).toBe(19);
+    expect(twice.version).toBe(20);
     expect(JSON.stringify(twice)).toBe(JSON.stringify(once));
   });
 });

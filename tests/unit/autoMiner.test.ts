@@ -574,3 +574,31 @@ describe("assignMinerShaft", () => {
     expect(miner.assignedShaftId).toBeNull();
   });
 });
+describe("056 prestige automation modifiers", () => {
+  const mods = (owned: string[]) => ({
+    intervalFactor: owned.includes("speed") ? 0.75 : 1,
+    yieldMultiplier: owned.includes("yield") ? d(1.5) : d(1),
+    autoSell: owned.includes("auto-sell"),
+  });
+  it("speed multiplies interval by 0.75 (floor kept), yield by 1.5", () => {
+    const miner = crawlerMiner();
+    expect(effectiveSwingIntervalMs(miner, crawlerTier, mods(["speed"]))).toBeCloseTo(
+      Math.max(crawlerTier.swingIntervalMs * 0.75, crawlerTier.swingIntervalMs / 2),
+    );
+    expect(effectiveYieldMultiplier(miner, crawlerTier, mods(["yield"])).toNumber()).toBeCloseTo(1.5);
+  });
+  it("auto-sell sells full backpack via tickMiner and adds credits", () => {
+    const base = baseState();
+    const state: MiningState = {
+      ...base,
+      mine: {
+        ...base.mine,
+        ownedMiners: [crawlerMiner({ inventory: { [miningContent.oreTypes[0].id]: crawlerTier.baseBackpackCapacity } })],
+        prestige: { points: 0, ownedUpgradeIds: ["auto-sell"], hasPrestiged: true },
+      },
+    };
+    const result = tickMiner(state, state.mine.ownedMiners[0], NOW + ONE_MINUTE, miningContent);
+    expect(result.miner.inventory).toEqual({});
+    expect(result.state.mine.credits.gt(state.mine.credits)).toBe(true);
+  });
+});

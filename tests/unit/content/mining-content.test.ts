@@ -483,3 +483,42 @@ describe("mining content — 036 tier-grouped shafts + XP knob (FR-007, contract
     expect(problems.some((p) => p.includes("miningXpPerUnit"))).toBe(true);
   });
 });
+
+describe("056 validation — research gates + automation tree", () => {
+  it("pinned gate values pass validation", () => {
+    const gates = Object.fromEntries(
+      miningContent.researchNodes.map((n) => [n.id, n.minMiningLevel ?? null]),
+    );
+    expect(gates).toEqual({
+      "efficient-mining": null,
+      "gold-smelting": 8,
+      "deep-drilling": 10,
+      "redstone-smelting": 15,
+      "neutronium-forging": 20,
+    });
+    expect(validateMiningContent(miningContent)).toEqual([]);
+  });
+  it("minMiningLevel rejects 0, 100, non-integer; absence is ungated", () => {
+    for (const bad of [0, 100, 1.5]) {
+      const nodes = miningContent.researchNodes.map((n) =>
+        n.id === "gold-smelting" ? { ...n, minMiningLevel: bad } : n,
+      );
+      expect(validateMiningContent({ ...miningContent, researchNodes: nodes }).some((p) => p.includes("minMiningLevel"))).toBe(true);
+    }
+  });
+  it("automationUpgrades: pinned costs/effects validate; bad entries flagged", () => {
+    expect(miningContent.automationUpgrades).toHaveLength(3);
+    const bad: MiningContent = {
+      ...miningContent,
+      automationUpgrades: [
+        { id: "auto-sell", displayName: "Auto-Sell", description: "", cost: 0, effect: { kind: "auto-sell" } },
+        { id: "speed", displayName: "Speed", description: "", cost: 1, effect: { kind: "speed", intervalFactor: 2 } },
+        { id: "yield", displayName: "Yield", description: "", cost: 2, effect: { kind: "yield", multiplier: d(1) } },
+      ],
+    };
+    const problems = validateMiningContent(bad);
+    expect(problems.some((p) => p.includes("cost"))).toBe(true);
+    expect(problems.some((p) => p.includes("intervalFactor"))).toBe(true);
+    expect(problems.some((p) => p.includes("multiplier"))).toBe(true);
+  });
+});

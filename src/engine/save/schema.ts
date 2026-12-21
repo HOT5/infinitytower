@@ -29,13 +29,14 @@ import type {
   MiningState,
   OwnedMinerState,
   QueuedBatch,
+  PrestigeState,
   ResearchState,
   RngState,
   SiteState,
 } from "../model";
 
 export const SAVE_KEY = "infinity-tower/save";
-export const CURRENT_SAVE_VERSION = 19;
+export const CURRENT_SAVE_VERSION = 20;
 
 export interface SerializedRngState {
   seed: string;
@@ -105,6 +106,9 @@ export interface SerializedMineState {
    *  seeds d(0) + console.warn on absent/malformed input, never throws
    *  (contracts/save-migration-v19.md §3). */
   miningXp?: string;
+  /** v20 (056): prestige slice. Absent in pre-v20 saves — `migrateV19toV20`
+   *  always seeds it; deserialize degrades malformed input gracefully. */
+  prestige?: { points: number; ownedUpgradeIds: string[]; hasPrestiged: boolean };
 }
 
 /** v17 (029): serialized form of a queued/running smelt batch. */
@@ -452,6 +456,20 @@ function parseMiningXp(raw: unknown): Decimal {
   return ZERO;
 }
 
+/** v20 (056): prestige parse — absent/malformed → seeded empty + warn. Never throws. */
+function parsePrestige(raw: unknown): PrestigeState {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    console.warn("save: mine.prestige missing/malformed; seeding an empty prestige slice");
+    return { points: 0, ownedUpgradeIds: [], hasPrestiged: false };
+  }
+  const obj = raw as Record<string, unknown>;
+  const points = typeof obj.points === "number" && Number.isFinite(obj.points) && obj.points >= 0 ? Math.trunc(obj.points) : 0;
+  const ownedUpgradeIds = Array.isArray(obj.ownedUpgradeIds)
+    ? obj.ownedUpgradeIds.filter((x): x is string => typeof x === "string")
+    : [];
+  return { points, ownedUpgradeIds, hasPrestiged: obj.hasPrestiged === true };
+}
+
 function deserializeMine(raw: unknown): MineState {
   const mine = asObject(raw, "mine");
   const ownedMiners: OwnedMinerState[] = Array.isArray(mine.ownedMiners)
@@ -485,6 +503,7 @@ function deserializeMine(raw: unknown): MineState {
     bars: parseBars(mine.bars),
     research: parseResearch(mine.research),
     miningXp: parseMiningXp(mine.miningXp),
+    prestige: parsePrestige(mine.prestige),
   };
 }
 
@@ -585,6 +604,13 @@ export function serialize(state: MiningState): SerializedState {
       // v19 (036): Decimal → string (the 024 ownedMiners lesson: never spread
       // raw state into JSON).
       miningXp: state.mine.miningXp?.toString(),
+      prestige: state.mine.prestige
+        ? {
+            points: state.mine.prestige.points,
+            ownedUpgradeIds: [...state.mine.prestige.ownedUpgradeIds],
+            hasPrestiged: state.mine.prestige.hasPrestiged,
+          }
+        : undefined,
     },
     market: {
       prices: serializeDecimalMap(state.market.prices),

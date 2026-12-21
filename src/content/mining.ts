@@ -349,7 +349,24 @@ export interface ResearchNodeDef {
    *  Each id must resolve to a declared node; the graph must be acyclic
    *  (validated, FR-012). Empty array = root node. */
   prereqNodeIds: string[];
+  /** Optional mining-level gate (056). Absent = ungated. Integer 1–99 (validated). */
+  minMiningLevel?: number;
   effect: ResearchEffect;
+}
+
+/** Automation tree effect kinds (056). */
+export type AutomationEffect =
+  | { kind: "auto-sell" }
+  | { kind: "speed"; intervalFactor: number }
+  | { kind: "yield"; multiplier: Decimal };
+
+export interface AutomationUpgradeDef {
+  id: "auto-sell" | "speed" | "yield";
+  displayName: string;
+  description: string;
+  /** Prestige-point cost (integer ≥ 1). */
+  cost: number;
+  effect: AutomationEffect;
 }
 
 /** The whole authoring surface for v6 mining content. */
@@ -371,6 +388,8 @@ export interface MiningContent {
   furnaceLevels: FurnaceLevelDef[];
   /** 030: declarative research nodes. Ordered = UI display order. */
   researchNodes: ResearchNodeDef[];
+  /** 056: automation tree upgrades bought with prestige points. */
+  automationUpgrades: AutomationUpgradeDef[];
 }
 
 // ============================================================================
@@ -967,6 +986,7 @@ export const miningContent: MiningContent = {
       description: "Unlock the Gold furnace recipe — gold bars sell far above raw ore.",
       cost: d(50),
       prereqNodeIds: ["efficient-mining"],
+      minMiningLevel: 8,
       effect: { kind: "unlockRecipe", recipeId: "smelt-gold" },
     },
     {
@@ -975,6 +995,7 @@ export const miningContent: MiningContent = {
       description: "Reinforced shafts reach richer seams — extraction +50%.",
       cost: d(60),
       prereqNodeIds: ["efficient-mining"],
+      minMiningLevel: 10,
       effect: { kind: "extractionBonus", multiplier: d(1.5) },
     },
     {
@@ -983,6 +1004,7 @@ export const miningContent: MiningContent = {
       description: "Unlock the Redstone furnace recipe — redstone bars for the late chain.",
       cost: d(80),
       prereqNodeIds: ["gold-smelting"],
+      minMiningLevel: 15,
       effect: { kind: "unlockRecipe", recipeId: "smelt-redstone" },
     },
     {
@@ -991,7 +1013,31 @@ export const miningContent: MiningContent = {
       description: "Forge the Neutronium Pickaxe — the strongest tool the shaft has ever seen.",
       cost: d(150),
       prereqNodeIds: ["deep-drilling", "gold-smelting"],
+      minMiningLevel: 20,
       effect: { kind: "unlockToolTier", tierId: "neutronium" },
+    },
+  ],
+  automationUpgrades: [
+    {
+      id: "auto-sell",
+      displayName: "Auto-Sell",
+      description: "Auto-miners sell their backpack automatically when full.",
+      cost: 1,
+      effect: { kind: "auto-sell" },
+    },
+    {
+      id: "speed",
+      displayName: "Speed",
+      description: "Auto-miners swing 25% faster.",
+      cost: 1,
+      effect: { kind: "speed", intervalFactor: 0.75 },
+    },
+    {
+      id: "yield",
+      displayName: "Yield",
+      description: "Auto-miners yield 50% more per swing.",
+      cost: 2,
+      effect: { kind: "yield", multiplier: d(1.5) },
     },
   ],
 };
@@ -1386,7 +1432,33 @@ export function validateMiningContent(content: MiningContent): string[] {
     if (node.effect.kind === "extractionBonus" && node.effect.multiplier.lte(0)) {
       problems.push(`researchNodes[${node.id}].effect.multiplier must be > 0`);
     }
+    // 056: minMiningLevel, when present, must be an integer in [1, 99].
+    if (
+      node.minMiningLevel !== undefined &&
+      (!Number.isInteger(node.minMiningLevel) || node.minMiningLevel < 1 || node.minMiningLevel > 99)
+    ) {
+      problems.push(`researchNodes[${node.id}].minMiningLevel must be an integer in [1, 99]`);
+    }
   }
+  // 056 — automation tree.
+  if (content.automationUpgrades.length < 1) {
+    problems.push(`automationUpgrades must contain ≥ 1 entry`);
+  }
+  const seenKinds = new Set<string>();
+  for (const upg of content.automationUpgrades) {
+    if (seenKinds.has(upg.id)) problems.push(`automationUpgrades contains duplicate id "${upg.id}"`);
+    seenKinds.add(upg.id);
+    if (!Number.isInteger(upg.cost) || upg.cost < 1) {
+      problems.push(`automationUpgrades[${upg.id}].cost must be an integer ≥ 1`);
+    }
+    if (upg.effect.kind === "speed" && !(upg.effect.intervalFactor > 0 && upg.effect.intervalFactor < 1)) {
+      problems.push(`automationUpgrades[${upg.id}].effect.intervalFactor must be in (0, 1)`);
+    }
+    if (upg.effect.kind === "yield" && !upg.effect.multiplier.gt(d(1))) {
+      problems.push(`automationUpgrades[${upg.id}].effect.multiplier must be > 1`);
+    }
+  }
+  if (seenKinds.size !== 3) problems.push(`automationUpgrades must have exactly one entry per kind`);
   // (4) the prerequisite graph is acyclic (DFS — a cycle fails loudly at load).
   {
     const GRAY = 1, BLACK = 2;

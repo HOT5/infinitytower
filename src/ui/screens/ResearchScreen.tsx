@@ -12,6 +12,8 @@ import { ZERO } from "../../lib/decimal";
 import { store } from "../../state/store";
 import { formatInt } from "../../lib/format";
 import { researchNodeViews } from "../../engine/research";
+import { miningLevelFromXp } from "../../engine/mining/xp";
+const xpLevel = miningLevelFromXp;
 
 export function ResearchScreen() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
@@ -71,8 +73,9 @@ export function ResearchScreen() {
           <div className="furn-section__head">
             <span className="furn-section__eyebrow eyebrow">Research tree</span>
           </div>
-          {views.map(({ node, status, missingPrereqIds }) => {
+          {views.map(({ node, status, missingPrereqIds, requiredLevel, levelBlocked }) => {
             const affordable = research.points.gte(node.cost);
+            const currentLevel = xpLevel(state.mine.miningXp ?? ZERO);
             return (
               <div key={node.id} className={`res-node-row res-node-row--${status}`}>
                 <div>
@@ -81,6 +84,8 @@ export function ResearchScreen() {
                     {node.description}
                     {status === "locked" &&
                       ` — needs ${missingPrereqIds.map(displayName).join(", ")}`}
+                    {levelBlocked && requiredLevel !== null &&
+                      ` — Requires Mining level ${requiredLevel} — you are ${currentLevel}`}
                   </span>
                 </div>
                 <span className="res-node-row__cost">{formatInt(node.cost)} RP</span>
@@ -94,10 +99,10 @@ export function ResearchScreen() {
                       <button
                         type="button"
                         className={`mkt-row__sell res-node-row__btn${
-                          status === "available" && affordable ? "" : " mkt-row__sell--no"
+                          status === "available" && affordable && !levelBlocked ? "" : " mkt-row__sell--no"
                         }`}
                         onClick={() => store.dispatch({ type: "buyResearchNode", nodeId: node.id })}
-                        disabled={status !== "available" || !affordable}
+                        disabled={status !== "available" || !affordable || levelBlocked}
                         title={
                           status === "locked"
                             ? "Locked — research the prerequisites first"

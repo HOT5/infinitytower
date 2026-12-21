@@ -135,7 +135,7 @@ describe("migrateV14toV15 — preservation table (contracts §3)", () => {
     const out = migrate(envelope());
     const mine = out.state.mine as unknown as MigratedMine;
     // 036: the walker now chains v14 → … → v18 → v19 (tier reshape terminus).
-    expect(out.version).toBe(19);
+    expect(out.version).toBe(20);
 
     // §2.5 — credits = retained 1000 + gains (5 × Σ midpoints) + robot voidstone.
     expect(d(mine.credits).eq(d(EXPECTED_CREDITS))).toBe(true);
@@ -380,7 +380,7 @@ describe("migrateV14toV15 — walker idempotence", () => {
   it("migrate on the walked output is a no-op at the current version", () => {
     const once = migrate(envelope());
     const twice = migrate(once as unknown as RawEnvelope);
-    expect(twice.version).toBe(19); // 036: walker chains v14 → … → v19
+    expect(twice.version).toBe(20); // 036: walker chains v14 → … → v19
     expect(JSON.stringify(twice)).toBe(JSON.stringify(once));
   });
 });

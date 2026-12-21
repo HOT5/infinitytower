@@ -132,6 +132,13 @@ export interface ResearchState {
   researchedNodeIds: string[];
 }
 
+/** Prestige state (056). Bounded integer pool (bounded-count precedent). */
+export interface PrestigeState {
+  points: number;
+  ownedUpgradeIds: string[];
+  hasPrestiged: boolean;
+}
+
 /** Player-side mine state — inventory, credits, equipped tool, per-site remaining. */
 export interface MineState {
   /** Currently-active mine id (matches `MineDef.id`). v6: "abandoned-mine". */
@@ -179,6 +186,9 @@ export interface MineState {
    *  slice; every runtime path seeds it (fresh game, `migrateV17toV18`, and
    *  deserialize). Reads use `state.mine.research ?? seeded`. */
   research?: ResearchState;
+  /** 056: prestige slice — unspent points + owned automation-tree upgrades.
+   *  OPTIONAL (bars/furnace/research precedent): absent = empty slice. */
+  prestige?: PrestigeState;
   /** 036 (data-model §1.1): total XP earned by PLAYER swings only. OPTIONAL
    *  (bars/furnace/research precedent): absent = d(0); every runtime path
    *  seeds it — fresh state writes d(0), `migrateV18toV19` writes "0",

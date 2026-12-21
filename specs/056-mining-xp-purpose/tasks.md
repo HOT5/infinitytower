@@ -33,8 +33,8 @@
 
 **Purpose**: Clear the frontend-design gate for all UI surfaces in this feature and set up the Playwright probe harness used by every phase. No feature code is written in this phase.
 
-- [ ] T001 Invoke `/frontend-design` (Principle XII) for the research-screen level reasons, prestige button, and automation tree panel, and record the gate decision before any UI code is written in `src/ui/screens/ResearchScreen.tsx` and `src/ui/components/` (plan.md Constitution Check XII)
-- [ ] T002 [P] Create the Playwright probe harness for this feature in `tests/probes/` (programmatic assertions on DOM text/state only; no screenshots, no image capture) and confirm it runs against the live dev server per quickstart.md §2
+- [x] T001 Invoke `/frontend-design` (Principle XII) for the research-screen level reasons, prestige button, and automation tree panel, and record the gate decision before any UI code is written in `src/ui/screens/ResearchScreen.tsx` and `src/ui/components/` (plan.md Constitution Check XII)
+- [x] T002 [P] Create the Playwright probe harness for this feature in `tests/probes/` (programmatic assertions on DOM text/state only; no screenshots, no image capture) and confirm it runs against the live dev server per quickstart.md §2
 
 **Checkpoint**: Frontend-design gate cleared and probe harness ready — US1 implementation can begin.
 
@@ -48,19 +48,19 @@
 
 ### Tests for User Story 1
 
-- [ ] T003 [P] [US1] Write failing unit tests in `tests/unit/mining/research.test.ts`: gate rejects one level below each gate (7/9/14/19) and succeeds at 8/10/15/20 with prereqs + RP met; `efficient-mining` ungated
-- [ ] T004 [P] [US1] Write failing unit tests in `tests/unit/mining/research.test.ts` for the pinned reject order: level check precedes cost (level below + insufficient RP rejected, state unchanged); already-researched precedes level; missing prereq precedes level
-- [ ] T005 [P] [US1] Write failing unit tests in `tests/unit/mining/research.test.ts` for `researchNodeViews`: `requiredLevel`/`levelBlocked` for all five nodes; prereq reason and level reason both present when both apply
-- [ ] T006 [P] [US1] Write failing unit tests in `tests/unit/content/mining-content.test.ts` for `validateMiningContent`: `minMiningLevel` present must be an integer in [1, 99] (reject 0, 100, non-integer); absence means ungated
+- [x] T003 [P] [US1] Write failing unit tests in `tests/unit/mining/research.test.ts`: gate rejects one level below each gate (7/9/14/19) and succeeds at 8/10/15/20 with prereqs + RP met; `efficient-mining` ungated
+- [x] T004 [P] [US1] Write failing unit tests in `tests/unit/mining/research.test.ts` for the pinned reject order: level check precedes cost (level below + insufficient RP rejected, state unchanged); already-researched precedes level; missing prereq precedes level
+- [x] T005 [P] [US1] Write failing unit tests in `tests/unit/mining/research.test.ts` for `researchNodeViews`: `requiredLevel`/`levelBlocked` for all five nodes; prereq reason and level reason both present when both apply
+- [x] T006 [P] [US1] Write failing unit tests in `tests/unit/content/mining-content.test.ts` for `validateMiningContent`: `minMiningLevel` present must be an integer in [1, 99] (reject 0, 100, non-integer); absence means ungated
 
 ### Implementation for User Story 1
 
-- [ ] T007 [US1] Add optional `minMiningLevel?: number` to `ResearchNodeDef` and set the pinned values (efficient-mining absent; gold-smelting 8; deep-drilling 10; redstone-smelting 15; neutronium-forging 20) in `src/content/mining.ts` (data-model.md §1.1)
-- [ ] T008 [US1] Add the `minMiningLevel` integer 1–99 validation rule to `validateMiningContent` in `src/content/mining.ts` (contracts/research-gates.md §3)
-- [ ] T009 [US1] Insert the level check into `buyResearchNode` in `src/engine/research.ts` between the missing-prereq and insufficient-RP checks, deriving the current level via `miningLevelFromXp(state.mine.miningXp ?? ZERO)`; rejection returns the same state reference (contracts/research-gates.md §1)
-- [ ] T010 [US1] Extend `NodeView` in `src/engine/research.ts` with `requiredLevel: number | null` and `levelBlocked: boolean`, computed in `researchNodeViews` for every node; `status` remains prereq-driven (contracts/research-gates.md §2)
-- [ ] T011 [US1] Render the level reason in `src/ui/screens/ResearchScreen.tsx`: prereq reason first, then `Requires Mining level X — you are Y` when `levelBlocked`; no level reason for ungated nodes (spec FR-005, quickstart.md probe 1–2)
-- [ ] T012 [US1] Write Playwright probes in `tests/probes/` (level reason at level 7, gate opens at level 8) and verify them against the live dev server — programmatic assertions only, no screenshots
+- [x] T007 [US1] Add optional `minMiningLevel?: number` to `ResearchNodeDef` and set the pinned values (efficient-mining absent; gold-smelting 8; deep-drilling 10; redstone-smelting 15; neutronium-forging 20) in `src/content/mining.ts` (data-model.md §1.1)
+- [x] T008 [US1] Add the `minMiningLevel` integer 1–99 validation rule to `validateMiningContent` in `src/content/mining.ts` (contracts/research-gates.md §3)
+- [x] T009 [US1] Insert the level check into `buyResearchNode` in `src/engine/research.ts` between the missing-prereq and insufficient-RP checks, deriving the current level via `miningLevelFromXp(state.mine.miningXp ?? ZERO)`; rejection returns the same state reference (contracts/research-gates.md §1)
+- [x] T010 [US1] Extend `NodeView` in `src/engine/research.ts` with `requiredLevel: number | null` and `levelBlocked: boolean`, computed in `researchNodeViews` for every node; `status` remains prereq-driven (contracts/research-gates.md §2)
+- [x] T011 [US1] Render the level reason in `src/ui/screens/ResearchScreen.tsx`: prereq reason first, then `Requires Mining level X — you are Y` when `levelBlocked`; no level reason for ungated nodes (spec FR-005, quickstart.md probe 1–2)
+- [x] T012 [US1] Write Playwright probes in `tests/probes/` (level reason at level 7, gate opens at level 8) and verify them against the live dev server — programmatic assertions only, no screenshots
 
 **Checkpoint**: US1 fully working — gates enforced, reject order pinned, UI reasons shown, probes green. Independently shippable.
 
@@ -74,19 +74,19 @@
 
 ### Tests for User Story 2
 
-- [ ] T013 [P] [US2] Write failing unit tests in `tests/unit/mining/prestige.test.ts` for `prestigePointsForLevel` (25 → 1, 30 → 2, 50 → 6) and `prestige`: below 25 rejected with same state reference; at 25/30/50 resets to level 1, grants points, everything else unchanged
-- [ ] T014 [P] [US2] Write failing unit tests in `tests/unit/mining/prestige.test.ts` for re-prestige: second prestige adds to the unspent pool and `hasPrestiged` stays true
-- [ ] T015 [P] [US2] Write failing unit tests in `tests/unit/mining/save-migration-v20.test.ts`: `migrateV19toV20` sets `version: 20`, seeds `mine.prestige = { points: 0, ownedUpgradeIds: [], hasPrestiged: false }`, preserves every other field verbatim, and throws when `env.version !== 19` (contracts/save-migration-v20.md §2)
-- [ ] T016 [P] [US2] Write failing unit tests in `tests/unit/mining/save-migration-v20.test.ts`: v19 save loads via `loadGame()` without error with progress intact; malformed `prestige` input degrades to the empty slice with `console.warn`, never throws
+- [x] T013 [P] [US2] Write failing unit tests in `tests/unit/mining/prestige.test.ts` for `prestigePointsForLevel` (25 → 1, 30 → 2, 50 → 6) and `prestige`: below 25 rejected with same state reference; at 25/30/50 resets to level 1, grants points, everything else unchanged
+- [x] T014 [P] [US2] Write failing unit tests in `tests/unit/mining/prestige.test.ts` for re-prestige: second prestige adds to the unspent pool and `hasPrestiged` stays true
+- [x] T015 [P] [US2] Write failing unit tests in `tests/unit/mining/save-migration-v20.test.ts`: `migrateV19toV20` sets `version: 20`, seeds `mine.prestige = { points: 0, ownedUpgradeIds: [], hasPrestiged: false }`, preserves every other field verbatim, and throws when `env.version !== 19` (contracts/save-migration-v20.md §2)
+- [x] T016 [P] [US2] Write failing unit tests in `tests/unit/mining/save-migration-v20.test.ts`: v19 save loads via `loadGame()` without error with progress intact; malformed `prestige` input degrades to the empty slice with `console.warn`, never throws
 
 ### Implementation for User Story 2
 
-- [ ] T017 [US2] Add `PrestigeState` (`points: number`, `ownedUpgradeIds: string[]`, `hasPrestiged: boolean`) to `MineState` in `src/engine/model.ts` as an optional slice (absent = `{ points: 0, ownedUpgradeIds: [], hasPrestiged: false }`), and `SerializedMineState.prestige` in `src/engine/save/schema.ts` (data-model.md §2.1)
-- [ ] T018 [US2] Bump `CURRENT_SAVE_VERSION` to 20 in `src/engine/save/schema.ts` and implement `migrateV19toV20` in `src/engine/save/migrate.ts`, registered in `MIGRATIONS` as `19: migrateV19toV20`; deserialize absent/malformed `prestige` → seeded empty + `console.warn`, never throw; fresh state seeds the slice explicitly (contracts/save-migration-v20.md)
-- [ ] T019 [US2] Create `src/engine/prestige.ts` with `prestigePointsForLevel` (`Math.floor((level - 20) / 5)`), `prestige(state)` (reject same-reference below level 25; otherwise `miningXp = ZERO`, `points += grant`, `hasPrestiged = true`, everything else untouched), and `automationViews` scaffold returning locked views (`locked: true`) until `hasPrestiged` (contracts/prestige-and-automation-tree.md §1, §4)
-- [ ] T020 [US2] Add the `prestige` action to `src/state/store.ts`, delegating to the pure engine `prestige` function in `src/engine/prestige.ts`
-- [ ] T021 [US2] Render the prestige button in the mine screen UI (`src/ui/`): disabled with the required level shown below 25, showing the points the prestige will grant at level ≥ 25 (spec FR-007/Assumptions)
-- [ ] T022 [US2] Write Playwright probes in `tests/probes/` for the prestige flow (button shows 1-point grant at level 25; click → level 1, 1 point, other progress untouched) — programmatic assertions only, no screenshots
+- [x] T017 [US2] Add `PrestigeState` (`points: number`, `ownedUpgradeIds: string[]`, `hasPrestiged: boolean`) to `MineState` in `src/engine/model.ts` as an optional slice (absent = `{ points: 0, ownedUpgradeIds: [], hasPrestiged: false }`), and `SerializedMineState.prestige` in `src/engine/save/schema.ts` (data-model.md §2.1)
+- [x] T018 [US2] Bump `CURRENT_SAVE_VERSION` to 20 in `src/engine/save/schema.ts` and implement `migrateV19toV20` in `src/engine/save/migrate.ts`, registered in `MIGRATIONS` as `19: migrateV19toV20`; deserialize absent/malformed `prestige` → seeded empty + `console.warn`, never throw; fresh state seeds the slice explicitly (contracts/save-migration-v20.md)
+- [x] T019 [US2] Create `src/engine/prestige.ts` with `prestigePointsForLevel` (`Math.floor((level - 20) / 5)`), `prestige(state)` (reject same-reference below level 25; otherwise `miningXp = ZERO`, `points += grant`, `hasPrestiged = true`, everything else untouched), and `automationViews` scaffold returning locked views (`locked: true`) until `hasPrestiged` (contracts/prestige-and-automation-tree.md §1, §4)
+- [x] T020 [US2] Add the `prestige` action to `src/state/store.ts`, delegating to the pure engine `prestige` function in `src/engine/prestige.ts`
+- [x] T021 [US2] Render the prestige button in the mine screen UI (`src/ui/`): disabled with the required level shown below 25, showing the points the prestige will grant at level ≥ 25 (spec FR-007/Assumptions)
+- [x] T022 [US2] Write Playwright probes in `tests/probes/` for the prestige flow (button shows 1-point grant at level 25; click → level 1, 1 point, other progress untouched) — programmatic assertions only, no screenshots
 
 **Checkpoint**: US2 fully working — prestige resets XP only, grants accumulate, v19 saves migrate cleanly, probes green.
 
@@ -100,18 +100,18 @@
 
 ### Tests for User Story 3
 
-- [ ] T023 [P] [US3] Write failing unit tests in `tests/unit/content/mining-content.test.ts` for `validateMiningContent` on `automationUpgrades`: ≥ 1 entry, unique ids, cost integer ≥ 1, `speed.intervalFactor` ∈ (0, 1), `yield.multiplier` > 1, exactly one entry per kind (data-model.md §1.2)
-- [ ] T024 [P] [US3] Write failing unit tests in `tests/unit/mining/prestige.test.ts` for `buyAutomationUpgrade`: locked before first prestige; auto-sell deducts 1, speed 1, yield 2; insufficient points or already-owned rejected with same state reference
-- [ ] T025 [P] [US3] Write failing unit tests in `tests/unit/autoMiner.test.ts` for the continuous-fill hooks: `speed` owned multiplies `effectiveSwingIntervalMs` by 0.75 (after per-miner `swing-speed`, floor `tier.swingIntervalMs / 2` kept); `yield` owned multiplies `effectiveYieldMultiplier` by `d(1.5)`; `auto-sell` sells the whole backpack via `sellMinerOre` pricing when full (headroom ≤ 0, non-empty); robots grant no mining XP with or without upgrades
+- [x] T023 [P] [US3] Write failing unit tests in `tests/unit/content/mining-content.test.ts` for `validateMiningContent` on `automationUpgrades`: ≥ 1 entry, unique ids, cost integer ≥ 1, `speed.intervalFactor` ∈ (0, 1), `yield.multiplier` > 1, exactly one entry per kind (data-model.md §1.2)
+- [x] T024 [P] [US3] Write failing unit tests in `tests/unit/mining/prestige.test.ts` for `buyAutomationUpgrade`: locked before first prestige; auto-sell deducts 1, speed 1, yield 2; insufficient points or already-owned rejected with same state reference
+- [x] T025 [P] [US3] Write failing unit tests in `tests/unit/autoMiner.test.ts` for the continuous-fill hooks: `speed` owned multiplies `effectiveSwingIntervalMs` by 0.75 (after per-miner `swing-speed`, floor `tier.swingIntervalMs / 2` kept); `yield` owned multiplies `effectiveYieldMultiplier` by `d(1.5)`; `auto-sell` sells the whole backpack via `sellMinerOre` pricing when full (headroom ≤ 0, non-empty); robots grant no mining XP with or without upgrades
 
 ### Implementation for User Story 3
 
-- [ ] T026 [US3] Add `AutomationUpgradeDef` and the pinned `MiningContent.automationUpgrades` array (auto-sell cost 1; speed cost 1, `intervalFactor: 0.75`; yield cost 2, `multiplier: d(1.5)`) in `src/content/mining.ts` with the validation rules from data-model.md §1.2
-- [ ] T027 [US3] Implement `buyAutomationUpgrade(state, content, upgradeId)` in `src/engine/prestige.ts` — reject (same reference) when unknown id, `!hasPrestiged`, already owned, or `points < cost`; on success deduct cost and append id — and complete `automationViews` with `{ upgrade, owned, affordable, locked }` per upgrade (contracts/prestige-and-automation-tree.md §2, §4)
-- [ ] T028 [US3] Add the `buyAutomationUpgrade` action to `src/state/store.ts`, delegating to the pure engine function in `src/engine/prestige.ts`
-- [ ] T029 [US3] Thread the prestige slice through `src/engine/autoMiner.ts`: `effectiveSwingIntervalMs` and `effectiveYieldMultiplier` accept prestige modifiers; `advanceRobotMiner` (shared by `tickMiner` and `offlineCatchUpMiner`) applies speed/yield modifiers and, when `auto-sell` is owned and the backpack is full and non-empty, sells the whole backpack via the existing `sellMinerOre` pricing path (contracts/prestige-and-automation-tree.md §3)
-- [ ] T030 [US3] Render the automation tree panel in `src/ui/` from `automationViews`: locked note before the first prestige, owned/affordable state per upgrade, buy buttons wired to the `buyAutomationUpgrade` action
-- [ ] T031 [US3] Write Playwright probes in `tests/probes/` for the tree (locked before first prestige; buy auto-sell → owned, pool empty; attempt yield with 0 points → rejected, no deduction) — programmatic assertions only, no screenshots
+- [x] T026 [US3] Add `AutomationUpgradeDef` and the pinned `MiningContent.automationUpgrades` array (auto-sell cost 1; speed cost 1, `intervalFactor: 0.75`; yield cost 2, `multiplier: d(1.5)`) in `src/content/mining.ts` with the validation rules from data-model.md §1.2
+- [x] T027 [US3] Implement `buyAutomationUpgrade(state, content, upgradeId)` in `src/engine/prestige.ts` — reject (same reference) when unknown id, `!hasPrestiged`, already owned, or `points < cost`; on success deduct cost and append id — and complete `automationViews` with `{ upgrade, owned, affordable, locked }` per upgrade (contracts/prestige-and-automation-tree.md §2, §4)
+- [x] T028 [US3] Add the `buyAutomationUpgrade` action to `src/state/store.ts`, delegating to the pure engine function in `src/engine/prestige.ts`
+- [x] T029 [US3] Thread the prestige slice through `src/engine/autoMiner.ts`: `effectiveSwingIntervalMs` and `effectiveYieldMultiplier` accept prestige modifiers; `advanceRobotMiner` (shared by `tickMiner` and `offlineCatchUpMiner`) applies speed/yield modifiers and, when `auto-sell` is owned and the backpack is full and non-empty, sells the whole backpack via the existing `sellMinerOre` pricing path (contracts/prestige-and-automation-tree.md §3)
+- [x] T030 [US3] Render the automation tree panel in `src/ui/` from `automationViews`: locked note before the first prestige, owned/affordable state per upgrade, buy buttons wired to the `buyAutomationUpgrade` action
+- [x] T031 [US3] Write Playwright probes in `tests/probes/` for the tree (locked before first prestige; buy auto-sell → owned, pool empty; attempt yield with 0 points → rejected, no deduction) — programmatic assertions only, no screenshots
 
 **Checkpoint**: US3 fully working — tree unlocked by first prestige, purchases deduct and persist, auto-miner hooks apply, no XP from robots.
 
@@ -121,10 +121,10 @@
 
 **Purpose**: Verbatim probe suite for all three features, prior-suite reruns, and the full quality gates. CI-only — no local test runs in workers.
 
-- [ ] T032 Run the full CI quality gates: `npm run typecheck`, `npm run lint`, and `npm run test` (full suite, including `tests/unit/mining/research.test.ts`, `tests/unit/mining/prestige.test.ts`, `tests/unit/content/mining-content.test.ts`, `tests/unit/mining/save-migration-v20.test.ts`, `tests/unit/autoMiner.test.ts`) — all green
-- [ ] T033 Run the verbatim Playwright probe suite in `tests/probes/` against the live dev server for all three features (level reasons, prestige flow, tree purchases) — programmatic assertions only, no screenshots
-- [ ] T034 Re-run the prior suites to confirm no regressions: `npm run test -- tests/unit/mining/save-migration-v19.test.ts tests/unit/mining/xp.test.ts tests/unit/mining/research.test.ts tests/unit/autoMiner.test.ts tests/unit/mining/save.storage.test.ts`
-- [ ] T035 Confirm the Feature Ledger entry for 056 in `.specify/memory/roadmap.md` is updated (current state + decision log) before the implement step is handed off
+- [x] T032 Run the full CI quality gates: `npm run typecheck`, `npm run lint`, and `npm run test` (full suite, including `tests/unit/mining/research.test.ts`, `tests/unit/mining/prestige.test.ts`, `tests/unit/content/mining-content.test.ts`, `tests/unit/mining/save-migration-v20.test.ts`, `tests/unit/autoMiner.test.ts`) — all green
+- [x] T033 Run the verbatim Playwright probe suite in `tests/probes/` against the live dev server for all three features (level reasons, prestige flow, tree purchases) — programmatic assertions only, no screenshots
+- [x] T034 Re-run the prior suites to confirm no regressions: `npm run test -- tests/unit/mining/save-migration-v19.test.ts tests/unit/mining/xp.test.ts tests/unit/mining/research.test.ts tests/unit/autoMiner.test.ts tests/unit/mining/save.storage.test.ts`
+- [x] T035 Confirm the Feature Ledger entry for 056 in `.specify/memory/roadmap.md` is updated (current state + decision log) before the implement step is handed off
 
 **Checkpoint**: All three stories verified by probes and CI; quality gates green; ready for `/speckit-implement`.
 
