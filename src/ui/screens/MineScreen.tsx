@@ -177,26 +177,49 @@ export function MineScreen() {
           </span>
         </section>
         <section className="automation-tree" aria-label="Automation tree">
-          {!autoViews[0]?.locked ? null : (
-            <p>Automation tree unlocks on first prestige.</p>
+          <div className="automation-tree__head">
+            <span className="eyebrow">Automation tree</span>
+            <span className="automation-tree__points">{prestige.points} pts</span>
+          </div>
+          {autoViews[0]?.locked && (
+            <p className="automation-tree__locked-note">Prestige to unlock — automation tree unlocks on first prestige.</p>
           )}
-          <ul>
+          <ul className="automation-tree__list">
             {autoViews.map(({ upgrade, owned, affordable, locked }) => (
-              <li key={upgrade.id}>
-                <span>{upgrade.displayName}</span>
-                <span>{owned ? "Owned" : `${upgrade.cost} point${upgrade.cost === 1 ? "" : "s"}`}</span>
+              <li
+                key={upgrade.id}
+                className={`automation-tree__row${owned ? " automation-tree__row--owned" : ""}${locked ? " automation-tree__row--locked" : ""}`}
+              >
+                <div className="automation-tree__info">
+                  <span className="automation-tree__name">{upgrade.displayName}</span>
+                  <span className="automation-tree__desc">{upgrade.description}</span>
+                </div>
+                <span className="automation-tree__cost">
+                  {owned ? "Owned" : `${upgrade.cost} pt${upgrade.cost === 1 ? "" : "s"}`}
+                </span>
                 <button
                   type="button"
+                  className="automation-tree__buy"
                   disabled={locked || owned || !affordable}
                   onClick={() => store.dispatch({ type: "buyAutomationUpgrade", upgradeId: upgrade.id })}
+                  aria-label={
+                    owned
+                      ? `${upgrade.displayName} — already owned`
+                      : locked
+                        ? `${upgrade.displayName} — locked until first prestige`
+                        : affordable
+                          ? `Buy ${upgrade.displayName} for ${upgrade.cost} prestige point${upgrade.cost === 1 ? "" : "s"}`
+                          : `${upgrade.displayName} — need ${upgrade.cost} prestige points`
+                  }
                 >
-                  {owned ? "Owned" : "Buy"}
+                  {owned ? "Owned" : locked ? "Locked" : affordable ? "Buy" : "Need pts"}
                 </button>
               </li>
             ))}
           </ul>
         </section>
         <section className="shaft-selector" aria-label="Shaft selector">
+          <span className="eyebrow shaft-selector__head">Shafts</span>
           <ul className="shaft-selector__list">
             {shaftItems.map((shaft) => (
               <li key={shaft.id}>

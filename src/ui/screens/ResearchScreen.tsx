@@ -23,6 +23,7 @@ export function ResearchScreen() {
   const bundle = content.tuning.researchConversion;
   const canConvert = state.mine.credits.gte(bundle.creditsCost);
   const views = researchNodeViews(state, content);
+  const currentLevel = xpLevel(state.mine.miningXp ?? ZERO);
   const displayName = (id: string) =>
     content.researchNodes.find((n) => n.id === id)?.displayName ?? id;
 
@@ -32,6 +33,7 @@ export function ResearchScreen() {
       <div className="research-header panel-face">
         <span className="research-header__label">Research</span>
         <span className="research-header__points">{formatInt(research.points)} RP</span>
+        <span className="research-header__level">Mining level {currentLevel}</span>
         <span className="research-header__rate">
           {formatInt(bundle.creditsCost)} cr → {formatInt(bundle.pointsGain)} RP
         </span>
@@ -75,18 +77,24 @@ export function ResearchScreen() {
           </div>
           {views.map(({ node, status, missingPrereqIds, requiredLevel, levelBlocked }) => {
             const affordable = research.points.gte(node.cost);
-            const currentLevel = xpLevel(state.mine.miningXp ?? ZERO);
             return (
-              <div key={node.id} className={`res-node-row res-node-row--${status}`}>
+              <div
+                key={node.id}
+                className={`res-node-row res-node-row--${status}${levelBlocked ? " res-node-row--level-blocked" : ""}`}
+              >
                 <div>
                   <span className="res-node-row__name">{node.displayName}</span>
-                  <span className="res-node-row__detail">
-                    {node.description}
-                    {status === "locked" &&
-                      ` — needs ${missingPrereqIds.map(displayName).join(", ")}`}
-                    {levelBlocked && requiredLevel !== null &&
-                      ` — Requires Mining level ${requiredLevel} — you are ${currentLevel}`}
-                  </span>
+                  <span className="res-node-row__detail">{node.description}</span>
+                  {status === "locked" && missingPrereqIds.length > 0 && (
+                    <span className="res-node-row__prereq">
+                      Needs: {missingPrereqIds.map(displayName).join(", ")}
+                    </span>
+                  )}
+                  {levelBlocked && requiredLevel !== null && (
+                    <span className="res-node-row__gate" role="status">
+                      Requires Mining level {requiredLevel} — you are {currentLevel}
+                    </span>
+                  )}
                 </div>
                 <span className="res-node-row__cost">{formatInt(node.cost)} RP</span>
                 <div className="res-node-row__action">
@@ -104,11 +112,13 @@ export function ResearchScreen() {
                         onClick={() => store.dispatch({ type: "buyResearchNode", nodeId: node.id })}
                         disabled={status !== "available" || !affordable || levelBlocked}
                         title={
-                          status === "locked"
-                            ? "Locked — research the prerequisites first"
-                            : !affordable
-                              ? "Not enough research points"
-                              : undefined
+                          levelBlocked && requiredLevel !== null
+                            ? `Requires Mining level ${requiredLevel} — you are ${currentLevel}`
+                            : status === "locked"
+                              ? "Locked — research the prerequisites first"
+                              : !affordable
+                                ? "Not enough research points"
+                                : undefined
                         }
                         aria-label={`Research ${node.displayName} for ${formatInt(node.cost)} research points`}
                       >

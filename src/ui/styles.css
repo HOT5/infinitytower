@@ -914,6 +914,147 @@ body:has(
   font-variant-numeric: var(--num-features);
 }
 
+/* Prestige CTA: gold gradient when playable, dashed muted when gated. */
+.mine-prestige-btn {
+  margin-top: 6px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: #141005;
+  background: linear-gradient(135deg, var(--gold), var(--ember));
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+.mine-prestige-btn:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+.mine-prestige-btn:disabled {
+  color: var(--mut);
+  background: var(--panel-2);
+  border: 1px dashed var(--edge);
+  cursor: not-allowed;
+  filter: none;
+}
+.mine-prestige-points {
+  font-size: 11px;
+  color: var(--mut);
+  font-variant-numeric: var(--num-features);
+}
+.mine-prestige-points::before {
+  content: "◆";
+  color: var(--gold);
+  margin-right: 5px;
+}
+
+/* Automation tree (056): shop-row idiom — name/description, cost, action. */
+.automation-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.automation-tree__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.automation-tree__points {
+  font-family: var(--excali);
+  font-size: 14px;
+  color: var(--gold);
+  font-variant-numeric: var(--num-features);
+}
+.automation-tree__locked-note {
+  margin: 0;
+  font-size: 11px;
+  color: var(--mut);
+  line-height: 1.5;
+}
+.automation-tree__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.automation-tree__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 62px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surf);
+  border: 1px solid var(--edge);
+  border-left: 2px solid var(--res);
+}
+.automation-tree__row--owned {
+  border-left-color: var(--em);
+}
+.automation-tree__row--locked {
+  border-left-color: var(--mut2);
+  border-style: dashed;
+}
+.automation-tree__info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.automation-tree__name {
+  font-family: var(--excali);
+  font-size: 13px;
+  color: var(--txt);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.automation-tree__desc {
+  font-size: 10px;
+  color: var(--mut);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.automation-tree__cost {
+  font-family: var(--excali);
+  font-size: 12px;
+  color: var(--res);
+  font-variant-numeric: var(--num-features);
+  white-space: nowrap;
+}
+.automation-tree__buy {
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: none;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: #141005;
+  background: linear-gradient(135deg, var(--gold), var(--ember));
+  cursor: pointer;
+  white-space: nowrap;
+}
+.automation-tree__buy:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.automation-tree__buy:disabled {
+  color: var(--mut);
+  background: var(--surf);
+  border: 1px solid var(--edge);
+  cursor: not-allowed;
+}
+.shaft-selector__head {
+  margin-bottom: 8px;
+}
+
 .mine-level-toast {
   position: absolute;
   left: 50%;
@@ -3293,6 +3434,44 @@ body:has(
 
 .res-node-row__badge--locked {
   color: var(--mut2);
+}
+
+/* Level gate (056): amber rail + gate line — distinct from prereq lock. */
+.res-node-row--level-blocked {
+  border-left-color: var(--ember);
+}
+.res-node-row__prereq {
+  display: block;
+  font-size: 11px;
+  color: var(--mut);
+}
+.res-node-row__gate {
+  display: block;
+  font-size: 11px;
+  color: var(--ember);
+  font-weight: 600;
+}
+.res-node-row--level-blocked .res-node-row__badge {
+  color: var(--ember);
+}
+.res-node-row__btn:disabled {
+  color: var(--mut);
+  background: var(--surf);
+  border: 1px solid var(--edge);
+  cursor: not-allowed;
+}
+.res-node-row--available .res-node-row__btn:not(:disabled) {
+  color: #141005;
+  background: linear-gradient(135deg, var(--gold), var(--ember));
+}
+.res-node-row--available .res-node-row__btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.research-header__level {
+  font-family: var(--excali);
+  font-size: 14px;
+  color: var(--gold);
+  font-variant-numeric: var(--num-features);
 }
 
 .res-node-row__btn {
