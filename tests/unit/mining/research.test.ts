@@ -24,6 +24,8 @@ import {
 import { resolve, type MiningAction } from "../../../src/engine/mining/resolver";
 import { createRng } from "../../../src/engine/rng";
 import { createInitialMiningState } from "../../../src/engine/state";
+import { xpForLevel } from "../../../src/engine/mining/xp";
+import { researchNodeViews } from "../../../src/engine/research";
 import type { MiningState, SiteState } from "../../../src/engine/model";
 
 const NOW = 1_700_000_000_000;
@@ -41,6 +43,12 @@ function stateWithCredits(credits: number | string): MiningState {
 function stateWithResearch(points: string, researchedNodeIds: string[] = []): MiningState {
   const base = createInitialMiningState(miningContent, NOW);
   return { ...base, mine: { ...base.mine, research: { points: d(points), researchedNodeIds } } };
+}
+
+/** Research state at a given mining level (056 gates). */
+function stateAtLevel(level: number, points: string, researchedNodeIds: string[] = []): MiningState {
+  const s = stateWithResearch(points, researchedNodeIds);
+  return { ...s, mine: { ...s.mine, miningXp: xpForLevel(level) } };
 }
 
 describe("§1 convertCreditsToResearch (FR-002, US1)", () => {
@@ -131,7 +139,7 @@ describe("§2 buyResearchNode (FR-004/FR-005, US2) — reject order", () => {
   });
 
   it("deep-drilling unlocks AFTER its prereq is researched", () => {
-    const withEm = buyResearchNode(stateWithResearch("100"), miningContent, "efficient-mining");
+    const withEm = buyResearchNode(stateAtLevel(10, "100"), miningContent, "efficient-mining");
     const next = buyResearchNode(withEm, miningContent, "deep-drilling");
     expect(next.mine.research!.points.eq(d("15"))).toBe(true); // 75 − 60
     expect(next.mine.research!.researchedNodeIds).toEqual(["efficient-mining", "deep-drilling"]);
@@ -246,19 +254,19 @@ describe("§3.1 researchYieldFactor + §4 resolver seam (FR-006/FR-007, SC-003)"
 describe("§2.1 two-prerequisite purchase — neutronium-forging (FR-004)", () => {
   /** EM → gold-smelting → deep-drilling chain funded, 400 RP on the clock. */
   function stateBothPrereqs(): MiningState {
-    let s = buyResearchNode(stateWithResearch("400"), miningContent, "efficient-mining");
+    let s = buyResearchNode(stateAtLevel(20, "400"), miningContent, "efficient-mining");
     s = buyResearchNode(s, miningContent, "gold-smelting");
     s = buyResearchNode(s, miningContent, "deep-drilling");
     return s;
   }
 
   it("requires BOTH deep-drilling AND gold-smelting — one alone rejects same-reference", () => {
-    let gsOnly = buyResearchNode(stateWithResearch("400"), miningContent, "efficient-mining");
+    let gsOnly = buyResearchNode(stateAtLevel(20, "400"), miningContent, "efficient-mining");
     gsOnly = buyResearchNode(gsOnly, miningContent, "gold-smelting");
     expect(buyResearchNode(gsOnly, miningContent, "neutronium-forging")).toBe(gsOnly);
     expect(gsOnly.mine.research!.points.eq(d(400 - 25 - 50))).toBe(true); // nothing consumed
     // deep-drilling alone (gold-smelting missing) → same reject, nothing consumed.
-    let ddOnly = buyResearchNode(stateWithResearch("400"), miningContent, "efficient-mining");
+    let ddOnly = buyResearchNode(stateAtLevel(20, "400"), miningContent, "efficient-mining");
     ddOnly = buyResearchNode(ddOnly, miningContent, "deep-drilling");
     expect(buyResearchNode(ddOnly, miningContent, "neutronium-forging")).toBe(ddOnly);
     expect(ddOnly.mine.research!.points.eq(d(400 - 25 - 60))).toBe(true);
@@ -295,5 +303,48 @@ describe("§3.2 researchUnlockState (R5/R6)", () => {
     expect(
       researchUnlockState(miningContent, ["redstone-smelting"], "unlockRecipe", "smelt-redstone"),
     ).toBe("unlocked");
+  });
+});
+
+describe("056 research level gates", () => {
+  const gates: Array<[string, number, string[]]> = [
+    ["gold-smelting", 8, ["efficient-mining"]],
+    ["deep-drilling", 10, ["efficient-mining"]],
+    ["redstone-smelting", 15, ["gold-smelting"]],
+    ["neutronium-forging", 20, ["deep-drilling", "gold-smelting"]],
+  ];
+  for (const [id, gate, prereqs] of gates) {
+    it(`${id} rejects at ${gate - 1} and succeeds at ${gate}`, () => {
+      const below = stateAtLevel(gate - 1, "1000", prereqs);
+      expect(buyResearchNode(below, miningContent, id)).toBe(below);
+      const at = stateAtLevel(gate, "1000", prereqs);
+      expect(buyResearchNode(at, miningContent, id)).not.toBe(at);
+    });
+  }
+  it("efficient-mining is ungated at level 1", () => {
+    const state = stateAtLevel(1, "100");
+    expect(buyResearchNode(state, miningContent, "efficient-mining")).not.toBe(state);
+  });
+  it("level check precedes cost; already-researched precedes level; prereq precedes level", () => {
+    const lowLevelLowRp = stateAtLevel(7, "0", ["efficient-mining"]);
+    expect(buyResearchNode(lowLevelLowRp, miningContent, "gold-smelting")).toBe(lowLevelLowRp);
+    const already = stateAtLevel(1, "100", ["gold-smelting"]);
+    expect(buyResearchNode(already, miningContent, "gold-smelting")).toBe(already);
+    const missingPrereq = stateAtLevel(7, "1000");
+    expect(buyResearchNode(missingPrereq, miningContent, "gold-smelting")).toBe(missingPrereq);
+  });
+  it("researchNodeViews exposes requiredLevel/levelBlocked", () => {
+    const views = researchNodeViews(stateAtLevel(7, "1000", ["efficient-mining"]), miningContent);
+    const gs = views.find((v) => v.node.id === "gold-smelting")!;
+    expect(gs.requiredLevel).toBe(8);
+    expect(gs.levelBlocked).toBe(true);
+    expect(views.find((v) => v.node.id === "efficient-mining")!.requiredLevel).toBeNull();
+    // Both prereq and level reasons apply for a gated node with missing prereqs.
+    const locked = researchNodeViews(stateAtLevel(7, "1000"), miningContent).find(
+      (v) => v.node.id === "redstone-smelting",
+    )!;
+    expect(locked.status).toBe("locked");
+    expect(locked.levelBlocked).toBe(true);
+    expect(locked.missingPrereqIds).toContain("gold-smelting");
   });
 });

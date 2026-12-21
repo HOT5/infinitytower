@@ -130,7 +130,7 @@ describe("scenario 1 — v17 fixture → v18: seeded research, zero delta (SC-00
     expect(() => deserialize(out.state as never)).not.toThrow();
     // 036: full walk now terminates at v19 — old ids/sites remapped there.
     const walked = migrate(env);
-    expect(walked.version).toBe(19);
+    expect(walked.version).toBe(20);
     expect(() => deserialize(walked.state)).not.toThrow();
   });
 
@@ -145,7 +145,7 @@ describe("scenario 2 — v16 fixture chains v16 → v17 → v18 (SC-006)", () =>
     delete (v16.state.mine as Record<string, unknown>).furnace;
     delete (v16.state.mine as Record<string, unknown>).bars;
     const out = migrate(v16);
-    expect(out.version).toBe(19); // 036: the walker terminus moved 18 → 19
+    expect(out.version).toBe(20); // 036: the walker terminus moved 18 → 19
     const mine = migratedMine(out);
     expect(mine.furnace).toEqual({ level: 0, queue: [] });
     expect(mine.bars).toEqual({});
@@ -170,7 +170,7 @@ describe("scenario 3 — corrupt mine.research degrades gracefully (FR-008 edge)
         },
       });
       const walked = migrate(env);
-      expect(walked.version).toBe(19); // 036: v18 fixtures now chain into v19
+      expect(walked.version).toBe(20); // 036: v18 fixtures now chain into v19
       const state = deserialize(walked.state as never);
       expect(warnSpy).toHaveBeenCalled();
       expect(state.mine.research!.points.eq(d(0))).toBe(true);
@@ -231,8 +231,8 @@ describe("scenario 4 — v18 round-trip: nonzero balance + huge-exponent Decimal
     expect(round.mine.inventory).toEqual(withResearch.mine.inventory);
   });
 
-  it("CURRENT_SAVE_VERSION is 19", () => {
-    expect(CURRENT_SAVE_VERSION).toBe(19);
+  it("CURRENT_SAVE_VERSION is 20", () => {
+    expect(CURRENT_SAVE_VERSION).toBe(20);
   });
 });
 
@@ -240,7 +240,7 @@ describe("scenario 5 — walker idempotence at the terminus (036: v19)", () => {
   it("migrating a terminal envelope returns it unchanged", () => {
     const once = migrate(envelope());
     const twice = migrate(once as unknown as RawEnvelope);
-    expect(twice.version).toBe(19);
+    expect(twice.version).toBe(20);
     expect(JSON.stringify(twice)).toBe(JSON.stringify(once));
   });
 });

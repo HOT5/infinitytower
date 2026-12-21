@@ -22,18 +22,56 @@ import { expectedDeposit } from "./mining/veins";
 
 const OFFLINE_CAP_MS = 8 * 3600 * 1000;
 
-export function effectiveSwingIntervalMs(miner: OwnedMinerState, tier: AutoMinerTier): number {
+/** 056: prestige-tree modifiers derived from the prestige slice + authored content. */
+export interface AutomationModifiers {
+  intervalFactor: number;
+  yieldMultiplier: Decimal;
+  autoSell: boolean;
+}
+
+export function automationModifiers(
+  state: MiningState,
+  content: MiningContent,
+): AutomationModifiers {
+  const owned = new Set(state.mine.prestige?.ownedUpgradeIds ?? []);
+  const find = (id: string) => content.automationUpgrades.find((u) => u.id === id);
+  const speed = owned.has("speed") ? find("speed") : undefined;
+  const yieldUpg = owned.has("yield") ? find("yield") : undefined;
+  return {
+    intervalFactor: speed?.effect.kind === "speed" ? speed.effect.intervalFactor : 1,
+    yieldMultiplier:
+      yieldUpg?.effect.kind === "yield" ? yieldUpg.effect.multiplier : d(1),
+    autoSell: owned.has("auto-sell"),
+  };
+}
+
+export function effectiveSwingIntervalMs(
+  miner: OwnedMinerState,
+  tier: AutoMinerTier,
+  modifiers?: AutomationModifiers,
+): number {
   const upg = tier.upgrades.find((u) => u.upgradeType === "swing-speed");
   const level = miner.upgradeLevels["swing-speed"] ?? 0;
   const reduction = upg ? upg.effectPerLevel * level : 0;
-  return Math.max(tier.swingIntervalMs * (1 - reduction), tier.swingIntervalMs / 2);
+  const factor = modifiers?.intervalFactor ?? 1;
+  return Math.max(
+    tier.swingIntervalMs * (1 - reduction) * factor,
+    tier.swingIntervalMs / 2,
+  );
 }
 
-export function effectiveYieldMultiplier(miner: OwnedMinerState, tier: AutoMinerTier): Decimal {
+export function effectiveYieldMultiplier(
+  miner: OwnedMinerState,
+  tier: AutoMinerTier,
+  modifiers?: AutomationModifiers,
+): Decimal {
   const upg = tier.upgrades.find((u) => u.upgradeType === "yield-bonus");
-  if (!upg) return d(1);
-  const level = miner.upgradeLevels[upg.id] ?? 0;
-  return d(1 + upg.effectPerLevel * level);
+  let base = d(1);
+  if (upg) {
+    const level = miner.upgradeLevels[upg.id] ?? 0;
+    base = d(1 + upg.effectPerLevel * level);
+  }
+  return base.mul(modifiers?.yieldMultiplier ?? d(1));
 }
 
 /** Extra hits per swing added on top of the pickaxe's base hitsPerSwing. */
@@ -78,8 +116,9 @@ function robotFillRates(
   nodeType: NodeTypeDef,
   pickaxe: PickaxeTier,
   content: MiningContent,
+  modifiers?: AutomationModifiers,
 ): Record<string, Decimal> {
-  const intervalMs = effectiveSwingIntervalMs(miner, tier);
+  const intervalMs = effectiveSwingIntervalMs(miner, tier, modifiers);
   const effectiveHPS = pickaxe.hitsPerSwing + effectiveExtraHits(miner, tier);
   if (effectiveHPS <= 0) return {};
 
@@ -106,7 +145,7 @@ function robotFillRates(
   const windowMs = swingsPerBreak * intervalMs; // ms per completed block
 
   const avgYield = pickaxe.yieldMin.add(pickaxe.yieldMax).div(2);
-  const yieldMul = effectiveYieldMultiplier(miner, tier);
+  const yieldMul = effectiveYieldMultiplier(miner, tier, modifiers);
   const rates: Record<string, Decimal> = {};
   for (const ore of content.oreTypes) {
     const mid = midpoints[ore.id];
@@ -141,6 +180,7 @@ function advanceRobotMiner(
   miner: OwnedMinerState,
   elapsedMs: number,
   content: MiningContent,
+  modifiers?: AutomationModifiers,
 ): OwnedMinerState {
   const tier = content.autoMiners.find((t) => t.id === miner.tierId);
   if (!tier) return miner;
@@ -156,7 +196,7 @@ function advanceRobotMiner(
   const pickaxe = content.pickaxes.find((p) => p.id === tier.pickaxeId);
   if (!pickaxe) return idle();
 
-  const rates = robotFillRates(miner, tier, nodeType, pickaxe, content);
+  const rates = robotFillRates(miner, tier, nodeType, pickaxe, content, modifiers);
   let totalRate = ZERO;
   for (const rate of Object.values(rates)) totalRate = totalRate.add(rate);
   if (totalRate.lte(ZERO)) return idle(); // pickaxe cannot break any channel here
@@ -186,6 +226,31 @@ function advanceRobotMiner(
  * resolves swings, so vein, RNG, and the player backpack are untouched
  * (FR-006). Clock regression / zero elapsed → same references.
  */
+/** 056: auto-sell — after an advance, if owned and the backpack is full and
+ * non-empty, sell the whole backpack via the `sellMinerOre` pricing path. */
+function maybeAutoSell(
+  state: MiningState,
+  miner: OwnedMinerState,
+  content: MiningContent,
+  modifiers: AutomationModifiers,
+): { state: MiningState; miner: OwnedMinerState } {
+  if (!modifiers.autoSell) return { state, miner };
+  const tier = content.autoMiners.find((t) => t.id === miner.tierId);
+  if (!tier) return { state, miner };
+  const capacity = effectiveBackpackCapacity(miner, tier);
+  if (backpackHeadroom(capacity, miner.inventory).gt(ZERO)) return { state, miner };
+  if (Object.values(miner.inventory).every((v) => v.lte(ZERO))) return { state, miner };
+  const withMiner: MiningState = {
+    ...state,
+    mine: {
+      ...state.mine,
+      ownedMiners: state.mine.ownedMiners.map((m) => (m.tierId === miner.tierId ? miner : m)),
+    },
+  };
+  const sold = sellMinerOre(withMiner, content, miner.tierId);
+  return { state: sold, miner: { ...miner, inventory: {} } };
+}
+
 export function tickMiner(
   state: MiningState,
   miner: OwnedMinerState,
@@ -193,7 +258,9 @@ export function tickMiner(
   content: MiningContent,
 ): { state: MiningState; miner: OwnedMinerState } {
   if (nowMs <= miner.lastSwingMs) return { state, miner };
-  return { state, miner: advanceRobotMiner(miner, nowMs - miner.lastSwingMs, content) };
+  const modifiers = automationModifiers(state, content);
+  const advanced = advanceRobotMiner(miner, nowMs - miner.lastSwingMs, content, modifiers);
+  return maybeAutoSell(state, advanced, content, modifiers);
 }
 
 /**
@@ -211,7 +278,9 @@ export function offlineCatchUpMiner(
 ): { state: MiningState; miner: OwnedMinerState } {
   if (nowMs <= miner.lastSwingMs) return { state, miner };
   const elapsed = Math.min(nowMs - miner.lastSwingMs, OFFLINE_CAP_MS);
-  return { state, miner: advanceRobotMiner(miner, elapsed, content) };
+  const modifiers = automationModifiers(state, content);
+  const advanced = advanceRobotMiner(miner, elapsed, content, modifiers);
+  return maybeAutoSell(state, advanced, content, modifiers);
 }
 
 /**

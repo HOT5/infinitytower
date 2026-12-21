@@ -229,7 +229,7 @@ export function EquipmentScreen() {
         <div className="panel-face__body">
           {state.mine.ownedMiners.length === 0 ? (
             <>
-              <p className="ops-hint">No auto-miners yet — the Shop sells them. Assigned rigs swing for you on their shaft.</p>
+              <p className="ops-hint">No auto-miners yet — the Store sells them. Assigned rigs swing for you on their shaft.</p>
               <div className="eq-roster">
                 {content.autoMiners.map((tier) => (
                   <div className="ops-row" key={tier.id}>
@@ -238,7 +238,7 @@ export function EquipmentScreen() {
                     </span>
                     <span className="ops-row__name">
                       {tier.displayName}
-                      <span className="ops-row__sub">in the Shop</span>
+                      <span className="ops-row__sub">in the Store</span>
                     </span>
                     <span className="ops-row__val ops-row__val--gold">{formatInt(tier.cost)} cr</span>
                   </div>

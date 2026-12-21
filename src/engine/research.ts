@@ -8,6 +8,7 @@
 import { d, Decimal, ZERO } from "../lib/decimal";
 import type { MiningContent, ResearchEffect, ResearchNodeDef } from "../content/mining";
 import type { MiningState, ResearchState } from "./model";
+import { miningLevelFromXp } from "./mining/xp";
 
 /**
  * convertCreditsToResearch (030 §1, FR-002): exchange ONE authored bundle at
@@ -45,7 +46,8 @@ export function convertCreditsToResearch(state: MiningState, content: MiningCont
  *  1. unknown nodeId
  *  2. already researched (FR-005 — at most once)
  *  3. any prerequisite NOT researched (FR-004)
- *  4. cost not affordable
+ *  4. mining level below `minMiningLevel` (056)
+ *  5. cost not affordable
  */
 export function buyResearchNode(
   state: MiningState,
@@ -57,6 +59,12 @@ export function buyResearchNode(
   const research = state.mine.research ?? { points: ZERO, researchedNodeIds: [] };
   if (research.researchedNodeIds.includes(nodeId)) return state;
   if (node.prereqNodeIds.some((prereq) => !research.researchedNodeIds.includes(prereq))) {
+    return state;
+  }
+  if (
+    node.minMiningLevel !== undefined &&
+    miningLevelFromXp(state.mine.miningXp ?? ZERO) < node.minMiningLevel
+  ) {
     return state;
   }
   if (research.points.lt(node.cost)) return state;
@@ -130,6 +138,10 @@ export interface NodeView {
   status: "researched" | "available" | "locked";
   /** Prereq ids not yet researched (empty unless `status === "locked"`). */
   missingPrereqIds: string[];
+  /** 056: required mining level, or null when ungated. */
+  requiredLevel: number | null;
+  /** 056: current level below the required level. */
+  levelBlocked: boolean;
 }
 
 /**
@@ -139,9 +151,20 @@ export interface NodeView {
  */
 export function researchNodeViews(state: MiningState, content: MiningContent): NodeView[] {
   const researchedIds = state.mine.research?.researchedNodeIds ?? [];
+  const level = miningLevelFromXp(state.mine.miningXp ?? ZERO);
   return content.researchNodes.map((node): NodeView => {
-    if (researchedIds.includes(node.id)) return { node, status: "researched", missingPrereqIds: [] };
+    const requiredLevel = node.minMiningLevel ?? null;
+    const levelBlocked = requiredLevel !== null && level < requiredLevel;
+    if (researchedIds.includes(node.id)) {
+      return { node, status: "researched", missingPrereqIds: [], requiredLevel, levelBlocked };
+    }
     const missingPrereqIds = node.prereqNodeIds.filter((id) => !researchedIds.includes(id));
-    return { node, status: missingPrereqIds.length > 0 ? "locked" : "available", missingPrereqIds };
+    return {
+      node,
+      status: missingPrereqIds.length > 0 ? "locked" : "available",
+      missingPrereqIds,
+      requiredLevel,
+      levelBlocked,
+    };
   });
 }

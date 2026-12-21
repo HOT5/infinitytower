@@ -16,7 +16,10 @@ import { store } from "../../src/state/store";
 import { content } from "../../src/content";
 import { ZERO } from "../../src/lib/decimal";
 
-const COMBAT_FORBIDDEN = /HP|attack|defen[cs]e|enemy|enemies|skill|dao|spirit\s*stones?|tower|floor|zone/i;
+// Word boundaries: textContent concatenates adjacent text nodes with no
+// separator, so a bare substring match fires on innocent words ("Shop",
+// "ResearchPrestige" -> "hP"). Combat words are whole words, not substrings.
+const COMBAT_FORBIDDEN = /\b(HP|attack|defen[cs]e|enemy|enemies|skill|dao|spirit\s*stones?|tower|floor|zone)\b/i;
 
 /** Σ per-channel `state.mine.inventory` (helper, store-direct read). */
 function totalInventoryFromStore(): number {
@@ -53,7 +56,7 @@ describe("App smoke — mining shell", () => {
     expect(within(navEl).getByRole("button", { name: "Mine" })).toBeInTheDocument();
     expect(within(navEl).getByRole("button", { name: "Inventory" })).toBeInTheDocument();
     expect(within(navEl).getByRole("button", { name: "Equipment" })).toBeInTheDocument();
-    expect(within(navEl).getByRole("button", { name: "Shop" })).toBeInTheDocument();
+    expect(within(navEl).getByRole("button", { name: "Store" })).toBeInTheDocument();
     expect(within(navEl).getByRole("button", { name: "Market" })).toBeInTheDocument();
 
     // Mine screen (default): vein + swing button

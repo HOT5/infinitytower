@@ -231,7 +231,7 @@ body {
 .top-bar {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   height: 52px;
   padding: 0 20px;
   flex-shrink: 0;
@@ -271,7 +271,7 @@ body {
   background: none;
   border: none;
   color: var(--mut);
-  padding: 7px 13px;
+  padding: 7px 11px;
   border-radius: 8px;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
@@ -912,6 +912,147 @@ body:has(
   font-size: 12px;
   color: var(--mut);
   font-variant-numeric: var(--num-features);
+}
+
+/* Prestige CTA: gold gradient when playable, dashed muted when gated. */
+.mine-prestige-btn {
+  margin-top: 6px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: #141005;
+  background: linear-gradient(135deg, var(--gold), var(--ember));
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+.mine-prestige-btn:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+.mine-prestige-btn:disabled {
+  color: var(--mut);
+  background: var(--panel-2);
+  border: 1px dashed var(--edge);
+  cursor: not-allowed;
+  filter: none;
+}
+.mine-prestige-points {
+  font-size: 11px;
+  color: var(--mut);
+  font-variant-numeric: var(--num-features);
+}
+.mine-prestige-points::before {
+  content: "◆";
+  color: var(--gold);
+  margin-right: 5px;
+}
+
+/* Automation tree (056): shop-row idiom — name/description, cost, action. */
+.automation-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.automation-tree__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.automation-tree__points {
+  font-family: var(--excali);
+  font-size: 14px;
+  color: var(--gold);
+  font-variant-numeric: var(--num-features);
+}
+.automation-tree__locked-note {
+  margin: 0;
+  font-size: 11px;
+  color: var(--mut);
+  line-height: 1.5;
+}
+.automation-tree__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.automation-tree__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 62px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surf);
+  border: 1px solid var(--edge);
+  border-left: 2px solid var(--res);
+}
+.automation-tree__row--owned {
+  border-left-color: var(--em);
+}
+.automation-tree__row--locked {
+  border-left-color: var(--mut2);
+  border-style: dashed;
+}
+.automation-tree__info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.automation-tree__name {
+  font-family: var(--excali);
+  font-size: 13px;
+  color: var(--txt);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.automation-tree__desc {
+  font-size: 10px;
+  color: var(--mut);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.automation-tree__cost {
+  font-family: var(--excali);
+  font-size: 12px;
+  color: var(--res);
+  font-variant-numeric: var(--num-features);
+  white-space: nowrap;
+}
+.automation-tree__buy {
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: none;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: #141005;
+  background: linear-gradient(135deg, var(--gold), var(--ember));
+  cursor: pointer;
+  white-space: nowrap;
+}
+.automation-tree__buy:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.automation-tree__buy:disabled {
+  color: var(--mut);
+  background: var(--surf);
+  border: 1px solid var(--edge);
+  cursor: not-allowed;
+}
+.shaft-selector__head {
+  margin-bottom: 8px;
 }
 
 .mine-level-toast {
@@ -3295,6 +3436,44 @@ body:has(
   color: var(--mut2);
 }
 
+/* Level gate (056): amber rail + gate line — distinct from prereq lock. */
+.res-node-row--level-blocked {
+  border-left-color: var(--ember);
+}
+.res-node-row__prereq {
+  display: block;
+  font-size: 11px;
+  color: var(--mut);
+}
+.res-node-row__gate {
+  display: block;
+  font-size: 11px;
+  color: var(--ember);
+  font-weight: 600;
+}
+.res-node-row--level-blocked .res-node-row__badge {
+  color: var(--ember);
+}
+.res-node-row__btn:disabled {
+  color: var(--mut);
+  background: var(--surf);
+  border: 1px solid var(--edge);
+  cursor: not-allowed;
+}
+.res-node-row--available .res-node-row__btn:not(:disabled) {
+  color: #141005;
+  background: linear-gradient(135deg, var(--gold), var(--ember));
+}
+.res-node-row--available .res-node-row__btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.research-header__level {
+  font-family: var(--excali);
+  font-size: 14px;
+  color: var(--gold);
+  font-variant-numeric: var(--num-features);
+}
+
 .res-node-row__btn {
   white-space: nowrap;
 }
@@ -3303,4 +3482,89 @@ body:has(
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* 057: mining level chip in the top bar (moved off the Mine screen) */
+.level-chip {
+  gap: 5px;
+  padding: 5px 8px;
+}
+.level-chip__value {
+  color: var(--gold);
+}
+.level-chip__bar {
+  width: 34px;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.level-chip__fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--ember), var(--gold));
+}
+.level-chip__pct {
+  font-family: var(--excali);
+  font-size: 12px;
+  color: var(--mut);
+  font-variant-numeric: var(--num-features);
+}
+
+/* 057: dedicated Prestige screen — research-screen idioms */
+.prestige-screen {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+.prestige-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+}
+.prestige-header__label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--mut2);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.prestige-header__points {
+  font-family: var(--excali);
+  font-size: 16px;
+  color: var(--gold);
+  font-variant-numeric: var(--num-features);
+}
+.prestige-header__level {
+  font-family: var(--excali);
+  font-size: 14px;
+  color: var(--txt);
+  font-variant-numeric: var(--num-features);
+}
+.prestige-header__note {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--mut);
+}
+.prestige-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  min-height: 0;
+}
+.prestige-cta {
+  padding: 10px 12px;
+  gap: 8px;
+}
+.prestige-cta__detail {
+  margin: 0;
+  font-size: 12px;
+  color: var(--mut);
 }

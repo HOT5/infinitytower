@@ -44,6 +44,7 @@ function researchNodes(...nodeIds: string[]) {
   );
   const bundles = Math.ceil(cost / content.tuning.researchConversion.pointsGain.toNumber());
   act(() => {
+    store.dispatch({ type: "adminGrant", grant: { kind: "xp", level: 20 } });
     store.dispatch({ type: "adminGrant", grant: { kind: "credits", amount: bundles * 10_000 } });
     for (let i = 0; i < bundles; i++) {
       store.dispatch({ type: "convertCreditsToResearch" });

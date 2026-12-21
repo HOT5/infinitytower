@@ -1017,6 +1017,25 @@ export function migrateV18toV19(env: RawEnvelope): RawEnvelope {
   };
 }
 
+/** v19 → v20 (056): seed mine.prestige empty; everything else verbatim. */
+export function migrateV19toV20(env: RawEnvelope): RawEnvelope {
+  if (env.version !== 19) {
+    throw new Error(`migrateV19toV20 called with version ${env.version}`);
+  }
+  const mine = ((env.state as { mine?: Record<string, unknown> }).mine ?? {}) as Record<string, unknown>;
+  return {
+    version: 20,
+    savedAt: env.savedAt,
+    state: {
+      ...(env.state as Record<string, unknown>),
+      mine: {
+        ...mine,
+        prestige: { points: 0, ownedUpgradeIds: [], hasPrestiged: false },
+      },
+    },
+  };
+}
+
 /**
  * Ordered migration steps keyed by the version they upgrade FROM. Each
  * step takes the envelope one version forward; the walker exits when
@@ -1041,6 +1060,7 @@ const MIGRATIONS: Record<number, (env: RawEnvelope) => RawEnvelope> = {
   16: migrateV16toV17,
   17: migrateV17toV18,
   18: migrateV18toV19,
+  19: migrateV19toV20,
 };
 
 /**

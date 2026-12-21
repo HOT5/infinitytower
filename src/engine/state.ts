@@ -87,6 +87,8 @@ export function createInitialMiningState(content: MiningContent, nowMs: number):
     research: { points: ZERO, researchedNodeIds: [] },
     // 036: mining XP seeded fresh (data-model §1.1 — every runtime path seeds it).
     miningXp: ZERO,
+    // 056: prestige slice seeded fresh.
+    prestige: { points: 0, ownedUpgradeIds: [], hasPrestiged: false },
   };
 
   // Initial empty market state: lastTickMs = nowMs, tickCount = 0, prices

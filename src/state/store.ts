@@ -49,6 +49,8 @@ import { ADMIN_ENABLED } from "../lib/admin";
 import type { Decimal } from "../lib/decimal";
 import { ZERO, d } from "../lib/decimal";
 import { assignMinerShaft, buyMinerUpgrade, sellMinerOre, tickMiner } from "../engine/autoMiner";
+import { xpForLevel } from "../engine/mining/xp";
+import { buyAutomationUpgrade, prestige } from "../engine/prestige";
 import { createInitialMiningState, refreshMineRuntimeState } from "../engine/state";
 import {
   exportSave as exportSaveString,
@@ -82,6 +84,8 @@ export type Action =
   | { type: "upgradeFurnace" }
   | { type: "convertCreditsToResearch" }
   | { type: "buyResearchNode"; nodeId: string }
+  | { type: "prestige" }
+  | { type: "buyAutomationUpgrade"; upgradeId: string }
   | { type: "adminGrant"; grant: AdminGrant }
   | { type: "reset" };
 
@@ -101,6 +105,7 @@ export type AdminGrant =
   | { kind: "minerUpgrade"; minerTierId: string; upgradeId: string; amount: number }
   | { kind: "backpackUpgrade"; upgradeId: string; amount: number }
   | { kind: "bars"; barId: string; amount: number }
+  | { kind: "xp"; level: number }
   | { kind: "unlockShafts" };
 
 type Listener = () => void;
@@ -430,6 +435,9 @@ function reduceAdminGrant(state: MiningState, grant: AdminGrant): MiningState {
         },
       };
     }
+    case "xp": {
+      return { ...state, mine: { ...state.mine, miningXp: xpForLevel(grant.level) } };
+    }
     case "unlockShafts": {
       const unlockedShaftIds = content.mines.map((m) => m.id);
       if (unlockedShaftIds.join("|") === (state.mine.unlockedShaftIds ?? []).join("|")) return state;
@@ -587,6 +595,10 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       return convertCreditsToResearch(state, content);
     case "buyResearchNode":
       return buyResearchNode(state, content, action.nodeId);
+    case "prestige":
+      return prestige(state);
+    case "buyAutomationUpgrade":
+      return buyAutomationUpgrade(state, content, action.upgradeId);
     case "adminGrant":
       // Double gate: the UI never renders the panel off-localhost/off-dev
       // (src/lib/admin.ts), and any stray dispatch is dropped here.
