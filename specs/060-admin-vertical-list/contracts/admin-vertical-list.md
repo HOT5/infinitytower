@@ -44,6 +44,14 @@ with `flex: 1 1 100%`). The "no new selectors" clause is overridden for
 this one documented positional pair; DOM order, structure, classes,
 grants, and the gate are unchanged.
 
+**Revision 3 (owner override, 2026-12-22)**: Robots joins tiling — the
+positional full-width rule keeps only Ores
+(`.admin-flow > .admin-card:nth-child(2)` with `flex: 1 1 100%`);
+short-card basis 340px → 480px so rows pack as pairs
+(Equipment+Backpack, Robots+Shafts, ~610px each) instead of a
+three-card line. Equal grow / no trailing gap, internal scrolls,
+wrapping, and full width all unchanged.
+
 ## §4. Row anatomy and behavior parity (FR-003, FR-004, FR-005, SC-002)
 
 Rows, values, tags, disabled states, and grant dispatches are byte-identical

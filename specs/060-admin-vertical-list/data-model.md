@@ -42,6 +42,13 @@ Backpack, Robots, Shafts.
 > full-width row (`flex: 1 1 100%`, internal scroll unchanged). DOM
 > structure, element names, and classes remain unchanged.
 
+> **Revision 3 (2026-12-22, owner override)**: layout only — Robots
+> (5th child) leaves the full-width positional rule (only Ores, 2nd
+> child, stays full width) and tiles with Shafts; the shared
+> short-card basis rises 340px → 480px so lines pack as pairs
+> (Equipment+Backpack, Robots+Shafts). DOM structure, element names,
+> and classes remain unchanged.
+
 ## §3. Row sources (content — untouched, read-only)
 
 | Section | Data source | Rows today |

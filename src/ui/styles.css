@@ -501,18 +501,21 @@ body {
   padding: 2px 4px 2px 2px;
 }
 
+/* Owner rev 3: 480px basis — short enough that a pair fits with room
+   to grow (~610px each at stage width), large enough that three cards
+   never share a line: rows tile as Equipment+Backpack and Robots+Shafts. */
 .admin-card {
-  flex: 1 1 340px;
+  flex: 1 1 480px;
   margin-bottom: 14px;
 }
 
-/* Tall sections keep the full width to themselves — pairing a 49-row
-   list beside another card wastes space. Positional on purpose: the
-   DOM order is the contract (2 = Ores, 5 = Robots). A future section
-   appended at the end tiles as short by default — add its position
-   here only if it ever grows tall. */
-.admin-flow > .admin-card:nth-child(2),
-.admin-flow > .admin-card:nth-child(5) {
+/* Only Ores (2nd card — the 49-row list) keeps the full width to
+   itself; pairing it beside another card wastes space. Robots tiles
+   like the other short cards (owner rev 3 — its 320px internal cap
+   makes it row-sized). Positional on purpose: the DOM order is the
+   contract. A future section appended at the end tiles as short by
+   default — add its position here only if it ever goes full-width. */
+.admin-flow > .admin-card:nth-child(2) {
   flex: 1 1 100%;
 }
 

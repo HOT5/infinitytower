@@ -104,3 +104,9 @@ pair; tall Ores/Robots on own full-width rows). Check instead: no row
 ends in a trailing gap (every card grows — a lone card is the stretched
 one), narrow widths wrap to one card per row with no clipping, and
 Ores/Robots keep the internal scroll. Probes 2, 4–6 semantics unchanged.
+
+**Revision 3 note (2026-12-22)**: expected row composition at stage
+width (basis 480px) — Currency (stretched lone), Ores (full width,
+internal scroll), Equipment|Backpack (tiled pair), Robots|Shafts
+(tiled pair, ~610px each). Probe 2 (vertical-only reachability) and
+the rev-2 gap/wrap checks are unchanged.
