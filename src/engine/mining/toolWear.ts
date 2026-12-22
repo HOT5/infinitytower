@@ -1,12 +1,14 @@
 /**
  * applyWear (028, contracts/tool-economy.md §3) — pure player-swing wear.
  *
- * Decrements the EQUIPPED tool's durability by its `wearPerSwing`, clamped at
+ * Decrements the EQUIPPED tool's durability by its `wearPerBlock`, clamped at
  * 0 (durability ≤ 0 stays minable — the resolver's worn-band penalty is soft,
  * FR-006). An absent map key reads as FULL (`?? durabilityMax`, data-model §2).
  *
- * Called ONLY from the store's player-swing reducer AFTER `resolve` —
- * auto-miners never route through it (FR-010: robots ignore durability).
+ * Called ONLY from the store's player-swing reducer AFTER `resolve`, and ONLY
+ * when the result reports `blockBroken` (059: wear follows mined-out blocks,
+ * not strikes) — auto-miners never route through it (FR-006: robots ignore
+ * durability).
  * Backpack-full swings are already blocked BEFORE resolve (023 headroom
  * guard), so a blocked swing never wears.
  *
@@ -22,7 +24,7 @@ export function applyWear(state: MiningState, content: MiningContent): MiningSta
   if (!tier) return state;
   const current = state.mine.pickaxeDurability?.[tier.id] ?? tier.durabilityMax;
   if (current.lte(ZERO)) return state; // floor reached → no-op, same ref
-  const next = Decimal.max(ZERO, current.sub(tier.wearPerSwing));
+  const next = Decimal.max(ZERO, current.sub(tier.wearPerBlock));
   return {
     ...state,
     mine: {

@@ -154,8 +154,8 @@ export interface MineState {
   /** Purchased pickaxes (starter always included). */
   ownedPickaxeIds?: string[];
   /** 028: Durability per owned pickaxe id. Absent key = FULL durability
-   *  (graceful default; Constitution V). Decremented by `wearPerSwing` on
-   *  player swings only; restored to `durabilityMax` by repair. Invariants
+   *  (graceful default; Constitution V). Decremented by `wearPerBlock` per
+   *  mined-out block (059); restored to `durabilityMax` by repair. Invariants
    *  (data-model §2): keys ⊆ owned ∪ {equipped}; values ∈ [0, durabilityMax]. */
   pickaxeDurability?: Record<string, Decimal>;
   /** Resource inventory — KEYED per `OreType.id`; every authored channel

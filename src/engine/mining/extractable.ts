@@ -51,6 +51,11 @@ export interface ExtractionContext {
   yields: KeyedYield;
   /** Current RNG; advanced by any stage that draws randomness. */
   rng: RngState;
+  /** 059 (contracts/durability-drain-timing.md §1): outcome accumulator —
+   *  `true` when this swing mined a block out (set by the `hitExtract` break
+   *  branch ONLY); unset means "no block completed this swing". Runtime-only,
+   *  never persisted. */
+  blockBroken?: boolean;
 }
 
 /**

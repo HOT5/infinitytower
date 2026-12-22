@@ -11,7 +11,9 @@
  *  2. `blockProgress === null` → pick a new block via `pickChannel` (+1 RNG draw).
  *  3. Accumulate: `hitsLanded += pickaxe.hitsPerSwing`.
  *  4. `hitsLanded >= threshold` → roll yield (+1 RNG draw), clamp to remaining,
- *     decrement remaining, set `blockProgress = null`, emit yield.
+ *     decrement remaining, set `blockProgress = null`, emit yield, set
+ *     `blockBroken: true` (059 outcome flag — set by this break branch ONLY;
+ *     the store gates tool wear on it, contracts/durability-drain-timing.md §1).
  *  5. `hitsLanded < threshold` → update `blockProgress`, no yield.
  *
  * RNG draws per call:
@@ -70,6 +72,7 @@ export const hitExtract: EffectStage = (ctx, content) => {
       },
       yields: { ...ctx.yields, [block.oreId]: (ctx.yields[block.oreId] ?? ZERO).add(yielded) },
       rng: roll.rng,
+      blockBroken: true, // 059: at most one break per call → boolean, never a counter (FR-003)
     };
   }
 
