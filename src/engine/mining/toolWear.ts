@@ -5,8 +5,10 @@
  * 0 (durability ≤ 0 stays minable — the resolver's worn-band penalty is soft,
  * FR-006). An absent map key reads as FULL (`?? durabilityMax`, data-model §2).
  *
- * Called ONLY from the store's player-swing reducer AFTER `resolve` —
- * auto-miners never route through it (FR-010: robots ignore durability).
+ * Called ONLY from the store's player-swing reducer AFTER `resolve`, and ONLY
+ * when the result reports `blockBroken` (059: wear follows mined-out blocks,
+ * not strikes) — auto-miners never route through it (FR-006: robots ignore
+ * durability).
  * Backpack-full swings are already blocked BEFORE resolve (023 headroom
  * guard), so a blocked swing never wears.
  *

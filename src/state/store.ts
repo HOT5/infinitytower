@@ -329,9 +329,14 @@ function reduceSwing(state: MiningState): MiningState {
     rng: result.rng,
     mine: { ...state.mine, inventory, sites, miningXp },
   });
-  // 028: wear the EQUIPPED tool after resolve (FR-010 — player swings only;
-  // a backpack-blocked swing already returned above and never reaches here).
-  return applyWear(next, content);
+  // 059 (contracts/durability-drain-timing.md §2): wear the EQUIPPED tool
+  // ONLY when this swing mined a block out — `applyWear` math unchanged,
+  // trigger changed (028 wore per swing). Player-only BY CONSTRUCTION
+  // (FR-006 — robots never route through `reduceSwing`); a backpack-blocked
+  // swing already returned above and never reaches here; a backpack CUT or
+  // clamped-yield break still drains (the block was mined out — same
+  // rationale as the 036 XP above).
+  return result.blockBroken ? applyWear(next, content) : next;
 }
 
 /**
