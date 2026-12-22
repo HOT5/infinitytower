@@ -426,11 +426,16 @@ describe("mining content — 036 tier-grouped shafts + XP knob (FR-007, contract
         expect(vein.spawnWeight, `${vein.id}`).toBeGreaterThan(0);
         expect(vein.materials.some((m) => m.slot === "primary"), `${vein.id}: ≥ 1 primary`).toBe(true);
         for (const mat of vein.materials) {
-          if (mat.slot === "sporadic") {
-            expect(mat.rareFreq, `${vein.id}.${mat.oreId}`).toBeGreaterThan(0);
-            expect(mat.rareFreq, `${vein.id}.${mat.oreId}`).toBeLessThanOrEqual(100);
+          if (mat.slot === "primary") {
+            expect(mat.presenceChance, `${vein.id}.${mat.oreId} primary`).toBeUndefined();
+          } else if (mat.slot === "secondary") {
+            expect(mat.presenceChance, `${vein.id}.${mat.oreId}`).toBe(90);
+          } else if (mat.slot === "in-between") {
+            expect(mat.presenceChance, `${vein.id}.${mat.oreId}`).toBe(70);
           } else {
-            expect(mat.rareFreq, `${vein.id}.${mat.oreId} sporadic-only`).toBeUndefined();
+            expect(mat.presenceChance, `${vein.id}.${mat.oreId}`).toBeGreaterThan(0);
+            expect(mat.presenceChance, `${vein.id}.${mat.oreId}`).toBeLessThanOrEqual(25);
+            expect([15, 20, 25], `${vein.id}.${mat.oreId} sporadic carried-over`).toContain(mat.presenceChance);
           }
         }
       }

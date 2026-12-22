@@ -59,7 +59,7 @@ export interface MiningTuning {
   /** Backpack carry capacity for a fresh player (023). Must be > 0. */
   backpackStarterCapacity: Decimal;
   /** 028 durability penalty: active when durability < fraction × durabilityMax.
-   *  Native bounded ratio ∈ (0, 1] (precedent `rareFreq`). */
+   *  Native bounded ratio ∈ (0, 1] (precedent `presenceChance`). */
   wornThresholdFraction: number;
   /** 028 durability penalty: effective hits/swing while worn = hitsPerSwing × factor.
    *  Native bounded ratio ∈ (0, 1] — > 0 so mining is never blocked (FR-006). */
@@ -134,18 +134,17 @@ export interface VeinMaterialDef {
   /** Must reference `content.oreTypes[*].id` (validated). */
   oreId: string;
   /** Slot semantics: primary = dominant body (always present, ≥ 1 per vein);
-   *  secondary / in-between = smaller authored shares (always present);
-   *  sporadic = rare find gated by `rareFreq`. */
+   *  secondary / in-between / sporadic = non-primary shares gated by
+   *  `presenceChance` (058). */
   slot: SlotCategory;
   /** Inclusive Decimal band drawn on presence (Constitution III). > 0. */
   startMin: Decimal;
   /** Inclusive upper bound; must be ≥ `startMin`. */
   startMax: Decimal;
-  /** SPORADIC ONLY: rare-check percent, 0 < rareFreq ≤ 100 (≤ 25 unless an
-   *  adaptation note explicitly authors higher — SC-002). Absent (ignored)
-   *  on other slots (validated). Native number = bounded tuning ratio
-   *  (plan.md Principle III row). */
-  rareFreq?: number;
+  /** NON-PRIMARY ONLY: presence percent, 0 < presenceChance ≤ 100
+   *  (secondary → 90, in-between → 70, sporadic → carried-over 15–25).
+   *  Forbidden on primary (validated). Native number = bounded tuning ratio. */
+  presenceChance?: number;
 }
 
 /** An authored ore-body type hosted by a shaft (025 — data-model.md §1.3). */
@@ -523,12 +522,12 @@ export const miningContent: MiningContent = {
   ],
   // 036 — THREE pooled node types (data-model §3): each hosts its tier's vein
   // records MOVED VERBATIM from the retired 026 single-vein node types (id,
-  // displayName, materials — slots/bands/rareFreq unchanged; FR-004). ONLY
+  // displayName, materials — slots/bands/presenceChance unchanged; FR-004). ONLY
   // `spawnWeight` is re-authored per the R2 ladder — descending integers by
   // each vein's FORMER shaft unlock-cost rank (common → rare); authored order
   // inside a node type = the ladder, and `selectVein` walks cumulative weights
   // in array order. Tier-3 reachability unchanged (FR-006): Vanadium
-  // Magnetite stays sporadic inside magnetite-body (rareFreq 15), Ruby inside
+  // Magnetite stays sporadic inside magnetite-body (presenceChance 15), Ruby inside
   // redstone-body. All 49 oreTypes untouched; every weight > 0 (validator).
   nodeTypes: [
     {
@@ -541,9 +540,9 @@ export const miningContent: MiningContent = {
           spawnWeight: 4,
           materials: [
             { oreId: "chalcopyrite", slot: "primary", startMin: d(65), startMax: d(90) },
-            { oreId: "iron", slot: "secondary", startMin: d(26), startMax: d(38) },
-            { oreId: "pyrite", slot: "in-between", startMin: d(13), startMax: d(21) },
-            { oreId: "copper", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+            { oreId: "iron", slot: "secondary", startMin: d(26), startMax: d(38), presenceChance: 90 },
+            { oreId: "pyrite", slot: "in-between", startMin: d(13), startMax: d(21), presenceChance: 70 },
+            { oreId: "copper", slot: "sporadic", startMin: d(6), startMax: d(12), presenceChance: 20 },
           ],
         },
         {
@@ -552,7 +551,7 @@ export const miningContent: MiningContent = {
           spawnWeight: 3,
           materials: [
             { oreId: "lignite", slot: "primary", startMin: d(108), startMax: d(132) },
-            { oreId: "coal", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 25 },
+            { oreId: "coal", slot: "sporadic", startMin: d(6), startMax: d(12), presenceChance: 25 },
           ],
         },
         {
@@ -561,7 +560,7 @@ export const miningContent: MiningContent = {
           spawnWeight: 2,
           materials: [
             { oreId: "coal", slot: "primary", startMin: d(108), startMax: d(132) },
-            { oreId: "lignite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 25 },
+            { oreId: "lignite", slot: "sporadic", startMin: d(6), startMax: d(12), presenceChance: 25 },
           ],
         },
         {
@@ -570,9 +569,9 @@ export const miningContent: MiningContent = {
           spawnWeight: 1,
           materials: [
             { oreId: "chalcopyrite", slot: "primary", startMin: d(65), startMax: d(90) },
-            { oreId: "vermiculite", slot: "secondary", startMin: d(26), startMax: d(38) },
-            { oreId: "cassiterite", slot: "in-between", startMin: d(13), startMax: d(21) },
-            { oreId: "alunite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+            { oreId: "vermiculite", slot: "secondary", startMin: d(26), startMax: d(38), presenceChance: 90 },
+            { oreId: "cassiterite", slot: "in-between", startMin: d(13), startMax: d(21), presenceChance: 70 },
+            { oreId: "alunite", slot: "sporadic", startMin: d(6), startMax: d(12), presenceChance: 20 },
           ],
         },
       ],
@@ -587,8 +586,8 @@ export const miningContent: MiningContent = {
           spawnWeight: 11,
           materials: [
             { oreId: "magnetite", slot: "primary", startMin: d(85), startMax: d(110) },
-            { oreId: "iron", slot: "in-between", startMin: d(16), startMax: d(24) },
-            { oreId: "vanadium-magnetite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 15 },
+            { oreId: "iron", slot: "in-between", startMin: d(16), startMax: d(24), presenceChance: 70 },
+            { oreId: "vanadium-magnetite", slot: "sporadic", startMin: d(6), startMax: d(12), presenceChance: 15 },
           ],
         },
         {
@@ -597,9 +596,9 @@ export const miningContent: MiningContent = {
           spawnWeight: 10,
           materials: [
             { oreId: "brown-limonite", slot: "primary", startMin: d(65), startMax: d(90) },
-            { oreId: "yellow-limonite", slot: "secondary", startMin: d(26), startMax: d(38) },
-            { oreId: "banded-iron", slot: "in-between", startMin: d(13), startMax: d(21) },
-            { oreId: "malachite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+            { oreId: "yellow-limonite", slot: "secondary", startMin: d(26), startMax: d(38), presenceChance: 90 },
+            { oreId: "banded-iron", slot: "in-between", startMin: d(13), startMax: d(21), presenceChance: 70 },
+            { oreId: "malachite", slot: "sporadic", startMin: d(6), startMax: d(12), presenceChance: 20 },
           ],
         },
         {
@@ -608,9 +607,9 @@ export const miningContent: MiningContent = {
           spawnWeight: 9,
           materials: [
             { oreId: "magnesite", slot: "primary", startMin: d(65), startMax: d(90) },
-            { oreId: "banded-iron", slot: "secondary", startMin: d(26), startMax: d(38) },
-            { oreId: "sulfur", slot: "in-between", startMin: d(13), startMax: d(21) },
-            { oreId: "opal", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+            { oreId: "banded-iron", slot: "secondary", startMin: d(26), startMax: d(38), presenceChance: 90 },
+            { oreId: "sulfur", slot: "in-between", startMin: d(13), startMax: d(21), presenceChance: 70 },
+            { oreId: "opal", slot: "sporadic", startMin: d(6), startMax: d(12), presenceChance: 20 },
           ],
         },
         {
@@ -619,9 +618,9 @@ export const miningContent: MiningContent = {
           spawnWeight: 8,
           materials: [
             { oreId: "basaltic-mineral-sand", slot: "primary", startMin: d(65), startMax: d(90) },
-            { oreId: "granitic-mineral-sand", slot: "secondary", startMin: d(26), startMax: d(38) },
-            { oreId: "fullers-earth", slot: "in-between", startMin: d(13), startMax: d(21) },
-            { oreId: "gypsum", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+            { oreId: "granitic-mineral-sand", slot: "secondary", startMin: d(26), startMax: d(38), presenceChance: 90 },
+            { oreId: "fullers-earth", slot: "in-between", startMin: d(13), startMax: d(21), presenceChance: 70 },
+            { oreId: "gypsum", slot: "sporadic", startMin: d(6), startMax: d(12), presenceChance: 20 },
           ],
         },
         {
@@ -630,9 +629,9 @@ export const miningContent: MiningContent = {
           spawnWeight: 7,
           materials: [
             { oreId: "cassiterite-sand", slot: "primary", startMin: d(65), startMax: d(90) },
-            { oreId: "garnet-sand", slot: "secondary", startMin: d(26), startMax: d(38) },
-            { oreId: "asbestos", slot: "in-between", startMin: d(13), startMax: d(21) },
-            { oreId: "diatomite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+            { oreId: "garnet-sand", slot: "secondary", startMin: d(26), startMax: d(38), presenceChance: 90 },
+            { oreId: "asbestos", slot: "in-between", startMin: d(13), startMax: d(21), presenceChance: 70 },
+            { oreId: "diatomite", slot: "sporadic", startMin: d(6), startMax: d(12), presenceChance: 20 },
           ],
         },
         {
@@ -641,9 +640,9 @@ export const miningContent: MiningContent = {
           spawnWeight: 6,
           materials: [
             { oreId: "kaolinite", slot: "primary", startMin: d(65), startMax: d(90) },
-            { oreId: "zeolite", slot: "secondary", startMin: d(26), startMax: d(38) },
-            { oreId: "fullers-earth", slot: "in-between", startMin: d(13), startMax: d(21) },
-            { oreId: "glauconite-sand", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+            { oreId: "zeolite", slot: "secondary", startMin: d(26), startMax: d(38), presenceChance: 90 },
+            { oreId: "fullers-earth", slot: "in-between", startMin: d(13), startMax: d(21), presenceChance: 70 },
+            { oreId: "glauconite-sand", slot: "sporadic", startMin: d(6), startMax: d(12), presenceChance: 20 },
           ],
         },
         {
@@ -652,9 +651,9 @@ export const miningContent: MiningContent = {
           spawnWeight: 5,
           materials: [
             { oreId: "rock-salt", slot: "primary", startMin: d(65), startMax: d(90) },
-            { oreId: "salt", slot: "secondary", startMin: d(26), startMax: d(38) },
-            { oreId: "lepidolite", slot: "in-between", startMin: d(13), startMax: d(21) },
-            { oreId: "spodumene", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+            { oreId: "salt", slot: "secondary", startMin: d(26), startMax: d(38), presenceChance: 90 },
+            { oreId: "lepidolite", slot: "in-between", startMin: d(13), startMax: d(21), presenceChance: 70 },
+            { oreId: "spodumene", slot: "sporadic", startMin: d(6), startMax: d(12), presenceChance: 20 },
           ],
         },
         {
@@ -663,9 +662,9 @@ export const miningContent: MiningContent = {
           spawnWeight: 4,
           materials: [
             { oreId: "soapstone", slot: "primary", startMin: d(65), startMax: d(90) },
-            { oreId: "talc", slot: "secondary", startMin: d(26), startMax: d(38) },
-            { oreId: "glauconite", slot: "in-between", startMin: d(13), startMax: d(21) },
-            { oreId: "pentlandite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+            { oreId: "talc", slot: "secondary", startMin: d(26), startMax: d(38), presenceChance: 90 },
+            { oreId: "glauconite", slot: "in-between", startMin: d(13), startMax: d(21), presenceChance: 70 },
+            { oreId: "pentlandite", slot: "sporadic", startMin: d(6), startMax: d(12), presenceChance: 20 },
           ],
         },
         {
@@ -682,9 +681,9 @@ export const miningContent: MiningContent = {
           spawnWeight: 2,
           materials: [
             { oreId: "dolomite", slot: "primary", startMin: d(65), startMax: d(90) },
-            { oreId: "wollastonite", slot: "secondary", startMin: d(26), startMax: d(38) },
-            { oreId: "trona", slot: "in-between", startMin: d(13), startMax: d(21) },
-            { oreId: "andradite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+            { oreId: "wollastonite", slot: "secondary", startMin: d(26), startMax: d(38), presenceChance: 90 },
+            { oreId: "trona", slot: "in-between", startMin: d(13), startMax: d(21), presenceChance: 70 },
+            { oreId: "andradite", slot: "sporadic", startMin: d(6), startMax: d(12), presenceChance: 20 },
           ],
         },
         {
@@ -693,9 +692,9 @@ export const miningContent: MiningContent = {
           spawnWeight: 1,
           materials: [
             { oreId: "kyanite", slot: "primary", startMin: d(65), startMax: d(90) },
-            { oreId: "mica", slot: "secondary", startMin: d(26), startMax: d(38) },
-            { oreId: "cassiterite", slot: "in-between", startMin: d(13), startMax: d(21) },
-            { oreId: "pollucite", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 15 },
+            { oreId: "mica", slot: "secondary", startMin: d(26), startMax: d(38), presenceChance: 90 },
+            { oreId: "cassiterite", slot: "in-between", startMin: d(13), startMax: d(21), presenceChance: 70 },
+            { oreId: "pollucite", slot: "sporadic", startMin: d(6), startMax: d(12), presenceChance: 15 },
           ],
         },
       ],
@@ -710,8 +709,8 @@ export const miningContent: MiningContent = {
           spawnWeight: 2,
           materials: [
             { oreId: "magnetite", slot: "primary", startMin: d(85), startMax: d(110) },
-            { oreId: "vanadium-magnetite", slot: "in-between", startMin: d(16), startMax: d(24) },
-            { oreId: "gold", slot: "sporadic", startMin: d(8), startMax: d(16), rareFreq: 15 },
+            { oreId: "vanadium-magnetite", slot: "in-between", startMin: d(16), startMax: d(24), presenceChance: 70 },
+            { oreId: "gold", slot: "sporadic", startMin: d(8), startMax: d(16), presenceChance: 15 },
           ],
         },
         {
@@ -720,8 +719,8 @@ export const miningContent: MiningContent = {
           spawnWeight: 1,
           materials: [
             { oreId: "redstone", slot: "primary", startMin: d(85), startMax: d(110) },
-            { oreId: "ruby", slot: "in-between", startMin: d(16), startMax: d(24) },
-            { oreId: "cinnabar", slot: "sporadic", startMin: d(6), startMax: d(12), rareFreq: 20 },
+            { oreId: "ruby", slot: "in-between", startMin: d(16), startMax: d(24), presenceChance: 70 },
+            { oreId: "cinnabar", slot: "sporadic", startMin: d(6), startMax: d(12), presenceChance: 20 },
           ],
         },
       ],
@@ -1289,7 +1288,7 @@ export function validateMiningContent(content: MiningContent): string[] {
       veinIdSet.add(vein.id);
       // (13) vein invariants (025 / data-model §5.1–6): spawnWeight > 0;
       //      ≥ 1 material with ≥ 1 primary; material ids resolve; bands
-      //      well-formed; sporadic rareFreq ∈ (0,100] and sporadic-only.
+      //      well-formed; non-primary presenceChance ∈ (0,100], primary forbidden (058).
       if (!(vein.spawnWeight > 0)) {
         problems.push(`nodeTypes[${node.id}].veins[${vein.id}].spawnWeight must be > 0`);
       }
@@ -1302,15 +1301,19 @@ export function validateMiningContent(content: MiningContent): string[] {
           problems.push(`nodeTypes[${node.id}].veins[${vein.id}].materials oreId "${mat.oreId}" not in oreTypes`);
         }
         if (mat.slot === "primary") primaries++;
-        if (mat.slot === "sporadic") {
-          if (mat.rareFreq === undefined || !(mat.rareFreq > 0) || mat.rareFreq > 100) {
+        if (mat.slot === "primary") {
+          if (mat.presenceChance !== undefined) {
             problems.push(
-              `nodeTypes[${node.id}].veins[${vein.id}].materials[${mat.oreId}] sporadic rareFreq must be present and within (0, 100]`,
+              `nodeTypes[${node.id}].veins[${vein.id}].materials[${mat.oreId}] presenceChance must not be present on a primary material`,
             );
           }
-        } else if (mat.rareFreq !== undefined) {
+        } else if (
+          mat.presenceChance === undefined ||
+          !(mat.presenceChance > 0) ||
+          mat.presenceChance > 100
+        ) {
           problems.push(
-            `nodeTypes[${node.id}].veins[${vein.id}].materials[${mat.oreId}] rareFreq is allowed on sporadic materials only`,
+            `nodeTypes[${node.id}].veins[${vein.id}].materials[${mat.oreId}] presenceChance must be present and within (0, 100]`,
           );
         }
         if (mat.startMin.lte(0)) {
