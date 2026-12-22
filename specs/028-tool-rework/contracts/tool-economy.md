@@ -41,7 +41,7 @@ selling is always allowed).
 Pure helper (new small module `src/engine/mining/toolWear.ts`, or colocated
 with the reducers — implementer's choice, one file max):
 
-- Decrements the EQUIPPED tool's durability by its `wearPerSwing`, clamped
+- Decrements the EQUIPPED tool's durability by its `wearPerBlock`, clamped
   at 0 (never negative; spec edge case: durability ≤ 0 stays minable).
 - Already-at-0 → returns the SAME state reference (no-op re-render skip).
 - Called ONLY from the store's player-swing reducer after `resolve` —
@@ -70,7 +70,7 @@ with the reducers — implementer's choice, one file max):
 
 See [data-model.md §4](../data-model.md). Load-time rejection list: starter
 with a recipe; non-starter without a recipe; recipe/repairCost entries with
-unknown ore channels or `qty ≤ 0`; `durabilityMax ≤ 0`; `wearPerSwing ≤ 0`;
+unknown ore channels or `qty ≤ 0`; `durabilityMax ≤ 0`; `wearPerBlock ≤ 0`;
 `tuning.wornThresholdFraction` / `wornHitsFactor` outside (0, 1]. Dev builds
 throw, prod logs (existing pattern).
 
