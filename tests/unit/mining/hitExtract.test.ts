@@ -192,6 +192,66 @@ describe("hitExtract — block state machine", () => {
   });
 });
 
+describe("hitExtract — blockBroken outcome flag (059, contracts/durability-drain-timing.md §1)", () => {
+  const copperThreshold = copper.densityTier * miningContent.tuning.hitsPerDensityTier; // 6
+
+  it("break branch (hitsLanded >= threshold) sets blockBroken: true", () => {
+    const c = ctx(copperOnly(d(100)), wood, "flag-break");
+    const withBlock = {
+      ...c,
+      extractable: {
+        ...c.extractable,
+        site: { ...c.extractable.site, blockProgress: { oreId: "copper", hitsLanded: copperThreshold - wood.hitsPerSwing } },
+      },
+    };
+    const out = hitExtract(withBlock, miningContent);
+    expect(out.extractable.site.blockProgress).toBeNull();
+    expect(out.blockBroken).toBe(true);
+  });
+
+  it("clamped-yield break STILL sets blockBroken: true (block was mined out)", () => {
+    const c = ctx(copperOnly(d(0.5)), wood, "flag-clamp"); // vein holds less than the roll
+    const withBlock = {
+      ...c,
+      extractable: {
+        ...c.extractable,
+        site: { ...c.extractable.site, blockProgress: { oreId: "copper", hitsLanded: copperThreshold - wood.hitsPerSwing } },
+      },
+    };
+    const out = hitExtract(withBlock, miningContent);
+    expect(out.blockBroken).toBe(true);
+  });
+
+  it("partial-advance branches leave blockBroken UNSET (FR-002)", () => {
+    // Fresh block: pick + 1 hit < 6 → partial advance.
+    const c = ctx(copperOnly(d(100)), wood, "flag-partial");
+    const out1 = hitExtract(c, miningContent);
+    expect(out1.extractable.site.blockProgress).not.toBeNull();
+    expect(out1.blockBroken).toBeUndefined();
+    // Continuing block: 1+1 < 6 → partial advance.
+    const withBlock = {
+      ...c,
+      extractable: { ...c.extractable, site: { ...c.extractable.site, blockProgress: { oreId: "copper", hitsLanded: 1 } } },
+    };
+    const out2 = hitExtract(withBlock, miningContent);
+    expect(out2.blockBroken).toBeUndefined();
+  });
+
+  it("depleted guard and unknown-oreId guard leave blockBroken UNSET (FR-002/FR-005)", () => {
+    const depleted: Record<string, Decimal> = {};
+    for (const id of oreIds) depleted[id] = ZERO;
+    const cd = ctx(site(depleted));
+    expect(hitExtract(cd, miningContent).blockBroken).toBeUndefined();
+
+    const c = ctx(copperOnly(d(100)), wood, "flag-ghost");
+    const withGhost = {
+      ...c,
+      extractable: { ...c.extractable, site: { ...c.extractable.site, blockProgress: { oreId: "ghost-ore", hitsLanded: 5 } } },
+    };
+    expect(hitExtract(withGhost, miningContent).blockBroken).toBeUndefined();
+  });
+});
+
 describe("hitExtract — wear band (028, contracts/tool-economy.md §4)", () => {
   it("effectiveHitsPerSwing = hitsPerSwing × wornHitsFactor — blocks still break, just slower (FR-006)", () => {
     const factor = miningContent.tuning.wornHitsFactor;

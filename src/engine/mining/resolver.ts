@@ -65,6 +65,10 @@ export interface ResolveResult {
   nextSite: SiteState;
   /** RNG advanced past whatever the action's stages drew. */
   rng: RngState;
+  /** 059 (contracts/durability-drain-timing.md §1): `true` when this swing
+   *  mined a block out — `ctx.blockBroken ?? false` at the return. The store's
+   *  `reduceSwing` gates `applyWear` on it; additive widen, fold unchanged. */
+  blockBroken: boolean;
   missingThresholds: Record<string, { hardness: number; density: number }>;
 }
 
@@ -177,6 +181,7 @@ export function resolve(
     yields: ctx.yields,
     nextSite: ctx.extractable.site,
     rng: ctx.rng,
+    blockBroken: ctx.blockBroken ?? false,
     missingThresholds,
   };
 }
