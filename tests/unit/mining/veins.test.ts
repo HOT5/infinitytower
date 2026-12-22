@@ -237,7 +237,9 @@ describe("expectedDeposit — contract §3 (no RNG)", () => {
     // Same ore in two slots across veins: both contributions count (contract §3).
     const out = expectedDeposit([veinA, veinB]);
     expect(out.gold.gt(ZERO)).toBe(true);
-    expect(Object.keys(out).sort()).toEqual(["copper", "gold", "tin"]);
+    // veinA authors primary copper + secondary tin + in-between coal +
+    // sporadic gold; veinB authors primary gold + secondary tin (058).
+    expect(Object.keys(out).sort()).toEqual(["coal", "copper", "gold", "tin"]);
   });
 });
 
@@ -246,6 +248,7 @@ describe("veinMaterialIds — contract §3 (no RNG)", () => {
     expect(veinMaterialIds([veinA, veinB])).toEqual([
       "copper",
       "tin",
+      "coal",
       "gold",
     ]);
   });

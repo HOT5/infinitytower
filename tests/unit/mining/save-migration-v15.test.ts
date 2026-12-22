@@ -231,8 +231,10 @@ describe("migrateV14toV15 — wholesale site re-seed (§2.3; 036: v19 rebuild)",
         (n) => n.id === mineDef.sites[0].nodeTypeId,
       )!;
       // One body was drawn for the deposit: every key comes from SOME pooled
-      // vein within its band, and at least one pooled body's always-present
-      // materials are fully present (the drawn body).
+      // vein within its band, and the drawn body's PRIMARY is present (058:
+      // only primaries are guaranteed — non-primary ores can miss their
+      // presence roll, so "every always-present material" is no longer the
+      // right invariant; primary presence is).
       for (const [oreId, raw] of Object.entries(site.remaining)) {
         const mat = nodeType.veins
           .flatMap((v) => v.materials)
@@ -242,10 +244,12 @@ describe("migrateV14toV15 — wholesale site re-seed (§2.3; 036: v19 rebuild)",
         expect(value.gte(mat!.startMin), `${siteId}.${oreId} below band`).toBe(true);
         expect(value.lte(mat!.startMax), `${siteId}.${oreId} above band`).toBe(true);
       }
+      // The drawn vein's primary always survives the presence rolls, so at
+      // least one pooled vein's primary must be present in the re-seed.
       const drawnBody = nodeType.veins.find((v) =>
-        v.materials.every((m) => m.slot === "sporadic" || site.remaining[m.oreId] !== undefined),
+        v.materials.some((m) => m.slot === "primary" && site.remaining[m.oreId] !== undefined),
       );
-      expect(drawnBody, `${siteId}: no pooled body fully present`).toBeDefined();
+      expect(drawnBody, `${siteId}: no pooled body's primary present`).toBeDefined();
     }
   });
 });
