@@ -7,11 +7,12 @@
  * carry the UI.
  *
  * Layout: header strip + a single vertical scroll column of
- * `.panel-face` section cards (centered 800px). Extensibility is
- * deliberate-but-boring: a future admin feature is one more
- * <AdminSection> block in the JSX — no registry, no framework. All
- * grants flow through the existing `adminGrant` store action / pure
- * reducer (no new purchase paths, no save-schema change).
+ * full-width `.panel-face` section cards; long sections scroll
+ * inside their card. Extensibility is deliberate-but-boring: a future
+ * admin feature is one more <AdminSection> block in the JSX — no
+ * registry, no framework. All grants flow through the existing
+ * `adminGrant` store action / pure reducer (no new purchase paths, no
+ * save-schema change).
  */
 import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";

@@ -143,3 +143,7 @@ new directories, no new classes.
 4. **No DOM/JSX changes**: if implementing seems to require a wrapper element,
    the design is off-plan — re-read research R2 (block stacking needs no
    wrapper) before touching `AdminScreen.tsx` markup.
+
+## Revision 1 (2026-12-22 — owner feedback on the shipped layout, 8d01920)
+
+The owner tried the pushed layout and overrode the binding design decisions (research R1–R2): (1) the centered 800px column is **rejected** — `.admin-screen` is full width (`max-width`/`margin-inline` removed); (2) rows **wrap downward** when content does not fit (`flex-wrap: wrap` on `.admin-row` + `.admin-row__buttons`) — no clipping, no horizontal overflow; (3) long sections **scroll inside their card** — one shared rule `.admin-card__body { max-height: 320px; overflow-y: auto; }`; the cap only bites tall lists (Ores 49 rows, Robots 20 rows), short cards are untouched, so the page stays a short scroll-down list of section cards. Everything else holds: single vertical column, zero JSX change (AdminScreen.tsx header comment only), gate + tree-shake untouched, no new selectors or classes (properties added to three existing rules).

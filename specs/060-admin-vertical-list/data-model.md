@@ -28,6 +28,13 @@ Unchanged structure, top to bottom (AdminScreen.tsx:99–238):
 Sections in DOM order (== visual order, FR-002/R4): Currency, Ores, Equipment,
 Backpack, Robots, Shafts.
 
+> **Revision 1 (2026-12-22, owner override)**: the root row's centering is
+> removed (`.admin-screen` is full width); `.admin-card__body` gains
+> `max-height: 320px; overflow-y: auto` (tall sections scroll inside the
+> card — Ores, Robots; short cards untouched); `.admin-row` and
+> `.admin-row__buttons` gain `flex-wrap: wrap`. Structure, element names,
+> and classes are unchanged.
+
 ## §3. Row sources (content — untouched, read-only)
 
 | Section | Data source | Rows today |

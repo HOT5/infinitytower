@@ -24,6 +24,14 @@ media query (fixed 1280×720 stage scaled by `viewport.ts` — one value serves
 all windows; FR-010 by construction). No new CSS selectors; edits are confined
 to the three existing `.admin-*` rules named in plan.md.
 
+**Revision 1 (owner override, 2026-12-22)**: the centered-column decision
+is overridden — `.admin-screen` is FULL width (`max-width`/`margin-inline`
+removed); `.admin-row` + `.admin-row__buttons` carry `flex-wrap: wrap`
+(wrap downward, no clipping, no horizontal overflow); long sections scroll
+inside their card via one shared rule (`.admin-card__body`:
+`max-height: 320px; overflow-y: auto`). "No new selectors" still holds —
+rev 1 adds properties to existing rules only.
+
 ## §4. Row anatomy and behavior parity (FR-003, FR-004, FR-005, SC-002)
 
 Rows, values, tags, disabled states, and grant dispatches are byte-identical

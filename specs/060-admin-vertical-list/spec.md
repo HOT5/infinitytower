@@ -146,6 +146,18 @@ The app runs a fixed 1280×720 stage scaled to fit the window. At narrower windo
 
 ## Open Questions *(non-blocking — defaults documented; resolve at plan time if the owner cares)*
 
-- **Q1**: Should sections stay always-expanded (default, A1), or would the owner prefer collapsible sections for the 49-row Ores and 20-row Robots lists? Default: always-expanded — scroll is the requested mechanism.
-- **Q2**: Single-column width — full stage width, or a centered max-width column? Visual decision delegated to the `/frontend-design` gate (A5).
+- **Q1**: Should sections stay always-expanded (default, A1), or would the owner prefer collapsible sections for the 49-row Ores and 20-row Robots lists? Default: always-expanded — scroll is the requested mechanism. **Resolved (revision 1, owner feedback 2026-12-22)**: sections stay expanded but NOT fully open — long lists (Ores, Robots) cap their body with an internal vertical scroll area.
+- **Q2**: Single-column width — full stage width, or a centered max-width column? Visual decision delegated to the `/frontend-design` gate (A5). **Resolved (revision 1, owner feedback 2026-12-22)**: FULL width — the centered 800px column (research R1) is rejected; rows wrap downward when content does not fit.
 - **Q3**: Keep the current section order (default, A2), or reorder sections (e.g. most-used first)? Default: unchanged.
+
+---
+
+## Revision 1 (2026-12-22 — owner feedback on the shipped layout, commit 8d01920)
+
+The owner tried the centered 800px single-column layout and issued three overrides (binding; they amend this spec's resolved defaults, not its frozen surfaces — FR-002…FR-007, FR-011 and the double gate all still hold):
+
+1. **Full width** (amends Q2 / A5): the panel and rows span the full available width — `max-width: 800px; margin-inline: auto` removed from `.admin-screen`.
+2. **Wrap from the bottom**: when row content does not fit horizontally at narrow widths it wraps/stacks downward — `flex-wrap: wrap` on `.admin-row` and `.admin-row__buttons`; no clipping, no horizontal overflow.
+3. **Internal section scroll** (amends Q1 / A1): long sections are NOT fully open — the Ores list (49 rows) and other tall lists (Robots: 4 tiers + 16 nested upgrade rows) scroll INSIDE their card (`.admin-card__body`: `max-height: 320px; overflow-y: auto`), keeping the page a short scroll-down list of section cards. Short sections are untouched by the cap.
+
+Everything from revision 0 survives: single vertical column, section order, all grants/behaviors, header + DEV ONLY stamp + Back, localhost gate, production tree-shake guarantee, and the one-more-`<AdminSection>`-block extensibility pattern.

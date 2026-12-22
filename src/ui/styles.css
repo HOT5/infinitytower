@@ -447,16 +447,14 @@ body {
 /* ============================================================
    Admin screen — dev-only grant console (src/lib/admin.ts gate).
    Dedicated tool screen: header strip + a single vertical scroll
-   column of .panel-face section cards (centered 800px). Charcoal
-   Forge tokens only.
+   column of full-width .panel-face section cards; long sections
+   scroll INSIDE their card. Charcoal Forge tokens only.
    ============================================================ */
 .admin-screen {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  max-width: 800px;
-  margin-inline: auto;
 }
 
 .admin-header {
@@ -508,14 +506,20 @@ body {
   font-variant-numeric: var(--num-features);
 }
 
+/* Owner rev 1: long sections get an internal scroll area so the page
+   stays a short scroll-down list — the cap only bites tall lists
+   (Ores 49 rows, Robots 20); short cards are untouched by max-height. */
 .admin-card__body {
   gap: 2px;
   padding: 6px 8px;
+  max-height: 320px;
+  overflow-y: auto;
 }
 
 .admin-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   min-height: 30px;
   padding: 3px 6px;
@@ -564,6 +568,7 @@ body {
 
 .admin-row__buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   flex-shrink: 0;
 }

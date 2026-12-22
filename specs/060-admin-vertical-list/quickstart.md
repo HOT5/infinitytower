@@ -90,3 +90,10 @@ the guarantee.
 - CI green + bundle grep 0 ⇒ FR-007/FR-011, SC-004.
 - Contract §6/§7 review checks ⇒ US3 (extensibility pattern held) and a clean
   forced commit.
+
+**Revision 1 note (2026-12-22)**: probe 3 is superseded — the centered
+800px column is rejected (owner override); verification now checks
+full-width rows, downward wrap at narrow widths (no clipping / no
+horizontal overflow), and the internal scroll cap on tall section bodies
+(`.admin-card__body` max-height 320px — Ores/Robots scroll inside, short
+cards untouched). Probes 1–2, 4–6 semantics unchanged.

@@ -164,3 +164,7 @@ only intended changes: the 060 spec/plan artifacts, the implementation diff
 (verified 2026-12-22: `git status --porcelain` shows only `specs/060-*` and
 `.specify/feature.json`). The implement step re-verifies with
 `git status --porcelain` before committing.
+
+## Revision 1 addendum (2026-12-22 — owner feedback overrides R1/R2 details)
+
+The owner tried the shipped layout (8d01920) and overrode the design-gate outputs: **R1 is reversed** — the centered 800px column is rejected; `.admin-screen` is FULL width. **R2 gains one shared rule** — long sections scroll inside their card (`.admin-card__body`: `max-height: 320px; overflow-y: auto`; the cap only bites tall lists — Ores 49 rows, Robots 20 rows — short cards are untouched by max-height), and rows wrap downward when content does not fit (`flex-wrap: wrap` on `.admin-row` + `.admin-row__buttons`). Still CSS-only: properties added to three existing rules plus the R1 centering pair removed; zero new selectors/classes; zero JSX change beyond the AdminScreen.tsx header comment. R3 (always-expanded) is amended: expanded but height-capped, not fully open.
