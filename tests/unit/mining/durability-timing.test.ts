@@ -15,6 +15,8 @@ import { miningContent } from "../../../src/content/mining";
 import { createInitialMiningState } from "../../../src/engine/state";
 import { reduceAction } from "../../../src/state/store";
 import { serialize, deserialize, CURRENT_SAVE_VERSION } from "../../../src/engine/save/schema";
+import { offlineCatchUpMiner, tickMiner } from "../../../src/engine/autoMiner";
+import { backpackUsed } from "../../../src/engine/mining/backpack";
 import type { MiningState } from "../../../src/engine/model";
 
 const NOW = 1_700_000_000_000;
@@ -268,5 +270,111 @@ describe("US2 — unfinished blocks are free (FR-002 regression)", () => {
     expect(s.mine.sites[TIER1_SITE]!.blockProgress).toBeNull();
     expect(durOf(s, "steel").eq(steel.durabilityMax.sub(steel.wearPerBlock))).toBe(true);
     expect(durOf(s, "iron").eq(iron.durabilityMax)).toBe(true); // the partial-hitter never drained
+  });
+});
+
+describe("US3 — penalty, zero durability, repair, robots unchanged (028 regression)", () => {
+  it("s1: worn band unchanged — below 25% max the swing lands 0.5× hits; a worn break still drops exactly one", () => {
+    // iron 50 < wornThresholdFraction(0.25) × 400 → worn band: 2 × 0.5 = 1
+    // hit/swing → coal (6 hits) breaks at swing 6, not 3 (resolver.ts untouched).
+    let s = withDurability(
+      withPickaxe(coalOnlySite(baseState()), "iron", d(10_000)),
+      { iron: 50 },
+    );
+    const before = durOf(s, "iron");
+    s = swing(s); // first worn swing
+    expect(s.mine.sites[TIER1_SITE]!.blockProgress!.hitsLanded).toBe(
+      iron.hitsPerSwing * miningContent.tuning.wornHitsFactor,
+    ); // worn rate: 1
+    for (let i = 1; i < COAL_THRESHOLD - 1; i++) {
+      s = swing(s);
+      expect(durOf(s, "iron").eq(before)).toBe(true); // partials: no drain
+    }
+    expect(s.mine.sites[TIER1_SITE]!.blockProgress).not.toBeNull(); // 5 worn swings: still unbroken
+    s = swing(s); // 6th: 5×1 + 1 = 6 → BREAK
+    expect(s.mine.sites[TIER1_SITE]!.blockProgress).toBeNull();
+    expect(durOf(s, "iron").eq(before.sub(iron.wearPerBlock))).toBe(true); // exactly one wear
+  });
+
+  it("s2: zero durability never hard-blocks — blocks still break and yield; the floor holds at 0 (SC-003)", () => {
+    let s = withDurability(
+      withPickaxe(coalOnlySite(baseState()), "iron", d(10_000)),
+      { iron: 0 },
+    );
+    const invBefore = invTotal(s.mine.inventory);
+    for (let i = 0; i < COAL_THRESHOLD; i++) s = swing(s); // worn rate: breaks at swing 6
+    expect(s.mine.sites[TIER1_SITE]!.blockProgress).toBeNull(); // block broke — mining never stopped
+    expect(invTotal(s.mine.inventory).gt(invBefore)).toBe(true); // ore still yielded
+    expect(durOf(s, "iron").eq(ZERO)).toBe(true); // floor: exactly 0, never negative
+  });
+
+  it("s3: repair restores max for the flat cost; unknown/unowned/at-max/insufficient reject same-ref (FR-007)", () => {
+    const withMats = (state: MiningState, copper: number, coalAmt: number): MiningState => ({
+      ...state,
+      mine: {
+        ...state.mine,
+        inventory: { ...state.mine.inventory, copper: d(copper), coal: d(coalAmt) },
+      },
+    });
+    // iron repairCost: copper d(10) + coal d(5) — flat.
+    const stocked = withDurability(
+      withPickaxe(withMats(coalOnlySite(baseState()), 50, 100), "iron"),
+      { iron: 50 },
+    );
+    const fixed = reduceAction(stocked, { type: "repairPickaxe", tierId: "iron" });
+    expect(durOf(fixed, "iron").eq(iron.durabilityMax)).toBe(true); // restored to max
+    expect(fixed.mine.inventory["copper"]!.eq(d(40))).toBe(true); // 50 − 10
+    expect(fixed.mine.inventory["coal"]!.eq(d(95))).toBe(true); // 100 − 5
+    // reject paths — unchanged same-reference no-ops:
+    expect(reduceAction(fixed, { type: "repairPickaxe", tierId: "ghost-tier" })).toBe(fixed); // unknown
+    expect(reduceAction(fixed, { type: "repairPickaxe", tierId: "steel" })).toBe(fixed); // unowned
+    expect(reduceAction(fixed, { type: "repairPickaxe", tierId: "iron" })).toBe(fixed); // already at max
+    const worn = withDurability(
+      withPickaxe(withMats(coalOnlySite(baseState()), 1, 0), "iron"),
+      { iron: 50 },
+    );
+    expect(reduceAction(worn, { type: "repairPickaxe", tierId: "iron" })).toBe(worn); // insufficient materials
+  });
+
+  it("s4: robot cycles produce zero durability change across ALL owned tools (SC-005 — structural exemption)", () => {
+    const crawler = miningContent.autoMiners.find((t) => t.id === "crawler")!;
+    const base = withDurability(
+      withPickaxe(coalOnlySite(baseState()), "iron", d(10_000)),
+      { iron: 300, wood: 100 },
+    );
+    const state: MiningState = {
+      ...base,
+      mine: {
+        ...base.mine,
+        ownedMiners: [
+          {
+            tierId: "crawler",
+            assignedShaftId: miningContent.tuning.starterMineId,
+            upgradeLevels: {},
+            lastSwingMs: NOW,
+            inventory: {},
+          },
+        ],
+      },
+    };
+    // Multi-cycle run: online ticks, then an offline catch-up over an hour.
+    let s = state;
+    let m = state.mine.ownedMiners[0];
+    for (let i = 1; i <= 5; i++) {
+      const ticked = tickMiner(s, m, NOW + i * crawler.swingIntervalMs, miningContent);
+      s = ticked.state;
+      m = ticked.miner;
+    }
+    const caughtUp = offlineCatchUpMiner(s, m, NOW + 3_600_000, miningContent);
+    s = caughtUp.state;
+    m = caughtUp.miner;
+    // Production happened across the cycles (non-vacuous)...
+    expect(backpackUsed(m.inventory).gt(ZERO)).toBe(true);
+    // ...and NO owned tool's durability moved — robots never wear (FR-006):
+    // the robot path never routes through reduceSwing, so the wear gate is
+    // structurally unreachable for them.
+    expect(s.mine.pickaxeDurability?.iron?.eq(d(300))).toBe(true);
+    expect(s.mine.pickaxeDurability?.wood?.eq(d(100))).toBe(true);
+    expect(durOf(s, "plasma").eq(plasma.durabilityMax)).toBe(true); // unlisted tool: still full
   });
 });
