@@ -446,14 +446,17 @@ body {
 
 /* ============================================================
    Admin screen — dev-only grant console (src/lib/admin.ts gate).
-   Dedicated tool screen: header strip + multi-column flow of
-   .panel-face section cards. Charcoal Forge tokens only.
+   Dedicated tool screen: header strip + a single vertical scroll
+   column of .panel-face section cards (centered 800px). Charcoal
+   Forge tokens only.
    ============================================================ */
 .admin-screen {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
+  max-width: 800px;
+  margin-inline: auto;
 }
 
 .admin-header {
@@ -486,19 +489,16 @@ body {
   padding: 6px 12px;
 }
 
-/* Multi-column card flow: tall cards (ores ×15) pack naturally
-   instead of stretching grid rows; the screen scrolls when needed. */
+/* Single vertical scroll column: the block container stacks the
+   section cards top-to-bottom natively — scroll down, stop, grant. */
 .admin-flow {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  columns: 3;
-  column-gap: 14px;
   padding: 2px 4px 2px 2px;
 }
 
 .admin-card {
-  break-inside: avoid;
   margin-bottom: 14px;
 }
 

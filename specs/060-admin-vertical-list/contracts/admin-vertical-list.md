@@ -1,0 +1,58 @@
+# Contract: Admin Panel — Single Vertical Scroll List (060)
+
+Binding layout rules for the implement step and its review. Each rule maps to
+spec requirements (FR) / success criteria (SC) / design decisions
+(research.md R1–R8). A diff that breaks any rule fails review.
+
+## §1. Single vertical stack (FR-001, FR-009, SC-001)
+
+The six section cards stack in ONE vertical column at every viewport size. No
+multi-column flow (`columns`), no side-by-side arrangement, no grid/flex
+row-of-cards layout is permitted for `.admin-flow`'s children. Every section
+and row is reachable by vertical scrolling alone; 0 horizontal scrolls/pans.
+
+## §2. Section order and presence (FR-002, R4)
+
+DOM order == visual order: Currency, Ores, Equipment, Backpack, Robots,
+Shafts. All six present; none merged, split, renamed, or reordered.
+
+## §3. Width treatment (SC-003, R1 — binding design decision)
+
+`.admin-screen` is a centered column: `max-width: 800px; margin-inline: auto`.
+Header strip and cards share the same left/right edges. No new breakpoint or
+media query (fixed 1280×720 stage scaled by `viewport.ts` — one value serves
+all windows; FR-010 by construction). No new CSS selectors; edits are confined
+to the three existing `.admin-*` rules named in plan.md.
+
+## §4. Row anatomy and behavior parity (FR-003, FR-004, FR-005, SC-002)
+
+Rows, values, tags, disabled states, and grant dispatches are byte-identical
+in behavior: every button dispatches the same `adminGrant` intent (same kind,
+ids, amounts) through the same reducer; live readouts update from the store;
+max-level and all-unlocked disabled states persist. JSX in `AdminScreen.tsx`
+is NOT modified — comment-only edits permitted there.
+
+## §5. Header and gate (FR-006, FR-007, SC-004)
+
+Title + dashed DEV ONLY stamp + ← Back (returns to the originating screen)
+unchanged. `ADMIN_ENABLED` double gate untouched; production build contains 0
+admin UI strings (JSX tree-shake) and `adminGrant` still folds to a no-op;
+inert `.admin-*` CSS shipping is the pre-existing, ledger-acknowledged status
+quo — this feature adds no production surface.
+
+## §6. Extensibility pattern (FR-008, SC-005, R4/§4 data-model)
+
+A new admin feature stays exactly one more `<AdminSection>` block appended to
+the list JSX. No registry, no framework, no layout machinery, no new wrapper
+elements. If implementing seems to need a wrapper or new class, the design is
+off-plan (research R2) — stop and re-read before proceeding.
+
+## §7. Diff boundary and clean tree (FR-011, R8)
+
+Changed paths: `src/ui/styles.css` (`.admin-*` rules + 2 comment blocks) and
+`src/ui/screens/AdminScreen.tsx` (header doc-comment only). Everything else —
+`state/`, `engine/`, `content/`, `lib/`, save schema, tests — zero diff. No
+new test files (R5; CI carries the suite). Before the forced
+`speckit.git.commit-push` (`git add -A`) runs: `git status --porcelain` must
+show only intended paths; untracked junk (e.g. stray lockfiles) is removed
+first, never committed.
