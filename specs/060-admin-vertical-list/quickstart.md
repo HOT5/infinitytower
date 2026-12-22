@@ -97,3 +97,10 @@ full-width rows, downward wrap at narrow widths (no clipping / no
 horizontal overflow), and the internal scroll cap on tall section bodies
 (`.admin-card__body` max-height 320px — Ores/Robots scroll inside, short
 cards untouched). Probes 1–2, 4–6 semantics unchanged.
+
+**Revision 2 note (2026-12-22)**: probe 1 is superseded — short section
+cards may now tile side by side (wrapping flex row: Equipment+Backpack
+pair; tall Ores/Robots on own full-width rows). Check instead: no row
+ends in a trailing gap (every card grows — a lone card is the stretched
+one), narrow widths wrap to one card per row with no clipping, and
+Ores/Robots keep the internal scroll. Probes 2, 4–6 semantics unchanged.

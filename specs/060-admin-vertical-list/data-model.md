@@ -35,6 +35,13 @@ Backpack, Robots, Shafts.
 > `.admin-row__buttons` gain `flex-wrap: wrap`. Structure, element names,
 > and classes are unchanged.
 
+> **Revision 2 (2026-12-22, owner override)**: layout only — `.admin-flow`
+> is now a wrapping flex row container; `.admin-card` tiles short sections
+> (`flex: 1 1 340px`, growing — no trailing row gap at any width) and
+> keeps tall sections (2nd/5th child: Ores, Robots) on their own
+> full-width row (`flex: 1 1 100%`, internal scroll unchanged). DOM
+> structure, element names, and classes remain unchanged.
+
 ## §3. Row sources (content — untouched, read-only)
 
 | Section | Data source | Rows today |

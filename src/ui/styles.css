@@ -487,17 +487,33 @@ body {
   padding: 6px 12px;
 }
 
-/* Single vertical scroll column: the block container stacks the
-   section cards top-to-bottom natively — scroll down, stop, grant. */
+/* Owner rev 2: short section cards tile horizontally — the flow is a
+   wrapping flex row container and every card grows, so a row never
+   ends in a trailing gap (a lone card IS the stretched one). */
 .admin-flow {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: 14px;
   padding: 2px 4px 2px 2px;
 }
 
 .admin-card {
+  flex: 1 1 340px;
   margin-bottom: 14px;
+}
+
+/* Tall sections keep the full width to themselves — pairing a 49-row
+   list beside another card wastes space. Positional on purpose: the
+   DOM order is the contract (2 = Ores, 5 = Robots). A future section
+   appended at the end tiles as short by default — add its position
+   here only if it ever grows tall. */
+.admin-flow > .admin-card:nth-child(2),
+.admin-flow > .admin-card:nth-child(5) {
+  flex: 1 1 100%;
 }
 
 .admin-card__meta {

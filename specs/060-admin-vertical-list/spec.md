@@ -161,3 +161,12 @@ The owner tried the centered 800px single-column layout and issued three overrid
 3. **Internal section scroll** (amends Q1 / A1): long sections are NOT fully open — the Ores list (49 rows) and other tall lists (Robots: 4 tiers + 16 nested upgrade rows) scroll INSIDE their card (`.admin-card__body`: `max-height: 320px; overflow-y: auto`), keeping the page a short scroll-down list of section cards. Short sections are untouched by the cap.
 
 Everything from revision 0 survives: single vertical column, section order, all grants/behaviors, header + DEV ONLY stamp + Back, localhost gate, production tree-shake guarantee, and the one-more-`<AdminSection>`-block extensibility pattern.
+
+## Revision 2 (2026-12-22 — owner feedback on 6a2a1c2)
+
+Owner: "if there is room to place several widgets in width, several may be placed in width. One must ALWAYS be stretched, if logically it has very much empty space." Binding mechanism (amends FR-001's no-side-by-side clause and the rev-1 one-card-per-row layout; DOM order, grants, header, gate all unchanged):
+
+1. **Tiling**: `.admin-flow` becomes a wrapping flex row container; short section cards (`flex: 1 1 340px`) sit side by side when they fit — in the current DOM order the tileable pair is Equipment + Backpack (Currency is followed by tall Ores; Robots blocks Shafts, so those stay lone rows).
+2. **One always stretched**: every card grows, so no row ever ends in a trailing gap — a lone card is exactly the stretched card; the tileable pair splits the leftover evenly. A per-row "designate one card" rule (tallest/last) is not expressible in pure CSS without knowing line composition, and a lone Backpack at narrow widths must stretch too — equal grow is the only rule that holds at every width.
+3. **Tall sections own their row**: Ores (49 rows) and Robots (20 rows) keep `flex: 1 1 100%` (positional: 2nd/5th child — CSS cannot detect content height; a section appended last tiles as short by default) and keep the rev-1 internal scrollbar (`max-height: 320px`).
+4. **Narrow degrade**: `flex-wrap` puts one card per row; rows still wrap content downward (rev 1); nothing clips. Panel stays full width (rev 1).

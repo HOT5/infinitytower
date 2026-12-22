@@ -32,6 +32,18 @@ inside their card via one shared rule (`.admin-card__body`:
 `max-height: 320px; overflow-y: auto`). "No new selectors" still holds —
 rev 1 adds properties to existing rules only.
 
+**Revision 2 (owner override, 2026-12-22)**: §1's single-column,
+no-side-by-side clause is overridden — short section cards tile
+horizontally in a wrapping flex row container (`.admin-flow`:
+`display: flex; flex-wrap: wrap; align-items: flex-start;
+column-gap: 14px`; short cards `flex: 1 1 340px`, every row fully
+consumed — no trailing gap at any width); tall sections (Ores, Robots)
+keep their own full-width row + internal scroll via positional
+selectors (`.admin-flow > .admin-card:nth-child(2)`, `:nth-child(5)`
+with `flex: 1 1 100%`). The "no new selectors" clause is overridden for
+this one documented positional pair; DOM order, structure, classes,
+grants, and the gate are unchanged.
+
 ## §4. Row anatomy and behavior parity (FR-003, FR-004, FR-005, SC-002)
 
 Rows, values, tags, disabled states, and grant dispatches are byte-identical
