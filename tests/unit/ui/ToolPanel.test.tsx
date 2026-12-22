@@ -24,19 +24,19 @@ const pickaxes: PickaxeTier[] = [
   {
     id: "a", displayName: "A", tier: 1, maxHardnessTier: 1, maxDensityTier: 1,
     yieldMin: d(1), yieldMax: d(2), hitsPerSwing: 1,
-    repairCost: [{ oreId: "x", qty: d(5) }], durabilityMax: d(100), wearPerSwing: d(1),
+    repairCost: [{ oreId: "x", qty: d(5) }], durabilityMax: d(100), wearPerBlock: d(1),
   },
   {
     id: "b", displayName: "B", tier: 2, maxHardnessTier: 2, maxDensityTier: 1,
     yieldMin: d(3), yieldMax: d(5), hitsPerSwing: 2, prereqTierId: "a",
     recipe: [{ oreId: "x", qty: d(10) }, { oreId: "y", qty: d(4) }],
-    repairCost: [{ oreId: "x", qty: d(2) }], durabilityMax: d(200), wearPerSwing: d(1),
+    repairCost: [{ oreId: "x", qty: d(2) }], durabilityMax: d(200), wearPerBlock: d(1),
   },
   {
     id: "c", displayName: "C", tier: 3, maxHardnessTier: 3, maxDensityTier: 2,
     yieldMin: d(8), yieldMax: d(12), hitsPerSwing: 3, prereqTierId: "b",
     recipe: [{ oreId: "y", qty: d(6) }],
-    repairCost: [{ oreId: "y", qty: d(3) }], durabilityMax: d(300), wearPerSwing: d(1),
+    repairCost: [{ oreId: "y", qty: d(3) }], durabilityMax: d(300), wearPerBlock: d(1),
   },
 ];
 

@@ -1,7 +1,7 @@
 /**
  * applyWear tests (contracts/tool-economy.md §3 binding) — 028.
  *
- * Player-swing wear only: the EQUIPPED tool loses `wearPerSwing` durability,
+ * Player-swing wear only: the EQUIPPED tool loses `wearPerBlock` durability,
  * clamped at 0 (mining stays possible — soft penalty, FR-006). Auto-miners
  * never route through this helper (FR-010 — covered by absence of any call
  * site in the autoMiner/tick path, not by this file).
@@ -29,11 +29,11 @@ function withDurability(state: MiningState, entries: Record<string, number | str
 }
 
 describe("applyWear — player-swing durability decrement (§3)", () => {
-  it("decrements the equipped tool by wearPerSwing; other owned tools untouched", () => {
+  it("decrements the equipped tool by wearPerBlock; other owned tools untouched", () => {
     const state = withDurability(base(), { wood: 100, iron: 200 });
     const next = applyWear(state, miningContent);
     expect(next).not.toBe(state);
-    expect(next.mine.pickaxeDurability?.wood?.toString()).toBe(String(100 - wood.wearPerSwing.toNumber()));
+    expect(next.mine.pickaxeDurability?.wood?.toString()).toBe(String(100 - wood.wearPerBlock.toNumber()));
     expect(next.mine.pickaxeDurability?.iron?.toString()).toBe("200"); // not equipped → untouched
   });
 
@@ -42,12 +42,12 @@ describe("applyWear — player-swing durability decrement (§3)", () => {
     const state = base();
     const next = applyWear(state, miningContent);
     expect(next.mine.pickaxeDurability?.wood?.toString()).toBe(
-      wood.durabilityMax.sub(wood.wearPerSwing).toString(),
+      wood.durabilityMax.sub(wood.wearPerBlock).toString(),
     );
   });
 
   it("clamps at 0 — never negative (durability ≤ 0 stays minable)", () => {
-    const state = withDurability(base(), { wood: 0.5 }); // less than one wearPerSwing
+    const state = withDurability(base(), { wood: 0.5 }); // less than one wearPerBlock
     const next = applyWear(state, miningContent);
     expect(next.mine.pickaxeDurability?.wood?.toString()).toBe("0");
   });

@@ -53,7 +53,7 @@ describe("mining content — 028 FR-012 validator invariants", () => {
   it("durability bounds hold and the penalty knobs are within (0, 1]", () => {
     for (const tier of miningContent.pickaxes) {
       expect(tier.durabilityMax.gt(0), `${tier.id}.durabilityMax`).toBe(true);
-      expect(tier.wearPerSwing.gt(0), `${tier.id}.wearPerSwing`).toBe(true);
+      expect(tier.wearPerBlock.gt(0), `${tier.id}.wearPerBlock`).toBe(true);
     }
     const { wornThresholdFraction, wornHitsFactor } = miningContent.tuning;
     expect(wornThresholdFraction).toBeGreaterThan(0);
@@ -109,11 +109,11 @@ describe("mining content — 028 FR-012 validator invariants", () => {
       withPickaxes((ts) => {
         const iron = ts.find((t) => t.id === "iron")!;
         iron.durabilityMax = d(0);
-        iron.wearPerSwing = d(0);
+        iron.wearPerBlock = d(0);
       }),
     );
     expect(problems.some((p) => p.includes("durabilityMax must be > 0"))).toBe(true);
-    expect(problems.some((p) => p.includes("wearPerSwing must be > 0"))).toBe(true);
+    expect(problems.some((p) => p.includes("wearPerBlock must be > 0"))).toBe(true);
 
     // (5) penalty knobs outside (0, 1].
     problems = validateMiningContent({

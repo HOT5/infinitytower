@@ -209,9 +209,9 @@ export interface PickaxeTier {
   repairCost: OreCost[];
   /** 028: full durability. > 0 (validated). */
   durabilityMax: Decimal;
-  /** 028: durability lost per PLAYER swing. > 0 (validated). Auto-miners
-   *  never wear (FR-010). */
-  wearPerSwing: Decimal;
+  /** 028: durability per wear tick; 059: lost per mined-out BLOCK (not per
+   *  swing). > 0 (validated). Auto-miners never wear (FR-010). */
+  wearPerBlock: Decimal;
   /** Tier whose ownership unlocks this one. Absent for the starter tier. */
   prereqTierId?: string;
 }
@@ -734,7 +734,7 @@ export const miningContent: MiningContent = {
     {
       id: "wood", displayName: "Wooden Pickaxe", tier: 1, maxHardnessTier: 2, maxDensityTier: 2, yieldMin: d(1), yieldMax: d(2), hitsPerSwing: 1,
       repairCost: [{ oreId: "lignite", qty: d(5) }],
-      durabilityMax: d(200), wearPerSwing: d(1),
+      durabilityMax: d(200), wearPerBlock: d(1),
     },
     {
       id: "iron",
@@ -753,7 +753,7 @@ export const miningContent: MiningContent = {
         { oreId: "copper", qty: d(10) },
         { oreId: "coal", qty: d(5) },
       ],
-      durabilityMax: d(400), wearPerSwing: d(1),
+      durabilityMax: d(400), wearPerBlock: d(1),
       prereqTierId: "wood",
     },
     {
@@ -773,7 +773,7 @@ export const miningContent: MiningContent = {
         { oreId: "iron", qty: d(15) },
         { oreId: "coal", qty: d(8) },
       ],
-      durabilityMax: d(600), wearPerSwing: d(1),
+      durabilityMax: d(600), wearPerBlock: d(1),
       prereqTierId: "iron",
     },
     {
@@ -793,7 +793,7 @@ export const miningContent: MiningContent = {
         { oreId: "magnetite", qty: d(15) },
         { oreId: "vanadium-magnetite", qty: d(8) },
       ],
-      durabilityMax: d(800), wearPerSwing: d(1),
+      durabilityMax: d(800), wearPerBlock: d(1),
       prereqTierId: "steel",
     },
     {
@@ -813,7 +813,7 @@ export const miningContent: MiningContent = {
         { oreId: "ruby", qty: d(15) },
         { oreId: "vanadium-magnetite", qty: d(15) },
       ],
-      durabilityMax: d(1000), wearPerSwing: d(1),
+      durabilityMax: d(1000), wearPerBlock: d(1),
       prereqTierId: "tungsten",
     },
     {
@@ -833,7 +833,7 @@ export const miningContent: MiningContent = {
         { oreId: "gold", qty: d(12) },
         { oreId: "redstone", qty: d(12) },
       ],
-      durabilityMax: d(1200), wearPerSwing: d(1),
+      durabilityMax: d(1200), wearPerBlock: d(1),
       prereqTierId: "diamond",
     },
     {
@@ -853,7 +853,7 @@ export const miningContent: MiningContent = {
         { oreId: "gold", qty: d(30) },
         { oreId: "redstone", qty: d(30) },
       ],
-      durabilityMax: d(1500), wearPerSwing: d(1),
+      durabilityMax: d(1500), wearPerBlock: d(1),
       prereqTierId: "plasma",
     },
     {
@@ -875,7 +875,7 @@ export const miningContent: MiningContent = {
         { oreId: "gold", qty: d(40) },
         { oreId: "redstone", qty: d(40) },
       ],
-      durabilityMax: d(2000), wearPerSwing: d(1),
+      durabilityMax: d(2000), wearPerBlock: d(1),
       prereqTierId: "quantum",
     },
   ],
@@ -1142,7 +1142,7 @@ export function validateMiningContent(content: MiningContent): string[] {
   }
   // (4) yieldMin ≤ yieldMax per tier. 028 (FR-012): recipe/repairCost entries
   //      resolve + qty > 0; starter carries NO recipe; every non-starter has a
-  //      recipe; durabilityMax/wearPerSwing > 0. (Old invariants (5) upgradeCost
+  //      recipe; durabilityMax/wearPerBlock > 0. (Old invariants (5) upgradeCost
   //      and (7) credit-cost monotonic/ratio REMOVED with the field — research R9.)
   for (const tier of content.pickaxes) {
     if (tier.yieldMin.gt(tier.yieldMax)) {
@@ -1181,8 +1181,8 @@ export function validateMiningContent(content: MiningContent): string[] {
     if (tier.durabilityMax.lte(0)) {
       problems.push(`pickaxes[${tier.id}].durabilityMax must be > 0`);
     }
-    if (tier.wearPerSwing.lte(0)) {
-      problems.push(`pickaxes[${tier.id}].wearPerSwing must be > 0`);
+    if (tier.wearPerBlock.lte(0)) {
+      problems.push(`pickaxes[${tier.id}].wearPerBlock must be > 0`);
     }
   }
   // FR-012 (5): penalty knobs are bounded ratios ∈ (0, 1].

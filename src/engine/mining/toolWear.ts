@@ -1,7 +1,7 @@
 /**
  * applyWear (028, contracts/tool-economy.md §3) — pure player-swing wear.
  *
- * Decrements the EQUIPPED tool's durability by its `wearPerSwing`, clamped at
+ * Decrements the EQUIPPED tool's durability by its `wearPerBlock`, clamped at
  * 0 (durability ≤ 0 stays minable — the resolver's worn-band penalty is soft,
  * FR-006). An absent map key reads as FULL (`?? durabilityMax`, data-model §2).
  *
@@ -22,7 +22,7 @@ export function applyWear(state: MiningState, content: MiningContent): MiningSta
   if (!tier) return state;
   const current = state.mine.pickaxeDurability?.[tier.id] ?? tier.durabilityMax;
   if (current.lte(ZERO)) return state; // floor reached → no-op, same ref
-  const next = Decimal.max(ZERO, current.sub(tier.wearPerSwing));
+  const next = Decimal.max(ZERO, current.sub(tier.wearPerBlock));
   return {
     ...state,
     mine: {
