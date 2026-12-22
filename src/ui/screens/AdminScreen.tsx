@@ -6,11 +6,14 @@
  * and every adminGrant dispatch are absent — production bundles never
  * carry the UI.
  *
- * Layout: header strip + a multi-column flow of `.panel-face` section
- * cards. Extensibility is deliberate-but-boring: a future admin feature
- * is one more <AdminSection> block in the JSX — no registry, no
- * framework. All grants flow through the existing `adminGrant` store
- * action / pure reducer (no new purchase paths, no save-schema change).
+ * Layout: header strip + a full-width panel of `.panel-face` section
+ * cards — short ones tile horizontally (a growing card always absorbs
+ * the leftover width), tall ones own their row and scroll inside.
+ * Extensibility is deliberate-but-boring: a future
+ * admin feature is one more <AdminSection> block in the JSX — no
+ * registry, no framework. All grants flow through the existing
+ * `adminGrant` store action / pure reducer (no new purchase paths, no
+ * save-schema change).
  */
 import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";

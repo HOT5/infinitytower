@@ -446,8 +446,9 @@ body {
 
 /* ============================================================
    Admin screen — dev-only grant console (src/lib/admin.ts gate).
-   Dedicated tool screen: header strip + multi-column flow of
-   .panel-face section cards. Charcoal Forge tokens only.
+   Dedicated tool screen: header strip + a single vertical scroll
+   column of full-width .panel-face section cards; long sections
+   scroll INSIDE their card. Charcoal Forge tokens only.
    ============================================================ */
 .admin-screen {
   display: flex;
@@ -486,20 +487,36 @@ body {
   padding: 6px 12px;
 }
 
-/* Multi-column card flow: tall cards (ores ×15) pack naturally
-   instead of stretching grid rows; the screen scrolls when needed. */
+/* Owner rev 2: short section cards tile horizontally — the flow is a
+   wrapping flex row container and every card grows, so a row never
+   ends in a trailing gap (a lone card IS the stretched one). */
 .admin-flow {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  columns: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   column-gap: 14px;
   padding: 2px 4px 2px 2px;
 }
 
+/* Owner rev 3: 480px basis — short enough that a pair fits with room
+   to grow (~610px each at stage width), large enough that three cards
+   never share a line: rows tile as Equipment+Backpack and Robots+Shafts. */
 .admin-card {
-  break-inside: avoid;
+  flex: 1 1 480px;
   margin-bottom: 14px;
+}
+
+/* Only Ores (2nd card — the 49-row list) keeps the full width to
+   itself; pairing it beside another card wastes space. Robots tiles
+   like the other short cards (owner rev 3 — its 320px internal cap
+   makes it row-sized). Positional on purpose: the DOM order is the
+   contract. A future section appended at the end tiles as short by
+   default — add its position here only if it ever goes full-width. */
+.admin-flow > .admin-card:nth-child(2) {
+  flex: 1 1 100%;
 }
 
 .admin-card__meta {
@@ -508,14 +525,20 @@ body {
   font-variant-numeric: var(--num-features);
 }
 
+/* Owner rev 1: long sections get an internal scroll area so the page
+   stays a short scroll-down list — the cap only bites tall lists
+   (Ores 49 rows, Robots 20); short cards are untouched by max-height. */
 .admin-card__body {
   gap: 2px;
   padding: 6px 8px;
+  max-height: 320px;
+  overflow-y: auto;
 }
 
 .admin-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   min-height: 30px;
   padding: 3px 6px;
@@ -564,6 +587,7 @@ body {
 
 .admin-row__buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   flex-shrink: 0;
 }
