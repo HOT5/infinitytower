@@ -42,7 +42,16 @@ import {
 } from "../engine/economy";
 import { settleMarket } from "../engine/market";
 import { queueBatch, sellBar, sellBars, settleFurnace, upgradeFurnace } from "../engine/furnace";
-import { applyTap, buyDrill, buyGenerator, settleDrills, settleGenerators } from "../engine/power";
+import {
+  applyTap,
+  buyDrill,
+  buyGenerator,
+  buyLab,
+  setLabSharePercent,
+  settleDrills,
+  settleGenerators,
+  settleLabs,
+} from "../engine/power";
 import { veinMaterialIds } from "../engine/mining/veins";
 import type { MiningState } from "../engine/model";
 import { ADMIN_ENABLED } from "../lib/admin";
@@ -77,6 +86,8 @@ export type Action =
   | { type: "buyAutoMiner" }
   | { type: "buyGenerator" }
   | { type: "buyDrill" }
+  | { type: "buyLab" }
+  | { type: "setLabSharePercent"; percent: number }
   | { type: "buyMinerUpgrade"; minerTierId: string; upgradeId: string }
   | { type: "assignMinerShaft"; minerTierId: string; shaftId: string | null }
   | { type: "sellMiner"; minerTierId: string }
@@ -486,7 +497,8 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       // immaterial, the two touch disjoint state: no smelt recipe consumes
       // coal, verified).
       const generatorsSettled = settleGenerators(furnaceSettled, content, elapsedMs);
-      return settleDrills(generatorsSettled, content, elapsedMs);
+      const drillsSettled = settleDrills(generatorsSettled, content, elapsedMs);
+      return settleLabs(drillsSettled, content, elapsedMs);
     }
     case "buyAutoMiner": {
       const ownedIds = new Set(state.mine.ownedMiners.map((m) => m.tierId));
@@ -514,6 +526,10 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       return buyGenerator(state, content);
     case "buyDrill":
       return buyDrill(state, content);
+    case "buyLab":
+      return buyLab(state, content);
+    case "setLabSharePercent":
+      return setLabSharePercent(state, content, action.percent);
     case "buyMinerUpgrade":
       return buyMinerUpgrade(state, content, action.minerTierId, action.upgradeId);
     case "assignMinerShaft":

@@ -117,7 +117,13 @@ export interface SerializedMineState {
    *  branch (fresh SAVE_KEY — no old-shape save exists under this key; the
    *  migration decision is deferred to merge time). Absent / malformed on
    *  deserialize → seeded default + console.warn, never throws. */
-  power?: { generatorCount: number; drillCount?: number };
+  power?: {
+    generatorCount: number;
+    drillCount?: number;
+    labCount?: number;
+    science?: string;
+    labSharePercent?: number;
+  };
 }
 
 /** v17 (029): serialized form of a queued/running smelt batch. */
@@ -492,6 +498,9 @@ function parsePower(raw: unknown, tuning: MiningTuning): PowerState {
     return {
       generatorCount: tuning.starterGenerators,
       drillCount: tuning.starterDrills,
+      labCount: tuning.starterLabs,
+      science: ZERO,
+      labSharePercent: tuning.defaultLabSharePercent,
     };
   };
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return seeded();
@@ -515,7 +524,47 @@ function parsePower(raw: unknown, tuning: MiningTuning): PowerState {
       `save: mine.power.drillCount missing/malformed; seeding the starter drill count (${tuning.starterDrills})`,
     );
   }
-  return { generatorCount: Math.trunc(obj.generatorCount), drillCount };
+  let labCount = tuning.starterLabs;
+  if (
+    typeof obj.labCount === "number" &&
+    Number.isFinite(obj.labCount) &&
+    obj.labCount >= 0
+  ) {
+    labCount = Math.trunc(obj.labCount);
+  } else {
+    console.warn(
+      `save: mine.power.labCount missing/malformed; seeding the starter lab count (${tuning.starterLabs})`,
+    );
+  }
+  let science = ZERO;
+  if (obj.science !== undefined) {
+    try {
+      science = parseDecimal(obj.science, "mine.power.science");
+    } catch {
+      console.warn("save: mine.power.science malformed; defaulting to 0");
+    }
+  } else {
+    console.warn("save: mine.power.science missing; defaulting to 0");
+  }
+  let labSharePercent = tuning.defaultLabSharePercent;
+  if (
+    typeof obj.labSharePercent === "number" &&
+    Number.isFinite(obj.labSharePercent) &&
+    obj.labSharePercent >= 0
+  ) {
+    labSharePercent = Math.min(100, Math.trunc(obj.labSharePercent));
+  } else {
+    console.warn(
+      `save: mine.power.labSharePercent missing/malformed; seeding the default share (${tuning.defaultLabSharePercent})`,
+    );
+  }
+  return {
+    generatorCount: Math.trunc(obj.generatorCount),
+    drillCount,
+    labCount,
+    science,
+    labSharePercent,
+  };
 }
 
 function deserializeMine(raw: unknown): MineState {
@@ -666,6 +715,10 @@ export function serialize(state: MiningState): SerializedState {
         ? {
             generatorCount: state.mine.power.generatorCount,
             drillCount: state.mine.power.drillCount ?? miningContent.tuning.starterDrills,
+            labCount: state.mine.power.labCount ?? miningContent.tuning.starterLabs,
+            science: (state.mine.power.science ?? ZERO).toString(),
+            labSharePercent:
+              state.mine.power.labSharePercent ?? miningContent.tuning.defaultLabSharePercent,
           }
         : undefined,
     },

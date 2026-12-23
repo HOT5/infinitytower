@@ -743,3 +743,105 @@ describe("mining content — 063 drills + starterDrills validator invariants", (
     expect(validateMiningContent(miningContent)).toEqual([]);
   });
 });
+
+describe("mining content — 064 labs + starterLabs/defaultLabSharePercent validator invariants", () => {
+  it("authored labs satisfy every branch: ≥ 1 entry, unique kebab ids, known ore refs, positive rates, price curve > 1", () => {
+    expect(miningContent.labs.length).toBeGreaterThanOrEqual(1);
+    const ids = new Set(miningContent.labs.map((x) => x.id));
+    expect(ids.size).toBe(miningContent.labs.length);
+    const oreIds = new Set(miningContent.oreTypes.map((o) => o.id));
+    for (const lab of miningContent.labs) {
+      expect(lab.id, `lab id ${lab.id}`).toMatch(/^[a-z][a-z0-9-]*$/);
+      expect(oreIds.has(lab.priceOreId), `${lab.id}.priceOreId`).toBe(true);
+      expect(lab.powerDrawPerSec.gt(0), `${lab.id}.powerDrawPerSec`).toBe(true);
+      expect(lab.sciencePerSec.gt(0), `${lab.id}.sciencePerSec`).toBe(true);
+      expect(lab.basePrice.gt(0), `${lab.id}.basePrice`).toBe(true);
+      expect(lab.priceGrowth, `${lab.id}.priceGrowth`).toBeGreaterThan(1);
+    }
+  });
+
+  it("authored knobs: starterLabs is an integer >= 0; defaultLabSharePercent is an integer in [0, 100]", () => {
+    expect(Number.isInteger(miningContent.tuning.starterLabs)).toBe(true);
+    expect(miningContent.tuning.starterLabs).toBeGreaterThanOrEqual(0);
+    expect(Number.isInteger(miningContent.tuning.defaultLabSharePercent)).toBe(true);
+    expect(miningContent.tuning.defaultLabSharePercent).toBeGreaterThanOrEqual(0);
+    expect(miningContent.tuning.defaultLabSharePercent).toBeLessThanOrEqual(100);
+  });
+
+  it("the validator rejects corrupted lab/knob copies on every 064 branch", () => {
+    expect(
+      validateMiningContent({ ...miningContent, labs: [] }).some((p) =>
+        p.includes("labs must contain ≥ 1 entry"),
+      ),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        labs: [
+          { ...miningContent.labs[0], id: "Coal Lab" },
+          { ...miningContent.labs[0] },
+          { ...miningContent.labs[0] },
+        ],
+      }).some((p) => p.includes("must be lowercase kebab")),
+    ).toBe(true);
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        labs: [
+          { ...miningContent.labs[0], id: "Coal Lab" },
+          { ...miningContent.labs[0] },
+          { ...miningContent.labs[0] },
+        ],
+      }).some((p) => p.includes("duplicate id")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        labs: miningContent.labs.map((x) => ({ ...x, priceOreId: "ghost-price" })),
+      }).some((p) => p.includes('priceOreId "ghost-price"')),
+    ).toBe(true);
+
+    const numericProblems = validateMiningContent({
+      ...miningContent,
+      labs: miningContent.labs.map((x) => ({
+        ...x,
+        powerDrawPerSec: d(0),
+        sciencePerSec: d(0),
+        basePrice: d(0),
+        priceGrowth: 1,
+      })),
+    });
+    expect(numericProblems.some((p) => p.includes("powerDrawPerSec must be > 0"))).toBe(true);
+    expect(numericProblems.some((p) => p.includes("sciencePerSec must be > 0"))).toBe(true);
+    expect(numericProblems.some((p) => p.includes("basePrice must be > 0"))).toBe(true);
+    expect(numericProblems.some((p) => p.includes("priceGrowth must be > 1"))).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        tuning: { ...miningContent.tuning, starterLabs: -1 },
+      }).some((p) => p.includes("tuning.starterLabs must be an integer >= 0")),
+    ).toBe(true);
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        tuning: { ...miningContent.tuning, starterLabs: 1.5 },
+      }).some((p) => p.includes("tuning.starterLabs must be an integer >= 0")),
+    ).toBe(true);
+
+    for (const bad of [-1, 101, 1.5]) {
+      expect(
+        validateMiningContent({
+          ...miningContent,
+          tuning: { ...miningContent.tuning, defaultLabSharePercent: bad },
+        }).some((p) =>
+          p.includes("tuning.defaultLabSharePercent must be an integer in [0, 100]"),
+        ),
+      ).toBe(true);
+    }
+
+    expect(validateMiningContent(miningContent)).toEqual([]);
+  });
+});

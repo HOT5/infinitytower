@@ -77,6 +77,8 @@ export interface MiningTuning {
    *  counter seed; integer ≥ 1, validated). */
   starterGenerators: number;
   starterDrills: number;
+  starterLabs: number;
+  defaultLabSharePercent: number;
 }
 
 /**
@@ -431,6 +433,19 @@ export interface DrillDef {
   priceGrowth: number;
 }
 
+// ponytail: the scalar `mine.power.labCount` slice assumes exactly ONE lab
+// type; the upgrade path is a keyed `Record<labId, number>` per type if a
+// second type is ever authored (research R2 — same ceiling as generators/drills).
+export interface LabDef {
+  id: string;
+  displayName: string;
+  priceOreId: string;
+  powerDrawPerSec: Decimal;
+  sciencePerSec: Decimal;
+  basePrice: Decimal;
+  priceGrowth: number;
+}
+
 /** The whole authoring surface for v6 mining content. */
 export interface MiningContent {
   tuning: MiningTuning;
@@ -455,6 +470,7 @@ export interface MiningContent {
   /** 062: power generators. ≥ 1 (validated); the engine reads entry 0. */
   generators: GeneratorDef[];
   drills: DrillDef[];
+  labs: LabDef[];
 }
 
 // ============================================================================
@@ -492,6 +508,8 @@ export const miningContent: MiningContent = {
     starterCoalGrant: { oreId: "coal", qty: d(20) },
     starterGenerators: 1,
     starterDrills: 0,
+    starterLabs: 0,
+    defaultLabSharePercent: 0,
   },
   // 026 — the GTNH material universe: the 49 distinct materials of the 17
   // base Overworld veins' slot cells (data-model.md §1; every row traces to
@@ -1138,6 +1156,17 @@ export const miningContent: MiningContent = {
       priceGrowth: 1.15,
     },
   ],
+  labs: [
+    {
+      id: "coal-lab",
+      displayName: "Lab",
+      priceOreId: "coal",
+      powerDrawPerSec: d(2),
+      sciencePerSec: d(1),
+      basePrice: d(50),
+      priceGrowth: 1.15,
+    },
+  ],
 };
 
 // ============================================================================
@@ -1641,6 +1670,27 @@ export function validateMiningContent(content: MiningContent): string[] {
     if (!(drill.priceGrowth > 1)) problems.push(`drills[${drill.id}].priceGrowth must be > 1`);
   }
 
+  if (content.labs.length < 1) {
+    problems.push(`labs must contain ≥ 1 entry`);
+  }
+  const labIds = new Set<string>();
+  for (const lab of content.labs) {
+    if (!/^[a-z][a-z0-9-]*$/.test(lab.id)) {
+      problems.push(`labs[${lab.id}].id must be lowercase kebab`);
+    }
+    if (labIds.has(lab.id)) {
+      problems.push(`labs contains duplicate id "${lab.id}"`);
+    }
+    labIds.add(lab.id);
+    if (!oreTypeIds.has(lab.priceOreId)) {
+      problems.push(`labs[${lab.id}].priceOreId "${lab.priceOreId}" not in oreTypes`);
+    }
+    if (lab.powerDrawPerSec.lte(0)) problems.push(`labs[${lab.id}].powerDrawPerSec must be > 0`);
+    if (lab.sciencePerSec.lte(0)) problems.push(`labs[${lab.id}].sciencePerSec must be > 0`);
+    if (lab.basePrice.lte(0)) problems.push(`labs[${lab.id}].basePrice must be > 0`);
+    if (!(lab.priceGrowth > 1)) problems.push(`labs[${lab.id}].priceGrowth must be > 1`);
+  }
+
   // 062 — tuning knobs (data-model §1.2).
   for (const knob of [content.tuning.tapYield, content.tuning.starterCoalGrant] as const) {
     if (!oreTypeIds.has(knob.oreId)) {
@@ -1655,6 +1705,16 @@ export function validateMiningContent(content: MiningContent): string[] {
   }
   if (!Number.isInteger(content.tuning.starterDrills) || content.tuning.starterDrills < 0) {
     problems.push(`tuning.starterDrills must be an integer >= 0`);
+  }
+  if (!Number.isInteger(content.tuning.starterLabs) || content.tuning.starterLabs < 0) {
+    problems.push(`tuning.starterLabs must be an integer >= 0`);
+  }
+  if (
+    !Number.isInteger(content.tuning.defaultLabSharePercent) ||
+    content.tuning.defaultLabSharePercent < 0 ||
+    content.tuning.defaultLabSharePercent > 100
+  ) {
+    problems.push(`tuning.defaultLabSharePercent must be an integer in [0, 100]`);
   }
 
   return problems;

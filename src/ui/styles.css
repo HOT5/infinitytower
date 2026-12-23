@@ -1219,6 +1219,29 @@ body:has(
   color: var(--accent-danger);
 }
 
+.power-strip__stopped--noalloc {
+  color: var(--gold);
+}
+
+.power-strip__stopped--short {
+  color: var(--ember);
+}
+
+.power-strip__stopped--diverted {
+  color: var(--mut);
+}
+
+.power-strip__range {
+  accent-color: var(--gold);
+  width: 180px;
+  cursor: pointer;
+}
+
+.power-strip__range:focus-visible {
+  outline: 2px solid rgba(242, 177, 53, 0.75);
+  outline-offset: 2px;
+}
+
 /* 062 (T017): the buy control — the house gold-gradient buy CTA
    (automation-tree__buy treatment), pushed to the strip's right edge. */
 .power-strip__buy {
