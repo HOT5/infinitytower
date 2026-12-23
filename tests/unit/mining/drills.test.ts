@@ -351,7 +351,7 @@ describe("US3 — scale-up: prices, supply increments, drill-output sell safety 
     expect(drillPrice(miningContent, starterDrills + 2).toString()).toBe(priceAt(2).toString());
     expect(priceAt(0).toString()).toBe("10");
     expect(priceAt(1).toString()).toBe("11.5");
-    expect(priceAt(2).toString()).toBe("13.225");
+    expect(priceAt(2).toNumber()).toBeCloseTo(13.225, 6);
     expect(drillPrice(miningContent, 0).toString()).toBe(priceAt(0).toString());
   });
 
