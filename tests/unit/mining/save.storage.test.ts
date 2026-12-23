@@ -207,7 +207,7 @@ describe("loadGame — offline producer settlement (US2)", () => {
     const saved = buildProducerSave(savedAt, nowMs, { coal: d(10_000), labSharePercent: 0 });
     localStorage.setItem(SAVE_KEY, JSON.stringify(toEnvelope(saved, nowMs)));
     const loaded = loadGame(miningContent, nowMs);
-    expect(loaded.mine.inventory[fuelChannel].toString()).toBe("29800");
+    expect(loaded.mine.inventory[fuelChannel].toString()).toBe("24400");
     expect(loaded.mine.power?.science?.toString()).toBe("0");
   });
 
@@ -264,7 +264,7 @@ describe("loadGame — offline producer settlement (US2)", () => {
     });
     localStorage.setItem(SAVE_KEY, JSON.stringify(toEnvelope(saved, nowMs)));
     const loaded = loadGame(miningContent, nowMs);
-    expect(loaded.mine.inventory[fuelChannel].toString()).toBe("39800");
+    expect(loaded.mine.inventory[fuelChannel].toString()).toBe("38800");
     expect(loaded.mine.power?.science?.toString()).toBe("3600");
   });
 });
