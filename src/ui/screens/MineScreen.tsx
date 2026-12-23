@@ -29,6 +29,7 @@ export function MineScreen() {
     try {
       localStorage.setItem(HINT_FLAG_KEY, seed);
     } catch {
+      // storage unavailable; hint dismissal stays in-memory only
     }
   };
   const tapOre = content.oreTypes.find((o) => o.id === content.tuning.tapYield.oreId);
