@@ -101,6 +101,7 @@ export function createInitialMiningState(content: MiningContent, nowMs: number):
       labCount: content.tuning.starterLabs,
       science: ZERO,
       labSharePercent: content.tuning.defaultLabSharePercent,
+      researchedIds: [],
     },
   };
 

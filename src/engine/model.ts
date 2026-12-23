@@ -158,6 +158,7 @@ export interface PowerState {
   labCount?: number;
   science?: Decimal;
   labSharePercent?: number;
+  researchedIds?: string[];
 }
 
 /** Player-side mine state — inventory, credits, equipped tool, per-site remaining. */

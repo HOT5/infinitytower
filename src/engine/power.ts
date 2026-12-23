@@ -16,7 +16,7 @@
  * nothing cumulative is stored (data-model §2.5).
  */
 import { d, ZERO, Decimal } from "../lib/decimal";
-import type { MiningContent } from "../content/mining";
+import type { CoalResearchItemDef, CoalResearchRateTarget, MiningContent } from "../content/mining";
 import type { MiningState, PowerState } from "./model";
 
 /** THE generator (scalar slice — contract §1). Undefined only on invalid content (validator-gated). */
@@ -110,7 +110,9 @@ export function generatorBurnPerSec(state: MiningState, content: MiningContent):
 export function powerMadePerSec(state: MiningState, content: MiningContent): Decimal {
   const gen = theGenerator(content);
   if (!gen || isGeneratorStarved(state, content)) return ZERO;
-  return d(generatorCount(state, content)).mul(gen.powerPerSec);
+  return d(generatorCount(state, content)).mul(
+    rateOverrideValue("generatorPower", state, content) ?? gen.powerPerSec,
+  );
 }
 
 /**
@@ -176,7 +178,10 @@ export function settleDrills(
   const capacity = allocated.div(drill.powerDrawPerSec).floor();
   const running = capacity.lt(owned) ? capacity.toNumber() : owned;
   if (running <= 0) return state;
-  const dug = d(running).mul(drill.digPerSec).mul(d(elapsedMs)).div(d(1000));
+  const dug = d(running)
+    .mul(rateOverrideValue("drillDig", state, content) ?? drill.digPerSec)
+    .mul(d(elapsedMs))
+    .div(d(1000));
   const balance = state.mine.inventory[drill.digsOreId] ?? ZERO;
   return {
     ...state,
@@ -227,7 +232,9 @@ export function powerUnusedPerSec(state: MiningState, content: MiningContent): D
 export function drillDigPerSec(state: MiningState, content: MiningContent): Decimal {
   const drill = theDrill(content);
   if (!drill) return ZERO;
-  return d(drillsRunning(state, content)).mul(drill.digPerSec);
+  return d(drillsRunning(state, content)).mul(
+    rateOverrideValue("drillDig", state, content) ?? drill.digPerSec,
+  );
 }
 
 export function drillPrice(content: MiningContent, count: number): Decimal {
@@ -276,6 +283,7 @@ function powerSlice(state: MiningState, content: MiningContent): Required<PowerS
     labCount: slice?.labCount ?? content.tuning.starterLabs,
     science: slice?.science ?? ZERO,
     labSharePercent: slice?.labSharePercent ?? content.tuning.defaultLabSharePercent,
+    researchedIds: slice?.researchedIds ?? [],
   };
 }
 
@@ -378,4 +386,66 @@ export function setLabSharePercent(
     ...state,
     mine: { ...state.mine, power: { ...powerSlice(state, content), labSharePercent: clamped } },
   };
+}
+
+function researchedCoalIds(state: MiningState): string[] {
+  return state.mine.power?.researchedIds ?? [];
+}
+
+function rateOverrideValue(
+  target: CoalResearchRateTarget,
+  state: MiningState,
+  content: MiningContent,
+): Decimal | null {
+  const ids = researchedCoalIds(state);
+  for (const item of content.coalResearch) {
+    if (item.effect.kind !== "rateOverride") continue;
+    if (item.effect.target !== target) continue;
+    if (ids.includes(item.id)) return item.effect.value;
+  }
+  return null;
+}
+
+export function buyCoalResearch(
+  state: MiningState,
+  content: MiningContent,
+  itemId: string,
+): MiningState {
+  const item = content.coalResearch.find((r) => r.id === itemId);
+  if (!item) return state;
+  const slice = powerSlice(state, content);
+  if (slice.researchedIds.includes(itemId)) return state;
+  if (item.prereqIds.some((prereq) => !slice.researchedIds.includes(prereq))) return state;
+  if (slice.science.lt(item.scienceCost)) return state;
+  return {
+    ...state,
+    mine: {
+      ...state.mine,
+      power: {
+        ...slice,
+        science: slice.science.sub(item.scienceCost),
+        researchedIds: [...slice.researchedIds, itemId],
+      },
+    },
+  };
+}
+
+export interface CoalResearchView {
+  item: CoalResearchItemDef;
+  status: "researched" | "available" | "locked";
+  missingPrereqIds: string[];
+}
+
+export function coalResearchViews(
+  state: MiningState,
+  content: MiningContent,
+): CoalResearchView[] {
+  const ids = researchedCoalIds(state);
+  return content.coalResearch.map((item): CoalResearchView => {
+    if (ids.includes(item.id)) {
+      return { item, status: "researched", missingPrereqIds: [] };
+    }
+    const missingPrereqIds = item.prereqIds.filter((id) => !ids.includes(id));
+    return { item, status: missingPrereqIds.length > 0 ? "locked" : "available", missingPrereqIds };
+  });
 }

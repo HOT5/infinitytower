@@ -845,3 +845,127 @@ describe("mining content — 064 labs + starterLabs/defaultLabSharePercent valid
     expect(validateMiningContent(miningContent)).toEqual([]);
   });
 });
+
+describe("mining content — 065 coalResearch validator invariants", () => {
+  it("authored coalResearch satisfies every branch: ≥ 1 entry, unique kebab ids, positive costs, resolvable prereqs, exactly one eraGoal", () => {
+    expect(miningContent.coalResearch.length).toBeGreaterThanOrEqual(1);
+    const ids = new Set(miningContent.coalResearch.map((x) => x.id));
+    expect(ids.size).toBe(miningContent.coalResearch.length);
+    for (const item of miningContent.coalResearch) {
+      expect(item.id, `coalResearch id ${item.id}`).toMatch(/^[a-z][a-z0-9-]*$/);
+      expect(item.scienceCost.gt(0), `${item.id}.scienceCost`).toBe(true);
+      for (const prereqId of item.prereqIds) {
+        expect(ids.has(prereqId), `${item.id}.prereqIds "${prereqId}"`).toBe(true);
+        expect(prereqId).not.toBe(item.id);
+      }
+      if (item.effect.kind === "rateOverride") {
+        expect(item.effect.value.gt(0), `${item.id}.effect.value`).toBe(true);
+        expect(["generatorPower", "drillDig"]).toContain(item.effect.target);
+      }
+    }
+    expect(
+      miningContent.coalResearch.filter((x) => x.effect.kind === "eraGoal"),
+    ).toHaveLength(1);
+  });
+
+  it("the validator rejects corrupted coalResearch copies on every 065 branch", () => {
+    expect(
+      validateMiningContent({ ...miningContent, coalResearch: [] }).some((p) =>
+        p.includes("coalResearch must contain ≥ 1 entry"),
+      ),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        coalResearch: [
+          { ...miningContent.coalResearch[0], id: "Better Engine" },
+          { ...miningContent.coalResearch[0] },
+          { ...miningContent.coalResearch[0] },
+        ],
+      }).some((p) => p.includes("must be lowercase kebab")),
+    ).toBe(true);
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        coalResearch: [
+          { ...miningContent.coalResearch[0], id: "Better Engine" },
+          { ...miningContent.coalResearch[0] },
+          { ...miningContent.coalResearch[0] },
+        ],
+      }).some((p) => p.includes("coalResearch contains duplicate ids")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        coalResearch: miningContent.coalResearch.map((x) => ({ ...x, scienceCost: d(0) })),
+      }).some((p) => p.includes("scienceCost must be > 0")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        coalResearch: miningContent.coalResearch.map((x) => ({
+          ...x,
+          prereqIds: ["ghost-research"],
+        })),
+      }).some((p) => p.includes('prereqIds "ghost-research" not a declared item')),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        coalResearch: miningContent.coalResearch.map((x) => ({ ...x, prereqIds: [x.id] })),
+      }).some((p) => p.includes("must not list itself as a prerequisite")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        coalResearch: miningContent.coalResearch.map((x) =>
+          x.effect.kind === "rateOverride"
+            ? { ...x, effect: { ...x.effect, value: d(0) } }
+            : x,
+        ),
+      }).some((p) => p.includes("effect.value must be > 0")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        coalResearch: miningContent.coalResearch.map((x) =>
+          x.effect.kind === "rateOverride"
+            ? {
+                ...x,
+                effect: {
+                  kind: "rateOverride",
+                  target: "generatorDig" as unknown as typeof x.effect.target,
+                  value: x.effect.value,
+                },
+              }
+            : x,
+        ),
+      }).some((p) => p.includes("effect.target must be generatorPower or drillDig")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        coalResearch: miningContent.coalResearch.filter((x) => x.effect.kind !== "eraGoal"),
+      }).some((p) => p.includes("coalResearch must contain exactly one eraGoal item")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        coalResearch: [
+          ...miningContent.coalResearch,
+          { ...miningContent.coalResearch[2], id: "steelworks-2" },
+        ],
+      }).some((p) => p.includes("coalResearch must contain exactly one eraGoal item")),
+    ).toBe(true);
+
+    expect(validateMiningContent(miningContent)).toEqual([]);
+  });
+});

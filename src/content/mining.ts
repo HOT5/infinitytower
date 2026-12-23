@@ -446,6 +446,21 @@ export interface LabDef {
   priceGrowth: number;
 }
 
+export type CoalResearchRateTarget = "generatorPower" | "drillDig";
+
+export type CoalResearchEffect =
+  | { kind: "rateOverride"; target: CoalResearchRateTarget; value: Decimal }
+  | { kind: "eraGoal" };
+
+export interface CoalResearchItemDef {
+  id: string;
+  displayName: string;
+  description: string;
+  scienceCost: Decimal;
+  prereqIds: string[];
+  effect: CoalResearchEffect;
+}
+
 /** The whole authoring surface for v6 mining content. */
 export interface MiningContent {
   tuning: MiningTuning;
@@ -471,6 +486,7 @@ export interface MiningContent {
   generators: GeneratorDef[];
   drills: DrillDef[];
   labs: LabDef[];
+  coalResearch: CoalResearchItemDef[];
 }
 
 // ============================================================================
@@ -1167,6 +1183,32 @@ export const miningContent: MiningContent = {
       priceGrowth: 1.15,
     },
   ],
+  coalResearch: [
+    {
+      id: "better-engine",
+      displayName: "Better engine",
+      description: "Each generator makes 3 power.",
+      scienceCost: d(200),
+      prereqIds: [],
+      effect: { kind: "rateOverride", target: "generatorPower", value: d(3) },
+    },
+    {
+      id: "better-drill-bit",
+      displayName: "Better drill bit",
+      description: "Each drill digs 5 coal per second.",
+      scienceCost: d(2000),
+      prereqIds: [],
+      effect: { kind: "rateOverride", target: "drillDig", value: d(5) },
+    },
+    {
+      id: "steelworks",
+      displayName: "Steelworks",
+      description: "Ends the coal era.",
+      scienceCost: d(40000),
+      prereqIds: ["better-engine", "better-drill-bit"],
+      effect: { kind: "eraGoal" },
+    },
+  ],
 };
 
 // ============================================================================
@@ -1689,6 +1731,40 @@ export function validateMiningContent(content: MiningContent): string[] {
     if (lab.sciencePerSec.lte(0)) problems.push(`labs[${lab.id}].sciencePerSec must be > 0`);
     if (lab.basePrice.lte(0)) problems.push(`labs[${lab.id}].basePrice must be > 0`);
     if (!(lab.priceGrowth > 1)) problems.push(`labs[${lab.id}].priceGrowth must be > 1`);
+  }
+
+  if (content.coalResearch.length < 1) {
+    problems.push(`coalResearch must contain ≥ 1 entry`);
+  }
+  const coalResearchIds = new Set(content.coalResearch.map((item) => item.id));
+  if (coalResearchIds.size !== content.coalResearch.length) {
+    problems.push(`coalResearch contains duplicate ids`);
+  }
+  for (const item of content.coalResearch) {
+    if (!/^[a-z][a-z0-9-]*$/.test(item.id)) {
+      problems.push(`coalResearch[${item.id}].id must be lowercase kebab`);
+    }
+    if (item.scienceCost.lte(0)) {
+      problems.push(`coalResearch[${item.id}].scienceCost must be > 0`);
+    }
+    for (const prereqId of item.prereqIds) {
+      if (prereqId === item.id) {
+        problems.push(`coalResearch[${item.id}] must not list itself as a prerequisite`);
+      } else if (!coalResearchIds.has(prereqId)) {
+        problems.push(`coalResearch[${item.id}].prereqIds "${prereqId}" not a declared item`);
+      }
+    }
+    if (item.effect.kind === "rateOverride") {
+      if (item.effect.value.lte(0)) {
+        problems.push(`coalResearch[${item.id}].effect.value must be > 0`);
+      }
+      if (item.effect.target !== "generatorPower" && item.effect.target !== "drillDig") {
+        problems.push(`coalResearch[${item.id}].effect.target must be generatorPower or drillDig`);
+      }
+    }
+  }
+  if (content.coalResearch.filter((item) => item.effect.kind === "eraGoal").length !== 1) {
+    problems.push(`coalResearch must contain exactly one eraGoal item`);
   }
 
   // 062 — tuning knobs (data-model §1.2).
