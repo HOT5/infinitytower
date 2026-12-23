@@ -3,6 +3,7 @@ import { act, render, screen } from "@testing-library/react";
 import { App } from "../../../src/ui/App";
 import { store } from "../../../src/state/store";
 import { content } from "../../../src/content";
+import { PRODUCER_OFFLINE_CAP_MS } from "../../../src/engine/power";
 
 const coalId = content.generators[0].fuelOreId;
 const teaserLine = content.eraEndPreview.teaserLine;
@@ -14,7 +15,12 @@ function seedScience(science: number): void {
     store.dispatch({ type: "adminGrant", grant: { kind: "ore", oreId: coalId, amount: 50 + science } });
     store.dispatch({ type: "buyLab" });
     store.dispatch({ type: "setLabSharePercent", percent: 100 });
-    store.dispatch({ type: "tick", nowMs: store.getState().lastTick + science * 1000 });
+    let remaining = science * 1000;
+    while (remaining > 0) {
+      const step = Math.min(remaining, PRODUCER_OFFLINE_CAP_MS);
+      store.dispatch({ type: "tick", nowMs: store.getState().lastTick + step });
+      remaining -= step;
+    }
   });
 }
 

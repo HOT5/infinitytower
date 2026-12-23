@@ -314,6 +314,19 @@ export function settleLabs(
   };
 }
 
+export const PRODUCER_OFFLINE_CAP_MS = 8 * 3600 * 1000;
+
+export function settleProducers(
+  state: MiningState,
+  content: MiningContent,
+  elapsedMs: number,
+): MiningState {
+  const windowMs = Math.min(elapsedMs, PRODUCER_OFFLINE_CAP_MS);
+  const generatorsSettled = settleGenerators(state, content, windowMs);
+  const drillsSettled = settleDrills(generatorsSettled, content, windowMs);
+  return settleLabs(drillsSettled, content, windowMs);
+}
+
 export function labsRunning(state: MiningState, content: MiningContent): number {
   const lab = theLab(content);
   if (!lab) return 0;

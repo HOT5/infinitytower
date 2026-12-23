@@ -19,6 +19,7 @@ import type { MiningState } from "../model";
 import type { MiningContent } from "../../content/mining";
 import { settleMarket } from "../market";
 import { settleFurnace } from "../furnace";
+import { settleProducers } from "../power";
 import { offlineCatchUpMiner } from "../autoMiner";
 import { migrate } from "./migrate";
 import { SAVE_KEY, deserialize, toEnvelope, validateEnvelope } from "./schema";
@@ -67,7 +68,10 @@ export function loadGame(content: MiningContent, nowMs: number): MiningState {
     // 029: ONE furnace settle after the miner catch-up — offline credit for
     // completed batches; pending batches start immediately if a slot is free
     // (contracts/furnace-engine.md §2; one pass suffices, research R5).
-    return settleFurnace(settled, content, nowMs);
+    const furnaceDone = settleFurnace(settled, content, nowMs);
+    const awayMs = nowMs - furnaceDone.lastTick;
+    const produced = settleProducers(furnaceDone, content, awayMs);
+    return { ...produced, lastTick: nowMs };
   } catch (err) {
     console.warn("[save] load failed, starting fresh:", err);
     return createInitialMiningState(content, nowMs);

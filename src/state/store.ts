@@ -49,9 +49,7 @@ import {
   buyGenerator,
   buyLab,
   setLabSharePercent,
-  settleDrills,
-  settleGenerators,
-  settleLabs,
+  settleProducers,
 } from "../engine/power";
 import { veinMaterialIds } from "../engine/mining/veins";
 import type { MiningState } from "../engine/model";
@@ -494,13 +492,7 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       // 029: ONE line — live furnace progress rides the existing rAF tick,
       // alongside the miner fan-out (contract furnace-engine.md §6).
       const furnaceSettled = settleFurnace(next, content, action.nowMs);
-      // 062: ONE append-only line — generator burn rides the same fan-out
-      // (contracts/generator-engine.md §6; research R5 — ordering
-      // immaterial, the two touch disjoint state: no smelt recipe consumes
-      // coal, verified).
-      const generatorsSettled = settleGenerators(furnaceSettled, content, elapsedMs);
-      const drillsSettled = settleDrills(generatorsSettled, content, elapsedMs);
-      return settleLabs(drillsSettled, content, elapsedMs);
+      return settleProducers(furnaceSettled, content, elapsedMs);
     }
     case "buyAutoMiner": {
       const ownedIds = new Set(state.mine.ownedMiners.map((m) => m.tierId));
