@@ -71,7 +71,7 @@ describe("SC-006 — no drift: XP is gameplay-inert (062: the tap reads no XP at
     );
     // …and the XP layer moved NOTHING — both runs sit exactly at their seed.
     expect((without.mine.miningXp ?? ZERO).toString()).toBe("0");
-    expect((withXp.mine.miningXp ?? ZERO).toString()).toBe("1e9");
+    expect((withXp.mine.miningXp ?? ZERO).toString()).toBe(d("1e9").toString());
   });
 
   it("a persisted mid-level XP does not change the first taps either", () => {

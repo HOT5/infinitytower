@@ -100,16 +100,17 @@ describe("sellAll — v6 multi-channel", () => {
 
   it("sums across MULTIPLE channels at their respective prices", () => {
     const base = createInitialMiningState(miningContent, 1700000000000);
-    // Lock in known prices: oreIds[0]=1, oreIds[1]=2, oreIds[2]=5.
+    // Lock in known prices over the SELLABLE channels (fuel-bound coal is never sold).
+    const sellableIds = miningContent.oreTypes.filter((o) => !o.fuelBound).map((o) => o.id);
     let state = base;
-    state = withFixedPrice(state, oreIds[0], d(1));
-    state = withFixedPrice(state, oreIds[1], d(2));
-    state = withFixedPrice(state, oreIds[2], d(5));
+    state = withFixedPrice(state, sellableIds[0], d(1));
+    state = withFixedPrice(state, sellableIds[1], d(2));
+    state = withFixedPrice(state, sellableIds[2], d(5));
     // Inventory: 10 + 5×2 + 2×5 = 10 + 10 + 10 = 30 credits.
     const inventory: Record<string, Decimal> = {};
-    inventory[oreIds[0]] = d(10);
-    inventory[oreIds[1]] = d(5);
-    inventory[oreIds[2]] = d(2);
+    inventory[sellableIds[0]] = d(10);
+    inventory[sellableIds[1]] = d(5);
+    inventory[sellableIds[2]] = d(2);
     state = { ...state, mine: { ...state.mine, inventory, credits: ZERO } };
     const next = sellAll(state, miningContent);
     expect(next.mine.credits.toString()).toBe("30");

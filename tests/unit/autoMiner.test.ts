@@ -228,9 +228,11 @@ describe("tickMiner", () => {
     // The clamp makes saturation exact: used never exceeds capacity, and the
     // loop exits only at capacity.
     expect(backpackUsed(miner.inventory).toString()).toBe(capacity.toString());
-    // The player backpack never received robot ore (fresh state = all-zero channels).
+    // The player backpack never received robot ore (fresh state = the coal grant only).
     for (const ore of miningContent.oreTypes) {
-      expect(state.mine.inventory[ore.id].toString()).toBe(ZERO.toString());
+      expect(state.mine.inventory[ore.id].toString()).toBe(
+        ore.fuelBound ? miningContent.tuning.starterCoalGrant.qty.toString() : ZERO.toString(),
+      );
     }
   });
 
@@ -304,7 +306,9 @@ describe("offlineCatchUpMiner", () => {
     expect(backpackUsed(result.miner.inventory).toString()).toBe(capacity.toString());
     expect(result.state).toBe(state); // robot mining never touches state (no vein/RNG)
     for (const ore of miningContent.oreTypes) {
-      expect(result.state.mine.inventory[ore.id].toString()).toBe(ZERO.toString());
+      expect(result.state.mine.inventory[ore.id].toString()).toBe(
+        ore.fuelBound ? miningContent.tuning.starterCoalGrant.qty.toString() : ZERO.toString(),
+      );
     }
   });
 

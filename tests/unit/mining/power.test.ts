@@ -225,7 +225,7 @@ describe("generator price + purchase (T014; SC-003/SC-004)", () => {
   });
 
   it("(d) affordable AT equality: a stock of exactly the price succeeds (no float drift)", () => {
-    const state = withFuel(fresh(), priceAt(1)); // 17.25 exactly
+    const state = withFuel(fresh(), priceAt(0)); // 15 exactly — the first purchase price
     const next = buyGenerator(state, miningContent);
     expect(next.mine.inventory[fuelId].toString()).toBe("0");
     expect(next.mine.power?.generatorCount).toBe(starterCount + 1);
