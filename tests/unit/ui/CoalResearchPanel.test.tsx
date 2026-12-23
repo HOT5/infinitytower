@@ -110,12 +110,12 @@ describe("CoalResearchPanel — previews, gating and the buy controls (065 US1)"
     seedScience(42200);
     act(() => {
       store.dispatch({ type: "buyCoalResearch", itemId: "better-engine" });
-      store.dispatch({ type: "buyCoalResearch", itemId: "better-drill-bit" });
     });
     expect(panel.textContent).toContain("Requires Better drill bit");
     expect(panel.textContent).not.toContain("Requires Better engine");
 
     act(() => {
+      store.dispatch({ type: "buyCoalResearch", itemId: "better-drill-bit" });
       store.dispatch({ type: "buyCoalResearch", itemId: "steelworks" });
     });
     expect(store.getState().mine.power?.science?.toString()).toBe("0");
