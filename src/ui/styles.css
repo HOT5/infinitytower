@@ -1159,6 +1159,46 @@ body:has(
   color: var(--txt);
 }
 
+/* 062 (T002 gate decision 1): full-width status strip in the Mine action
+   row — span-row idiom (043 F-14), ordered hint → strip → buttons so the
+   starvation message sits directly above the Mine button it points at.
+   Charcoal Forge tokens only; the starved state takes the danger accent
+   with the fix communication (FR-007 — visible, never a silent zero). */
+.power-strip {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--sketch-radius);
+}
+
+.power-strip--starved {
+  border-color: rgba(242, 125, 114, 0.45);
+  background: rgba(242, 125, 114, 0.07);
+}
+
+.power-strip__stat {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.power-strip__num {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--txt);
+  font-variant-numeric: var(--num-features);
+}
+
+.power-strip__starved {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-danger);
+}
+
 /* Shaft selector */
 .shaft-selector {
   display: flex;
