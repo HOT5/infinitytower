@@ -8,6 +8,7 @@ import { OpsColumn } from "../components/OpsColumn";
 import { PowerPanel } from "../components/PowerPanel";
 import { SwingButton, type FloatItem } from "../components/SwingButton";
 import { VeinPanel } from "../components/VeinPanel";
+import { VillagePanel } from "../components/VillagePanel";
 import { xpProgress } from "../../engine/mining/xp";
 import { formatInt } from "../../lib/format";
 
@@ -185,6 +186,7 @@ export function MineScreen() {
             </button>
           </p>
         )}
+        <VillagePanel />
         <CoalResearchPanel />
         <PowerPanel />
         <SwingButton
