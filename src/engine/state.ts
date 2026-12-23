@@ -98,6 +98,9 @@ export function createInitialMiningState(content: MiningContent, nowMs: number):
     power: {
       generatorCount: content.tuning.starterGenerators,
       drillCount: content.tuning.starterDrills,
+      labCount: content.tuning.starterLabs,
+      science: ZERO,
+      labSharePercent: content.tuning.defaultLabSharePercent,
     },
   };
 

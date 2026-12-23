@@ -17,7 +17,7 @@
  */
 import { d, ZERO, Decimal } from "../lib/decimal";
 import type { MiningContent } from "../content/mining";
-import type { MiningState } from "./model";
+import type { MiningState, PowerState } from "./model";
 
 /** THE generator (scalar slice — contract §1). Undefined only on invalid content (validator-gated). */
 function theGenerator(content: MiningContent) {
@@ -149,10 +149,7 @@ export function buyGenerator(state: MiningState, content: MiningContent): Mining
     ...state,
     mine: {
       ...state.mine,
-      power: {
-        generatorCount: count + 1,
-        drillCount: drillCount(state, content),
-      },
+      power: { ...powerSlice(state, content), generatorCount: count + 1 },
       inventory,
     },
   };
@@ -175,8 +172,8 @@ export function settleDrills(
   if (!drill) return state;
   const owned = drillCount(state, content);
   if (elapsedMs <= 0 || owned <= 0) return state;
-  const supply = powerMadePerSec(state, content);
-  const capacity = supply.div(drill.powerDrawPerSec).floor();
+  const allocated = drillPower(state, content);
+  const capacity = allocated.div(drill.powerDrawPerSec).floor();
   const running = capacity.lt(owned) ? capacity.toNumber() : owned;
   if (running <= 0) return state;
   const dug = d(running).mul(drill.digPerSec).mul(d(elapsedMs)).div(d(1000));
@@ -195,8 +192,8 @@ export function drillsRunning(state: MiningState, content: MiningContent): numbe
   if (!drill) return 0;
   const owned = drillCount(state, content);
   if (owned <= 0) return 0;
-  const supply = powerMadePerSec(state, content);
-  const capacity = supply.div(drill.powerDrawPerSec).floor();
+  const allocated = drillPower(state, content);
+  const capacity = allocated.div(drill.powerDrawPerSec).floor();
   return capacity.lt(owned) ? capacity.toNumber() : owned;
 }
 
@@ -209,16 +206,22 @@ export function drillsStopped(state: MiningState, content: MiningContent): numbe
 export function drillStopReason(
   state: MiningState,
   content: MiningContent,
-): "starved" | "supply" | null {
+): "starved" | "diverted" | "supply" | null {
   if (drillsStopped(state, content) <= 0) return null;
   if (isGeneratorStarved(state, content)) return "starved";
-  return "supply";
+  return labSharePercent(state, content) > 0 ? "diverted" : "supply";
 }
 
 export function powerUsedPerSec(state: MiningState, content: MiningContent): Decimal {
   const drill = theDrill(content);
-  if (!drill) return ZERO;
-  return d(drillsRunning(state, content)).mul(drill.powerDrawPerSec);
+  const lab = theLab(content);
+  const drillUsed = drill ? d(drillsRunning(state, content)).mul(drill.powerDrawPerSec) : ZERO;
+  const labUsed = lab ? d(labsRunning(state, content)).mul(lab.powerDrawPerSec) : ZERO;
+  return drillUsed.add(labUsed);
+}
+
+export function powerUnusedPerSec(state: MiningState, content: MiningContent): Decimal {
+  return powerMadePerSec(state, content).sub(powerUsedPerSec(state, content));
 }
 
 export function drillDigPerSec(state: MiningState, content: MiningContent): Decimal {
@@ -247,11 +250,132 @@ export function buyDrill(state: MiningState, content: MiningContent): MiningStat
     ...state,
     mine: {
       ...state.mine,
-      power: {
-        generatorCount: generatorCount(state, content),
-        drillCount: count + 1,
-      },
+      power: { ...powerSlice(state, content), drillCount: count + 1 },
       inventory,
     },
+  };
+}
+
+function theLab(content: MiningContent) {
+  return content.labs[0];
+}
+
+function labCount(state: MiningState, content: MiningContent): number {
+  return state.mine.power?.labCount ?? content.tuning.starterLabs;
+}
+
+function labSharePercent(state: MiningState, content: MiningContent): number {
+  return state.mine.power?.labSharePercent ?? content.tuning.defaultLabSharePercent;
+}
+
+function powerSlice(state: MiningState, content: MiningContent): Required<PowerState> {
+  const slice = state.mine.power;
+  return {
+    generatorCount: slice?.generatorCount ?? content.tuning.starterGenerators,
+    drillCount: slice?.drillCount ?? content.tuning.starterDrills,
+    labCount: slice?.labCount ?? content.tuning.starterLabs,
+    science: slice?.science ?? ZERO,
+    labSharePercent: slice?.labSharePercent ?? content.tuning.defaultLabSharePercent,
+  };
+}
+
+function labPower(state: MiningState, content: MiningContent): Decimal {
+  return powerMadePerSec(state, content)
+    .mul(d(labSharePercent(state, content)))
+    .div(d(100));
+}
+
+function drillPower(state: MiningState, content: MiningContent): Decimal {
+  return powerMadePerSec(state, content).sub(labPower(state, content));
+}
+
+export function settleLabs(
+  state: MiningState,
+  content: MiningContent,
+  elapsedMs: number,
+): MiningState {
+  const lab = theLab(content);
+  if (!lab) return state;
+  const owned = labCount(state, content);
+  if (elapsedMs <= 0 || owned <= 0) return state;
+  const capacity = labPower(state, content).div(lab.powerDrawPerSec).floor();
+  const running = capacity.lt(owned) ? capacity.toNumber() : owned;
+  if (running <= 0) return state;
+  const gain = d(running).mul(lab.sciencePerSec).mul(d(elapsedMs)).div(d(1000));
+  const slice = powerSlice(state, content);
+  return {
+    ...state,
+    mine: { ...state.mine, power: { ...slice, science: slice.science.add(gain) } },
+  };
+}
+
+export function labsRunning(state: MiningState, content: MiningContent): number {
+  const lab = theLab(content);
+  if (!lab) return 0;
+  const owned = labCount(state, content);
+  if (owned <= 0) return 0;
+  const capacity = labPower(state, content).div(lab.powerDrawPerSec).floor();
+  return capacity.lt(owned) ? capacity.toNumber() : owned;
+}
+
+export function labsStopped(state: MiningState, content: MiningContent): number {
+  if (!theLab(content)) return 0;
+  const owned = labCount(state, content);
+  return Math.max(0, owned - labsRunning(state, content));
+}
+
+export function labStopReason(
+  state: MiningState,
+  content: MiningContent,
+): "starved" | "no-allocation" | "short" | null {
+  if (labsStopped(state, content) <= 0) return null;
+  if (isGeneratorStarved(state, content)) return "starved";
+  return labSharePercent(state, content) > 0 ? "short" : "no-allocation";
+}
+
+export function labSciencePerSec(state: MiningState, content: MiningContent): Decimal {
+  const lab = theLab(content);
+  if (!lab) return ZERO;
+  return d(labsRunning(state, content)).mul(lab.sciencePerSec);
+}
+
+export function labPrice(content: MiningContent, count: number): Decimal {
+  const lab = theLab(content);
+  if (!lab) return ZERO;
+  const k = Math.max(0, count - content.tuning.starterLabs);
+  return lab.basePrice.mul(d(lab.priceGrowth).pow(k));
+}
+
+export function buyLab(state: MiningState, content: MiningContent): MiningState {
+  const lab = theLab(content);
+  if (!lab) return state;
+  const count = labCount(state, content);
+  const price = labPrice(content, count);
+  const balance = state.mine.inventory[lab.priceOreId] ?? ZERO;
+  if (balance.lt(price)) return state;
+  const inventory = { ...state.mine.inventory };
+  inventory[lab.priceOreId] = balance.sub(price);
+  return {
+    ...state,
+    mine: {
+      ...state.mine,
+      power: { ...powerSlice(state, content), labCount: count + 1 },
+      inventory,
+    },
+  };
+}
+
+export function setLabSharePercent(
+  state: MiningState,
+  content: MiningContent,
+  percent: number,
+): MiningState {
+  const clamped = Number.isFinite(percent)
+    ? Math.min(100, Math.max(0, Math.trunc(percent)))
+    : 0;
+  if (clamped === labSharePercent(state, content)) return state;
+  return {
+    ...state,
+    mine: { ...state.mine, power: { ...powerSlice(state, content), labSharePercent: clamped } },
   };
 }

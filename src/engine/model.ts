@@ -146,15 +146,18 @@ export interface PrestigeState {
  * `furnace`/`prestige`/`miningXp` (FR-008): absent = graceful default; every
  * runtime path seeds it (fresh state, deserialize). Read idiom:
  * `state.mine.power?.generatorCount ?? content.tuning.starterGenerators`.
- * No Decimal fields, no time anchor (settlement rides `MiningState.lastTick`),
- * no power stock, no cumulative total — power is a FLOW this row (row 066 is
- * cumulative's first consumer).
+ * `science` (064) is the slice's first Decimal field; no time anchor
+ * (settlement rides `MiningState.lastTick`), no power stock, no cumulative
+ * total — power is a FLOW this row (row 066 is cumulative's first consumer).
  */
 export interface PowerState {
   /** Generators owned (bounded native counter, R9 precedent: `regenCount`,
    *  prestige points). ≥ 1 after seed; purchase-only increment this row. */
   generatorCount: number;
   drillCount?: number;
+  labCount?: number;
+  science?: Decimal;
+  labSharePercent?: number;
 }
 
 /** Player-side mine state — inventory, credits, equipped tool, per-site remaining. */

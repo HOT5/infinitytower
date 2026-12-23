@@ -11,7 +11,13 @@ import {
   generatorBurnPerSec,
   generatorPrice,
   isGeneratorStarved,
+  labPrice,
+  labSciencePerSec,
+  labStopReason,
+  labsRunning,
+  labsStopped,
   powerMadePerSec,
+  powerUnusedPerSec,
   powerUsedPerSec,
 } from "../../engine/power";
 import { formatInt } from "../../lib/format";
@@ -35,7 +41,8 @@ export function PowerPanel() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const gen = content.generators[0]; // THE generator (scalar slice — contract §1)
   const drill = content.drills[0];
-  if (!gen || !drill) return null; // invalid content — validator-gated; nothing to render
+  const lab = content.labs[0];
+  if (!gen || !drill || !lab) return null; // invalid content — validator-gated; nothing to render
 
   const oreName = (id: string) => content.oreTypes.find((o) => o.id === id)?.displayName ?? id;
   const fuelName = oreName(gen.fuelOreId);
@@ -45,6 +52,7 @@ export function PowerPanel() {
   const burn = generatorBurnPerSec(state, content);
   const made = powerMadePerSec(state, content);
   const used = powerUsedPerSec(state, content);
+  const unused = powerUnusedPerSec(state, content);
   const price = generatorPrice(content, count);
   const canAfford = !stock.lt(price);
   const owned = state.mine.power?.drillCount ?? content.tuning.starterDrills;
@@ -54,6 +62,15 @@ export function PowerPanel() {
   const dug = drillDigPerSec(state, content);
   const drillCost = drillPrice(content, owned);
   const canAffordDrill = !stock.lt(drillCost);
+  const labOwned = state.mine.power?.labCount ?? content.tuning.starterLabs;
+  const labRunning = labsRunning(state, content);
+  const labStopped = labsStopped(state, content);
+  const labReason = labStopReason(state, content);
+  const labScience = labSciencePerSec(state, content);
+  const science = state.mine.power?.science ?? ZERO;
+  const labCost = labPrice(content, labOwned);
+  const canAffordLab = !stock.lt(labCost);
+  const labShare = state.mine.power?.labSharePercent ?? content.tuning.defaultLabSharePercent;
 
   return (
     <section
@@ -77,6 +94,10 @@ export function PowerPanel() {
         <span className="power-strip__stat">
           <span className="eyebrow">Used/s</span>
           <b className="power-strip__num">{formatInt(used)}</b>
+        </span>
+        <span className="power-strip__stat">
+          <span className="eyebrow">Unused/s</span>
+          <b className="power-strip__num">{formatInt(unused)}</b>
         </span>
         {starved && (
           <span className="power-strip__starved" role="status">
@@ -104,13 +125,15 @@ export function PowerPanel() {
         {stopped > 0 && (
           <span
             className={`power-strip__stopped power-strip__stopped--${
-              reason === "starved" ? "starved" : "supply"
+              reason === "starved" ? "starved" : reason === "diverted" ? "diverted" : "supply"
             }`}
             role="status"
           >
             {reason === "starved"
               ? `${stopped} stopped — generators starved — no power made.`
-              : `${stopped} stopped — power supply exhausted.`}
+              : reason === "diverted"
+                ? `${stopped} stopped — power diverted to labs.`
+                : `${stopped} stopped — power supply exhausted.`}
           </span>
         )}
         <button
@@ -122,6 +145,58 @@ export function PowerPanel() {
         >
           Buy Drill — {formatInt(drillCost)} {oreName(drill.priceOreId)}
         </button>
+      </span>
+      <span className="power-strip__row">
+        <span className="eyebrow">
+          {labOwned > 0 ? `Labs ×${labOwned} · ${labRunning} running` : `Labs ×${labOwned}`}
+        </span>
+        <span className="power-strip__stat">
+          <span className="eyebrow">Science/s</span>
+          <b className="power-strip__num">{formatInt(labScience)}</b>
+        </span>
+        <span className="power-strip__stat">
+          <span className="eyebrow">Science</span>
+          <b className="power-strip__num">{formatInt(science)}</b>
+        </span>
+        {labStopped > 0 && (
+          <span
+            className={`power-strip__stopped power-strip__stopped--${
+              labReason === "starved" ? "starved" : labReason === "no-allocation" ? "noalloc" : "short"
+            }`}
+            role="status"
+          >
+            {labReason === "starved"
+              ? `${labStopped} stopped — generators starved — no power made.`
+              : labReason === "no-allocation"
+                ? `${labStopped} stopped — no power allocated to labs.`
+                : `${labStopped} stopped — allocation short of draw.`}
+          </span>
+        )}
+        <button
+          type="button"
+          className="power-strip__buy"
+          disabled={!canAffordLab}
+          onClick={() => store.dispatch({ type: "buyLab" })}
+          aria-label={`Buy a lab for ${formatInt(labCost)} ${oreName(lab.priceOreId)}`}
+        >
+          Buy Lab — {formatInt(labCost)} {oreName(lab.priceOreId)}
+        </button>
+      </span>
+      <span className="power-strip__row">
+        <span className="eyebrow">Lab power share</span>
+        <input
+          type="range"
+          className="power-strip__range"
+          min={0}
+          max={100}
+          step={1}
+          value={labShare}
+          onChange={(e) =>
+            store.dispatch({ type: "setLabSharePercent", percent: Number(e.target.value) })
+          }
+          aria-label="Lab power share"
+        />
+        <b className="power-strip__num">{labShare}%</b>
       </span>
     </section>
   );
