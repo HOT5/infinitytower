@@ -109,5 +109,5 @@ For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the Feature Ledger
 at .specify/memory/roadmap.md (current state + planned rows); individual
 feature plans live under specs/<NNN-feature>/plan.md. The active plan on
-this branch: specs/062-coal-and-power/plan.md.
+this branch: specs/063-drills/plan.md.
 <!-- SPECKIT END -->
