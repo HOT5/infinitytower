@@ -154,6 +154,7 @@ export interface PowerState {
   /** Generators owned (bounded native counter, R9 precedent: `regenCount`,
    *  prestige points). ≥ 1 after seed; purchase-only increment this row. */
   generatorCount: number;
+  drillCount?: number;
 }
 
 /** Player-side mine state — inventory, credits, equipped tool, per-site remaining. */

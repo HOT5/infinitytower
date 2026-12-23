@@ -1167,12 +1167,19 @@ body:has(
 .power-strip {
   grid-column: 1 / -1;
   display: flex;
-  align-items: center;
-  gap: 16px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   padding: 8px 12px;
   background: var(--panel);
   border: 1px solid var(--edge);
   border-radius: var(--sketch-radius);
+}
+
+.power-strip__row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 
 .power-strip--starved {
@@ -1199,9 +1206,17 @@ body:has(
   color: var(--accent-danger);
 }
 
-.power-strip__note {
-  font-size: 11px;
-  color: var(--mut2);
+.power-strip__stopped {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.power-strip__stopped--supply {
+  color: var(--gold);
+}
+
+.power-strip__stopped--starved {
+  color: var(--accent-danger);
 }
 
 /* 062 (T017): the buy control — the house gold-gradient buy CTA

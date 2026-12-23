@@ -95,7 +95,10 @@ export function createInitialMiningState(content: MiningContent, nowMs: number):
     // 056: prestige slice seeded fresh.
     prestige: { points: 0, ownedUpgradeIds: [], hasPrestiged: false },
     // 062 (FR-002): power slice seeded fresh — starter generator count.
-    power: { generatorCount: content.tuning.starterGenerators },
+    power: {
+      generatorCount: content.tuning.starterGenerators,
+      drillCount: content.tuning.starterDrills,
+    },
   };
 
   // Initial empty market state: lastTickMs = nowMs, tickCount = 0, prices

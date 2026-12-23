@@ -640,3 +640,106 @@ describe("mining content — 062 generators + coal tuning validator invariants",
     expect(validateMiningContent(miningContent)).toEqual([]);
   });
 });
+
+describe("mining content — 063 drills + starterDrills validator invariants", () => {
+  it("authored drills satisfy every branch: ≥ 1 entry, unique kebab ids, known ore refs, positive rates, price curve > 1", () => {
+    expect(miningContent.drills.length).toBeGreaterThanOrEqual(1);
+    const ids = new Set(miningContent.drills.map((x) => x.id));
+    expect(ids.size).toBe(miningContent.drills.length);
+    const oreIds = new Set(miningContent.oreTypes.map((o) => o.id));
+    for (const drill of miningContent.drills) {
+      expect(drill.id, `drill id ${drill.id}`).toMatch(/^[a-z][a-z0-9-]*$/);
+      expect(oreIds.has(drill.digsOreId), `${drill.id}.digsOreId`).toBe(true);
+      expect(oreIds.has(drill.priceOreId), `${drill.id}.priceOreId`).toBe(true);
+      expect(drill.powerDrawPerSec.gt(0), `${drill.id}.powerDrawPerSec`).toBe(true);
+      expect(drill.digPerSec.gt(0), `${drill.id}.digPerSec`).toBe(true);
+      expect(drill.basePrice.gt(0), `${drill.id}.basePrice`).toBe(true);
+      expect(drill.priceGrowth, `${drill.id}.priceGrowth`).toBeGreaterThan(1);
+    }
+  });
+
+  it("authored starterDrills is an integer >= 0 (the generator knob's >= 1 bound does NOT transfer)", () => {
+    expect(Number.isInteger(miningContent.tuning.starterDrills)).toBe(true);
+    expect(miningContent.tuning.starterDrills).toBeGreaterThanOrEqual(0);
+  });
+
+  it("the validator rejects corrupted drill/knob copies on every 063 branch", () => {
+    expect(
+      validateMiningContent({ ...miningContent, drills: [] }).some((p) =>
+        p.includes("drills must contain ≥ 1 entry"),
+      ),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        drills: [
+          { ...miningContent.drills[0], id: "Coal Drill" },
+          { ...miningContent.drills[0] },
+          { ...miningContent.drills[0] },
+        ],
+      }).some((p) => p.includes("must be lowercase kebab")),
+    ).toBe(true);
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        drills: [
+          { ...miningContent.drills[0], id: "Coal Drill" },
+          { ...miningContent.drills[0] },
+          { ...miningContent.drills[0] },
+        ],
+      }).some((p) => p.includes("duplicate id")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        drills: miningContent.drills.map((x) => ({
+          ...x,
+          digsOreId: "ghost-digs",
+          priceOreId: "ghost-price",
+        })),
+      }).some((p) => p.includes('digsOreId "ghost-digs"')),
+    ).toBe(true);
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        drills: miningContent.drills.map((x) => ({
+          ...x,
+          digsOreId: "ghost-digs",
+          priceOreId: "ghost-price",
+        })),
+      }).some((p) => p.includes('priceOreId "ghost-price"')),
+    ).toBe(true);
+
+    const numericProblems = validateMiningContent({
+      ...miningContent,
+      drills: miningContent.drills.map((x) => ({
+        ...x,
+        powerDrawPerSec: d(0),
+        digPerSec: d(0),
+        basePrice: d(0),
+        priceGrowth: 1,
+      })),
+    });
+    expect(numericProblems.some((p) => p.includes("powerDrawPerSec must be > 0"))).toBe(true);
+    expect(numericProblems.some((p) => p.includes("digPerSec must be > 0"))).toBe(true);
+    expect(numericProblems.some((p) => p.includes("basePrice must be > 0"))).toBe(true);
+    expect(numericProblems.some((p) => p.includes("priceGrowth must be > 1"))).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        tuning: { ...miningContent.tuning, starterDrills: -1 },
+      }).some((p) => p.includes("starterDrills must be an integer >= 0")),
+    ).toBe(true);
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        tuning: { ...miningContent.tuning, starterDrills: 1.5 },
+      }).some((p) => p.includes("starterDrills must be an integer >= 0")),
+    ).toBe(true);
+
+    expect(validateMiningContent(miningContent)).toEqual([]);
+  });
+});
