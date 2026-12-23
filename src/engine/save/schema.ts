@@ -123,6 +123,7 @@ export interface SerializedMineState {
     labCount?: number;
     science?: string;
     labSharePercent?: number;
+    researchedIds?: string[];
   };
 }
 
@@ -501,6 +502,7 @@ function parsePower(raw: unknown, tuning: MiningTuning): PowerState {
       labCount: tuning.starterLabs,
       science: ZERO,
       labSharePercent: tuning.defaultLabSharePercent,
+      researchedIds: [],
     };
   };
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return seeded();
@@ -558,12 +560,32 @@ function parsePower(raw: unknown, tuning: MiningTuning): PowerState {
       `save: mine.power.labSharePercent missing/malformed; seeding the default share (${tuning.defaultLabSharePercent})`,
     );
   }
+  const researchedIds: string[] = [];
+  const seenResearchIds = new Set<string>();
+  if (Array.isArray(obj.researchedIds)) {
+    for (const entry of obj.researchedIds) {
+      if (typeof entry !== "string") {
+        console.warn("save: mine.power.researchedIds entry malformed; dropped");
+        continue;
+      }
+      if (!miningContent.coalResearch.some((r) => r.id === entry)) {
+        console.warn(`save: mine.power.researchedIds unknown item "${entry}"; dropped`);
+        continue;
+      }
+      if (seenResearchIds.has(entry)) continue;
+      seenResearchIds.add(entry);
+      researchedIds.push(entry);
+    }
+  } else {
+    console.warn("save: mine.power.researchedIds malformed; seeding an empty id list");
+  }
   return {
     generatorCount: Math.trunc(obj.generatorCount),
     drillCount,
     labCount,
     science,
     labSharePercent,
+    researchedIds,
   };
 }
 
@@ -719,6 +741,7 @@ export function serialize(state: MiningState): SerializedState {
             science: (state.mine.power.science ?? ZERO).toString(),
             labSharePercent:
               state.mine.power.labSharePercent ?? miningContent.tuning.defaultLabSharePercent,
+            researchedIds: [...(state.mine.power.researchedIds ?? [])],
           }
         : undefined,
     },

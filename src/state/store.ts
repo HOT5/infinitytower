@@ -44,6 +44,7 @@ import { settleMarket } from "../engine/market";
 import { queueBatch, sellBar, sellBars, settleFurnace, upgradeFurnace } from "../engine/furnace";
 import {
   applyTap,
+  buyCoalResearch,
   buyDrill,
   buyGenerator,
   buyLab,
@@ -87,6 +88,7 @@ export type Action =
   | { type: "buyGenerator" }
   | { type: "buyDrill" }
   | { type: "buyLab" }
+  | { type: "buyCoalResearch"; itemId: string }
   | { type: "setLabSharePercent"; percent: number }
   | { type: "buyMinerUpgrade"; minerTierId: string; upgradeId: string }
   | { type: "assignMinerShaft"; minerTierId: string; shaftId: string | null }
@@ -528,6 +530,8 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       return buyDrill(state, content);
     case "buyLab":
       return buyLab(state, content);
+    case "buyCoalResearch":
+      return buyCoalResearch(state, content, action.itemId);
     case "setLabSharePercent":
       return setLabSharePercent(state, content, action.percent);
     case "buyMinerUpgrade":

@@ -523,6 +523,7 @@ describe("US2 — recovery-loop continuity with labs owned (power-split §5; the
       "generatorCount",
       "labCount",
       "labSharePercent",
+      "researchedIds",
       "science",
     ]);
   });

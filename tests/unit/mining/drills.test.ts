@@ -340,7 +340,7 @@ describe("US2 — allocation split, starved state, recovery loop (SC-002; owner 
     expect(drillsRunning(dug, miningContent)).toBe(2);
     expect(drillsStopped(dug, miningContent)).toBe(1);
 
-    expect(Object.keys(dug.mine.power ?? {}).sort()).toEqual(["drillCount", "generatorCount", "labCount", "labSharePercent", "science"]);
+    expect(Object.keys(dug.mine.power ?? {}).sort()).toEqual(["drillCount", "generatorCount", "labCount", "labSharePercent", "researchedIds", "science"]);
   });
 });
 

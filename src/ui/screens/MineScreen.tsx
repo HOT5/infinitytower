@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { content } from "../../content";
 import { Decimal, ZERO } from "../../lib/decimal";
 import { selectActiveMineOreRows, selectRefreshQuote, selectShaftSelectorItems, store } from "../../state/store";
+import { CoalResearchPanel } from "../components/CoalResearchPanel";
 import { OpsColumn } from "../components/OpsColumn";
 import { PowerPanel } from "../components/PowerPanel";
 import { SwingButton, type FloatItem } from "../components/SwingButton";
@@ -184,6 +185,7 @@ export function MineScreen() {
             </button>
           </p>
         )}
+        <CoalResearchPanel />
         <PowerPanel />
         <SwingButton
           // 062 (T002 gate): the tap NEVER gates — vein depletion and backpack

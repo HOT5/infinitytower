@@ -1269,6 +1269,97 @@ body:has(
   cursor: not-allowed;
 }
 
+.coal-research {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--sketch-radius);
+}
+
+.coal-research__row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.coal-research__desc {
+  font-size: 12px;
+  color: var(--txt);
+}
+
+.coal-research__now {
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.coal-research__req {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gold);
+}
+
+.coal-research__row--done .coal-research__desc {
+  color: var(--mut);
+}
+
+.coal-research__row--era {
+  padding: 2px 8px;
+  margin: -2px -8px;
+  background: rgba(242, 177, 53, 0.08);
+  border-radius: 7px;
+}
+
+.coal-research__done {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mut);
+  white-space: nowrap;
+}
+
+.coal-research__era {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid rgba(242, 177, 53, 0.45);
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.coal-research__buy {
+  margin-left: auto;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: none;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: #141005;
+  background: linear-gradient(135deg, var(--gold), var(--ember));
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.coal-research__buy:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.coal-research__buy:disabled {
+  color: var(--mut);
+  background: var(--surf);
+  border: 1px solid var(--edge);
+  cursor: not-allowed;
+}
+
 /* Shaft selector */
 .shaft-selector {
   display: flex;
