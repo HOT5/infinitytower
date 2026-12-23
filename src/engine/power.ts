@@ -321,9 +321,18 @@ export function settleProducers(
   elapsedMs: number,
 ): MiningState {
   const windowMs = Math.min(elapsedMs, PRODUCER_OFFLINE_CAP_MS);
-  const generatorsSettled = settleGenerators(state, content, windowMs);
-  const drillsSettled = settleDrills(generatorsSettled, content, windowMs);
-  return settleLabs(drillsSettled, content, windowMs);
+  let current = state;
+  let remaining = windowMs;
+  while (remaining > 0) {
+    const stepMs = Math.min(remaining, 1000);
+    current = settleLabs(
+      settleDrills(settleGenerators(current, content, stepMs), content, stepMs),
+      content,
+      stepMs,
+    );
+    remaining -= stepMs;
+  }
+  return current;
 }
 
 export function labsRunning(state: MiningState, content: MiningContent): number {

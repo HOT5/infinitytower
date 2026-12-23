@@ -34,8 +34,7 @@ describe("coal research", () => {
     expect(buyCoalResearch(state, miningContent, "steelworks")).toBe(state);
     const bought = buyCoalResearch(state, miningContent, "better-engine");
     expect(buyCoalResearch(bought, miningContent, "better-engine")).toBe(bought);
-    expect(buyCoalResearch(withScience(fresh(), "1"), miningContent, "better-engine")).toBe(
-      withScience(fresh(), "1"),
-    );
+    const poor = withScience(fresh(), "1");
+    expect(buyCoalResearch(poor, miningContent, "better-engine")).toBe(poor);
   });
 });

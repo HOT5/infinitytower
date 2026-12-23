@@ -60,6 +60,8 @@ describe("PowerPanel — drill readouts + stopped reasons (063 FR-005a)", () => 
     const { container } = render(<App />);
     fundAndBuyDrills(3);
     act(() => {
+      store.dispatch({ type: "buyLab" });
+      store.dispatch({ type: "setLabSharePercent", percent: 100 });
       store.dispatch({ type: "tick", nowMs: store.getState().lastTick + 86_000 });
     });
     const strip = container.querySelector(".power-strip")!;

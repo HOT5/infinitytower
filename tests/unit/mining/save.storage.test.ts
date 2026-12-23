@@ -115,11 +115,11 @@ describe("loadGame — offline producer settlement", () => {
 
   it("exhaustion: generators burn the whole stock and starve; coal exactly 0", () => {
     const savedAt = 1_700_000_000_000;
-    const saved = buildProducerSave(savedAt, { coal: d(10_000) });
+    const saved = buildProducerSave(savedAt, { coal: d(10_000), drillCount: 0 });
     localStorage.setItem(SAVE_KEY, JSON.stringify(toEnvelope(saved, savedAt)));
     const loaded = loadGame(miningContent, savedAt + 4 * HOUR_MS);
     expect(loaded.mine.inventory.coal.toString()).toBe("0");
-    expect(loaded.mine.power.science.toString()).toBe("0");
+    expect(loaded.mine.power.science.toString()).toBe("4999");
     expect(powerMadePerSec(loaded, miningContent).toString()).toBe("0");
   });
 

@@ -168,6 +168,6 @@ describe("CoalResearchPanel — previews, gating and the buy controls (065 US1)"
     expect(screen.getAllByRole("button", { name: /Buy a generator/i })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: /Buy a drill/i })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: /Buy a lab/i })).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: "Research" })).toHaveLength(1);
+    expect(screen.queryAllByRole("button", { name: "Research" })).toHaveLength(0);
   });
 });
