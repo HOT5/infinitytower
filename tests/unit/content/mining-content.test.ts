@@ -969,3 +969,112 @@ describe("mining content — 065 coalResearch validator invariants", () => {
     expect(validateMiningContent(miningContent)).toEqual([]);
   });
 });
+
+describe("mining content — 066 villageMilestones + eraEndPreview validator invariants", () => {
+  it("the authored village content satisfies every branch: ≥ 1 ascending positive threshold, integer houses ≥ 1, non-empty preview copy", () => {
+    expect(miningContent.villageMilestones.length).toBeGreaterThanOrEqual(1);
+    for (let i = 0; i < miningContent.villageMilestones.length; i++) {
+      const milestone = miningContent.villageMilestones[i];
+      expect(milestone.totalPowerThreshold.gt(0), `villageMilestones[${i}].totalPowerThreshold`).toBe(true);
+      if (i > 0) {
+        expect(
+          milestone.totalPowerThreshold.gt(miningContent.villageMilestones[i - 1].totalPowerThreshold),
+          `villageMilestones[${i}].totalPowerThreshold ascending`,
+        ).toBe(true);
+      }
+      expect(
+        Number.isInteger(milestone.houses) && milestone.houses >= 1,
+        `villageMilestones[${i}].houses`,
+      ).toBe(true);
+    }
+    expect(miningContent.eraEndPreview.eraName.length).toBeGreaterThan(0);
+    expect(miningContent.eraEndPreview.teaserLine.length).toBeGreaterThan(0);
+    expect(miningContent.eraEndPreview.previewLines.length).toBeGreaterThanOrEqual(1);
+    for (const line of miningContent.eraEndPreview.previewLines) {
+      expect(line.length).toBeGreaterThan(0);
+    }
+    expect(validateMiningContent(miningContent)).toEqual([]);
+  });
+
+  it("the validator rejects corrupted village copies on every 066 branch", () => {
+    expect(
+      validateMiningContent({ ...miningContent, villageMilestones: [] }).some((p) =>
+        p.includes("villageMilestones must contain ≥ 1 entry"),
+      ),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        villageMilestones: miningContent.villageMilestones.map((m) => ({
+          ...m,
+          totalPowerThreshold: d(0),
+        })),
+      }).some((p) => p.includes("totalPowerThreshold must be > 0")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        villageMilestones: miningContent.villageMilestones.map((m) => ({
+          ...m,
+          totalPowerThreshold: d(25),
+        })),
+      }).some((p) => p.includes("totalPowerThreshold must be strictly ascending")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        villageMilestones: [
+          { totalPowerThreshold: d(50), houses: 1 },
+          { totalPowerThreshold: d(25), houses: 1 },
+        ],
+      }).some((p) => p.includes("totalPowerThreshold must be strictly ascending")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        villageMilestones: miningContent.villageMilestones.map((m) => ({ ...m, houses: 0 })),
+      }).some((p) => p.includes("houses must be an integer >= 1")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        villageMilestones: miningContent.villageMilestones.map((m) => ({ ...m, houses: 1.5 })),
+      }).some((p) => p.includes("houses must be an integer >= 1")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        eraEndPreview: { ...miningContent.eraEndPreview, eraName: "" },
+      }).some((p) => p.includes("eraEndPreview.eraName must be non-empty")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        eraEndPreview: { ...miningContent.eraEndPreview, teaserLine: "" },
+      }).some((p) => p.includes("eraEndPreview.teaserLine must be non-empty")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        eraEndPreview: { ...miningContent.eraEndPreview, previewLines: [] },
+      }).some((p) => p.includes("eraEndPreview.previewLines must contain ≥ 1 line")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        eraEndPreview: { ...miningContent.eraEndPreview, previewLines: [""] },
+      }).some((p) => p.includes("eraEndPreview.previewLines[0] must be non-empty")),
+    ).toBe(true);
+
+    expect(validateMiningContent(miningContent)).toEqual([]);
+  });
+});

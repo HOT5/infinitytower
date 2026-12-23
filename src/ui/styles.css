@@ -1360,6 +1360,138 @@ body:has(
   cursor: not-allowed;
 }
 
+.village-panel {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--sketch-radius);
+}
+
+.village-panel__row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.village-panel__skyline {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--edge);
+}
+
+.village-panel__house {
+  position: relative;
+  display: inline-block;
+  width: 16px;
+  height: 12px;
+  margin-top: 7px;
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  background: transparent;
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.village-panel__house::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  transform: translateX(-50%);
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-bottom: 7px solid var(--edge);
+}
+
+.village-panel__house--lit {
+  border-color: rgba(242, 177, 53, 0.7);
+  background: rgba(242, 177, 53, 0.16);
+  box-shadow: 0 0 8px rgba(242, 177, 53, 0.35);
+}
+
+.village-panel__house--lit::before {
+  border-bottom-color: var(--ember);
+}
+
+.village-panel__progress {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.village-panel__num {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--txt);
+  font-variant-numeric: var(--num-features);
+}
+
+.village-panel__unit {
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.village-panel__fully-lit {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gold);
+}
+
+.village-panel__goal-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--txt);
+}
+
+.village-panel__cost {
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.village-panel__teaser {
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.village-panel__achieved {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid rgba(242, 177, 53, 0.45);
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.village-panel__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  background: rgba(242, 177, 53, 0.08);
+  border: 1px solid rgba(242, 177, 53, 0.45);
+  border-radius: 7px;
+}
+
+.village-panel__era-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.village-panel__preview-line {
+  font-size: 12px;
+  color: var(--txt);
+}
+
 /* Shaft selector */
 .shaft-selector {
   display: flex;
