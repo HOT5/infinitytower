@@ -141,6 +141,26 @@ export interface PrestigeState {
   hasPrestiged: boolean;
 }
 
+/**
+ * 062 power slice (data-model §2.1). OPTIONAL on `MineState` like
+ * `furnace`/`prestige`/`miningXp` (FR-008): absent = graceful default; every
+ * runtime path seeds it (fresh state, deserialize). Read idiom:
+ * `state.mine.power?.generatorCount ?? content.tuning.starterGenerators`.
+ * `science` (064) is the slice's first Decimal field; no time anchor
+ * (settlement rides `MiningState.lastTick`), no power stock, no cumulative
+ * total — power is a FLOW this row (row 066 is cumulative's first consumer).
+ */
+export interface PowerState {
+  /** Generators owned (bounded native counter, R9 precedent: `regenCount`,
+   *  prestige points). ≥ 1 after seed; purchase-only increment this row. */
+  generatorCount: number;
+  drillCount?: number;
+  labCount?: number;
+  science?: Decimal;
+  labSharePercent?: number;
+  researchedIds?: string[];
+}
+
 /** Player-side mine state — inventory, credits, equipped tool, per-site remaining. */
 export interface MineState {
   /** Currently-active mine id (matches `MineDef.id`). v6: "abandoned-mine". */
@@ -191,6 +211,10 @@ export interface MineState {
   /** 056: prestige slice — unspent points + owned automation-tree upgrades.
    *  OPTIONAL (bars/furnace/research precedent): absent = empty slice. */
   prestige?: PrestigeState;
+  /** 062: power slice — generator count. OPTIONAL (prestige/furnace
+   *  precedent): absent = the seeded default
+   *  `content.tuning.starterGenerators`; every runtime path seeds it. */
+  power?: PowerState;
   /** 036 (data-model §1.1): total XP earned by PLAYER swings only. OPTIONAL
    *  (bars/furnace/research precedent): absent = d(0); every runtime path
    *  seeds it — fresh state writes d(0), `migrateV18toV19` writes "0",

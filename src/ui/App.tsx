@@ -9,6 +9,7 @@ import { store } from "../state/store";
 import { ADMIN_ENABLED } from "../lib/admin";
 import { CoinIcon } from "./components/icons";
 import { fetchCloudSave } from "../lib/cloudSave";
+import { SAVE_KEY } from "../engine/save/schema";
 import { AdminScreen } from "./screens/AdminScreen";
 import { EquipmentScreen } from "./screens/EquipmentScreen";
 import { InventoryScreen } from "./screens/InventoryScreen";
@@ -84,7 +85,7 @@ export function App() {
     (async () => {
       if (id) {
         const cloud = await fetchCloudSave(id);
-        const localRaw = localStorage.getItem("infinity-tower/save");
+        const localRaw = localStorage.getItem(SAVE_KEY);
         const localSavedAt: number = localRaw
           ? ((JSON.parse(localRaw) as { savedAt?: number }).savedAt ?? 0)
           : 0;

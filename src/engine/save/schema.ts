@@ -21,13 +21,14 @@
  * (never a silent wipe of a *valid* save).
  */
 import { Decimal, d, ZERO } from "../../lib/decimal";
-import { miningContent } from "../../content/mining";
+import { miningContent, type MiningTuning } from "../../content/mining";
 import type {
   FurnaceState,
   MarketState,
   MineState,
   MiningState,
   OwnedMinerState,
+  PowerState,
   QueuedBatch,
   PrestigeState,
   ResearchState,
@@ -35,7 +36,9 @@ import type {
   SiteState,
 } from "../model";
 
-export const SAVE_KEY = "infinity-tower/save";
+// Coal-era sandbox branch: distinct save key so main's saves stay invisible
+// here (fresh start). No migration while experimenting — decided at merge time.
+export const SAVE_KEY = "infinity-tower/coal-era-save";
 export const CURRENT_SAVE_VERSION = 20;
 
 export interface SerializedRngState {
@@ -109,6 +112,19 @@ export interface SerializedMineState {
   /** v20 (056): prestige slice. Absent in pre-v20 saves — `migrateV19toV20`
    *  always seeds it; deserialize degrades malformed input gracefully. */
   prestige?: { points: number; ownedUpgradeIds: string[]; hasPrestiged: boolean };
+  /** 062 (FR-008/FR-009): power slice — generator count (bounded native
+   *  counter, no Decimal fields). NO version bump on the coal-era sandbox
+   *  branch (fresh SAVE_KEY — no old-shape save exists under this key; the
+   *  migration decision is deferred to merge time). Absent / malformed on
+   *  deserialize → seeded default + console.warn, never throws. */
+  power?: {
+    generatorCount: number;
+    drillCount?: number;
+    labCount?: number;
+    science?: string;
+    labSharePercent?: number;
+    researchedIds?: string[];
+  };
 }
 
 /** v17 (029): serialized form of a queued/running smelt batch. */
@@ -470,6 +486,109 @@ function parsePrestige(raw: unknown): PrestigeState {
   return { points, ownedUpgradeIds, hasPrestiged: obj.hasPrestiged === true };
 }
 
+/** 062 (FR-008, contracts/generator-engine.md §7): power-slice parse —
+ *  absent / non-object / negative / non-finite → the seeded starter count +
+ *  console.warn; well-formed finite ≥ 0 → Math.trunc (prestige-points
+ *  precedent). Never throws (Constitution V — loadGame never throws to the
+ *  UI). No version bump / no migration on this branch (FR-009). */
+function parsePower(raw: unknown, tuning: MiningTuning): PowerState {
+  const seeded = (): PowerState => {
+    console.warn(
+      `save: mine.power missing/malformed; seeding the starter counts (generators ${tuning.starterGenerators}, drills ${tuning.starterDrills})`,
+    );
+    return {
+      generatorCount: tuning.starterGenerators,
+      drillCount: tuning.starterDrills,
+      labCount: tuning.starterLabs,
+      science: ZERO,
+      labSharePercent: tuning.defaultLabSharePercent,
+      researchedIds: [],
+    };
+  };
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return seeded();
+  const obj = raw as Record<string, unknown>;
+  if (
+    typeof obj.generatorCount !== "number" ||
+    !Number.isFinite(obj.generatorCount) ||
+    obj.generatorCount < 0
+  ) {
+    return seeded();
+  }
+  let drillCount = tuning.starterDrills;
+  if (
+    typeof obj.drillCount === "number" &&
+    Number.isFinite(obj.drillCount) &&
+    obj.drillCount >= 0
+  ) {
+    drillCount = Math.trunc(obj.drillCount);
+  } else {
+    console.warn(
+      `save: mine.power.drillCount missing/malformed; seeding the starter drill count (${tuning.starterDrills})`,
+    );
+  }
+  let labCount = tuning.starterLabs;
+  if (
+    typeof obj.labCount === "number" &&
+    Number.isFinite(obj.labCount) &&
+    obj.labCount >= 0
+  ) {
+    labCount = Math.trunc(obj.labCount);
+  } else {
+    console.warn(
+      `save: mine.power.labCount missing/malformed; seeding the starter lab count (${tuning.starterLabs})`,
+    );
+  }
+  let science = ZERO;
+  if (obj.science !== undefined) {
+    try {
+      science = parseDecimal(obj.science, "mine.power.science");
+    } catch {
+      console.warn("save: mine.power.science malformed; defaulting to 0");
+    }
+  } else {
+    console.warn("save: mine.power.science missing; defaulting to 0");
+  }
+  let labSharePercent = tuning.defaultLabSharePercent;
+  if (
+    typeof obj.labSharePercent === "number" &&
+    Number.isFinite(obj.labSharePercent) &&
+    obj.labSharePercent >= 0
+  ) {
+    labSharePercent = Math.min(100, Math.trunc(obj.labSharePercent));
+  } else {
+    console.warn(
+      `save: mine.power.labSharePercent missing/malformed; seeding the default share (${tuning.defaultLabSharePercent})`,
+    );
+  }
+  const researchedIds: string[] = [];
+  const seenResearchIds = new Set<string>();
+  if (Array.isArray(obj.researchedIds)) {
+    for (const entry of obj.researchedIds) {
+      if (typeof entry !== "string") {
+        console.warn("save: mine.power.researchedIds entry malformed; dropped");
+        continue;
+      }
+      if (!miningContent.coalResearch.some((r) => r.id === entry)) {
+        console.warn(`save: mine.power.researchedIds unknown item "${entry}"; dropped`);
+        continue;
+      }
+      if (seenResearchIds.has(entry)) continue;
+      seenResearchIds.add(entry);
+      researchedIds.push(entry);
+    }
+  } else {
+    console.warn("save: mine.power.researchedIds malformed; seeding an empty id list");
+  }
+  return {
+    generatorCount: Math.trunc(obj.generatorCount),
+    drillCount,
+    labCount,
+    science,
+    labSharePercent,
+    researchedIds,
+  };
+}
+
 function deserializeMine(raw: unknown): MineState {
   const mine = asObject(raw, "mine");
   const ownedMiners: OwnedMinerState[] = Array.isArray(mine.ownedMiners)
@@ -504,6 +623,7 @@ function deserializeMine(raw: unknown): MineState {
     research: parseResearch(mine.research),
     miningXp: parseMiningXp(mine.miningXp),
     prestige: parsePrestige(mine.prestige),
+    power: parsePower(mine.power, miningContent.tuning),
   };
 }
 
@@ -609,6 +729,19 @@ export function serialize(state: MiningState): SerializedState {
             points: state.mine.prestige.points,
             ownedUpgradeIds: [...state.mine.prestige.ownedUpgradeIds],
             hasPrestiged: state.mine.prestige.hasPrestiged,
+          }
+        : undefined,
+      // 062: explicit field-by-field mapping (the 024 lesson: never spread
+      // raw state) — no Decimal fields in this slice.
+      power: state.mine.power
+        ? {
+            generatorCount: state.mine.power.generatorCount,
+            drillCount: state.mine.power.drillCount ?? miningContent.tuning.starterDrills,
+            labCount: state.mine.power.labCount ?? miningContent.tuning.starterLabs,
+            science: (state.mine.power.science ?? ZERO).toString(),
+            labSharePercent:
+              state.mine.power.labSharePercent ?? miningContent.tuning.defaultLabSharePercent,
+            researchedIds: [...(state.mine.power.researchedIds ?? [])],
           }
         : undefined,
     },

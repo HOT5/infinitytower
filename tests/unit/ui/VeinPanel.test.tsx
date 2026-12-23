@@ -6,9 +6,10 @@
  *    visible at FULL durability too (FR-001 / US1 s1,s3);
  *  - the Worn chip appears iff durability drops below the worn band
  *    (FR-002 / US1 s2 — the existing DurabilityReadout worn rule);
- *  - a dispatched player swing that mines a block out decrements the
- *    displayed pair live, with no remount/reload (US1 s4; 059: wear fires
- *    per mined-out block, not per swing — partial swings leave it intact);
+ *  - 062 rework: dispatched taps NEVER move the displayed pair — the flat
+ *    tap breaks no block (FR-001), so the 059 wear-per-break narrative is
+ *    inert on this branch; the live re-render (same element, no
+ *    remount/reload) is still asserted;
  *  - auto-miner production leaves the displayed value unchanged
  *    (FR-003 / US1 s5 — engine guarantee, asserted).
  *
@@ -107,31 +108,24 @@ describe("mine-screen equipped durability indication (037 US1)", () => {
     expect(chip.textContent).toBe("Worn");
   });
 
-  it("a dispatched swing that mines a block out decrements the displayed pair live — same row element, no remount/reload (US1 s4, 059 timing)", () => {
+  it("062: dispatched taps never move the displayed pair — the same row element re-renders live, no remount/reload", () => {
     const container = renderMine();
     const row = equippedRow(container);
     expect(pairText(row)).toBe("200 / 200");
 
-    // 059: durability drains per MINED-OUT block, not per swing — the starter
-    // (wood, 1 hit/swing) lands partial hits for several swings at any tier-1
-    // block (threshold ≥ 3 hits); the pair must not move until the break.
-    let swings = 0;
-    let pair = pairText(row);
-    while (pair === "200 / 200" && swings < 12) {
+    // 062: the flat tap (FR-001) breaks no block, so the wear pair never
+    // moves — the old 059 "break decrements the pair live" assertion is
+    // re-pointed to that inertness. The live re-render is still asserted:
+    // every tap re-renders the SAME element (no remount/reload).
+    for (let i = 0; i < 5; i++) {
       act(() => {
         store.dispatch({ type: "swing" });
       });
-      swings++;
-      // The SAME element re-renders on every swing (no remount/reload).
       expect(equippedRow(container)).toBe(row);
-      pair = pairText(row);
-      expect(pair === "200 / 200" || pair === "199 / 200").toBe(true);
+      expect(pairText(row)).toBe("200 / 200");
     }
 
-    // The breaking swing dropped exactly one wearPerBlock (authored d(1)).
-    expect(pair).toBe("199 / 200");
-    expect(swings).toBeGreaterThan(0);
-    // Still above the band → no chip yet (quickstart §2).
+    // Still above the band → no chip (quickstart §2).
     expect(row.querySelectorAll(".dur-chip")).toHaveLength(0);
   });
 

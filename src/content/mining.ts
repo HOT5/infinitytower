@@ -67,6 +67,18 @@ export interface MiningTuning {
   /** 030: the fixed credits → research-points bundle (research R2 — one
    *  bundle per conversion click; both values > 0, validated). */
   researchConversion: { creditsCost: Decimal; pointsGain: Decimal };
+  /** 062 (data-model §1.2): flat coal income per player tap — the resolver
+   *  is bypassed on the tap path (FR-001). oreId ∈ oreTypes; qty > 0. */
+  tapYield: { oreId: string; qty: Decimal };
+  /** 062 (FR-002): fresh-game coal seed, applied over the all-zero
+   *  channel-complete inventory. oreId ∈ oreTypes; qty > 0. */
+  starterCoalGrant: { oreId: string; qty: Decimal };
+  /** 062 (FR-002): generators owned on a fresh start (bounded native
+   *  counter seed; integer ≥ 1, validated). */
+  starterGenerators: number;
+  starterDrills: number;
+  starterLabs: number;
+  defaultLabSharePercent: number;
 }
 
 /**
@@ -91,6 +103,14 @@ export interface OreType {
   densityTier: number;
   /** Balance hint for mine band + unlock messaging. */
   earliestPickaxeTier: number;
+  /** 062 (FR-015, contracts/fuel-bound-sell.md §1): this channel is
+   *  FUEL-BOUND — never converted to credits by any sell path ("Sell all",
+   *  per-ore Sell, robot Sell, auto-sell). Engine helpers read the flag from
+   *  content; no hard-coded ore id in engine logic (Principle II). Absent /
+   *  `false` = sellable. Does not affect crafting consumption (a spend, not
+   *  a sell), veins, market price rolling, or bar paths. Authored `true` on
+   *  the coal entry ONLY. */
+  fuelBound?: boolean;
 }
 
 export type UnlockRule =
@@ -368,6 +388,90 @@ export interface AutomationUpgradeDef {
   effect: AutomationEffect;
 }
 
+/**
+ * 062 (data-model §1.1): a declarative power generator — burns `fuelOreId`
+ * at `burnPerSec` and makes `powerPerSec` while fuelled; the buy price is
+ * `basePrice × priceGrowth^k` (k = generators bought beyond the starter
+ * count). One data entry; rows 063–065 tune/extend by data edit only
+ * (FR-011). Engine reads `content.generators[0]` as THE generator.
+ *
+ * ponytail: the scalar `mine.power.generatorCount` slice assumes exactly
+ * ONE generator type; the upgrade path is a keyed
+ * `Record<generatorId, number>` per type if a second type is ever authored
+ * (research R6 — resolved at 062 T031).
+ */
+export interface GeneratorDef {
+  /** Stable id; lowercase kebab, unique (validated). */
+  id: string;
+  /** Human-readable name for the UI. */
+  displayName: string;
+  /** Fuel channel consumed while running (∈ `oreTypes[*].id`). */
+  fuelOreId: string;
+  /** Currency channel for purchases (∈ `oreTypes[*].id`). */
+  priceOreId: string;
+  /** Coal burned per second per generator (> 0, Constitution III). */
+  burnPerSec: Decimal;
+  /** Power made per second per generator while fuelled (> 0). */
+  powerPerSec: Decimal;
+  /** Price of the FIRST extra generator (> 0). */
+  basePrice: Decimal;
+  /** Price growth per extra purchase (> 1 — bounded ratio, `costGrowth` precedent). */
+  priceGrowth: number;
+}
+
+// ponytail: the scalar `mine.power.drillCount` slice assumes exactly ONE
+// drill type; the upgrade path is a keyed `Record<drillId, number>` per type
+// if a second type is ever authored (research R6 — same ceiling as generators).
+export interface DrillDef {
+  id: string;
+  displayName: string;
+  digsOreId: string;
+  priceOreId: string;
+  powerDrawPerSec: Decimal;
+  digPerSec: Decimal;
+  basePrice: Decimal;
+  priceGrowth: number;
+}
+
+// ponytail: the scalar `mine.power.labCount` slice assumes exactly ONE lab
+// type; the upgrade path is a keyed `Record<labId, number>` per type if a
+// second type is ever authored (research R2 — same ceiling as generators/drills).
+export interface LabDef {
+  id: string;
+  displayName: string;
+  priceOreId: string;
+  powerDrawPerSec: Decimal;
+  sciencePerSec: Decimal;
+  basePrice: Decimal;
+  priceGrowth: number;
+}
+
+export type CoalResearchRateTarget = "generatorPower" | "drillDig";
+
+export type CoalResearchEffect =
+  | { kind: "rateOverride"; target: CoalResearchRateTarget; value: Decimal }
+  | { kind: "eraGoal" };
+
+export interface CoalResearchItemDef {
+  id: string;
+  displayName: string;
+  description: string;
+  scienceCost: Decimal;
+  prereqIds: string[];
+  effect: CoalResearchEffect;
+}
+
+export interface VillageMilestoneDef {
+  totalPowerThreshold: Decimal;
+  houses: number;
+}
+
+export interface EraEndPreviewDef {
+  eraName: string;
+  teaserLine: string;
+  previewLines: string[];
+}
+
 /** The whole authoring surface for v6 mining content. */
 export interface MiningContent {
   tuning: MiningTuning;
@@ -389,6 +493,13 @@ export interface MiningContent {
   researchNodes: ResearchNodeDef[];
   /** 056: automation tree upgrades bought with prestige points. */
   automationUpgrades: AutomationUpgradeDef[];
+  /** 062: power generators. ≥ 1 (validated); the engine reads entry 0. */
+  generators: GeneratorDef[];
+  drills: DrillDef[];
+  labs: LabDef[];
+  coalResearch: CoalResearchItemDef[];
+  villageMilestones: VillageMilestoneDef[];
+  eraEndPreview: EraEndPreviewDef;
 }
 
 // ============================================================================
@@ -420,6 +531,14 @@ export const miningContent: MiningContent = {
     wornHitsFactor: 0.5,
     // 030 (research R2/R8): one bundle per conversion click — 400 cr per RP.
     researchConversion: { creditsCost: d(10_000), pointsGain: d(25) },
+    // 062 (owner numbers adopted unchanged, scope decision 5): flat tap
+    // income, fresh-game coal seed, starter generator count.
+    tapYield: { oreId: "coal", qty: d(1) },
+    starterCoalGrant: { oreId: "coal", qty: d(20) },
+    starterGenerators: 1,
+    starterDrills: 0,
+    starterLabs: 0,
+    defaultLabSharePercent: 0,
   },
   // 026 — the GTNH material universe: the 49 distinct materials of the 17
   // base Overworld veins' slot cells (data-model.md §1; every row traces to
@@ -430,7 +549,7 @@ export const miningContent: MiningContent = {
   // by tier, ×2 sporadic-only premium (Copper, Cinnabar, Sulfur, Opal, Gold).
   oreTypes: [
     { id: "lignite",               displayName: "Lignite",               sellPriceMin: d(0.5), sellPriceMax: d(1),   hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
-    { id: "coal",                  displayName: "Coal",                  sellPriceMin: d(0.5), sellPriceMax: d(1),   hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
+    { id: "coal",                  displayName: "Coal",                  sellPriceMin: d(0.5), sellPriceMax: d(1),   hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1, fuelBound: true },
     { id: "chalcopyrite",          displayName: "Chalcopyrite",          sellPriceMin: d(0.5), sellPriceMax: d(1),   hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
     { id: "copper",                displayName: "Copper",                sellPriceMin: d(1),   sellPriceMax: d(2),   hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
     { id: "iron",                  displayName: "Iron",                  sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
@@ -1039,6 +1158,82 @@ export const miningContent: MiningContent = {
       effect: { kind: "yield", multiplier: d(1.5) },
     },
   ],
+  // 062 (roadmap v2 "Coal era numbers", owner-adopted unchanged): the single
+  // declarative generator — burns 1 coal/s, makes 2 power/s, first extra
+  // purchase exactly 15 coal (+15% each further one).
+  generators: [
+    {
+      id: "coal-generator",
+      displayName: "Generator",
+      fuelOreId: "coal",
+      priceOreId: "coal",
+      burnPerSec: d(1),
+      powerPerSec: d(2),
+      basePrice: d(15),
+      priceGrowth: 1.15,
+    },
+  ],
+  drills: [
+    {
+      id: "coal-drill",
+      displayName: "Drill",
+      digsOreId: "coal",
+      priceOreId: "coal",
+      powerDrawPerSec: d(1),
+      digPerSec: d(3),
+      basePrice: d(10),
+      priceGrowth: 1.15,
+    },
+  ],
+  labs: [
+    {
+      id: "coal-lab",
+      displayName: "Lab",
+      priceOreId: "coal",
+      powerDrawPerSec: d(2),
+      sciencePerSec: d(1),
+      basePrice: d(50),
+      priceGrowth: 1.15,
+    },
+  ],
+  coalResearch: [
+    {
+      id: "better-engine",
+      displayName: "Better engine",
+      description: "Each generator makes 3 power.",
+      scienceCost: d(200),
+      prereqIds: [],
+      effect: { kind: "rateOverride", target: "generatorPower", value: d(3) },
+    },
+    {
+      id: "better-drill-bit",
+      displayName: "Better drill bit",
+      description: "Each drill digs 5 coal per second.",
+      scienceCost: d(2000),
+      prereqIds: [],
+      effect: { kind: "rateOverride", target: "drillDig", value: d(5) },
+    },
+    {
+      id: "steelworks",
+      displayName: "Steelworks",
+      description: "Ends the coal era.",
+      scienceCost: d(40000),
+      prereqIds: ["better-engine", "better-drill-bit"],
+      effect: { kind: "eraGoal" },
+    },
+  ],
+  villageMilestones: [
+    { totalPowerThreshold: d(25), houses: 1 },
+    { totalPowerThreshold: d(50), houses: 1 },
+    { totalPowerThreshold: d(100), houses: 1 },
+  ],
+  eraEndPreview: {
+    eraName: "Industry",
+    teaserLine: "Opens the Industry era — better equipment, deeper shafts, new resources.",
+    previewLines: [
+      "Steelworks lets you make better equipment, which lets you dig deeper and discover new resources.",
+    ],
+  },
 };
 
 // ============================================================================
@@ -1491,6 +1686,169 @@ export function validateMiningContent(content: MiningContent): string[] {
   }
   if (content.tuning.researchConversion.pointsGain.lte(0)) {
     problems.push(`tuning.researchConversion.pointsGain must be > 0`);
+  }
+
+  // 062 — power generators (data-model §1.1 invariants).
+  if (content.generators.length < 1) {
+    problems.push(`generators must contain ≥ 1 entry`);
+  }
+  const generatorIds = new Set<string>();
+  for (const gen of content.generators) {
+    if (!/^[a-z][a-z0-9-]*$/.test(gen.id)) {
+      problems.push(`generators[${gen.id}].id must be lowercase kebab`);
+    }
+    if (generatorIds.has(gen.id)) {
+      problems.push(`generators contains duplicate id "${gen.id}"`);
+    }
+    generatorIds.add(gen.id);
+    if (!oreTypeIds.has(gen.fuelOreId)) {
+      problems.push(`generators[${gen.id}].fuelOreId "${gen.fuelOreId}" not in oreTypes`);
+    }
+    if (!oreTypeIds.has(gen.priceOreId)) {
+      problems.push(`generators[${gen.id}].priceOreId "${gen.priceOreId}" not in oreTypes`);
+    }
+    if (gen.burnPerSec.lte(0)) problems.push(`generators[${gen.id}].burnPerSec must be > 0`);
+    if (gen.powerPerSec.lte(0)) problems.push(`generators[${gen.id}].powerPerSec must be > 0`);
+    if (gen.basePrice.lte(0)) problems.push(`generators[${gen.id}].basePrice must be > 0`);
+    if (!(gen.priceGrowth > 1)) problems.push(`generators[${gen.id}].priceGrowth must be > 1`);
+  }
+
+  if (content.drills.length < 1) {
+    problems.push(`drills must contain ≥ 1 entry`);
+  }
+  const drillIds = new Set<string>();
+  for (const drill of content.drills) {
+    if (!/^[a-z][a-z0-9-]*$/.test(drill.id)) {
+      problems.push(`drills[${drill.id}].id must be lowercase kebab`);
+    }
+    if (drillIds.has(drill.id)) {
+      problems.push(`drills contains duplicate id "${drill.id}"`);
+    }
+    drillIds.add(drill.id);
+    if (!oreTypeIds.has(drill.digsOreId)) {
+      problems.push(`drills[${drill.id}].digsOreId "${drill.digsOreId}" not in oreTypes`);
+    }
+    if (!oreTypeIds.has(drill.priceOreId)) {
+      problems.push(`drills[${drill.id}].priceOreId "${drill.priceOreId}" not in oreTypes`);
+    }
+    if (drill.powerDrawPerSec.lte(0)) problems.push(`drills[${drill.id}].powerDrawPerSec must be > 0`);
+    if (drill.digPerSec.lte(0)) problems.push(`drills[${drill.id}].digPerSec must be > 0`);
+    if (drill.basePrice.lte(0)) problems.push(`drills[${drill.id}].basePrice must be > 0`);
+    if (!(drill.priceGrowth > 1)) problems.push(`drills[${drill.id}].priceGrowth must be > 1`);
+  }
+
+  if (content.labs.length < 1) {
+    problems.push(`labs must contain ≥ 1 entry`);
+  }
+  const labIds = new Set<string>();
+  for (const lab of content.labs) {
+    if (!/^[a-z][a-z0-9-]*$/.test(lab.id)) {
+      problems.push(`labs[${lab.id}].id must be lowercase kebab`);
+    }
+    if (labIds.has(lab.id)) {
+      problems.push(`labs contains duplicate id "${lab.id}"`);
+    }
+    labIds.add(lab.id);
+    if (!oreTypeIds.has(lab.priceOreId)) {
+      problems.push(`labs[${lab.id}].priceOreId "${lab.priceOreId}" not in oreTypes`);
+    }
+    if (lab.powerDrawPerSec.lte(0)) problems.push(`labs[${lab.id}].powerDrawPerSec must be > 0`);
+    if (lab.sciencePerSec.lte(0)) problems.push(`labs[${lab.id}].sciencePerSec must be > 0`);
+    if (lab.basePrice.lte(0)) problems.push(`labs[${lab.id}].basePrice must be > 0`);
+    if (!(lab.priceGrowth > 1)) problems.push(`labs[${lab.id}].priceGrowth must be > 1`);
+  }
+
+  if (content.coalResearch.length < 1) {
+    problems.push(`coalResearch must contain ≥ 1 entry`);
+  }
+  const coalResearchIds = new Set(content.coalResearch.map((item) => item.id));
+  if (coalResearchIds.size !== content.coalResearch.length) {
+    problems.push(`coalResearch contains duplicate ids`);
+  }
+  for (const item of content.coalResearch) {
+    if (!/^[a-z][a-z0-9-]*$/.test(item.id)) {
+      problems.push(`coalResearch[${item.id}].id must be lowercase kebab`);
+    }
+    if (item.scienceCost.lte(0)) {
+      problems.push(`coalResearch[${item.id}].scienceCost must be > 0`);
+    }
+    for (const prereqId of item.prereqIds) {
+      if (prereqId === item.id) {
+        problems.push(`coalResearch[${item.id}] must not list itself as a prerequisite`);
+      } else if (!coalResearchIds.has(prereqId)) {
+        problems.push(`coalResearch[${item.id}].prereqIds "${prereqId}" not a declared item`);
+      }
+    }
+    if (item.effect.kind === "rateOverride") {
+      if (item.effect.value.lte(0)) {
+        problems.push(`coalResearch[${item.id}].effect.value must be > 0`);
+      }
+      if (item.effect.target !== "generatorPower" && item.effect.target !== "drillDig") {
+        problems.push(`coalResearch[${item.id}].effect.target must be generatorPower or drillDig`);
+      }
+    }
+  }
+  if (content.coalResearch.filter((item) => item.effect.kind === "eraGoal").length !== 1) {
+    problems.push(`coalResearch must contain exactly one eraGoal item`);
+  }
+
+  if (content.villageMilestones.length < 1) {
+    problems.push(`villageMilestones must contain ≥ 1 entry`);
+  }
+  let previousThreshold: Decimal | null = null;
+  content.villageMilestones.forEach((milestone, index) => {
+    if (milestone.totalPowerThreshold.lte(0)) {
+      problems.push(`villageMilestones[${index}].totalPowerThreshold must be > 0`);
+    }
+    if (previousThreshold !== null && !milestone.totalPowerThreshold.gt(previousThreshold)) {
+      problems.push(
+        `villageMilestones[${index}].totalPowerThreshold must be strictly ascending`,
+      );
+    }
+    previousThreshold = milestone.totalPowerThreshold;
+    if (!Number.isInteger(milestone.houses) || milestone.houses < 1) {
+      problems.push(`villageMilestones[${index}].houses must be an integer >= 1`);
+    }
+  });
+  if (content.eraEndPreview.eraName.length === 0) {
+    problems.push(`eraEndPreview.eraName must be non-empty`);
+  }
+  if (content.eraEndPreview.teaserLine.length === 0) {
+    problems.push(`eraEndPreview.teaserLine must be non-empty`);
+  }
+  if (content.eraEndPreview.previewLines.length < 1) {
+    problems.push(`eraEndPreview.previewLines must contain ≥ 1 line`);
+  }
+  content.eraEndPreview.previewLines.forEach((line, index) => {
+    if (line.length === 0) {
+      problems.push(`eraEndPreview.previewLines[${index}] must be non-empty`);
+    }
+  });
+
+  // 062 — tuning knobs (data-model §1.2).
+  for (const knob of [content.tuning.tapYield, content.tuning.starterCoalGrant] as const) {
+    if (!oreTypeIds.has(knob.oreId)) {
+      problems.push(`tuning knob oreId "${knob.oreId}" not in oreTypes`);
+    }
+    if (knob.qty.lte(0)) {
+      problems.push(`tuning knob "${knob.oreId}" qty must be > 0`);
+    }
+  }
+  if (!Number.isInteger(content.tuning.starterGenerators) || content.tuning.starterGenerators < 1) {
+    problems.push(`tuning.starterGenerators must be an integer >= 1`);
+  }
+  if (!Number.isInteger(content.tuning.starterDrills) || content.tuning.starterDrills < 0) {
+    problems.push(`tuning.starterDrills must be an integer >= 0`);
+  }
+  if (!Number.isInteger(content.tuning.starterLabs) || content.tuning.starterLabs < 0) {
+    problems.push(`tuning.starterLabs must be an integer >= 0`);
+  }
+  if (
+    !Number.isInteger(content.tuning.defaultLabSharePercent) ||
+    content.tuning.defaultLabSharePercent < 0 ||
+    content.tuning.defaultLabSharePercent > 100
+  ) {
+    problems.push(`tuning.defaultLabSharePercent must be an integer in [0, 100]`);
   }
 
   return problems;

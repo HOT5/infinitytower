@@ -1159,6 +1159,339 @@ body:has(
   color: var(--txt);
 }
 
+/* 062 (T002 gate decision 1): full-width status strip in the Mine action
+   row — span-row idiom (043 F-14), ordered hint → strip → buttons so the
+   starvation message sits directly above the Mine button it points at.
+   Charcoal Forge tokens only; the starved state takes the danger accent
+   with the fix communication (FR-007 — visible, never a silent zero). */
+.power-strip {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--sketch-radius);
+}
+
+.power-strip__row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.power-strip--starved {
+  border-color: rgba(242, 125, 114, 0.45);
+  background: rgba(242, 125, 114, 0.07);
+}
+
+.power-strip__stat {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.power-strip__num {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--txt);
+  font-variant-numeric: var(--num-features);
+}
+
+.power-strip__starved {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-danger);
+}
+
+.power-strip__stopped {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.power-strip__stopped--supply {
+  color: var(--gold);
+}
+
+.power-strip__stopped--starved {
+  color: var(--accent-danger);
+}
+
+.power-strip__stopped--noalloc {
+  color: var(--gold);
+}
+
+.power-strip__stopped--short {
+  color: var(--ember);
+}
+
+.power-strip__stopped--diverted {
+  color: var(--mut);
+}
+
+.power-strip__range {
+  accent-color: var(--gold);
+  width: 180px;
+  cursor: pointer;
+}
+
+.power-strip__range:focus-visible {
+  outline: 2px solid rgba(242, 177, 53, 0.75);
+  outline-offset: 2px;
+}
+
+/* 062 (T017): the buy control — the house gold-gradient buy CTA
+   (automation-tree__buy treatment), pushed to the strip's right edge. */
+.power-strip__buy {
+  margin-left: auto;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: none;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: #141005;
+  background: linear-gradient(135deg, var(--gold), var(--ember));
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.power-strip__buy:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.power-strip__buy:disabled {
+  color: var(--mut);
+  background: var(--surf);
+  border: 1px solid var(--edge);
+  cursor: not-allowed;
+}
+
+.coal-research {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--sketch-radius);
+}
+
+.coal-research__row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.coal-research__desc {
+  font-size: 12px;
+  color: var(--txt);
+}
+
+.coal-research__now {
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.coal-research__req {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gold);
+}
+
+.coal-research__row--done .coal-research__desc {
+  color: var(--mut);
+}
+
+.coal-research__row--era {
+  padding: 2px 8px;
+  margin: -2px -8px;
+  background: rgba(242, 177, 53, 0.08);
+  border-radius: 7px;
+}
+
+.coal-research__done {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mut);
+  white-space: nowrap;
+}
+
+.coal-research__era {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid rgba(242, 177, 53, 0.45);
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.coal-research__buy {
+  margin-left: auto;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: none;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: #141005;
+  background: linear-gradient(135deg, var(--gold), var(--ember));
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.coal-research__buy:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.coal-research__buy:disabled {
+  color: var(--mut);
+  background: var(--surf);
+  border: 1px solid var(--edge);
+  cursor: not-allowed;
+}
+
+.village-panel {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--sketch-radius);
+}
+
+.village-panel__row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.village-panel__skyline {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--edge);
+}
+
+.village-panel__house {
+  position: relative;
+  display: inline-block;
+  width: 16px;
+  height: 12px;
+  margin-top: 7px;
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  background: transparent;
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.village-panel__house::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  transform: translateX(-50%);
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-bottom: 7px solid var(--edge);
+}
+
+.village-panel__house--lit {
+  border-color: rgba(242, 177, 53, 0.7);
+  background: rgba(242, 177, 53, 0.16);
+  box-shadow: 0 0 8px rgba(242, 177, 53, 0.35);
+}
+
+.village-panel__house--lit::before {
+  border-bottom-color: var(--ember);
+}
+
+.village-panel__progress {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.village-panel__num {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--txt);
+  font-variant-numeric: var(--num-features);
+}
+
+.village-panel__unit {
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.village-panel__fully-lit {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gold);
+}
+
+.village-panel__goal-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--txt);
+}
+
+.village-panel__cost {
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.village-panel__teaser {
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.village-panel__achieved {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid rgba(242, 177, 53, 0.45);
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.village-panel__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  background: rgba(242, 177, 53, 0.08);
+  border: 1px solid rgba(242, 177, 53, 0.45);
+  border-radius: 7px;
+}
+
+.village-panel__era-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.village-panel__preview-line {
+  font-size: 12px;
+  color: var(--txt);
+}
+
 /* Shaft selector */
 .shaft-selector {
   display: flex;
@@ -2714,6 +3047,13 @@ body:has(
   display: flex;
   gap: 18px;
   width: 100%;
+  padding: 0 14px;
+}
+
+/* 062 (T021): the fuel-bound footnote — aligned with the tab strip's
+   padding; the grid's implicit auto row carries it (hidden rows collapse
+   to today's exact two-row layout). */
+.mkt-fuel-note {
   padding: 0 14px;
 }
 

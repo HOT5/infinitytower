@@ -42,10 +42,10 @@ describe("sellOre — single-channel sell", () => {
       { [oreIds[0]]: d(10), [oreIds[1]]: d(5), [oreIds[2]]: d(2) },
       { [oreIds[0]]: d(3), [oreIds[1]]: d(7), [oreIds[2]]: d(11) },
     );
-    const next = sellOre(state, miningContent, oreIds[1]);
-    expect(next.mine.credits.toString()).toBe("35"); // 5 × 7
-    expect(next.mine.inventory[oreIds[1]].eq(0)).toBe(true);
-    expect(next.mine.inventory[oreIds[0]].eq(10)).toBe(true);
+    const next = sellOre(state, miningContent, oreIds[0]);
+    expect(next.mine.credits.toString()).toBe("30");
+    expect(next.mine.inventory[oreIds[0]].eq(0)).toBe(true);
+    expect(next.mine.inventory[oreIds[1]].eq(5)).toBe(true);
     expect(next.mine.inventory[oreIds[2]].eq(2)).toBe(true);
   });
 

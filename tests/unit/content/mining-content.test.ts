@@ -527,3 +527,554 @@ describe("056 validation — research gates + automation tree", () => {
     expect(problems.some((p) => p.includes("multiplier"))).toBe(true);
   });
 });
+
+describe("mining content — 062 generators + coal tuning validator invariants", () => {
+  it("authored generators satisfy every branch: ≥ 1 entry, unique kebab ids, known ore refs, positive rates, price curve > 1", () => {
+    expect(miningContent.generators.length).toBeGreaterThanOrEqual(1);
+    const ids = new Set(miningContent.generators.map((g) => g.id));
+    expect(ids.size).toBe(miningContent.generators.length);
+    const oreIds = new Set(miningContent.oreTypes.map((o) => o.id));
+    for (const gen of miningContent.generators) {
+      expect(gen.id, `generator id ${gen.id}`).toMatch(/^[a-z][a-z0-9-]*$/);
+      expect(oreIds.has(gen.fuelOreId), `${gen.id}.fuelOreId`).toBe(true);
+      expect(oreIds.has(gen.priceOreId), `${gen.id}.priceOreId`).toBe(true);
+      expect(gen.burnPerSec.gt(0), `${gen.id}.burnPerSec`).toBe(true);
+      expect(gen.powerPerSec.gt(0), `${gen.id}.powerPerSec`).toBe(true);
+      expect(gen.basePrice.gt(0), `${gen.id}.basePrice`).toBe(true);
+      expect(gen.priceGrowth, `${gen.id}.priceGrowth`).toBeGreaterThan(1);
+    }
+  });
+
+  it("authored tuning knobs: known ore refs, qty > 0 on both, starterGenerators integer ≥ 1", () => {
+    const oreIds = new Set(miningContent.oreTypes.map((o) => o.id));
+    for (const knob of [miningContent.tuning.tapYield, miningContent.tuning.starterCoalGrant]) {
+      expect(oreIds.has(knob.oreId), `knob ${knob.oreId}`).toBe(true);
+      expect(knob.qty.gt(0), `knob ${knob.oreId}.qty`).toBe(true);
+    }
+    expect(Number.isInteger(miningContent.tuning.starterGenerators)).toBe(true);
+    expect(miningContent.tuning.starterGenerators).toBeGreaterThanOrEqual(1);
+  });
+
+  it("fuelBound is authored on coal ONLY — exactly one channel flagged", () => {
+    const flagged = miningContent.oreTypes.filter((o) => o.fuelBound === true);
+    expect(flagged).toHaveLength(1);
+    expect(flagged[0].id).toBe("coal");
+  });
+
+  it("the validator rejects corrupted generator/knob copies on every 062 branch", () => {
+    expect(validateMiningContent({ ...miningContent, generators: [] }).some((p) => p.includes("generators must contain ≥ 1 entry"))).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        generators: [
+          { ...miningContent.generators[0], id: "Coal Generator" },
+          { ...miningContent.generators[0] },
+          { ...miningContent.generators[0] },
+        ],
+      }).some((p) => p.includes("must be lowercase kebab")),
+    ).toBe(true);
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        generators: [
+          { ...miningContent.generators[0], id: "Coal Generator" },
+          { ...miningContent.generators[0] },
+          { ...miningContent.generators[0] },
+        ],
+      }).some((p) => p.includes("duplicate id")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        generators: miningContent.generators.map((g) => ({ ...g, fuelOreId: "ghost-fuel", priceOreId: "ghost-price" })),
+      }).some((p) => p.includes('fuelOreId "ghost-fuel"')),
+    ).toBe(true);
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        generators: miningContent.generators.map((g) => ({ ...g, fuelOreId: "ghost-fuel", priceOreId: "ghost-price" })),
+      }).some((p) => p.includes('priceOreId "ghost-price"')),
+    ).toBe(true);
+
+    const numericProblems = validateMiningContent({
+      ...miningContent,
+      generators: miningContent.generators.map((g) => ({
+        ...g,
+        burnPerSec: d(0),
+        powerPerSec: d(0),
+        basePrice: d(0),
+        priceGrowth: 1,
+      })),
+    });
+    expect(numericProblems.some((p) => p.includes("burnPerSec must be > 0"))).toBe(true);
+    expect(numericProblems.some((p) => p.includes("powerPerSec must be > 0"))).toBe(true);
+    expect(numericProblems.some((p) => p.includes("basePrice must be > 0"))).toBe(true);
+    expect(numericProblems.some((p) => p.includes("priceGrowth must be > 1"))).toBe(true);
+
+    const knobProblems = validateMiningContent({
+      ...miningContent,
+      tuning: {
+        ...miningContent.tuning,
+        tapYield: { oreId: "ghost-tap", qty: d(0) },
+        starterCoalGrant: { oreId: "coal", qty: d(-1) },
+      },
+    });
+    expect(knobProblems.some((p) => p.includes('oreId "ghost-tap"'))).toBe(true);
+    expect(knobProblems.some((p) => p.includes('tuning knob "coal" qty must be > 0'))).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        tuning: { ...miningContent.tuning, starterGenerators: 0 },
+      }).some((p) => p.includes("starterGenerators must be an integer >= 1")),
+    ).toBe(true);
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        tuning: { ...miningContent.tuning, starterGenerators: 1.5 },
+      }).some((p) => p.includes("starterGenerators must be an integer >= 1")),
+    ).toBe(true);
+
+    expect(validateMiningContent(miningContent)).toEqual([]);
+  });
+});
+
+describe("mining content — 063 drills + starterDrills validator invariants", () => {
+  it("authored drills satisfy every branch: ≥ 1 entry, unique kebab ids, known ore refs, positive rates, price curve > 1", () => {
+    expect(miningContent.drills.length).toBeGreaterThanOrEqual(1);
+    const ids = new Set(miningContent.drills.map((x) => x.id));
+    expect(ids.size).toBe(miningContent.drills.length);
+    const oreIds = new Set(miningContent.oreTypes.map((o) => o.id));
+    for (const drill of miningContent.drills) {
+      expect(drill.id, `drill id ${drill.id}`).toMatch(/^[a-z][a-z0-9-]*$/);
+      expect(oreIds.has(drill.digsOreId), `${drill.id}.digsOreId`).toBe(true);
+      expect(oreIds.has(drill.priceOreId), `${drill.id}.priceOreId`).toBe(true);
+      expect(drill.powerDrawPerSec.gt(0), `${drill.id}.powerDrawPerSec`).toBe(true);
+      expect(drill.digPerSec.gt(0), `${drill.id}.digPerSec`).toBe(true);
+      expect(drill.basePrice.gt(0), `${drill.id}.basePrice`).toBe(true);
+      expect(drill.priceGrowth, `${drill.id}.priceGrowth`).toBeGreaterThan(1);
+    }
+  });
+
+  it("authored starterDrills is an integer >= 0 (the generator knob's >= 1 bound does NOT transfer)", () => {
+    expect(Number.isInteger(miningContent.tuning.starterDrills)).toBe(true);
+    expect(miningContent.tuning.starterDrills).toBeGreaterThanOrEqual(0);
+  });
+
+  it("the validator rejects corrupted drill/knob copies on every 063 branch", () => {
+    expect(
+      validateMiningContent({ ...miningContent, drills: [] }).some((p) =>
+        p.includes("drills must contain ≥ 1 entry"),
+      ),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        drills: [
+          { ...miningContent.drills[0], id: "Coal Drill" },
+          { ...miningContent.drills[0] },
+          { ...miningContent.drills[0] },
+        ],
+      }).some((p) => p.includes("must be lowercase kebab")),
+    ).toBe(true);
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        drills: [
+          { ...miningContent.drills[0], id: "Coal Drill" },
+          { ...miningContent.drills[0] },
+          { ...miningContent.drills[0] },
+        ],
+      }).some((p) => p.includes("duplicate id")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        drills: miningContent.drills.map((x) => ({
+          ...x,
+          digsOreId: "ghost-digs",
+          priceOreId: "ghost-price",
+        })),
+      }).some((p) => p.includes('digsOreId "ghost-digs"')),
+    ).toBe(true);
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        drills: miningContent.drills.map((x) => ({
+          ...x,
+          digsOreId: "ghost-digs",
+          priceOreId: "ghost-price",
+        })),
+      }).some((p) => p.includes('priceOreId "ghost-price"')),
+    ).toBe(true);
+
+    const numericProblems = validateMiningContent({
+      ...miningContent,
+      drills: miningContent.drills.map((x) => ({
+        ...x,
+        powerDrawPerSec: d(0),
+        digPerSec: d(0),
+        basePrice: d(0),
+        priceGrowth: 1,
+      })),
+    });
+    expect(numericProblems.some((p) => p.includes("powerDrawPerSec must be > 0"))).toBe(true);
+    expect(numericProblems.some((p) => p.includes("digPerSec must be > 0"))).toBe(true);
+    expect(numericProblems.some((p) => p.includes("basePrice must be > 0"))).toBe(true);
+    expect(numericProblems.some((p) => p.includes("priceGrowth must be > 1"))).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        tuning: { ...miningContent.tuning, starterDrills: -1 },
+      }).some((p) => p.includes("starterDrills must be an integer >= 0")),
+    ).toBe(true);
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        tuning: { ...miningContent.tuning, starterDrills: 1.5 },
+      }).some((p) => p.includes("starterDrills must be an integer >= 0")),
+    ).toBe(true);
+
+    expect(validateMiningContent(miningContent)).toEqual([]);
+  });
+});
+
+describe("mining content — 064 labs + starterLabs/defaultLabSharePercent validator invariants", () => {
+  it("authored labs satisfy every branch: ≥ 1 entry, unique kebab ids, known ore refs, positive rates, price curve > 1", () => {
+    expect(miningContent.labs.length).toBeGreaterThanOrEqual(1);
+    const ids = new Set(miningContent.labs.map((x) => x.id));
+    expect(ids.size).toBe(miningContent.labs.length);
+    const oreIds = new Set(miningContent.oreTypes.map((o) => o.id));
+    for (const lab of miningContent.labs) {
+      expect(lab.id, `lab id ${lab.id}`).toMatch(/^[a-z][a-z0-9-]*$/);
+      expect(oreIds.has(lab.priceOreId), `${lab.id}.priceOreId`).toBe(true);
+      expect(lab.powerDrawPerSec.gt(0), `${lab.id}.powerDrawPerSec`).toBe(true);
+      expect(lab.sciencePerSec.gt(0), `${lab.id}.sciencePerSec`).toBe(true);
+      expect(lab.basePrice.gt(0), `${lab.id}.basePrice`).toBe(true);
+      expect(lab.priceGrowth, `${lab.id}.priceGrowth`).toBeGreaterThan(1);
+    }
+  });
+
+  it("authored knobs: starterLabs is an integer >= 0; defaultLabSharePercent is an integer in [0, 100]", () => {
+    expect(Number.isInteger(miningContent.tuning.starterLabs)).toBe(true);
+    expect(miningContent.tuning.starterLabs).toBeGreaterThanOrEqual(0);
+    expect(Number.isInteger(miningContent.tuning.defaultLabSharePercent)).toBe(true);
+    expect(miningContent.tuning.defaultLabSharePercent).toBeGreaterThanOrEqual(0);
+    expect(miningContent.tuning.defaultLabSharePercent).toBeLessThanOrEqual(100);
+  });
+
+  it("the validator rejects corrupted lab/knob copies on every 064 branch", () => {
+    expect(
+      validateMiningContent({ ...miningContent, labs: [] }).some((p) =>
+        p.includes("labs must contain ≥ 1 entry"),
+      ),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        labs: [
+          { ...miningContent.labs[0], id: "Coal Lab" },
+          { ...miningContent.labs[0] },
+          { ...miningContent.labs[0] },
+        ],
+      }).some((p) => p.includes("must be lowercase kebab")),
+    ).toBe(true);
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        labs: [
+          { ...miningContent.labs[0], id: "Coal Lab" },
+          { ...miningContent.labs[0] },
+          { ...miningContent.labs[0] },
+        ],
+      }).some((p) => p.includes("duplicate id")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        labs: miningContent.labs.map((x) => ({ ...x, priceOreId: "ghost-price" })),
+      }).some((p) => p.includes('priceOreId "ghost-price"')),
+    ).toBe(true);
+
+    const numericProblems = validateMiningContent({
+      ...miningContent,
+      labs: miningContent.labs.map((x) => ({
+        ...x,
+        powerDrawPerSec: d(0),
+        sciencePerSec: d(0),
+        basePrice: d(0),
+        priceGrowth: 1,
+      })),
+    });
+    expect(numericProblems.some((p) => p.includes("powerDrawPerSec must be > 0"))).toBe(true);
+    expect(numericProblems.some((p) => p.includes("sciencePerSec must be > 0"))).toBe(true);
+    expect(numericProblems.some((p) => p.includes("basePrice must be > 0"))).toBe(true);
+    expect(numericProblems.some((p) => p.includes("priceGrowth must be > 1"))).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        tuning: { ...miningContent.tuning, starterLabs: -1 },
+      }).some((p) => p.includes("tuning.starterLabs must be an integer >= 0")),
+    ).toBe(true);
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        tuning: { ...miningContent.tuning, starterLabs: 1.5 },
+      }).some((p) => p.includes("tuning.starterLabs must be an integer >= 0")),
+    ).toBe(true);
+
+    for (const bad of [-1, 101, 1.5]) {
+      expect(
+        validateMiningContent({
+          ...miningContent,
+          tuning: { ...miningContent.tuning, defaultLabSharePercent: bad },
+        }).some((p) =>
+          p.includes("tuning.defaultLabSharePercent must be an integer in [0, 100]"),
+        ),
+      ).toBe(true);
+    }
+
+    expect(validateMiningContent(miningContent)).toEqual([]);
+  });
+});
+
+describe("mining content — 065 coalResearch validator invariants", () => {
+  it("authored coalResearch satisfies every branch: ≥ 1 entry, unique kebab ids, positive costs, resolvable prereqs, exactly one eraGoal", () => {
+    expect(miningContent.coalResearch.length).toBeGreaterThanOrEqual(1);
+    const ids = new Set(miningContent.coalResearch.map((x) => x.id));
+    expect(ids.size).toBe(miningContent.coalResearch.length);
+    for (const item of miningContent.coalResearch) {
+      expect(item.id, `coalResearch id ${item.id}`).toMatch(/^[a-z][a-z0-9-]*$/);
+      expect(item.scienceCost.gt(0), `${item.id}.scienceCost`).toBe(true);
+      for (const prereqId of item.prereqIds) {
+        expect(ids.has(prereqId), `${item.id}.prereqIds "${prereqId}"`).toBe(true);
+        expect(prereqId).not.toBe(item.id);
+      }
+      if (item.effect.kind === "rateOverride") {
+        expect(item.effect.value.gt(0), `${item.id}.effect.value`).toBe(true);
+        expect(["generatorPower", "drillDig"]).toContain(item.effect.target);
+      }
+    }
+    expect(
+      miningContent.coalResearch.filter((x) => x.effect.kind === "eraGoal"),
+    ).toHaveLength(1);
+  });
+
+  it("the validator rejects corrupted coalResearch copies on every 065 branch", () => {
+    expect(
+      validateMiningContent({ ...miningContent, coalResearch: [] }).some((p) =>
+        p.includes("coalResearch must contain ≥ 1 entry"),
+      ),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        coalResearch: [
+          { ...miningContent.coalResearch[0], id: "Better Engine" },
+          { ...miningContent.coalResearch[0] },
+          { ...miningContent.coalResearch[0] },
+        ],
+      }).some((p) => p.includes("must be lowercase kebab")),
+    ).toBe(true);
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        coalResearch: [
+          { ...miningContent.coalResearch[0], id: "Better Engine" },
+          { ...miningContent.coalResearch[0] },
+          { ...miningContent.coalResearch[0] },
+        ],
+      }).some((p) => p.includes("coalResearch contains duplicate ids")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        coalResearch: miningContent.coalResearch.map((x) => ({ ...x, scienceCost: d(0) })),
+      }).some((p) => p.includes("scienceCost must be > 0")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        coalResearch: miningContent.coalResearch.map((x) => ({
+          ...x,
+          prereqIds: ["ghost-research"],
+        })),
+      }).some((p) => p.includes('prereqIds "ghost-research" not a declared item')),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        coalResearch: miningContent.coalResearch.map((x) => ({ ...x, prereqIds: [x.id] })),
+      }).some((p) => p.includes("must not list itself as a prerequisite")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        coalResearch: miningContent.coalResearch.map((x) =>
+          x.effect.kind === "rateOverride"
+            ? { ...x, effect: { ...x.effect, value: d(0) } }
+            : x,
+        ),
+      }).some((p) => p.includes("effect.value must be > 0")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        coalResearch: miningContent.coalResearch.map((x) =>
+          x.effect.kind === "rateOverride"
+            ? {
+                ...x,
+                effect: {
+                  kind: "rateOverride",
+                  target: "generatorDig" as unknown as typeof x.effect.target,
+                  value: x.effect.value,
+                },
+              }
+            : x,
+        ),
+      }).some((p) => p.includes("effect.target must be generatorPower or drillDig")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        coalResearch: miningContent.coalResearch.filter((x) => x.effect.kind !== "eraGoal"),
+      }).some((p) => p.includes("coalResearch must contain exactly one eraGoal item")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        coalResearch: [
+          ...miningContent.coalResearch,
+          { ...miningContent.coalResearch[2], id: "steelworks-2" },
+        ],
+      }).some((p) => p.includes("coalResearch must contain exactly one eraGoal item")),
+    ).toBe(true);
+
+    expect(validateMiningContent(miningContent)).toEqual([]);
+  });
+});
+
+describe("mining content — 066 villageMilestones + eraEndPreview validator invariants", () => {
+  it("the authored village content satisfies every branch: ≥ 1 ascending positive threshold, integer houses ≥ 1, non-empty preview copy", () => {
+    expect(miningContent.villageMilestones.length).toBeGreaterThanOrEqual(1);
+    for (let i = 0; i < miningContent.villageMilestones.length; i++) {
+      const milestone = miningContent.villageMilestones[i];
+      expect(milestone.totalPowerThreshold.gt(0), `villageMilestones[${i}].totalPowerThreshold`).toBe(true);
+      if (i > 0) {
+        expect(
+          milestone.totalPowerThreshold.gt(miningContent.villageMilestones[i - 1].totalPowerThreshold),
+          `villageMilestones[${i}].totalPowerThreshold ascending`,
+        ).toBe(true);
+      }
+      expect(
+        Number.isInteger(milestone.houses) && milestone.houses >= 1,
+        `villageMilestones[${i}].houses`,
+      ).toBe(true);
+    }
+    expect(miningContent.eraEndPreview.eraName.length).toBeGreaterThan(0);
+    expect(miningContent.eraEndPreview.teaserLine.length).toBeGreaterThan(0);
+    expect(miningContent.eraEndPreview.previewLines.length).toBeGreaterThanOrEqual(1);
+    for (const line of miningContent.eraEndPreview.previewLines) {
+      expect(line.length).toBeGreaterThan(0);
+    }
+    expect(validateMiningContent(miningContent)).toEqual([]);
+  });
+
+  it("the validator rejects corrupted village copies on every 066 branch", () => {
+    expect(
+      validateMiningContent({ ...miningContent, villageMilestones: [] }).some((p) =>
+        p.includes("villageMilestones must contain ≥ 1 entry"),
+      ),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        villageMilestones: miningContent.villageMilestones.map((m) => ({
+          ...m,
+          totalPowerThreshold: d(0),
+        })),
+      }).some((p) => p.includes("totalPowerThreshold must be > 0")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        villageMilestones: miningContent.villageMilestones.map((m) => ({
+          ...m,
+          totalPowerThreshold: d(25),
+        })),
+      }).some((p) => p.includes("totalPowerThreshold must be strictly ascending")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        villageMilestones: [
+          { totalPowerThreshold: d(50), houses: 1 },
+          { totalPowerThreshold: d(25), houses: 1 },
+        ],
+      }).some((p) => p.includes("totalPowerThreshold must be strictly ascending")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        villageMilestones: miningContent.villageMilestones.map((m) => ({ ...m, houses: 0 })),
+      }).some((p) => p.includes("houses must be an integer >= 1")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        villageMilestones: miningContent.villageMilestones.map((m) => ({ ...m, houses: 1.5 })),
+      }).some((p) => p.includes("houses must be an integer >= 1")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        eraEndPreview: { ...miningContent.eraEndPreview, eraName: "" },
+      }).some((p) => p.includes("eraEndPreview.eraName must be non-empty")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        eraEndPreview: { ...miningContent.eraEndPreview, teaserLine: "" },
+      }).some((p) => p.includes("eraEndPreview.teaserLine must be non-empty")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        eraEndPreview: { ...miningContent.eraEndPreview, previewLines: [] },
+      }).some((p) => p.includes("eraEndPreview.previewLines must contain ≥ 1 line")),
+    ).toBe(true);
+
+    expect(
+      validateMiningContent({
+        ...miningContent,
+        eraEndPreview: { ...miningContent.eraEndPreview, previewLines: [""] },
+      }).some((p) => p.includes("eraEndPreview.previewLines[0] must be non-empty")),
+    ).toBe(true);
+
+    expect(validateMiningContent(miningContent)).toEqual([]);
+  });
+});

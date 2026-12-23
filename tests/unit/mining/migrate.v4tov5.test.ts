@@ -107,8 +107,11 @@ describe("migrate (pure, schema layer)", () => {
       expect(migrated.savedAt).toBe(SAVED_AT);
 
       // Fresh starter mine: equippedPickaxeId === starter, credits === 0,
-      // EVERY channel's inventory is "0", sites filled from content
-      // (per-channel remaining > 0 on at least one channel).
+      // EVERY channel's inventory is "0" (the legacy v5→v6 lift zeroes every
+      // channel but the first; the coal grant rides only a truly-fresh seed —
+      // reconciling the collapse path is deferred to merge time, FR-009),
+      // sites filled from content (per-channel remaining > 0 on at least one
+      // channel).
       expect(migrated.state.mine.equippedPickaxeId).toBe(miningContent.tuning.starterPickaxeId);
       expect(migrated.state.mine.activeMineId).toBe(miningContent.tuning.starterMineId);
       expect(migrated.state.mine.credits).toBe("0");

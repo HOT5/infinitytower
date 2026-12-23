@@ -1,4 +1,9 @@
-const BASE = import.meta.env.VITE_CLOUD_SAVE_URL as string | undefined;
+// Coal-era sandbox branch: cloud save is intentionally OFF (owner decision —
+// experimental branch with a fresh SAVE_KEY). Both fetchCloudSave and
+// pushCloudSave early-return on a falsy BASE, so this one line disables every
+// cloud entry point. Re-enable by restoring the env wiring below if ever needed.
+// const BASE = import.meta.env.VITE_CLOUD_SAVE_URL as string | undefined;
+const BASE: string | undefined = undefined;
 
 export interface CloudSaveResult {
   blob: string;

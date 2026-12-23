@@ -64,7 +64,7 @@ function grantOre(oreId: string, amount: number) {
 }
 
 describe("EquipmentScreen next-tier card — requirements exactly once (034)", () => {
-  it("all entries short (fresh save): one materials row inside the stat list, 2 short chips, Craft disabled, no below-button row", () => {
+  it("fresh save: chalcopyrite short while the coal grant covers its need — one materials row, 1 short + 1 ok chip, Craft disabled, no below-button row", () => {
     const container = renderEquipment();
     const preview = container.querySelector(".eq-upgrade-preview") as HTMLElement;
     // SC-001: exactly one .mat-row in the whole card…
@@ -72,12 +72,12 @@ describe("EquipmentScreen next-tier card — requirements exactly once (034)", (
     // …and it is the Materials stat row inside the stat list.
     const stats = preview.querySelector(".eq-card__stats") as HTMLElement;
     expect(stats.querySelector(".mat-row")).not.toBeNull();
-    // Full row lists BOTH recipe entries, each flagged short (fresh save:
-    // iron recipe = chalcopyrite 30 + coal 15, stock 0).
+    // Iron recipe = chalcopyrite 30 + coal 15; the fresh save carries the
+    // starter coal grant, so only the chalcopyrite chip is short.
     const chips = preview.querySelectorAll(".mat-row__item");
     expect(chips).toHaveLength(2);
-    expect(preview.querySelectorAll(".mat-row__item--short")).toHaveLength(2);
-    expect(preview.querySelectorAll(".mat-row__item--ok")).toHaveLength(0);
+    expect(preview.querySelectorAll(".mat-row__item--short")).toHaveLength(1);
+    expect(preview.querySelectorAll(".mat-row__item--ok")).toHaveLength(1);
     // The deleted duplicate row leaves zero nodes behind.
     expect(container.querySelectorAll(".eq-craft-missing")).toHaveLength(0);
     // FR-005: unaffordable → Craft present but disabled.
@@ -86,10 +86,10 @@ describe("EquipmentScreen next-tier card — requirements exactly once (034)", (
     expect(craft).toBeDisabled();
   });
 
-  it("partially short: one row lists both entries (1 ok + 1 short), Craft stays disabled, no below-button row", () => {
+  it("partially covered: chalcopyrite half-granted stays short while the coal grant covers its need (1 ok + 1 short), Craft disabled, no below-button row", () => {
     const container = renderEquipment();
-    // Cover chalcopyrite only (need 30); coal 15 stays short.
-    grantOre("chalcopyrite", 30);
+    // Chalcopyrite 15 of 30 stays short; the fresh coal grant covers the 15.
+    grantOre("chalcopyrite", 15);
     const preview = container.querySelector(".eq-upgrade-preview") as HTMLElement;
     expect(preview.querySelectorAll(".mat-row")).toHaveLength(1);
     expect(preview.querySelectorAll(".mat-row__item")).toHaveLength(2);
@@ -234,11 +234,13 @@ describe("EquipmentScreen always-visible Repair (037 US2)", () => {
     expect(chipOf(woodCard).textContent).toBe("5/5");
     expect(chipOf(woodCard).classList.contains("mat-row__item--ok")).toBe(true);
     // Iron card: FULL → disabled, no Worn chip, and its own 2-entry cost
-    // (copper 10 + coal 5) renders one chip per entry, both short.
+    // (copper 10 + coal 5) renders one chip per entry — copper short, the
+    // fresh coal grant covers its 5.
     const ironCard = ladderCard(container, "Iron Pickaxe");
     expect(repairBtn(ironCard, "Iron Pickaxe")).toBeDisabled();
     expect(ironCard.querySelectorAll(".dur-chip")).toHaveLength(0);
     expect(ironCard.querySelectorAll(".mat-row__item")).toHaveLength(2);
-    expect(ironCard.querySelectorAll(".mat-row__item--short")).toHaveLength(2);
+    expect(ironCard.querySelectorAll(".mat-row__item--ok")).toHaveLength(1);
+    expect(ironCard.querySelectorAll(".mat-row__item--short")).toHaveLength(1);
   });
 });

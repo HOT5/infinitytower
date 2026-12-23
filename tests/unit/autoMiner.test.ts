@@ -228,9 +228,11 @@ describe("tickMiner", () => {
     // The clamp makes saturation exact: used never exceeds capacity, and the
     // loop exits only at capacity.
     expect(backpackUsed(miner.inventory).toString()).toBe(capacity.toString());
-    // The player backpack never received robot ore (fresh state = all-zero channels).
+    // The player backpack never received robot ore (fresh state = the coal grant only).
     for (const ore of miningContent.oreTypes) {
-      expect(state.mine.inventory[ore.id].toString()).toBe(ZERO.toString());
+      expect(state.mine.inventory[ore.id].toString()).toBe(
+        ore.fuelBound ? miningContent.tuning.starterCoalGrant.qty.toString() : ZERO.toString(),
+      );
     }
   });
 
@@ -304,7 +306,9 @@ describe("offlineCatchUpMiner", () => {
     expect(backpackUsed(result.miner.inventory).toString()).toBe(capacity.toString());
     expect(result.state).toBe(state); // robot mining never touches state (no vein/RNG)
     for (const ore of miningContent.oreTypes) {
-      expect(result.state.mine.inventory[ore.id].toString()).toBe(ZERO.toString());
+      expect(result.state.mine.inventory[ore.id].toString()).toBe(
+        ore.fuelBound ? miningContent.tuning.starterCoalGrant.qty.toString() : ZERO.toString(),
+      );
     }
   });
 
@@ -667,8 +671,7 @@ describe("061 uniform cap guard (offline Auto-Sell fix)", () => {
     );
     // Full consumption: the clock advanced by the FULL 20 h, not the window.
     expect(catchUp.miner.lastSwingMs).toBe(NOW + 20 * ONE_HOUR);
-    // Cycling sold through the existing pricing path: backpack empty, credits gained.
-    expect(backpackUsed(catchUp.miner.inventory).lte(ZERO)).toBe(true);
+    expect(Object.keys(catchUp.miner.inventory)).toEqual(["coal"]);
     expect(catchUp.state.mine.credits.gt(state.mine.credits)).toBe(true);
 
     // First online tick at the load timestamp: same references — zero beyond
@@ -743,7 +746,7 @@ describe("061 uniform cap guard (offline Auto-Sell fix)", () => {
       eightHourReference().crawler.toString(),
     );
     expect(r.miner.lastSwingMs).toBe(NOW + 9 * ONE_HOUR); // the FULL 9 h consumed
-    expect(backpackUsed(r.miner.inventory).lte(ZERO)).toBe(true); // sold — backpack empty
+    expect(Object.keys(r.miner.inventory)).toEqual(["coal"]);
 
     // Subsequent ticks add nothing beyond genuine elapsed.
     const after = tickMiner(r.state, r.miner, NOW + 9 * ONE_HOUR + 16, miningContent);
@@ -762,7 +765,7 @@ describe("061 uniform cap guard (offline Auto-Sell fix)", () => {
     );
     // Full consumption + cycling sold through the existing pricing path.
     expect(r.miner.lastSwingMs).toBe(NOW + 4 * ONE_HOUR);
-    expect(backpackUsed(r.miner.inventory).lte(ZERO)).toBe(true); // rate × 4h ≫ capacity
+    expect(Object.keys(r.miner.inventory)).toEqual(["coal"]);
   });
 
   it("within-cap 4-h absence, Auto-Sell off: single-fill saturation with excess cut; the clock consumes the full absence; nothing after (SC-003)", () => {
@@ -859,7 +862,7 @@ describe("061 uniform cap guard (offline Auto-Sell fix)", () => {
     const merged: MiningState = { ...s, mine: { ...s.mine, ownedMiners: [m] } };
     const sold = sellMinerOre(merged, miningContent, "crawler");
     expect(sold.mine.credits.gt(merged.mine.credits)).toBe(true);
-    expect(backpackUsed(sold.mine.ownedMiners[0].inventory).lte(ZERO)).toBe(true);
+    expect(Object.keys(sold.mine.ownedMiners[0].inventory)).toEqual(["coal"]);
     // Gradual resumption: one 2-min tick ≈ 3 ore, not a lump.
     now += 2 * ONE_MINUTE;
     const resumed = tickMiner(sold, sold.mine.ownedMiners[0], now, miningContent);
@@ -868,7 +871,7 @@ describe("061 uniform cap guard (offline Auto-Sell fix)", () => {
     expect(backpackUsed(resumed.miner.inventory).lt(capacity)).toBe(true);
   });
 
-  it("mid-sequence fill crossing (Auto-Sell on): the crossing tick sells through maybeAutoSell — credits gained, backpack empty, clock full (R3/R4)", () => {
+  it("mid-sequence fill crossing (Auto-Sell on): the crossing tick sells through maybeAutoSell — credits gained, sellable cleared and coal retained, clock full (R3/R4)", () => {
     const state = autoSellState();
     let s = state;
     let m = state.mine.ownedMiners[0];
@@ -884,7 +887,7 @@ describe("061 uniform cap guard (offline Auto-Sell fix)", () => {
       if (s.mine.credits.toString() !== before) crossed = true;
     }
     expect(crossed).toBe(true);
-    expect(backpackUsed(m.inventory).lte(ZERO)).toBe(true); // backpack empty after the sale
+    expect(Object.keys(m.inventory)).toEqual(["coal"]);
     expect(s.mine.credits.gt(state.mine.credits)).toBe(true);
   });
 

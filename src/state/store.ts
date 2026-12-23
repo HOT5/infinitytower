@@ -8,12 +8,14 @@
  * Every state change comes from a player action.
  *
  * Action union (FR-001/008/009/011/030):
- *   - `swing`        — extract from the active site via the pure resolver
+ *   - `swing`        — 062: FLAT coal income via `applyTap` (the resolver is
+ *                      bypassed on the tap path — research R2, scope decision 1)
  *   - `sellAll`      — settle market first, then convert all ore at current prices
  *   - `craftPickaxe` — 028: consume recipe materials, append the tier to owned
  *   - `repairPickaxe`— 028: flat repair cost restores the tier's durability
  *   - `settleMarket` — UI heartbeat (rAF cross-zero) catches the price grid up
- *   - `tick`         — reserved for Tier 1 automation; currently no-op
+ *   - `tick`         — rAF fan-out: robot fill, furnace settlement (029) and
+ *                      generator burn (062) all ride this loop
  *   - `reset`        — clear save + re-seed a fresh starter mine
  *
  * The store reducer is the seam where UI intents meet pure engine functions:
@@ -28,7 +30,7 @@
  * pure (Constitution IV).
  */
 import { content } from "../content";
-import { buyResearchNode, convertCreditsToResearch, researchYieldFactor } from "../engine/research";
+import { buyResearchNode, convertCreditsToResearch } from "../engine/research";
 import {
   backpackUpgradeLevel,
   buyBackpackUpgrade,
@@ -40,11 +42,17 @@ import {
 } from "../engine/economy";
 import { settleMarket } from "../engine/market";
 import { queueBatch, sellBar, sellBars, settleFurnace, upgradeFurnace } from "../engine/furnace";
-import { resolve, type MiningAction } from "../engine/mining/resolver";
-import { applyWear } from "../engine/mining/toolWear";
-import { backpackHeadroom, depositUpToCapacity } from "../engine/mining/backpack";
+import {
+  applyTap,
+  buyCoalResearch,
+  buyDrill,
+  buyGenerator,
+  buyLab,
+  setLabSharePercent,
+  settleProducers,
+} from "../engine/power";
 import { veinMaterialIds } from "../engine/mining/veins";
-import type { MiningState, SiteState } from "../engine/model";
+import type { MiningState } from "../engine/model";
 import { ADMIN_ENABLED } from "../lib/admin";
 import type { Decimal } from "../lib/decimal";
 import { ZERO, d } from "../lib/decimal";
@@ -75,6 +83,11 @@ export type Action =
   | { type: "settleMarket"; nowMs: number }
   | { type: "tick"; nowMs: number }
   | { type: "buyAutoMiner" }
+  | { type: "buyGenerator" }
+  | { type: "buyDrill" }
+  | { type: "buyLab" }
+  | { type: "buyCoalResearch"; itemId: string }
+  | { type: "setLabSharePercent"; percent: number }
   | { type: "buyMinerUpgrade"; minerTierId: string; upgradeId: string }
   | { type: "assignMinerShaft"; minerTierId: string; shaftId: string | null }
   | { type: "sellMiner"; minerTierId: string }
@@ -126,25 +139,6 @@ export interface Store {
   cloudSave(): Promise<boolean>;
   /** Epoch ms of last successful cloud push, or null if never synced. */
   getLastCloudSyncMs(): number | null;
-}
-
-/** Pick the first (MVP: only) site of the active mine in deterministic order. */
-function activeSiteId(state: MiningState): string {
-  const activeShaftId = state.mine.activeShaftId ?? state.mine.activeMineId;
-  const mine = content.mines.find((m) => m.id === activeShaftId);
-  if (!mine || mine.sites.length === 0) {
-    throw new Error(`active shaft "${activeShaftId}" has no sites`);
-  }
-  return mine.sites[0].id;
-}
-
-/** Look up the SiteDef (for nodeTypeId) for a given site id under the active mine. */
-function siteNodeTypeId(state: MiningState, siteId: string): string {
-  const activeShaftId = state.mine.activeShaftId ?? state.mine.activeMineId;
-  const mine = content.mines.find((m) => m.id === activeShaftId);
-  const def = mine?.sites.find((s) => s.id === siteId);
-  if (!def) throw new Error(`site "${siteId}" missing from active mine`);
-  return def.nodeTypeId;
 }
 
 /**
@@ -280,63 +274,15 @@ export function selectShaftSelectorItems(state: MiningState): ShaftSelectorItem[
 }
 
 /**
- * Pure swing reducer (023): BLOCKED when headroom is zero — the same state
- * reference is returned, so no vein is spent and no RNG is consumed. With
- * partial headroom the swing resolves and the deposit clamps: excess over
- * headroom is CUT.
+ * Pure swing reducer — 062 (research R2, contracts/generator-engine.md §3):
+ * the tap is a FLAT coal income (`applyTap`). The resolver call, the
+ * yields→deposit clamp, the XP accrual, the durability wear, the vein spend
+ * and the unlock evaluation all LEFT the tap path (legacy machinery inert —
+ * scope decision 1). The `swing` action type and SwingButton's dispatch stay
+ * byte-identical; a tap never rejects (FR-001/FR-012).
  */
 function reduceSwing(state: MiningState): MiningState {
-  if (backpackHeadroom(state.mine.backpackCapacity, state.mine.inventory).lte(ZERO)) return state;
-  const siteId = activeSiteId(state);
-  const site = state.mine.sites[siteId];
-  if (!site) throw new Error(`site "${siteId}" missing from state.mine.sites`);
-  const action: MiningAction = {
-    kind: "swing",
-    equippedPickaxeId: state.mine.equippedPickaxeId,
-    siteNodeTypeId: siteNodeTypeId(state, siteId),
-    mineId: state.mine.activeShaftId ?? state.mine.activeMineId,
-    // 028: the equipped tool's live durability (undefined = full hits).
-    toolDurability: state.mine.pickaxeDurability?.[state.mine.equippedPickaxeId],
-    // 030: researched extraction-bonus product (research R7: robots bypass this).
-    researchYieldFactor: researchYieldFactor(state.mine.research, content),
-  };
-  const result = resolve(action, site, content, state.rng);
-  // 036 (contracts/mining-xp.md §1, research R4): mining XP accrues on the
-  // EXTRACTED units — scale × Σ yields over all channels (the existing
-  // sumDecimalMap idiom). `result.yields` are post tool-effects / per-channel
-  // clamp / researchBonus; a backpack-headroom CUT does not reduce XP (units
-  // were extracted). Player-only BY CONSTRUCTION: robots never call
-  // `reduceSwing` (FR-009 — zero new gating code); a blocked swing returned
-  // above and never reaches here. Zero RNG draws added; resolver untouched.
-  const minedUnits = Object.values(result.yields).reduce((a, x) => a.add(x), ZERO);
-  const miningXp = (state.mine.miningXp ?? ZERO).add(
-    content.tuning.miningXpPerUnit.mul(minedUnits),
-  );
-  // Build adds in authored oreTypes order → deterministic headroom allocation.
-  const adds: Record<string, Decimal> = {};
-  for (const ore of content.oreTypes) adds[ore.id] = result.yields[ore.id] ?? ZERO;
-  const inventory = depositUpToCapacity(
-    state.mine.inventory,
-    adds,
-    state.mine.backpackCapacity,
-  );
-  const sites: Record<string, SiteState> = {
-    ...state.mine.sites,
-    [siteId]: result.nextSite,
-  };
-  const next = evaluateShaftUnlocks({
-    ...state,
-    rng: result.rng,
-    mine: { ...state.mine, inventory, sites, miningXp },
-  });
-  // 059 (contracts/durability-drain-timing.md §2): wear the EQUIPPED tool
-  // ONLY when this swing mined a block out — `applyWear` math unchanged,
-  // trigger changed (028 wore per swing). Player-only BY CONSTRUCTION
-  // (FR-006 — robots never route through `reduceSwing`); a backpack-blocked
-  // swing already returned above and never reaches here; a backpack CUT or
-  // clamped-yield break still drains (the block was mined out — same
-  // rationale as the 036 XP above).
-  return result.blockBroken ? applyWear(next, content) : next;
+  return applyTap(state, content);
 }
 
 /**
@@ -525,6 +471,9 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       // zero. Pure: identical to load-time settle, just at a different clock.
       return settleMarket(state, content, action.nowMs);
     case "tick": {
+      // 062: the settlement anchor — elapsed rides the existing `lastTick`
+      // (data-model §2.3), captured BEFORE the overwrite spread below.
+      const elapsedMs = action.nowMs - state.lastTick;
       let next = { ...state, lastTick: action.nowMs };
       for (const miner of state.mine.ownedMiners) {
         const result = tickMiner(next, miner, action.nowMs, content);
@@ -542,7 +491,8 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       }
       // 029: ONE line — live furnace progress rides the existing rAF tick,
       // alongside the miner fan-out (contract furnace-engine.md §6).
-      return settleFurnace(next, content, action.nowMs);
+      const furnaceSettled = settleFurnace(next, content, action.nowMs);
+      return settleProducers(furnaceSettled, content, elapsedMs);
     }
     case "buyAutoMiner": {
       const ownedIds = new Set(state.mine.ownedMiners.map((m) => m.tierId));
@@ -563,6 +513,19 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
         },
       };
     }
+    case "buyGenerator":
+      // 062 FR-005: the row's only spend sink — the price curve and the
+      // purchase live in engine/power (reject below price → same reference,
+      // nothing spent; affordable AT equality).
+      return buyGenerator(state, content);
+    case "buyDrill":
+      return buyDrill(state, content);
+    case "buyLab":
+      return buyLab(state, content);
+    case "buyCoalResearch":
+      return buyCoalResearch(state, content, action.itemId);
+    case "setLabSharePercent":
+      return setLabSharePercent(state, content, action.percent);
     case "buyMinerUpgrade":
       return buyMinerUpgrade(state, content, action.minerTierId, action.upgradeId);
     case "assignMinerShaft":
