@@ -82,10 +82,12 @@ export interface OwnedMinerState {
   /** Per-upgrade current level. Key = AutoMinerUpgradeDef.id. */
   upgradeLevels: Record<string, number>;
   /** Epoch ms anchor for the continuous backpack fill: the robot accumulates
-   *  `rate × (now − lastSwingMs)` per tick / offline catch-up. Advanced by
-   *  credited work time OR by idle time (full backpack / unassigned) —
-   *  blocked time is never banked as backlog (owner override 2026-12-17).
-   *  Native number (R9 — time anchor). */
+   *  `rate × window` per tick / offline catch-up, where the 061 uniform cap
+   *  guard bounds the credited window at min(elapsed, 8 h). Advanced by the
+   *  FULL real elapsed per pass-through (061 — the cap bounds production,
+   *  not clock consumption; producing and idle paths alike); blocked time
+   *  is never banked as backlog (owner override 2026-12-17). Native number
+   *  (R9 — time anchor). */
   lastSwingMs: number;
   /** 024: robot backpack — per-ore-type carried amounts, keyed per
    *  `OreType.id` (subset; absent key = zero). Separate from the player
