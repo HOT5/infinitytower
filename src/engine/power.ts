@@ -149,7 +149,108 @@ export function buyGenerator(state: MiningState, content: MiningContent): Mining
     ...state,
     mine: {
       ...state.mine,
-      power: { generatorCount: count + 1 },
+      power: {
+        generatorCount: count + 1,
+        drillCount: drillCount(state, content),
+      },
+      inventory,
+    },
+  };
+}
+
+function theDrill(content: MiningContent) {
+  return content.drills[0];
+}
+
+function drillCount(state: MiningState, content: MiningContent): number {
+  return state.mine.power?.drillCount ?? content.tuning.starterDrills;
+}
+
+export function settleDrills(
+  state: MiningState,
+  content: MiningContent,
+  elapsedMs: number,
+): MiningState {
+  const drill = theDrill(content);
+  if (!drill) return state;
+  const owned = drillCount(state, content);
+  if (elapsedMs <= 0 || owned <= 0) return state;
+  const supply = powerMadePerSec(state, content);
+  const capacity = supply.div(drill.powerDrawPerSec).floor();
+  const running = capacity.lt(owned) ? capacity.toNumber() : owned;
+  if (running <= 0) return state;
+  const dug = d(running).mul(drill.digPerSec).mul(d(elapsedMs)).div(d(1000));
+  const balance = state.mine.inventory[drill.digsOreId] ?? ZERO;
+  return {
+    ...state,
+    mine: {
+      ...state.mine,
+      inventory: { ...state.mine.inventory, [drill.digsOreId]: balance.add(dug) },
+    },
+  };
+}
+
+export function drillsRunning(state: MiningState, content: MiningContent): number {
+  const drill = theDrill(content);
+  if (!drill) return 0;
+  const owned = drillCount(state, content);
+  if (owned <= 0) return 0;
+  const supply = powerMadePerSec(state, content);
+  const capacity = supply.div(drill.powerDrawPerSec).floor();
+  return capacity.lt(owned) ? capacity.toNumber() : owned;
+}
+
+export function drillsStopped(state: MiningState, content: MiningContent): number {
+  if (!theDrill(content)) return 0;
+  const owned = drillCount(state, content);
+  return Math.max(0, owned - drillsRunning(state, content));
+}
+
+export function drillStopReason(
+  state: MiningState,
+  content: MiningContent,
+): "starved" | "supply" | null {
+  if (drillsStopped(state, content) <= 0) return null;
+  if (isGeneratorStarved(state, content)) return "starved";
+  return "supply";
+}
+
+export function powerUsedPerSec(state: MiningState, content: MiningContent): Decimal {
+  const drill = theDrill(content);
+  if (!drill) return ZERO;
+  return d(drillsRunning(state, content)).mul(drill.powerDrawPerSec);
+}
+
+export function drillDigPerSec(state: MiningState, content: MiningContent): Decimal {
+  const drill = theDrill(content);
+  if (!drill) return ZERO;
+  return d(drillsRunning(state, content)).mul(drill.digPerSec);
+}
+
+export function drillPrice(content: MiningContent, count: number): Decimal {
+  const drill = theDrill(content);
+  if (!drill) return ZERO;
+  const k = Math.max(0, count - content.tuning.starterDrills);
+  return drill.basePrice.mul(d(drill.priceGrowth).pow(k));
+}
+
+export function buyDrill(state: MiningState, content: MiningContent): MiningState {
+  const drill = theDrill(content);
+  if (!drill) return state;
+  const count = drillCount(state, content);
+  const price = drillPrice(content, count);
+  const balance = state.mine.inventory[drill.priceOreId] ?? ZERO;
+  if (balance.lt(price)) return state;
+  const inventory = { ...state.mine.inventory };
+  inventory[drill.priceOreId] = balance.sub(price);
+  return {
+    ...state,
+    mine: {
+      ...state.mine,
+      power: {
+        generatorCount: generatorCount(state, content),
+        drillCount: count + 1,
+      },
       inventory,
     },
   };

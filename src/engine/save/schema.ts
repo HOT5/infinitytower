@@ -117,7 +117,7 @@ export interface SerializedMineState {
    *  branch (fresh SAVE_KEY — no old-shape save exists under this key; the
    *  migration decision is deferred to merge time). Absent / malformed on
    *  deserialize → seeded default + console.warn, never throws. */
-  power?: { generatorCount: number };
+  power?: { generatorCount: number; drillCount?: number };
 }
 
 /** v17 (029): serialized form of a queued/running smelt batch. */
@@ -487,9 +487,12 @@ function parsePrestige(raw: unknown): PrestigeState {
 function parsePower(raw: unknown, tuning: MiningTuning): PowerState {
   const seeded = (): PowerState => {
     console.warn(
-      `save: mine.power missing/malformed; seeding the starter generator count (${tuning.starterGenerators})`,
+      `save: mine.power missing/malformed; seeding the starter counts (generators ${tuning.starterGenerators}, drills ${tuning.starterDrills})`,
     );
-    return { generatorCount: tuning.starterGenerators };
+    return {
+      generatorCount: tuning.starterGenerators,
+      drillCount: tuning.starterDrills,
+    };
   };
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return seeded();
   const obj = raw as Record<string, unknown>;
@@ -500,7 +503,19 @@ function parsePower(raw: unknown, tuning: MiningTuning): PowerState {
   ) {
     return seeded();
   }
-  return { generatorCount: Math.trunc(obj.generatorCount) };
+  let drillCount = tuning.starterDrills;
+  if (
+    typeof obj.drillCount === "number" &&
+    Number.isFinite(obj.drillCount) &&
+    obj.drillCount >= 0
+  ) {
+    drillCount = Math.trunc(obj.drillCount);
+  } else {
+    console.warn(
+      `save: mine.power.drillCount missing/malformed; seeding the starter drill count (${tuning.starterDrills})`,
+    );
+  }
+  return { generatorCount: Math.trunc(obj.generatorCount), drillCount };
 }
 
 function deserializeMine(raw: unknown): MineState {
@@ -648,7 +663,10 @@ export function serialize(state: MiningState): SerializedState {
       // 062: explicit field-by-field mapping (the 024 lesson: never spread
       // raw state) — no Decimal fields in this slice.
       power: state.mine.power
-        ? { generatorCount: state.mine.power.generatorCount }
+        ? {
+            generatorCount: state.mine.power.generatorCount,
+            drillCount: state.mine.power.drillCount ?? miningContent.tuning.starterDrills,
+          }
         : undefined,
     },
     market: {

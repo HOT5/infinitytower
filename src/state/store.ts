@@ -42,7 +42,7 @@ import {
 } from "../engine/economy";
 import { settleMarket } from "../engine/market";
 import { queueBatch, sellBar, sellBars, settleFurnace, upgradeFurnace } from "../engine/furnace";
-import { applyTap, buyGenerator, settleGenerators } from "../engine/power";
+import { applyTap, buyDrill, buyGenerator, settleDrills, settleGenerators } from "../engine/power";
 import { veinMaterialIds } from "../engine/mining/veins";
 import type { MiningState } from "../engine/model";
 import { ADMIN_ENABLED } from "../lib/admin";
@@ -76,6 +76,7 @@ export type Action =
   | { type: "tick"; nowMs: number }
   | { type: "buyAutoMiner" }
   | { type: "buyGenerator" }
+  | { type: "buyDrill" }
   | { type: "buyMinerUpgrade"; minerTierId: string; upgradeId: string }
   | { type: "assignMinerShaft"; minerTierId: string; shaftId: string | null }
   | { type: "sellMiner"; minerTierId: string }
@@ -484,7 +485,8 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       // (contracts/generator-engine.md §6; research R5 — ordering
       // immaterial, the two touch disjoint state: no smelt recipe consumes
       // coal, verified).
-      return settleGenerators(furnaceSettled, content, elapsedMs);
+      const generatorsSettled = settleGenerators(furnaceSettled, content, elapsedMs);
+      return settleDrills(generatorsSettled, content, elapsedMs);
     }
     case "buyAutoMiner": {
       const ownedIds = new Set(state.mine.ownedMiners.map((m) => m.tierId));
@@ -510,6 +512,8 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       // purchase live in engine/power (reject below price → same reference,
       // nothing spent; affordable AT equality).
       return buyGenerator(state, content);
+    case "buyDrill":
+      return buyDrill(state, content);
     case "buyMinerUpgrade":
       return buyMinerUpgrade(state, content, action.minerTierId, action.upgradeId);
     case "assignMinerShaft":
