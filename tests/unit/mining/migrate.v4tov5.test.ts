@@ -107,13 +107,16 @@ describe("migrate (pure, schema layer)", () => {
       expect(migrated.savedAt).toBe(SAVED_AT);
 
       // Fresh starter mine: equippedPickaxeId === starter, credits === 0,
-      // EVERY channel's inventory is "0", sites filled from content
-      // (per-channel remaining > 0 on at least one channel).
+      // every channel "0" except the starter coal grant, sites filled from
+      // content (per-channel remaining > 0 on at least one channel).
       expect(migrated.state.mine.equippedPickaxeId).toBe(miningContent.tuning.starterPickaxeId);
       expect(migrated.state.mine.activeMineId).toBe(miningContent.tuning.starterMineId);
       expect(migrated.state.mine.credits).toBe("0");
+      const grantOreId = miningContent.tuning.starterCoalGrant.oreId;
       for (const id of oreIds) {
-        expect(migrated.state.mine.inventory[id]).toBe("0");
+        expect(migrated.state.mine.inventory[id]).toBe(
+          id === grantOreId ? miningContent.tuning.starterCoalGrant.qty.toString() : "0",
+        );
       }
 
       // Sites must match all authored shaft-site ids.
@@ -212,8 +215,13 @@ describe("loadGame end-to-end (localStorage → migrate → deserialize)", () =>
     expect(state.version).toBe(CURRENT_SAVE_VERSION);
     expect(state.mine.equippedPickaxeId).toBe(miningContent.tuning.starterPickaxeId);
     expect(state.mine.credits.eq(0)).toBe(true);
+    const grantOreId = miningContent.tuning.starterCoalGrant.oreId;
     for (const id of oreIds) {
-      expect(state.mine.inventory[id].eq(0)).toBe(true);
+      if (id === grantOreId) {
+        expect(state.mine.inventory[id].eq(miningContent.tuning.starterCoalGrant.qty)).toBe(true);
+      } else {
+        expect(state.mine.inventory[id].eq(0)).toBe(true);
+      }
     }
     expect(state.rng.seed).toBe(`mine-${SAVED_AT}`);
   });

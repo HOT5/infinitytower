@@ -64,23 +64,30 @@ describe("sellAll — v6 multi-channel", () => {
   ])("converts a seeded channel=%s at price=1 with no drift (SC-006)", (_label, ore) => {
     const base = createInitialMiningState(miningContent, 1700000000000);
     const withPrice = withFixedPrice(base, firstId, d(1));
-    const state = withCredits(withInventoryOn(withPrice, firstId, ore), d(7));
+    const seeded = withInventoryOn(withPrice, firstId, ore);
+    const fuelId = miningContent.oreTypes.find((o) => o.fuelBound)!.id;
+    const state = withCredits(
+      { ...seeded, mine: { ...seeded.mine, inventory: { ...seeded.mine.inventory, [fuelId]: d(4) } } },
+      d(7),
+    );
     const next = sellAll(state, miningContent);
-    // Every channel cleared (post-sell invariant).
-    for (const id of oreIds) {
-      expect(next.mine.inventory[id].eq(0)).toBe(true);
+    for (const o of miningContent.oreTypes) {
+      expect(next.mine.inventory[o.id].eq(o.fuelBound ? d(4) : ZERO)).toBe(true);
     }
     const expectedCredits = d(7).add(ore); // ore × 1 = ore
     expect(next.mine.credits.toString()).toBe(expectedCredits.toString());
   });
 
-  it("returns state unchanged when inventory is empty across every channel (reject path)", () => {
+  it("returns state unchanged on a fresh save: the coal grant is fuel-bound and never valued, even at a price (reject path)", () => {
     const state = createInitialMiningState(miningContent, 1700000000000);
-    for (const id of oreIds) {
-      expect(state.mine.inventory[id].eq(0)).toBe(true); // sanity
+    const fuel = miningContent.oreTypes.find((o) => o.fuelBound)!;
+    expect(state.mine.inventory[fuel.id].eq(miningContent.tuning.starterCoalGrant.qty)).toBe(true);
+    for (const o of miningContent.oreTypes) {
+      if (!o.fuelBound) expect(state.mine.inventory[o.id].eq(0)).toBe(true);
     }
-    const next = sellAll(state, miningContent);
-    expect(next).toBe(state); // exact ref-equal per contracts/economy.md
+    const priced = withFixedPrice(state, fuel.id, d(5));
+    const next = sellAll(priced, miningContent);
+    expect(next).toBe(priced);
   });
 
   it("treats all-negative inventory as no-op (defensive)", () => {

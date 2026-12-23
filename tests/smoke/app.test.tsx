@@ -100,9 +100,9 @@ describe("App smoke — mining shell", () => {
     expect(countdownText).toMatch(/Next update in\s+\d{2}:\d{2}/);
   });
 
-  it("starts a fresh game with 0 ore + 0 credits + a filled vein (Σremaining ∈ [70, 180])", () => {
+  it("starts a fresh game with the starter coal grant + 0 credits + a filled vein (Σremaining ∈ [70, 180])", () => {
     render(<App />);
-    expect(totalInventoryFromStore()).toBe(0);
+    expect(totalInventoryFromStore()).toBe(Number(content.tuning.starterCoalGrant.qty.toString()));
     expect(store.getState().mine.credits.toString()).toBe("0");
     const remaining = totalRemainingFromStore();
     expect(remaining).toBeGreaterThanOrEqual(70);
@@ -139,32 +139,30 @@ describe("App smoke — mining shell", () => {
   });
 });
 
-describe("App smoke — swing loop", () => {
-  it("increments ore AND decrements the vein by the same total delta when Mine is clicked", () => {
+describe("App smoke — flat-tap loop (062)", () => {
+  it("coal rises by exactly tapYield.qty per tap and the vein never spends (FR-001)", () => {
     const { container } = render(<App />);
-    expect(totalInventoryFromStore()).toBe(0);
+    const startCoal = totalInventoryFromStore();
+    expect(startCoal).toBe(Number(content.tuning.starterCoalGrant.qty.toString()));
     const startRemaining = totalRemainingFromStore();
     expect(startRemaining).toBeGreaterThanOrEqual(70);
     expect(startRemaining).toBeLessThanOrEqual(180);
 
     const screenArea = container.querySelector(".screen-area")!;
     const mineBtn = within(screenArea as HTMLElement).getByRole("button", { name: "Mine" });
-    // Worst case: chalcopyrite/copper (D2, threshold=6) with Wood (hitsPerSwing=1) → 6 swings.
-    // 6 swings guarantee at least 1 block break regardless of which ore is picked.
-    for (let i = 0; i < 6; i++) fireEvent.click(mineBtn);
+    const taps = 6;
+    for (let i = 0; i < taps; i++) fireEvent.click(mineBtn);
 
-    const oreAfter = totalInventoryFromStore();
-    const remainingAfter = totalRemainingFromStore();
-    expect(oreAfter).toBeGreaterThanOrEqual(1);
-    expect(startRemaining - remainingAfter).toBe(oreAfter);
+    const tapQty = Number(content.tuning.tapYield.qty.toString());
+    expect(totalInventoryFromStore()).toBe(startCoal + taps * tapQty);
+    expect(totalRemainingFromStore()).toBe(startRemaining);
   });
 
-  it("renders a per-channel receipt matching /^\\+\\d+\\s+[A-Z][A-Z\\s-]+$/ after a block break", () => {
+  it("renders a per-tap receipt matching /^\\+\\d+\\s+[A-Z][A-Z\\s-]+$/ after a tap (062: the float-pop IS the tap feedback)", () => {
     const { container } = render(<App />);
     const screenArea = container.querySelector(".screen-area")!;
     const mineBtn = within(screenArea as HTMLElement).getByRole("button", { name: "Mine" });
-    // 6 Wood swings guarantee a break for any ore (worst case: D2 threshold=6, hitsPerSwing=1).
-    for (let i = 0; i < 6; i++) fireEvent.click(mineBtn);
+    fireEvent.click(mineBtn);
     const popText = container.querySelector(".float-pop")?.textContent?.trim() ?? "";
     expect(popText).toMatch(/^\+\d+\s+[A-Z][A-Z\s-]+$/);
   });
@@ -185,78 +183,39 @@ describe("App smoke — hard-reset combat regex gate", () => {
   });
 });
 
-describe("App smoke — sell + craft round-trip (028)", () => {
-  it("swing N → Sell All → craft + equip Iron from materials → next swing lands in iron's 3–5 range", () => {
+describe("App smoke — coal-era loop (062)", () => {
+  it("tap → coal rises → generators burn it → starvation visible with the fix → buy a generator at the authored price", () => {
     const { container } = render(<App />);
-    const screenArea = container.querySelector(".screen-area")!;
-    const swing = within(screenArea as HTMLElement).getByRole("button", { name: "Mine" });
+    const mineArea = () => container.querySelector(".screen-area") as HTMLElement;
+    const mineBtn = () => within(mineArea()).getByRole("button", { name: "Mine" });
+    const buyBtn = () => within(mineArea()).getByRole("button", { name: /Buy a generator/i });
+    const startCoal = Number(content.tuning.starterCoalGrant.qty.toString());
+    const tapQty = Number(content.tuning.tapYield.qty.toString());
 
-    // 90 swings on the pooled tier-1 shaft — wood-eligible D2 materials
-    // (threshold 6) → ~15+ breaks, depletes and auto-regens along the way.
-    for (let i = 0; i < 90; i++) fireEvent.click(swing);
+    for (let i = 0; i < 5; i++) fireEvent.click(mineBtn());
+    expect(totalInventoryFromStore()).toBe(startCoal + 5 * tapQty);
 
-    const oreBeforeSell = totalInventoryFromStore();
-    expect(oreBeforeSell).toBeGreaterThanOrEqual(5);
-
-    const stateBeforeSell = store.getState();
-    let expectedCredits = ZERO;
-    for (const ore of content.oreTypes) {
-      const bal = stateBeforeSell.mine.inventory[ore.id] ?? ZERO;
-      const price = stateBeforeSell.market.prices[ore.id] ?? ZERO;
-      expectedCredits = expectedCredits.add(bal.mul(price));
-    }
-
-    // Navigate to Market → Sell All
-    fireEvent.click(screen.getByRole("button", { name: "Market" }));
-    fireEvent.click(screen.getByRole("button", { name: "Sell all ore" }));
+    act(() => {
+      store.dispatch({ type: "tick", nowMs: store.getState().lastTick + 25_000 });
+    });
     expect(totalInventoryFromStore()).toBe(0);
-    expect(store.getState().mine.credits.toString()).toBe(expectedCredits.toString());
 
-    // 028: crafting replaces credit purchase (SC-002) — iron needs
-    // chalcopyrite×30 + coal×15, and coal lives in another shaft. Seed the
-    // recipe materials through the save-manipulation pattern (above), then
-    // craft in Equipment.
-    const raw = decodeURIComponent(escape(atob(store.exportSave())));
-    const env = JSON.parse(raw) as {
-      version: number;
-      savedAt: number;
-      state: { mine: { inventory: Record<string, string> } };
-    };
-    env.state.mine.inventory["chalcopyrite"] = "30";
-    env.state.mine.inventory["coal"] = "15";
-    store.importSave(btoa(unescape(encodeURIComponent(JSON.stringify(env)))));
+    const strip = container.querySelector(".power-strip") as HTMLElement;
+    expect(strip.className).toContain("power-strip--starved");
+    expect(strip.textContent).toContain("Starved");
+    expect(strip.textContent).toContain("tap Mine");
 
-    fireEvent.click(screen.getByRole("button", { name: "Equipment" }));
-    const craftIron = screen.getByRole("button", { name: "Craft" });
-    expect(craftIron).not.toBeDisabled();
-    fireEvent.click(craftIron);
-
-    // Crafted but NOT auto-equipped (contracts/tool-economy.md §1): owned
-    // grows, equipped stays the wood starter; credits untouched by crafting.
-    expect(store.getState().mine.ownedPickaxeIds).toContain("iron");
-    expect(store.getState().mine.equippedPickaxeId).toBe(content.tuning.starterPickaxeId);
-
-    // Equip iron from the ladder, then verify the first break yield ∈ [3,5].
-    fireEvent.click(screen.getByRole("button", { name: "Equip Iron Pickaxe" }));
-    expect(store.getState().mine.equippedPickaxeId).toBe("iron");
-
-    // Navigate back to Mine → loop until first break: Iron (hitsPerSwing=2)
-    // always breaks within 3 swings on any ore.
-    fireEvent.click(screen.getByRole("button", { name: "Mine" }));
-    const swingAfterCraft = within(container.querySelector(".screen-area") as HTMLElement).getByRole("button", { name: "Mine" });
-    let firstBreakYield = -1;
-    let prevOre = totalInventoryFromStore();
-    for (let sw = 0; sw < 10; sw++) {
-      fireEvent.click(swingAfterCraft);
-      const curOre = totalInventoryFromStore();
-      if (curOre > prevOre) { firstBreakYield = curOre - prevOre; break; }
-      prevOre = curOre;
-    }
-    expect(firstBreakYield).toBeGreaterThanOrEqual(3); // Iron yieldMin
-    expect(firstBreakYield).toBeLessThanOrEqual(5);    // Iron yieldMax
+    expect(buyBtn()).toBeDisabled();
+    act(() => {
+      store.dispatch({ type: "adminGrant", grant: { kind: "ore", oreId: content.tuning.tapYield.oreId, amount: 20 } });
+    });
+    expect(buyBtn()).not.toBeDisabled();
+    fireEvent.click(buyBtn());
+    expect(store.getState().mine.power?.generatorCount).toBe(2);
+    expect(totalInventoryFromStore()).toBe(startCoal + 5 * tapQty - 25 + 20 - 15);
   });
 
-  it("Sell All is disabled when ore is 0 and Craft is disabled without materials", () => {
+  it("Sell All is disabled on a fresh coal-only stock (the fuel-bound channel never converts) and Craft is disabled without materials", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Market" }));
     expect(screen.getByRole("button", { name: "Sell all ore" })).toBeDisabled();
@@ -304,6 +263,7 @@ describe("App smoke — US3 periodic market reset", () => {
     expect(countdownText()).not.toBe("00:00");
     expect(priceRow()).toBe(
       content.oreTypes
+        .filter((o) => !o.fuelBound)
         .map((o) => `${store.getState().market.prices[o.id].toString()} cr`)
         .join("|"),
     );

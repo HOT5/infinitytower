@@ -1,15 +1,14 @@
 /**
- * Mining XP accrual (036, SC-003/SC-004; contracts/mining-xp.md §1/§5):
- * player swing → XP += scale × Σ extracted yields (exact Decimal); robots
- * (online tick + offlineCatchUpMiner) award exactly ZERO; a backpack-headroom
- * CUT does not reduce the awarded XP; persisted XP round-trips and re-derives
- * the identical level (level is never persisted — FR-013); XP never decreases.
- *
- * All fixtures pin the tier-1 site to a coal-only composition (the 026 V7
- * idiom) so extraction is exact: coal D2 breaks at 6 hits (densityTier ×
- * hitsPerDensityTier); iron lands 2 hits/swing (the block breaks at swing 3,
- * yield 3–5) and plasma lands 6 (EVERY swing breaks, yield 40–52). CI-only
- * per owner policy — never run Vitest locally.
+ * Mining XP accrual (036, SC-003/SC-004; contracts/mining-xp.md §1/§5) —
+ * REWORKED for 062: the flat tap bypasses the resolver entirely (FR-001), so
+ * NO XP accrues from a swing on this branch. The store-level suites now
+ * prove the inertness of the accrual path (XP exactly flat across taps;
+ * coal rises by exactly `tapYield.qty`; the vein never spends; capacity is
+ * irrelevant). The XP machinery itself stays covered where it lives: the
+ * robots-never-award suite and the persistence/level-derivation suite below
+ * are unchanged, and engine-level suites that call `resolve` directly stay
+ * valid (scope decision 1 — inert, not deleted). CI-only per owner policy —
+ * never run Vitest locally.
  */
 import { describe, expect, it } from "vitest";
 import { d, ZERO } from "../../../src/lib/decimal";
@@ -24,7 +23,9 @@ import { backpackUsed } from "../../../src/engine/mining/backpack";
 import type { MiningState } from "../../../src/engine/model";
 
 const NOW = 1_700_000_000_000;
-const SCALE = miningContent.tuning.miningXpPerUnit; // authored d(1) (T012)
+const TIER1_SITE = miningContent.mines.find((m) => m.id === "tier-1")!.sites[0].id;
+const tapOreId = miningContent.tuning.tapYield.oreId;
+const tapQty = miningContent.tuning.tapYield.qty;
 
 function baseState(): MiningState {
   return createInitialMiningState(miningContent, NOW);
@@ -32,7 +33,6 @@ function baseState(): MiningState {
 
 /** Pin every site of the tier-1 shaft to a coal-only composition. */
 function coalOnlySite(state: MiningState): MiningState {
-  const siteId = miningContent.mines.find((m) => m.id === "tier-1")!.sites[0].id;
   const remaining: Record<string, Decimal> = {};
   for (const ore of miningContent.oreTypes) remaining[ore.id] = ZERO;
   remaining.coal = d(10_000);
@@ -42,23 +42,23 @@ function coalOnlySite(state: MiningState): MiningState {
       ...state.mine,
       sites: {
         ...state.mine.sites,
-        [siteId]: { remaining, regenCount: 0, blockProgress: null },
+        [TIER1_SITE]: { remaining, regenCount: 0, blockProgress: null },
       },
     },
   };
-}
-
-function invTotal(inv: Record<string, Decimal>): Decimal {
-  return Object.values(inv).reduce((a, x) => a.add(x), ZERO);
 }
 
 function xpOf(state: MiningState): Decimal {
   return state.mine.miningXp ?? ZERO;
 }
 
+/** Σ remaining for one site — the vein-inertness probe. */
+function siteRemainingTotal(state: MiningState, siteId: string): Decimal {
+  return Object.values(state.mine.sites[siteId]?.remaining ?? {}).reduce((a, x) => a.add(x), ZERO);
+}
+
 /** Equip a fixture pickaxe; optionally override the backpack capacity.
- *  (Absent durability keys read as FULL — toolWear; a handful of swings
- *  never approaches the worn band.) */
+ *  (Absent durability keys read as FULL — toolWear; the tap never wears.) */
 function withPickaxe(
   state: MiningState,
   pickaxeId: string,
@@ -73,30 +73,31 @@ function withPickaxe(
   return { ...state, mine };
 }
 
-describe("player swing — XP += scale × Σ extracted yields (SC-003, exact)", () => {
-  it("fresh headroom: XP delta equals scale × the full inventory delta", () => {
-    // Iron lands 2 hits/swing on coal's 6-hit threshold → the block breaks at
-    // swing 3 (yield 3–5). Wood (1 hit/swing) would need all 6 swings.
+describe("062 — the tap awards no XP (the resolver is bypassed; FR-001)", () => {
+  it("5 taps: XP stays EXACTLY flat; coal rises by exactly 5 × tapYield.qty; the vein never spends", () => {
     const state = withPickaxe(coalOnlySite(baseState()), "iron");
     const beforeXp = xpOf(state);
+    const coalBefore = state.mine.inventory[tapOreId] ?? ZERO;
+    const veinBefore = siteRemainingTotal(state, TIER1_SITE);
     let next = state;
     for (let i = 0; i < 5; i++) next = reduceAction(next, { type: "swing" });
-    const extracted = invTotal(next.mine.inventory).sub(invTotal(state.mine.inventory));
-    expect(extracted.gt(ZERO)).toBe(true);
-    expect(xpOf(next).eq(beforeXp.add(SCALE.mul(extracted)))).toBe(true);
-    expect(xpOf(next).gt(beforeXp)).toBe(true);
+    expect(xpOf(next).eq(beforeXp)).toBe(true); // no accrual path runs
+    expect((next.mine.inventory[tapOreId] ?? ZERO).toString()).toBe(
+      coalBefore.add(tapQty.mul(5)).toString(),
+    );
+    expect(siteRemainingTotal(next, TIER1_SITE).eq(veinBefore)).toBe(true);
   });
 
-  it("seeded determinism: the same fixture + same swings award the same XP", () => {
+  it("seeded determinism: the same fixture + same taps reproduce the same state (XP flat, coal exact)", () => {
     const run = () => {
       let s = coalOnlySite(baseState());
       for (let i = 0; i < 5; i++) s = reduceAction(s, { type: "swing" });
-      return xpOf(s);
+      return `${xpOf(s)}|${s.mine.inventory[tapOreId]}`;
     };
-    expect(run().toString()).toBe(run().toString());
+    expect(run()).toBe(run());
   });
 
-  it("a blocked swing (zero headroom) awards no XP — early return before resolve", () => {
+  it("a full backpack never blocks the tap — and awards no XP either way (FR-012)", () => {
     const state = coalOnlySite(baseState());
     const full = {
       ...state,
@@ -108,32 +109,32 @@ describe("player swing — XP += scale × Σ extracted yields (SC-003, exact)", 
       },
     };
     const next = reduceAction(full, { type: "swing" });
-    expect(next).toBe(full); // same reference — nothing resolved
-    expect(xpOf(next).toString()).toBe(xpOf(full).toString());
+    expect(next).not.toBe(full); // the tap NEVER gates
+    expect(xpOf(next).toString()).toBe(xpOf(full).toString()); // XP never moves
+    expect((next.mine.inventory[tapOreId] ?? ZERO).toString()).toBe(
+      (full.mine.inventory[tapOreId] ?? ZERO).add(tapQty).toString(),
+    );
   });
 });
 
-describe("backpack cut does not reduce the awarded XP (research R4)", () => {
-  it("identical seed: cut run awards the same XP as the uncut run", () => {
+describe("capacity is irrelevant to the tap (the cut mechanic is retired on this branch)", () => {
+  it("identical seed: the cut run is identical to the uncut run — XP flat, coal exact, capacity exceeded", () => {
     const start = withPickaxe(coalOnlySite(baseState()), "iron");
-    // Uncut run: capacity 100, 5 swings — the block breaks at swing 3 and
-    // banks the full 3–5 yield.
     let uncut = start;
     for (let i = 0; i < 5; i++) uncut = reduceAction(uncut, { type: "swing" });
-    // Cut run: capacity 1 — the swing-3 break deposits 1, headroom hits zero,
-    // swings 4–5 are blocked (early return); the XP was awarded pre-clamp.
     const cutStart: MiningState = {
       ...start,
       mine: { ...start.mine, backpackCapacity: d(1) },
     };
     let cut = cutStart;
     for (let i = 0; i < 5; i++) cut = reduceAction(cut, { type: "swing" });
-
-    // The cut actually cut: banked ≤ capacity while the uncut run banked all.
-    expect(backpackUsed(cut.mine.inventory).lte(d(1))).toBe(true);
-    expect(invTotal(uncut.mine.inventory).gt(invTotal(cut.mine.inventory))).toBe(true);
-    // …and the XP is IDENTICAL — units were extracted, just not banked.
+    // Coal rises identically in both runs — the tap ignores capacity.
+    expect((cut.mine.inventory[tapOreId] ?? ZERO).toString()).toBe(
+      (uncut.mine.inventory[tapOreId] ?? ZERO).toString(),
+    );
     expect(xpOf(cut).toString()).toBe(xpOf(uncut).toString());
+    // …and the cut run genuinely exceeds its capacity (no clamp exists).
+    expect(backpackUsed(cut.mine.inventory).gt(d(1))).toBe(true);
   });
 });
 
@@ -196,18 +197,13 @@ describe("persistence — XP round-trips, level stays derived (FR-013)", () => {
   });
 });
 
-describe("XP never decreases", () => {
-  it("10 consecutive swings: strictly increasing at every step", () => {
-    // Plasma lands 6 hits/swing ≥ coal's 6-hit threshold → EVERY swing breaks
-    // (yield 40–52); capacity 10 000 keeps headroom positive so no swing is
-    // blocked (a blocked swing would award zero and flatten the sequence).
+describe("XP never decreases — and never moves from a tap", () => {
+  it("10 consecutive taps: XP stays exactly flat at every step (the accrual path is bypassed)", () => {
     let s = withPickaxe(coalOnlySite(baseState()), "plasma", d(10_000));
-    let prev = xpOf(s);
+    const flat = xpOf(s).toString();
     for (let i = 0; i < 10; i++) {
       s = reduceAction(s, { type: "swing" });
-      const now = xpOf(s);
-      expect(now.gt(prev)).toBe(true);
-      prev = now;
+      expect(xpOf(s).toString()).toBe(flat); // never up, never down
     }
   });
 });

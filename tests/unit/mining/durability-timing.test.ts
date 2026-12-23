@@ -1,12 +1,15 @@
 /**
- * Durability drain timing (059) — acceptance suite (SC-001; contracts/
- * durability-drain-timing.md §6 FR-001/002/003/005 mapping).
- *
- * Store-level `reduceAction` on a pinned coal-only tier-1 fixture (the 026 V7
- * idiom, 036 `xp-accrual.test.ts` pattern): seeded RNG, exact Decimal
- * assertions. Coal D2 breaks at 6 landed hits; iron lands 2 hits/swing (block
- * breaks every 3rd swing, yield 3–5) and plasma lands 6 (EVERY swing breaks,
- * yield 40–52). CI-only per owner policy — never run Vitest locally.
+ * Durability drain timing (059) — REWORKED for 062: the flat tap never
+ * wears and never breaks blocks (FR-001 — the resolver is bypassed), so the
+ * store-level swing suites now prove the INERTNESS of the legacy wear
+ * machinery: durability never moves, blockProgress never appears, the vein
+ * never spends, the RNG never draws, and coal rises by exactly
+ * `tapYield.qty` per tap. The wear machinery itself stays covered at engine
+ * level — `toolWear.test.ts` calls `applyWear` directly and is untouched
+ * (scope decision 1: the legacy machinery is inert on this branch, not
+ * deleted). The file's non-swing coverage — the repair path (US3 s3) and
+ * the robot structural exemption (US3 s4) — stays byte-identical.
+ * CI-only per owner policy — never run Vitest locally.
  */
 import { describe, expect, it } from "vitest";
 import { d, ZERO } from "../../../src/lib/decimal";
@@ -22,11 +25,10 @@ import type { MiningState } from "../../../src/engine/model";
 const NOW = 1_700_000_000_000;
 
 const iron = miningContent.pickaxes.find((p) => p.id === "iron")!; // 2 hits/swing, max 400
-const steel = miningContent.pickaxes.find((p) => p.id === "steel")!; // 3 hits/swing, max 600
 const plasma = miningContent.pickaxes.find((p) => p.id === "plasma")!; // 6 hits/swing, max 1200
-const coal = miningContent.oreTypes.find((o) => o.id === "coal")!;
-const COAL_THRESHOLD = coal.densityTier * miningContent.tuning.hitsPerDensityTier; // 6
 const TIER1_SITE = miningContent.mines.find((m) => m.id === "tier-1")!.sites[0].id;
+const tapOreId = miningContent.tuning.tapYield.oreId;
+const tapQty = miningContent.tuning.tapYield.qty;
 
 function baseState(): MiningState {
   return createInitialMiningState(miningContent, NOW);
@@ -47,10 +49,6 @@ function coalOnlySite(state: MiningState): MiningState {
       },
     },
   };
-}
-
-function invTotal(inv: Record<string, Decimal>): Decimal {
-  return Object.values(inv).reduce((a, x) => a.add(x), ZERO);
 }
 
 /** Equipped tool's durability — an ABSENT map key reads FULL (toolWear semantics). */
@@ -87,61 +85,40 @@ function swing(state: MiningState): MiningState {
   return reduceAction(state, { type: "swing" });
 }
 
-describe("US1 — durability drains when a block is mined out (SC-001)", () => {
-  it("s1–s2: partial swings leave durability untouched; the breaking swing drops exactly one wearPerBlock", () => {
-    // Iron lands 2 hits/swing on coal's 6-hit threshold → breaks at swing 3.
+/** Σ remaining for one site — the vein-inertness probe. */
+function siteRemainingTotal(state: MiningState, siteId: string): Decimal {
+  return Object.values(state.mine.sites[siteId]?.remaining ?? {}).reduce((a, x) => a.add(x), ZERO);
+}
+
+describe("062 — the flat tap is inert for every legacy wear mechanic (store level)", () => {
+  it("s1: iron on a coal-only site — 9 taps: coal rises by exactly 9 × tapYield.qty; durability, vein and blockProgress never move", () => {
     const state = withPickaxe(coalOnlySite(baseState()), "iron", d(10_000));
-    const before = durOf(state, "iron");
-    expect(before.eq(iron.durabilityMax)).toBe(true); // absent key reads FULL
-
+    const durBefore = durOf(state, "iron");
+    const coalBefore = state.mine.inventory[tapOreId] ?? ZERO;
+    const veinBefore = siteRemainingTotal(state, TIER1_SITE);
     let s = state;
-    s = swing(s); // hits 2 < 6 → partial
-    expect(durOf(s, "iron").eq(before)).toBe(true);
-    s = swing(s); // hits 4 < 6 → partial
-    expect(durOf(s, "iron").eq(before)).toBe(true);
-    expect(s.mine.sites[TIER1_SITE]!.blockProgress).not.toBeNull();
-
-    s = swing(s); // hits 6 ≥ 6 → BREAK, yield 3–5
+    for (let i = 0; i < 9; i++) s = swing(s);
+    // Coal rises by exactly N × tapYield.qty — the ONLY channel a tap moves.
+    expect((s.mine.inventory[tapOreId] ?? ZERO).toString()).toBe(
+      coalBefore.add(tapQty.mul(9)).toString(),
+    );
+    // Durability never moves — no block ever breaks on the tap path.
+    expect(durOf(s, "iron").eq(durBefore)).toBe(true);
+    // The vein never spends; no block progress ever appears.
+    expect(siteRemainingTotal(s, TIER1_SITE).eq(veinBefore)).toBe(true);
     expect(s.mine.sites[TIER1_SITE]!.blockProgress).toBeNull();
-    expect(invTotal(s.mine.inventory).gt(ZERO)).toBe(true); // ore banked
-    expect(durOf(s, "iron").eq(before.sub(iron.wearPerBlock))).toBe(true); // exactly −d(1)
   });
 
-  it("s3: a single-swing break (plasma, 6 hits/swing) still drops exactly one — never more (FR-003)", () => {
-    let s = withPickaxe(coalOnlySite(baseState()), "plasma", d(10_000));
-    for (let i = 0; i < 4; i++) {
-      const before = durOf(s, "plasma");
-      s = swing(s); // plasma's 6 hits ≥ threshold → EVERY swing breaks a block
-      expect(s.mine.sites[TIER1_SITE]!.blockProgress).toBeNull();
-      expect(durOf(s, "plasma").eq(before.sub(plasma.wearPerBlock))).toBe(true);
-    }
+  it("s2: the RNG is byte-identical across taps — no draws on the tap path", () => {
+    const state = baseState();
+    const s = swing(swing(swing(state)));
+    expect(s.rng.counter).toBe(state.rng.counter);
+    expect(s.rng.seed).toBe(state.rng.seed);
   });
 
-  it("s4 / SC-001: N blocks → exactly N × wearPerBlock; intervening partials add zero drops", () => {
-    const state = withPickaxe(coalOnlySite(baseState()), "iron", d(10_000));
-    const start = durOf(state, "iron");
-    let s = state;
-    let breaks = 0;
-    for (let i = 0; i < 9; i++) {
-      const before = durOf(s, "iron");
-      const invBefore = invTotal(s.mine.inventory);
-      s = swing(s);
-      const delta = before.sub(durOf(s, "iron"));
-      if (invTotal(s.mine.inventory).gt(invBefore)) {
-        breaks++;
-        expect(delta.eq(iron.wearPerBlock)).toBe(true); // break swing: exactly one wear
-      } else {
-        expect(delta.eq(ZERO)).toBe(true); // partial swing: zero wear
-      }
-    }
-    expect(breaks).toBe(3); // iron: break every 3rd swing → 9 swings = 3 blocks
-    // SC-001 arithmetic: 3 blocks → exactly 3 × wearPerBlock, zero extra.
-    expect(start.sub(durOf(s, "iron")).eq(iron.wearPerBlock.mul(3))).toBe(true);
-  });
-
-  it("s5: depleted site → no block mined out, no drop (depleted guard)", () => {
-    // percent-of-value shaft (tier-2): allowAutoRegen=false, so ensureRegen
-    // short-circuits and hitExtract's depleted guard fires on Σeligible ≤ 0.
+  it("s5 (re-pointed): depleted site — the tap STILL succeeds (never gated); the vein stays zero; durability unchanged", () => {
+    // percent-of-value shaft (tier-2): the old depleted guard is gone — the
+    // tap has no vein contact at all, so depletion cannot block it.
     const state = withPickaxe(baseState(), "iron");
     const depleted: MiningState = {
       ...state,
@@ -161,16 +138,15 @@ describe("US1 — durability drains when a block is mined out (SC-001)", () => {
         },
       },
     };
+    const coalBefore = depleted.mine.inventory[tapOreId] ?? ZERO;
     const s = swing(depleted);
-    expect(s.mine.sites["tier-2-site"]!.blockProgress).toBeNull(); // nothing picked
-    expect(
-      Object.values(s.mine.sites["tier-2-site"]!.remaining).reduce((a, x) => a.add(x), ZERO).eq(ZERO),
-    ).toBe(true); // vein untouched
-    expect(invTotal(s.mine.inventory).eq(ZERO)).toBe(true); // no yield
+    expect(s.mine.sites["tier-2-site"]!.blockProgress).toBeNull();
+    expect(siteRemainingTotal(s, "tier-2-site").eq(ZERO)).toBe(true); // vein untouched
+    expect((s.mine.inventory[tapOreId] ?? ZERO).toString()).toBe(coalBefore.add(tapQty).toString());
     expect(durOf(s, "iron").eq(iron.durabilityMax)).toBe(true); // no drop
   });
 
-  it("s6: zero-headroom backpack → blocked before resolve, no drop (023 guard)", () => {
+  it("s6 (re-pointed): full backpack — the tap still succeeds; no same-reference block; durability unchanged", () => {
     const state = withPickaxe(coalOnlySite(baseState()), "iron");
     const full = {
       ...state,
@@ -181,133 +157,49 @@ describe("US1 — durability drains when a block is mined out (SC-001)", () => {
         ) as Record<string, Decimal>,
       },
     };
+    const coalBefore = full.mine.inventory[tapOreId] ?? ZERO;
     const s = reduceAction(full, { type: "swing" });
-    expect(s).toBe(full); // same reference — nothing resolved
+    expect(s).not.toBe(full); // the tap NEVER gates (FR-001)
+    expect((s.mine.inventory[tapOreId] ?? ZERO).toString()).toBe(coalBefore.add(tapQty).toString());
     expect(durOf(s, "iron").eq(iron.durabilityMax)).toBe(true);
   });
 
-  it("clamp-at-0 interacts with drain: a break below one wear amount floors at 0, never negative", () => {
-    // 0.5 < wornThresholdFraction(0.25) × 400 → worn band: 1 hit/swing →
-    // coal breaks at swing 6, and the 0.5 → 0.5 − 1 wear clamps to 0.
-    let s = withDurability(
-      withPickaxe(coalOnlySite(baseState()), "iron", d(10_000)),
-      { iron: 0.5 },
-    );
-    for (let i = 0; i < COAL_THRESHOLD; i++) {
-      s = swing(s);
-      expect(durOf(s, "iron").gte(ZERO)).toBe(true); // floor holds at every step
+  it("the soft-penalty narratives are retired: worn (0.5) and zero durability never move — the tap is unaffected", () => {
+    for (const seed of [0.5, 0]) {
+      let s = withDurability(withPickaxe(coalOnlySite(baseState()), "iron", d(10_000)), {
+        iron: seed,
+      });
+      const coalBefore = s.mine.inventory[tapOreId] ?? ZERO;
+      for (let i = 0; i < 6; i++) s = swing(s);
+      expect(durOf(s, "iron").toString()).toBe(String(seed)); // never moved, toward a floor or otherwise
+      expect((s.mine.inventory[tapOreId] ?? ZERO).toString()).toBe(
+        coalBefore.add(tapQty.mul(6)).toString(),
+      );
     }
-    expect(s.mine.sites[TIER1_SITE]!.blockProgress).toBeNull(); // the block broke
-    expect(durOf(s, "iron").eq(ZERO)).toBe(true); // clamped, never negative
   });
-});
 
-describe("US2 — unfinished blocks are free (FR-002 regression)", () => {
-  it("s1: abandoned progress is free — switch shaft and back, then mining the block out drops exactly one", () => {
+  it("US2 mechanics inert: taps never set blockProgress — across a shaft switch and a save round-trip", () => {
     let s = withPickaxe(coalOnlySite(baseState()), "iron", d(10_000));
-    s = { ...s, mine: { ...s.mine, unlockedShaftIds: [...s.mine.unlockedShaftIds, "tier-2"] } };
-    s = swing(s); // hits 2 — partial
-    s = swing(s); // hits 4 — partial
-    const before = durOf(s, "iron");
-    expect(before.eq(iron.durabilityMax)).toBe(true); // nothing drained for the partials
+    s = swing(s);
+    s = swing(s);
+    expect(s.mine.sites[TIER1_SITE]!.blockProgress).toBeNull(); // nothing accumulates
 
-    // Abandon the block: switch shaft and back. Zero durability delta.
+    // Abandon-and-return (the old US2 s1 fixture): progress never engages.
+    s = { ...s, mine: { ...s.mine, unlockedShaftIds: [...s.mine.unlockedShaftIds, "tier-2"] } };
     s = reduceAction(s, { type: "setActiveShaft", shaftId: "tier-2" });
     expect(s.mine.activeShaftId).toBe("tier-2");
     s = reduceAction(s, { type: "setActiveShaft", shaftId: "tier-1" });
-    expect(durOf(s, "iron").eq(before)).toBe(true);
+    expect(s.mine.sites[TIER1_SITE]!.blockProgress).toBeNull();
 
-    // Mine the block out from whatever point it resumed or restarted
-    // (progress is per-site and persists the switch): exactly one wear.
-    const invBefore = invTotal(s.mine.inventory);
-    let swings = 0;
-    while (invTotal(s.mine.inventory).eq(invBefore) && swings < COAL_THRESHOLD) {
-      s = swing(s);
-      swings++;
-    }
-    expect(invTotal(s.mine.inventory).gt(invBefore)).toBe(true); // the block broke
-    expect(swings).toBeLessThanOrEqual(3); // iron: ≤ 3 swings from any resumed point
-    expect(durOf(s, "iron").eq(before.sub(iron.wearPerBlock))).toBe(true);
-  });
-
-  it("s2: save round-trip mid-block — progress + durability intact; finishing the block drops exactly 1 (SC-004)", () => {
-    let s = withDurability(
-      withPickaxe(coalOnlySite(baseState()), "iron", d(10_000)),
-      { iron: 399 },
-    );
-    s = swing(s); // hits 2 — partial
-    s = swing(s); // hits 4 — partial; the 399 held (no drain without a break)
-    expect(durOf(s, "iron").eq(d(399))).toBe(true);
-    expect(s.mine.sites[TIER1_SITE]!.blockProgress?.hitsLanded).toBe(4);
-
+    // Save round-trip: the coal stock rides, no phantom progress appears.
     const round = deserialize(serialize(s) as never);
     expect(round.version).toBe(CURRENT_SAVE_VERSION); // no migration step (FR-009)
-    expect(round.mine.sites[TIER1_SITE]!.blockProgress).toEqual(
-      s.mine.sites[TIER1_SITE]!.blockProgress,
-    );
-    expect(round.mine.pickaxeDurability?.iron?.eq(d(399))).toBe(true);
-
-    const done = swing(round); // hits 6 → BREAK after reload
-    expect(done.mine.sites[TIER1_SITE]!.blockProgress).toBeNull();
-    // Exactly one drain — no double-drain, no skip.
-    expect(durOf(done, "iron").eq(d(398))).toBe(true);
-  });
-
-  it("s3: tool swap mid-block — wear follows the tool equipped at BREAK time", () => {
-    let s = withPickaxe(coalOnlySite(baseState()), "iron", d(10_000));
-    s = {
-      ...s,
-      mine: { ...s.mine, ownedPickaxeIds: [...(s.mine.ownedPickaxeIds ?? []), "steel"] },
-    };
-    s = swing(s); // iron lands 2 — partial
-    s = swing(s); // iron lands 4 — partial; iron never drained (absent = full)
-    expect(durOf(s, "iron").eq(iron.durabilityMax)).toBe(true);
-
-    s = reduceAction(s, { type: "equipPickaxe", pickaxeId: "steel" });
-    expect(s.mine.equippedPickaxeId).toBe("steel");
-
-    s = swing(s); // steel lands 3 → 7 ≥ 6 → BREAK; wear hits the EQUIPPED tool
-    expect(s.mine.sites[TIER1_SITE]!.blockProgress).toBeNull();
-    expect(durOf(s, "steel").eq(steel.durabilityMax.sub(steel.wearPerBlock))).toBe(true);
-    expect(durOf(s, "iron").eq(iron.durabilityMax)).toBe(true); // the partial-hitter never drained
+    expect(round.mine.sites[TIER1_SITE]!.blockProgress).toBeNull();
+    expect(round.mine.inventory[tapOreId].toString()).toBe(s.mine.inventory[tapOreId].toString());
   });
 });
 
-describe("US3 — penalty, zero durability, repair, robots unchanged (028 regression)", () => {
-  it("s1: worn band unchanged — below 25% max the swing lands 0.5× hits; a worn break still drops exactly one", () => {
-    // iron 50 < wornThresholdFraction(0.25) × 400 → worn band: 2 × 0.5 = 1
-    // hit/swing → coal (6 hits) breaks at swing 6, not 3 (resolver.ts untouched).
-    let s = withDurability(
-      withPickaxe(coalOnlySite(baseState()), "iron", d(10_000)),
-      { iron: 50 },
-    );
-    const before = durOf(s, "iron");
-    s = swing(s); // first worn swing
-    expect(s.mine.sites[TIER1_SITE]!.blockProgress!.hitsLanded).toBe(
-      iron.hitsPerSwing * miningContent.tuning.wornHitsFactor,
-    ); // worn rate: 1
-    for (let i = 1; i < COAL_THRESHOLD - 1; i++) {
-      s = swing(s);
-      expect(durOf(s, "iron").eq(before)).toBe(true); // partials: no drain
-    }
-    expect(s.mine.sites[TIER1_SITE]!.blockProgress).not.toBeNull(); // 5 worn swings: still unbroken
-    s = swing(s); // 6th: 5×1 + 1 = 6 → BREAK
-    expect(s.mine.sites[TIER1_SITE]!.blockProgress).toBeNull();
-    expect(durOf(s, "iron").eq(before.sub(iron.wearPerBlock))).toBe(true); // exactly one wear
-  });
-
-  it("s2: zero durability never hard-blocks — blocks still break and yield; the floor holds at 0 (SC-003)", () => {
-    let s = withDurability(
-      withPickaxe(coalOnlySite(baseState()), "iron", d(10_000)),
-      { iron: 0 },
-    );
-    const invBefore = invTotal(s.mine.inventory);
-    for (let i = 0; i < COAL_THRESHOLD; i++) s = swing(s); // worn rate: breaks at swing 6
-    expect(s.mine.sites[TIER1_SITE]!.blockProgress).toBeNull(); // block broke — mining never stopped
-    expect(invTotal(s.mine.inventory).gt(invBefore)).toBe(true); // ore still yielded
-    expect(durOf(s, "iron").eq(ZERO)).toBe(true); // floor: exactly 0, never negative
-  });
-
+describe("US3 — repair, robots unchanged (028 regression; 062: the wear-penalty narratives retired to the inertness suite above)", () => {
   it("s3: repair restores max for the flat cost; unknown/unowned/at-max/insufficient reject same-ref (FR-007)", () => {
     const withMats = (state: MiningState, copper: number, coalAmt: number): MiningState => ({
       ...state,
