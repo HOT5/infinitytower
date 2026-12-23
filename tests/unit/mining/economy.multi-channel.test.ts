@@ -64,27 +64,31 @@ function stateWith(
 }
 
 describe("sellAll — multi-channel sum across every authored channel", () => {
-  it("sums inventory × per-channel price (10×1 + 5×2 + 2×5 = 30)", () => {
+  it("sums inventory × per-channel price across SELLABLE channels; the fuel-bound channel is never valued (10×1 + 2×5 = 20)", () => {
+    const fuelId = miningContent.oreTypes.find((o) => o.fuelBound)!.id;
     const state = stateWith(
-      { [oreIds[0]]: d(10), [oreIds[1]]: d(5), [oreIds[2]]: d(2) },
-      { [oreIds[0]]: d(1), [oreIds[1]]: d(2), [oreIds[2]]: d(5) },
+      { [oreIds[0]]: d(10), [fuelId]: d(5), [oreIds[2]]: d(2) },
+      { [oreIds[0]]: d(1), [fuelId]: d(2), [oreIds[2]]: d(5) },
     );
     const next = sellAll(state, miningContent);
-    expect(next.mine.credits.toString()).toBe("30");
-    for (const id of oreIds) expect(next.mine.inventory[id].eq(0)).toBe(true);
+    expect(next.mine.credits.toString()).toBe("20");
+    expect(next.mine.inventory[fuelId].toString()).toBe("5");
+    for (const o of miningContent.oreTypes) {
+      if (o.fuelBound) continue;
+      expect(next.mine.inventory[o.id].eq(0)).toBe(true);
+    }
   });
 
-  it("sparse inventory still clears EVERY authored channel (post-sell invariant)", () => {
-    // Only oreIds[2] has a positive balance; the other channels start at zero.
-    // After sellAll EVERY channel (including the already-zero ones) MUST be d(0).
+  it("sparse inventory clears every SELLABLE channel and keeps the fuel-bound balance (post-sell invariant)", () => {
+    const fuelId = miningContent.oreTypes.find((o) => o.fuelBound)!.id;
     const state = stateWith(
-      { [oreIds[2]]: d(7) },
-      { [oreIds[0]]: d(1), [oreIds[1]]: d(2), [oreIds[2]]: d(5) },
+      { [oreIds[2]]: d(7), [fuelId]: d(3) },
+      { [oreIds[0]]: d(1), [fuelId]: d(2), [oreIds[2]]: d(5) },
     );
     const next = sellAll(state, miningContent);
     expect(next.mine.credits.toString()).toBe("35"); // 7 × 5
-    for (const id of oreIds) {
-      expect(next.mine.inventory[id].eq(0)).toBe(true);
+    for (const o of miningContent.oreTypes) {
+      expect(next.mine.inventory[o.id].eq(o.fuelBound ? d(3) : ZERO)).toBe(true);
     }
   });
 });
@@ -100,14 +104,19 @@ describe("sellAll — per-channel magnitude no-drift (Principle III)", () => {
     ["1e30", d("1e30")],
   ];
 
-  for (const channelId of oreIds) {
+  for (const ore of miningContent.oreTypes) {
     for (const [label, amount] of magnitudes) {
-      it(`channel=${channelId} amount=${label} at price=1 → credits=${label} (no drift)`, () => {
+      it(`channel=${ore.id} amount=${label} at price=1 → ${ore.fuelBound ? "kept exactly, credits stay 0" : `credits=${label}`} (no drift)`, () => {
         const flatPrices: Record<string, Decimal> = {};
         for (const id of oreIds) flatPrices[id] = d(1);
-        const state = stateWith({ [channelId]: amount }, flatPrices);
+        const state = stateWith({ [ore.id]: amount }, flatPrices);
         const next = sellAll(state, miningContent);
-        expect(next.mine.credits.toString()).toBe(amount.toString());
+        if (ore.fuelBound) {
+          expect(next.mine.credits.toString()).toBe("0");
+          expect(next.mine.inventory[ore.id].toString()).toBe(amount.toString());
+        } else {
+          expect(next.mine.credits.toString()).toBe(amount.toString());
+        }
       });
     }
   }
@@ -124,16 +133,16 @@ describe("sellAll — dynamic-price honor (FR-011 / R4)", () => {
     // Hold inventory constant; vary prices. Same data path P1 uses today,
     // P3 will use after T036 widens the ranges. NO engine edit required to
     // flip — this test pins the contract.
-    const inventory = { [oreIds[0]]: d(10), [oreIds[1]]: d(10), [oreIds[2]]: d(10) };
+    const inventory = { [oreIds[0]]: d(10), [oreIds[2]]: d(10), [oreIds[3]]: d(10) };
     const cheap = stateWith(inventory, {
       [oreIds[0]]: d(1),
-      [oreIds[1]]: d(2),
-      [oreIds[2]]: d(5),
+      [oreIds[2]]: d(2),
+      [oreIds[3]]: d(5),
     });
     const pricey = stateWith(inventory, {
       [oreIds[0]]: d(3),
-      [oreIds[1]]: d(7),
-      [oreIds[2]]: d(11),
+      [oreIds[2]]: d(7),
+      [oreIds[3]]: d(11),
     });
     const cheapGain = sellAll(cheap, miningContent).mine.credits;
     const priceyGain = sellAll(pricey, miningContent).mine.credits;
@@ -221,30 +230,25 @@ describe("026 V7 — bulk channel end-to-end: Coal (036 pooled tier-1 shaft)", (
     expect(state.mine.inventory["coal"].lte(used)).toBe(true);
   });
 
-  it("sellOre settles Coal exactly at the current price; sellAll clears every channel", () => {
+  it("sellOre on the fuel-bound haul is a same-reference no-op; sellAll keeps the coal and clears the sellable channels", () => {
     const mined = mineCoalSwings(createInitialMiningState(miningContent, NOW), 60);
     const coalAmount = mined.mine.inventory["coal"];
     const price = mined.market.prices["coal"];
     expect(price.gt(ZERO)).toBe(true);
+    expect(coalAmount.gt(ZERO)).toBe(true);
 
     const sold = sellOre(mined, miningContent, "coal");
-    expect(
-      sold.mine.credits.eq(mined.mine.credits.add(coalAmount.mul(price))),
-    ).toBe(true);
-    expect(sold.mine.inventory["coal"].eq(ZERO)).toBe(true);
-    // Single-channel sale leaves every other channel untouched.
-    for (const ore of miningContent.oreTypes) {
-      if (ore.id === "coal") continue;
-      expect(sold.mine.inventory[ore.id].eq(mined.mine.inventory[ore.id])).toBe(true);
-    }
+    expect(sold).toBe(mined);
+    expect(sold.mine.inventory["coal"].eq(coalAmount)).toBe(true);
 
     const all = sellAll(sold, miningContent);
-    // Post-sell invariant: EVERY authored channel is d(0). (If the haul was
-    // coal-only, sellAll no-ops by reference — gte below still holds.)
+    expect(all).toBe(sold);
+    expect(all.mine.inventory["coal"].eq(coalAmount)).toBe(true);
     for (const ore of miningContent.oreTypes) {
+      if (ore.fuelBound) continue;
       expect(all.mine.inventory[ore.id].eq(ZERO)).toBe(true);
     }
-    expect(all.mine.credits.gte(sold.mine.credits)).toBe(true);
+    expect(all.mine.credits.eq(sold.mine.credits)).toBe(true);
   });
 
   it("robot fill contributes to the Coal shaft and sells independently of the player backpack", () => {
@@ -284,6 +288,7 @@ describe("026 V7 — bulk channel end-to-end: Coal (036 pooled tier-1 shaft)", (
     // Independent expected-gain recomputation (not via minerBackpackValue).
     let expectedGain = ZERO;
     for (const ore of miningContent.oreTypes) {
+      if (ore.fuelBound) continue;
       const bal = miner.inventory[ore.id];
       if (bal) {
         expectedGain = expectedGain.add(
@@ -295,7 +300,8 @@ describe("026 V7 — bulk channel end-to-end: Coal (036 pooled tier-1 shaft)", (
 
     const sold = sellMinerOre(withRobot, miningContent, "crawler");
     expect(sold.mine.credits.eq(withRobot.mine.credits.add(expectedGain))).toBe(true);
-    expect(Object.keys(sold.mine.ownedMiners[0].inventory)).toHaveLength(0);
+    expect(Object.keys(sold.mine.ownedMiners[0].inventory)).toEqual(["coal"]);
+    expect(sold.mine.ownedMiners[0].inventory["coal"].gt(ZERO)).toBe(true);
     // FR-006: the robot sale never touches the player backpack (same reference).
     expect(sold.mine.inventory).toBe(withRobot.mine.inventory);
   });

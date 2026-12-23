@@ -3,8 +3,11 @@
  *
  * The state transitions that turn ore into upgrades:
  *
- *   sellAll(state, content)     Σ inventory[c] × market.prices[c] → credits;
- *                               every authored channel cleared to d(0).
+ *   sellAll(state, content)     Σ inventory[c] × market.prices[c] → credits
+ *                               over the SELLABLE channels; every authored
+ *                               SELLABLE channel cleared to d(0), every
+ *                               fuel-bound channel keeps its exact balance
+ *                               (062 contract — coal is generator fuel).
  *   craftPickaxe(state, content, tierId)
  *                               028: recipe materials ↓, tierId appended to
  *                               ownedPickaxeIds — NO auto-equip, credits NOT
@@ -35,32 +38,42 @@ import { expectedDeposit } from "./mining/veins";
 import { researchUnlockState } from "./research";
 
 /**
- * sellAll: convert every authored ore channel into credits at the CURRENT
- * `state.market.prices[oreId]`. Reads field-by-field over `content.oreTypes`
- * so a content/state desync (missing key) defaults the missing side to ZERO
- * (defense-in-depth; the deserialize + migration layers guarantee channel-key
- * completeness in practice).
+ * sellAll: convert every authored SELLABLE ore channel into credits at the
+ * CURRENT `state.market.prices[oreId]`. Reads field-by-field over
+ * `content.oreTypes` so a content/state desync (missing key) defaults the
+ * missing side to ZERO (defense-in-depth; the deserialize + migration layers
+ * guarantee channel-key completeness in practice).
+ *
+ * 062 (contracts/fuel-bound-sell.md §2): fuel-bound channels (generator
+ * fuel) contribute NO credits and KEEP their exact pre-sell balance — the
+ * post-sell invariant NARROWS to: every authored SELLABLE channel is d(0);
+ * every fuel-bound channel keeps its balance (the key stays present, so
+ * channel-key completeness survives).
  *
  * Reject paths (return state unchanged, SAME REFERENCE — caller checks
  * `next === state` to skip the no-op re-render):
- *  - empty inventory (every channel is `d(0)`) → totalGain = 0.
+ *  - empty inventory (every SELLABLE channel is `d(0)`) → totalGain = 0 —
+ *    a coal-only inventory lands here (SC-008a edge).
  *  - pathological all-zero prices → totalGain = 0 (unreachable under valid
  *    content per validator 11; defense-in-depth).
  */
 export function sellAll(state: MiningState, content: MiningContent): MiningState {
   let totalGain = ZERO;
   for (const ore of content.oreTypes) {
+    if (ore.fuelBound) continue; // fuel-bound: never sold, never valued
     const balance = state.mine.inventory[ore.id] ?? ZERO;
     const price = state.market.prices[ore.id] ?? ZERO;
     totalGain = totalGain.add(balance.mul(price));
   }
   if (totalGain.lte(0)) return state;
 
-  // Clear EVERY authored channel (including ones already at d(0)) so the
-  // post-sell invariant is binding for tests + UI: every authored ore is d(0)
-  // in inventory after sellAll.
+  // Clear every SELLABLE channel (including ones already at d(0)) and KEEP
+  // the fuel-bound balances as-is (062 §2) — the narrowed post-sell
+  // invariant is binding for tests + UI.
   const clearedInventory: Record<string, Decimal> = {};
-  for (const ore of content.oreTypes) clearedInventory[ore.id] = ZERO;
+  for (const ore of content.oreTypes) {
+    clearedInventory[ore.id] = ore.fuelBound ? state.mine.inventory[ore.id] ?? ZERO : ZERO;
+  }
 
   return {
     ...state,
@@ -73,11 +86,13 @@ export function sellAll(state: MiningState, content: MiningContent): MiningState
 }
 
 /**
- * sellOre: convert ONE authored ore channel into credits at the CURRENT
- * `state.market.prices[oreId]`. Mirrors `sellAll` scoped to a single ore id.
+ * sellOre: convert ONE authored SELLABLE ore channel into credits at the
+ * CURRENT `state.market.prices[oreId]`. Mirrors `sellAll` scoped to a single
+ * ore id.
  *
  * Reject paths (return state unchanged, SAME REFERENCE):
  *  - `oreId` not in `content.oreTypes` → no-op
+ *  - `oreId` is fuel-bound (062 §3 — generator fuel, never sold) → no-op
  *  - inventory balance for that ore is zero → no-op
  *  - price is zero → no-op (unreachable under valid content; defense-in-depth)
  *
@@ -90,7 +105,9 @@ export function sellOre(
   content: MiningContent,
   oreId: string,
 ): MiningState {
-  if (!content.oreTypes.some((o) => o.id === oreId)) return state;
+  const ore = content.oreTypes.find((o) => o.id === oreId);
+  if (!ore) return state;
+  if (ore.fuelBound) return state; // 062 §3: fuel-bound — same reference, never sold
   const balance = state.mine.inventory[oreId] ?? ZERO;
   const price = state.market.prices[oreId] ?? ZERO;
   const gain = balance.mul(price);

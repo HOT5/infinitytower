@@ -4,9 +4,9 @@ import { content } from "../../content";
 import { Decimal, ZERO } from "../../lib/decimal";
 import { selectActiveMineOreRows, selectRefreshQuote, selectShaftSelectorItems, store } from "../../state/store";
 import { OpsColumn } from "../components/OpsColumn";
+import { PowerPanel } from "../components/PowerPanel";
 import { SwingButton, type FloatItem } from "../components/SwingButton";
 import { VeinPanel } from "../components/VeinPanel";
-import { backpackHeadroom } from "../../engine/mining/backpack";
 import { xpProgress } from "../../engine/mining/xp";
 import { formatInt } from "../../lib/format";
 
@@ -14,10 +14,6 @@ function firstSite(activeShaftId: string) {
   const shaft = content.mines.find((m) => m.id === activeShaftId);
   if (!shaft || shaft.sites.length === 0) throw new Error(`active shaft "${activeShaftId}" has no sites`);
   return shaft.sites[0];
-}
-
-function sumDecimalMap(map: Record<string, Decimal>): Decimal {
-  return Object.values(map).reduce((a, x) => a.add(x), ZERO);
 }
 
 // 043 (F-14): first-run hint dismissal — a UI-local flag bound to the mine's
@@ -52,7 +48,6 @@ export function MineScreen() {
   const nodeType = content.nodeTypes.find((n) => n.id === siteDef.nodeTypeId);
   if (!nodeType || !shaftDef) throw new Error("missing shaft content");
 
-  const remainingTotal = sumDecimalMap(site.remaining);
   const oreRows = selectActiveMineOreRows(state);
   const refreshQuote = selectRefreshQuote(state);
   // 043 (F-08): the disabled sub-label mirrors the existing selector reason —
@@ -81,11 +76,12 @@ export function MineScreen() {
     }
   };
 
-  // 043 (F-14): the hint's N — the active shaft's dominant ore (load-time
-  // validated: ≥1 entry, known ids); hits per block = densityTier × tuning,
-  // the same formula as the block-progress readout below.
-  const hintOre = content.oreTypes.find((o) => o.id === shaftDef.summary.dominantOreIds[0]);
-  const hintHits = (hintOre?.densityTier ?? 0) * content.tuning.hitsPerDensityTier;
+  // 062 (T002 gate decision 4): the hint copy now describes the coal-era
+  // loop — the flat tap no longer breaks blocks. Values read
+  // tuning.tapYield (no literals — Principle II); the dismiss mechanism
+  // (043 F-14) is unchanged.
+  const tapOre = content.oreTypes.find((o) => o.id === content.tuning.tapYield.oreId);
+  const tapName = tapOre?.displayName ?? content.tuning.tapYield.oreId;
 
   const bp = site.blockProgress;
   const blockOre = bp ? (content.oreTypes.find((o) => o.id === bp.oreId) ?? null) : null;
@@ -178,19 +174,22 @@ export function MineScreen() {
         />
       </div>
       <OpsColumn />
-      {/* Action row: first-run hint (043 F-14) + MINE + Resurvey */}
+      {/* Action row: first-run hint (043 F-14) + 062 power strip + MINE + Resurvey */}
       <div className="mine-screen__bottom">
         {showHint && (
           <p className="ops-hint mine-hint">
-            Swing to break blocks — each block needs {hintHits} hits.
+            Tap Mine to get {tapName} — each tap: +{formatInt(content.tuning.tapYield.qty)}. Generators burn it to make power.
             <button type="button" onClick={dismissHint}>
               Got it
             </button>
           </p>
         )}
+        <PowerPanel />
         <SwingButton
-          depleted={remainingTotal.lte(0)}
-          full={backpackHeadroom(state.mine.backpackCapacity, state.mine.inventory).lte(ZERO)}
+          // 062 (T002 gate): the tap NEVER gates — vein depletion and backpack
+          // headroom no longer block it (FR-001/FR-012), so `full` is omitted
+          // and `depleted` is pinned false; the Mine button is always live.
+          depleted={false}
           floats={floatRef.current.items}
           floatKey={floatRef.current.key}
           onSwing={() => store.dispatch({ type: "swing" })}

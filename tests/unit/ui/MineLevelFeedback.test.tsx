@@ -42,9 +42,9 @@ afterEach(() => {
 /** Seed persisted miningXp through the real save-import path. */
 function seedMiningXp(xp: string) {
   const base = createInitialMiningState(miningContent, ANCHOR);
-  // Pin the starter site to coal at 5/6 hits (D2 × hitsPerDensityTier 3): ONE
-  // wood swing breaks the block (yield 1–2), so the swing-driven test observes
-  // a deterministic XP gain instead of a random pool body's break cadence.
+  // Historical 036 pin (starter site at coal 5/6 hits for a deterministic
+  // swing-driven XP gain): 062 inertness — the flat tap never breaks blocks,
+  // so the pin only rides along; the XP seed is the point of the helper.
   const siteId = miningContent.mines
     .find((m) => m.id === miningContent.tuning.starterMineId)!
     .sites[0].id;
@@ -114,8 +114,11 @@ describe("top-bar level chip — derived level from persisted XP (FR-011/FR-013)
 });
 
 describe("level-up toast — one per gain, names the NEW level", () => {
-  it("a swing crossing the level-2 threshold fires exactly ONE toast naming level 2", () => {
-    // 82 XP = one unit below the level-2 threshold (83).
+  it("062: a swing NEVER crosses a level threshold — no XP from a tap, no toast, the chip stays put", () => {
+    // 82 XP = one unit below the level-2 threshold (83). Under the flat tap
+    // (FR-001: the resolver is bypassed) the swing accrues no XP, so the
+    // level-up path can never fire from it — the old toast assertion is
+    // re-pointed to that inertness.
     seedMiningXp("82");
     const container = renderMine();
     expect(chipLevel(container)).toBe("Lv 1");
@@ -125,10 +128,8 @@ describe("level-up toast — one per gain, names the NEW level", () => {
       store.dispatch({ type: "swing" });
     });
 
-    const toasts = container.querySelectorAll(".mine-level-toast");
-    expect(toasts).toHaveLength(1);
-    expect(toasts[0].textContent).toContain("Mining Level 2");
-    expect(chipLevel(container)).toBe("Lv 2");
+    expect(container.querySelectorAll(".mine-level-toast")).toHaveLength(0);
+    expect(chipLevel(container)).toBe("Lv 1");
   });
 
   it("a multi-level jump observed in ONE event fires a single toast naming the new level", () => {

@@ -1,0 +1,156 @@
+/**
+ * 062 power engine — the generator system (roadmap v2 "Power Era MVP",
+ * step 1; contracts/generator-engine.md §§2–3, §5 binding).
+ *
+ * Pure and clock-free (Constitution III/IV): every function takes its time
+ * inputs as parameters; no `Math.random()`, no `Date.now()`, no I/O. Reject/
+ * no-op paths return the SAME state reference (store convention). Content
+ * refs are resolved from `MiningContent` — the string of any ore id appears
+ * in NO engine file (Principle II).
+ *
+ * Generators are declarative content: the engine reads `content.generators[0]`
+ * as THE generator (scalar slice, research R6 — a second authored type is out
+ * of contract until the slice becomes keyed). They burn `fuelOreId` at
+ * `burnPerSec` and make `powerPerSec` while fuelled; settlement rides the
+ * existing rAF `tick` fan-out (furnace precedent). Power made is a FLOW —
+ * nothing cumulative is stored (data-model §2.5).
+ */
+import { d, ZERO, Decimal } from "../lib/decimal";
+import type { MiningContent } from "../content/mining";
+import type { MiningState } from "./model";
+
+/** THE generator (scalar slice — contract §1). Undefined only on invalid content (validator-gated). */
+function theGenerator(content: MiningContent) {
+  return content.generators[0];
+}
+
+/** Owned count with the graceful-default read idiom (data-model §2.1). */
+function generatorCount(state: MiningState, content: MiningContent): number {
+  return state.mine.power?.generatorCount ?? content.tuning.starterGenerators;
+}
+
+/**
+ * The burn/make pass — the ONLY place coal is consumed by generators
+ * (FR-003; contract §2). `elapsedMs` is an INPUT (the store's tick fan-out
+ * computes it off `lastTick`); settlement never reads a clock.
+ *
+ * Demand = count × burnPerSec × elapsed/1000 — every operation a Decimal
+ * wrapper call (ms→s conversion INSIDE Decimal; native values enter only via
+ * `d(...)` at the boundary, precedent autoMiner.ts fill rate). Burn is
+ * clamped to the available stock: coal NEVER goes negative (FR-004). A settle
+ * that cannot cover demand burns all of it and reports starved — continuous,
+ * no cliff between "full" and "zero" (Edge Cases).
+ *
+ * Nothing else is stored — power made is a flow (data-model §2.5).
+ */
+export function settleGenerators(
+  state: MiningState,
+  content: MiningContent,
+  elapsedMs: number,
+): MiningState {
+  const gen = theGenerator(content);
+  if (!gen) return state; // invalid content — validator-gated; defensive no-op
+  const count = generatorCount(state, content);
+  if (elapsedMs <= 0 || count <= 0) return state; // same reference (store convention)
+  const demand = d(count).mul(gen.burnPerSec).mul(d(elapsedMs)).div(d(1000));
+  const balance = state.mine.inventory[gen.fuelOreId] ?? ZERO;
+  const available = balance.gt(ZERO) ? balance : ZERO;
+  const burned = demand.lt(available) ? demand : available; // min(demand, max(balance, 0))
+  if (burned.lte(ZERO)) return state; // starved no-op — same reference
+  return {
+    ...state,
+    mine: {
+      ...state.mine,
+      inventory: { ...state.mine.inventory, [gen.fuelOreId]: balance.sub(burned) },
+    },
+  };
+}
+
+/**
+ * The flat tap (FR-001/FR-012; contract §3, research R2): the tap-to-mine
+ * button adds exactly `tuning.tapYield.qty` of `tuning.tapYield.oreId` to the
+ * stock. ALWAYS succeeds — no reject path (a tap is never blocked), no RNG
+ * consumption (`state.rng` byte-identical), no backpack clamp, no vein/site
+ * contact, no XP, no wear, no unlock evaluation. The legacy resolver machinery
+ * stays inert for tap output (scope decision 1).
+ */
+export function applyTap(state: MiningState, content: MiningContent): MiningState {
+  const { oreId, qty } = content.tuning.tapYield;
+  const inventory = { ...state.mine.inventory };
+  inventory[oreId] = (inventory[oreId] ?? ZERO).add(qty);
+  return { ...state, mine: { ...state.mine, inventory } };
+}
+
+/**
+ * Starvation is a DISTINCT, QUERYABLE state (FR-004) driving the visible
+ * starvation + fix communication (FR-007): generators exist and the fuel
+ * stock is at or below zero. DERIVED — never persisted (data-model §2.5).
+ */
+export function isGeneratorStarved(state: MiningState, content: MiningContent): boolean {
+  const gen = theGenerator(content);
+  if (!gen) return false;
+  if (generatorCount(state, content) <= 0) return false;
+  const balance = state.mine.inventory[gen.fuelOreId] ?? ZERO;
+  return balance.lte(ZERO);
+}
+
+/**
+ * Display helpers (contract §5; FR-006) — read-only, derived, never
+ * persisted. Burn = count × burnPerSec. NO power-used helper this row:
+ * no consumers exist yet (row 063 makes it real — YAGNI rung 1); the UI
+ * displays an honest 0 with copy that says so.
+ */
+export function generatorBurnPerSec(state: MiningState, content: MiningContent): Decimal {
+  const gen = theGenerator(content);
+  if (!gen) return ZERO;
+  return d(generatorCount(state, content)).mul(gen.burnPerSec);
+}
+
+/** Power made = count × powerPerSec — ZERO when starved (US2 scenario 2). */
+export function powerMadePerSec(state: MiningState, content: MiningContent): Decimal {
+  const gen = theGenerator(content);
+  if (!gen || isGeneratorStarved(state, content)) return ZERO;
+  return d(generatorCount(state, content)).mul(gen.powerPerSec);
+}
+
+/**
+ * The price curve (contract §4; research R4): price = basePrice ×
+ * growth^k with k = generators bought beyond the starter count — first
+ * extra costs exactly basePrice. `k` is a native bounded-counter input
+ * (R9 precedent: regenCount, prestige points); the pow reaches Decimal
+ * through the wrapper — NO native Math.pow on this curve (the spec's Edge
+ * Cases bind it to a Decimal computation at large counts; the legacy
+ * economy helpers keep their own bounded-level pattern, out of scope).
+ */
+export function generatorPrice(content: MiningContent, count: number): Decimal {
+  const gen = theGenerator(content);
+  if (!gen) return ZERO; // invalid content — validator-gated; unreachable via buyGenerator
+  const k = Math.max(0, count - content.tuning.starterGenerators);
+  return gen.basePrice.mul(d(gen.priceGrowth).pow(k));
+}
+
+/**
+ * The purchase (FR-005; contract §4) — the row's only spend sink. Reject
+ * paths return the SAME reference with nothing spent: absent generator
+ * content, or the price channel strictly below the price (`lt` —
+ * affordable AT equality, Decimal comparison, no float drift). Success
+ * deducts the price EXACTLY and increments the count.
+ */
+export function buyGenerator(state: MiningState, content: MiningContent): MiningState {
+  const gen = theGenerator(content);
+  if (!gen) return state;
+  const count = generatorCount(state, content);
+  const price = generatorPrice(content, count);
+  const balance = state.mine.inventory[gen.priceOreId] ?? ZERO;
+  if (balance.lt(price)) return state; // unaffordable — same reference, nothing spent
+  const inventory = { ...state.mine.inventory };
+  inventory[gen.priceOreId] = balance.sub(price);
+  return {
+    ...state,
+    mine: {
+      ...state.mine,
+      power: { generatorCount: count + 1 },
+      inventory,
+    },
+  };
+}

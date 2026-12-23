@@ -21,8 +21,18 @@ export function MarketScreen() {
   // never persisted.
   const [tab, setTab] = useState<"ores" | "bars">("ores");
 
+  // 062 (T002 gate decision 5 / contracts/fuel-bound-sell.md §6): the market
+  // offers the SELLABLE rows only — the fuel-bound channel is HIDDEN at the
+  // screen level (MarketPanel.tsx stays byte-identical), and the payout
+  // preview excludes fuel-bound channels; `canSell` follows from the
+  // filtered total. The muted note explains the absence while the era
+  // currency is held.
+  const fuelOre = content.oreTypes.find((o) => o.fuelBound);
+  const fuelHeld = fuelOre ? (state.mine.inventory[fuelOre.id] ?? ZERO).gt(0) : false;
+  const sellableOreTypes = content.oreTypes.filter((o) => !o.fuelBound);
+
   let payoutTotal = ZERO;
-  for (const ore of content.oreTypes) {
+  for (const ore of sellableOreTypes) {
     const bal = state.mine.inventory[ore.id] ?? ZERO;
     const price = state.market.prices[ore.id] ?? ZERO;
     payoutTotal = payoutTotal.add(bal.mul(price));
@@ -56,7 +66,7 @@ export function MarketScreen() {
 
       {tab === "ores" ? (
         <MarketPanel
-          oreTypes={content.oreTypes}
+          oreTypes={sellableOreTypes}
           market={state.market}
           tickIntervalMs={content.marketTuning.tickIntervalMs}
           inventory={state.mine.inventory}
@@ -115,6 +125,14 @@ export function MarketScreen() {
             {barsTotal.gt(0) ? `Sell everything · +${formatInt(barsTotal)} cr` : "Sell everything"}
           </button>
         </section>
+      )}
+      {/* 062 gate decision 5: the fuel-bound note — a bottom footnote of the
+          market grid (hidden when no fuel is held, so the layout is
+          byte-identical to today otherwise). */}
+      {tab === "ores" && fuelOre && fuelHeld && (
+        <p className="ops-hint mkt-fuel-note">
+          {fuelOre.displayName} is generator fuel — never sold.
+        </p>
       )}
     </div>
   );

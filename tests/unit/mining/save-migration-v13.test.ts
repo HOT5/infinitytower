@@ -134,9 +134,11 @@ describe("loadGame — v12 end-to-end", () => {
     const miner = state.mine.ownedMiners[0];
     // 1h backlog ≫ crawler capacity → clamped to exactly the base capacity.
     expect(backpackUsed(miner.inventory).toString()).toBe(crawlerTier.baseBackpackCapacity.toString());
-    // The player backpack never received robot ore.
+    // The player backpack never received robot ore (the fresh coal grant is the only non-zero channel).
     for (const ore of miningContent.oreTypes) {
-      expect(state.mine.inventory[ore.id].toString()).toBe(ZERO.toString());
+      expect(state.mine.inventory[ore.id].toString()).toBe(
+        ore.fuelBound ? miningContent.tuning.starterCoalGrant.qty.toString() : ZERO.toString(),
+      );
     }
   });
 

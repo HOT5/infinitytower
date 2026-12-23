@@ -3,8 +3,10 @@
  * Covers: depositUpToCapacity (exact fit, clamp-to-headroom, zero headroom,
  * multi-channel insertion-order allocation, no input mutation),
  * backpackUsed / backpackHeadroom, buyBackpackUpgrade (cost curve, max-level
- * and credit guards, level derivation), reduceAction swing block at zero
- * headroom (PR #30 review revision).
+ * and credit guards, level derivation), and the 062 flat tap through
+ * `reduceAction` — the swing NEVER gates or clamps anymore (FR-001/FR-012);
+ * the tap adds exactly `tapYield.qty` and the vein/RNG stay inert.
+ * (The 023 "swing block at zero headroom" era is over on this branch.)
  */
 import { describe, expect, it } from "vitest";
 import { d, ZERO } from "../../../src/lib/decimal";
@@ -22,6 +24,7 @@ import {
   buyBackpackUpgrade,
 } from "../../../src/engine/economy";
 import { createInitialMiningState } from "../../../src/engine/state";
+import type { MiningState } from "../../../src/engine/model";
 
 const NOW = 1_700_000_000_000;
 const UPG = "backpack-capacity";
@@ -97,7 +100,8 @@ describe("depositUpToCapacity", () => {
 });
 
 // ============================================================================
-// reduceAction swing — narrow stop-on-full (PR #30 review revision)
+// reduceAction swing — 062 flat tap: the backpack NEVER gates the tap
+// (FR-001/FR-012). The 023 stop-on-full behavior is retired on this branch.
 // ============================================================================
 
 /** Inventory filled to exactly `capacity` (zero headroom) or `capacity - 1`. */
@@ -108,28 +112,37 @@ function inventoryFilledTo(capacity: Decimal): Record<string, Decimal> {
   return inv;
 }
 
-describe("reduceAction swing at zero headroom", () => {
-  it("blocks the swing: same state reference, no vein spend, no RNG (FR-004)", () => {
+/** Σ remaining per site — the vein-inertness probe (power.test.ts idiom). */
+function remainingTotals(state: MiningState): string[] {
+  return Object.values(state.mine.sites).map((site) =>
+    Object.values(site.remaining).reduce((a, x) => a.add(x), ZERO).toString(),
+  );
+}
+
+describe("reduceAction swing — flat tap ignores the backpack (062)", () => {
+  it("a full backpack still taps: coal rises by exactly tapYield.qty — no reject, no clamp", () => {
     const state = baseState();
     const full = {
       ...state,
       mine: { ...state.mine, inventory: inventoryFilledTo(state.mine.backpackCapacity) },
     };
-    expect(reduceAction(full, { type: "swing" })).toBe(full);
+    const next = reduceAction(full, { type: "swing" });
+    expect(next).not.toBe(full); // the tap NEVER gates (FR-001)
+    const tapOreId = miningContent.tuning.tapYield.oreId;
+    expect(next.mine.inventory[tapOreId].toString()).toBe(
+      (full.mine.inventory[tapOreId] ?? ZERO).add(miningContent.tuning.tapYield.qty).toString(),
+    );
+    // NOT capacity-clamped (FR-012): coal has no storage limit this row —
+    // used may exceed capacity after a tap.
+    expect(backpackUsed(next.mine.inventory).gt(full.mine.backpackCapacity)).toBe(true);
   });
 
-  it("still swings with partial headroom and never exceeds capacity (FR-005)", () => {
+  it("tap inertness: the vein remaining and the RNG counter never move", () => {
     const state = baseState();
-    const nearFull = {
-      ...state,
-      mine: {
-        ...state.mine,
-        inventory: inventoryFilledTo(state.mine.backpackCapacity.sub(d(1))),
-      },
-    };
-    const next = reduceAction(nearFull, { type: "swing" });
-    expect(next).not.toBe(nearFull);
-    expect(backpackUsed(next.mine.inventory).lte(nearFull.mine.backpackCapacity)).toBe(true);
+    const before = remainingTotals(state);
+    const next = reduceAction(state, { type: "swing" });
+    expect(next.rng.counter).toBe(state.rng.counter);
+    expect(remainingTotals(next)).toEqual(before);
   });
 });
 

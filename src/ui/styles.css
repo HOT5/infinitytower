@@ -1159,6 +1159,78 @@ body:has(
   color: var(--txt);
 }
 
+/* 062 (T002 gate decision 1): full-width status strip in the Mine action
+   row — span-row idiom (043 F-14), ordered hint → strip → buttons so the
+   starvation message sits directly above the Mine button it points at.
+   Charcoal Forge tokens only; the starved state takes the danger accent
+   with the fix communication (FR-007 — visible, never a silent zero). */
+.power-strip {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--sketch-radius);
+}
+
+.power-strip--starved {
+  border-color: rgba(242, 125, 114, 0.45);
+  background: rgba(242, 125, 114, 0.07);
+}
+
+.power-strip__stat {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.power-strip__num {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--txt);
+  font-variant-numeric: var(--num-features);
+}
+
+.power-strip__starved {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-danger);
+}
+
+.power-strip__note {
+  font-size: 11px;
+  color: var(--mut2);
+}
+
+/* 062 (T017): the buy control — the house gold-gradient buy CTA
+   (automation-tree__buy treatment), pushed to the strip's right edge. */
+.power-strip__buy {
+  margin-left: auto;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: none;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: #141005;
+  background: linear-gradient(135deg, var(--gold), var(--ember));
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.power-strip__buy:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.power-strip__buy:disabled {
+  color: var(--mut);
+  background: var(--surf);
+  border: 1px solid var(--edge);
+  cursor: not-allowed;
+}
+
 /* Shaft selector */
 .shaft-selector {
   display: flex;
@@ -2714,6 +2786,13 @@ body:has(
   display: flex;
   gap: 18px;
   width: 100%;
+  padding: 0 14px;
+}
+
+/* 062 (T021): the fuel-bound footnote — aligned with the tab strip's
+   padding; the grid's implicit auto row carries it (hidden rows collapse
+   to today's exact two-row layout). */
+.mkt-fuel-note {
   padding: 0 14px;
 }
 

@@ -259,7 +259,11 @@ function advanceRobotMiner(
  * Clock regression / zero elapsed → same references.
  */
 /** 056: auto-sell — after an advance, if owned and the backpack is full and
- * non-empty, sell the whole backpack via the `sellMinerOre` pricing path. */
+ * non-empty, sell the SELLABLE entries via the `sellMinerOre` pricing path.
+ * 062 (contracts/fuel-bound-sell.md §4): fuel-bound entries are RETAINED,
+ * never sold — a coal-only backpack can never auto-sell (inert pause, owner-
+ * accepted scope decision 6); the per-tick no-op costs a few Decimal
+ * comparisons, no short-circuit caching this row (YAGNI). */
 function maybeAutoSell(
   state: MiningState,
   miner: OwnedMinerState,
@@ -280,7 +284,11 @@ function maybeAutoSell(
     },
   };
   const sold = sellMinerOre(withMiner, content, miner.tierId);
-  return { state: sold, miner: { ...miner, inventory: {} } };
+  // 062 §4.3: nothing sellable → the SAME reference flows through untouched
+  // (no phantom emptying of the backpack); otherwise the post-sell miner
+  // keeps its fuel-bound entries via the shared retention filter.
+  if (sold === withMiner) return { state, miner };
+  return { state: sold, miner: { ...miner, inventory: retainedFuelBound(miner.inventory, content) } };
 }
 
 export function tickMiner(
@@ -314,11 +322,29 @@ export function offlineCatchUpMiner(
 }
 
 /**
+ * The retained fuel-bound entries (062 §4, contracts/fuel-bound-sell.md) —
+ * ONE shared filter for `sellMinerOre` and `maybeAutoSell`: keeps every
+ * fuel-bound entry as-is, drops every non-fuel entry. No new abstraction
+ * (Ponytail rung 6); the string of any ore id appears in NO engine file.
+ */
+function retainedFuelBound(
+  inventory: Record<string, Decimal>,
+  content: MiningContent,
+): Record<string, Decimal> {
+  const kept: Record<string, Decimal> = {};
+  for (const ore of content.oreTypes) {
+    if (ore.fuelBound && inventory[ore.id]) kept[ore.id] = inventory[ore.id];
+  }
+  return kept;
+}
+
+/**
  * Expected credits from selling a robot's backpack at CURRENT market
  * prices — the Sell-button preview in `AutoMinerCard` and the exact math
  * behind `sellMinerOre`. Same pricing path as `economy.sellAll`/`sellOre`
- * (`state.market.prices`, settled by the store before dispatch). Pure,
- * clock-free; ZERO for an unknown miner.
+ * (`state.market.prices`, settled by the store before dispatch). 062 §4.1:
+ * fuel-bound channels are SKIPPED (one pricing path drives both the
+ * preview and the sell gain). Pure, clock-free; ZERO for an unknown miner.
  */
 export function minerBackpackValue(
   state: MiningState,
@@ -329,6 +355,7 @@ export function minerBackpackValue(
   if (!miner) return ZERO;
   let value = ZERO;
   for (const ore of content.oreTypes) {
+    if (ore.fuelBound) continue; // 062: fuel-bound coal contributes no value
     const balance = miner.inventory[ore.id];
     if (!balance) continue;
     value = value.add(balance.mul(state.market.prices[ore.id] ?? ZERO));
@@ -338,14 +365,16 @@ export function minerBackpackValue(
 
 /**
  * 024 owner override (2026-12-17) — REPLACES the manual Collect: SELL a
- * robot's carried ore. Converts the whole backpack into credits at the
- * current market prices and empties the robot backpack. The player
- * backpack is never involved (no headroom clamp, no ore transfer).
+ * robot's carried ore. Converts every SELLABLE entry into credits at the
+ * current market prices; 062 §4.2: fuel-bound entries are RETAINED as-is
+ * (coal is generator fuel — never sold), the non-fuel entries drop. The
+ * player backpack is never involved (no headroom clamp, no ore transfer).
  *
  * No-op by reference when the miner is unknown or nothing is sellable
- * (empty backpack; pathological all-zero prices). The store settles the
- * market BEFORE dispatching (settle-then-sell BINDING ordering, mirrors
- * `sellAll`/`sellOre`). Pure: no clock, no RNG (Constitution IV).
+ * (empty backpack; a coal-only backpack; pathological all-zero prices).
+ * The store settles the market BEFORE dispatching (settle-then-sell
+ * BINDING ordering, mirrors `sellAll`/`sellOre`). Pure: no clock, no RNG
+ * (Constitution IV).
  */
 export function sellMinerOre(
   state: MiningState,
@@ -357,7 +386,10 @@ export function sellMinerOre(
   const gain = minerBackpackValue(state, content, minerTierId);
   if (gain.lte(ZERO)) return state;
   const ownedMiners = [...state.mine.ownedMiners];
-  ownedMiners[minerIdx] = { ...ownedMiners[minerIdx], inventory: {} };
+  ownedMiners[minerIdx] = {
+    ...ownedMiners[minerIdx],
+    inventory: retainedFuelBound(ownedMiners[minerIdx].inventory, content),
+  };
   return {
     ...state,
     mine: {

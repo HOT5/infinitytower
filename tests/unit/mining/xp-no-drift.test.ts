@@ -5,6 +5,10 @@
  * stream, credits, prices and unlocks are bit-identical. Levels are
  * feedback-only (FR-012) — no bonus, unlock, price, yield or speed effect.
  *
+ * 062 rework: the flat tap bypasses the resolver (FR-001), so the XP delta
+ * can no longer move ANY slice — the runs stay bit-identical AND the XP
+ * itself stays exactly at its seed (no accrual path exists on a tap).
+ *
  * CI-only per owner policy — never run Vitest locally.
  */
 import { describe, expect, it } from "vitest";
@@ -47,24 +51,31 @@ function gameplaySlice(state: MiningState): string {
   });
 }
 
-describe("SC-006 — no drift: XP is gameplay-inert", () => {
-  it("identical seed with/without XP delta → yields, prices, unlocks bit-identical", () => {
+describe("SC-006 — no drift: XP is gameplay-inert (062: the tap reads no XP at all)", () => {
+  it("identical seed with/without XP delta → coal, vein, prices and unlocks bit-identical", () => {
     const without = swingRun(baseState(ZERO), SWINGS);
     const withXp = swingRun(baseState(d("1e9")), SWINGS);
 
     expect(gameplaySlice(without)).toBe(gameplaySlice(withXp));
 
-    // The runs really mined (the comparison is not vacuous), and the XP did move.
-    const gained = Object.values(without.mine.inventory).some((v) => v.gt(ZERO));
-    expect(gained).toBe(true);
-    expect((withXp.mine.miningXp ?? ZERO).gt(ZERO)).toBe(true);
-    expect((withXp.mine.miningXp ?? ZERO).toString()).not.toBe(
-      (without.mine.miningXp ?? ZERO).toString(),
+    // The runs really tapped (the comparison is not vacuous): coal rose by
+    // exactly SWINGS × tapYield.qty in BOTH runs…
+    const tapOreId = miningContent.tuning.tapYield.oreId;
+    const tapQty = miningContent.tuning.tapYield.qty;
+    const seedCoal = baseState(ZERO).mine.inventory[tapOreId] ?? ZERO;
+    expect(without.mine.inventory[tapOreId].toString()).toBe(
+      seedCoal.add(tapQty.mul(SWINGS)).toString(),
     );
+    expect(withXp.mine.inventory[tapOreId].toString()).toBe(
+      seedCoal.add(tapQty.mul(SWINGS)).toString(),
+    );
+    // …and the XP layer moved NOTHING — both runs sit exactly at their seed.
+    expect((without.mine.miningXp ?? ZERO).toString()).toBe("0");
+    expect((withXp.mine.miningXp ?? ZERO).toString()).toBe(d("1e9").toString());
   });
 
-  it("a persisted mid-level XP does not change the first swing's yields either", () => {
-    // Level 2 threshold (83) — a derived level ≥ 2 must not alter extraction.
+  it("a persisted mid-level XP does not change the first taps either", () => {
+    // Level 2 threshold (83) — a derived level ≥ 2 must not alter the tap.
     const without = swingRun(baseState(ZERO), 5);
     const atLevel2 = swingRun(baseState(d("83")), 5);
     expect(gameplaySlice(without)).toBe(gameplaySlice(atLevel2));
