@@ -2789,6 +2789,13 @@ body:has(
   padding: 0 14px;
 }
 
+/* 062 (T021): the fuel-bound footnote — aligned with the tab strip's
+   padding; the grid's implicit auto row carries it (hidden rows collapse
+   to today's exact two-row layout). */
+.mkt-fuel-note {
+  padding: 0 14px;
+}
+
 .mkt-tab {
   padding: 4px 2px 6px;
   border: none;
