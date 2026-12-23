@@ -530,18 +530,26 @@ describe("US2 — recovery-loop continuity with labs owned (power-split §5; the
 
 describe("US3 — scale-up: price exactness, the supply lift, the honest remainder (SC-003)", () => {
   it("(a) three consecutive buys deduct exactly each price on the wrapper curve", () => {
+    expect(labPrice(miningContent, starterLabs).toString()).toBe(priceAt(0).toString());
+    expect(labPrice(miningContent, starterLabs + 1).toString()).toBe(priceAt(1).toString());
+    expect(labPrice(miningContent, starterLabs + 2).toString()).toBe(priceAt(2).toString());
+    expect(priceAt(0).toString()).toBe("50");
+    expect(priceAt(1).toNumber()).toBeCloseTo(57.5, 6);
+    expect(priceAt(2).toNumber()).toBeCloseTo(66.125, 6);
     let state = withFuel(fresh(), d(200));
-    for (let k = 0; k < 3; k++) {
-      const price = labPrice(miningContent, starterLabs + k);
-      expect(price.toString()).toBe(priceAt(k).toString());
-      const before = state.mine.inventory[coalChannel];
-      state = buyLab(state, miningContent);
-      expect(before.sub(state.mine.inventory[coalChannel]).toString()).toBe(price.toString());
-      expect(state.mine.power?.labCount).toBe(k + 1);
-    }
+    state = buyLab(state, miningContent);
+    expect(state.mine.inventory[coalChannel].toString()).toBe(d(200).sub(priceAt(0)).toString());
+    expect(state.mine.power?.labCount).toBe(1);
+    state = buyLab(state, miningContent);
     expect(state.mine.inventory[coalChannel].toString()).toBe(
-      d(200).sub(priceAt(0).add(priceAt(1)).add(priceAt(2))).toString(),
+      d(200).sub(priceAt(0)).sub(priceAt(1)).toString(),
     );
+    expect(state.mine.power?.labCount).toBe(2);
+    state = buyLab(state, miningContent);
+    expect(state.mine.inventory[coalChannel].toString()).toBe(
+      d(200).sub(priceAt(0)).sub(priceAt(1)).sub(priceAt(2)).toString(),
+    );
+    expect(state.mine.power?.labCount).toBe(3);
   });
 
   it("(b) at supply 8 and p = 50 both labs run and up to four drills run", () => {
