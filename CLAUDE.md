@@ -20,7 +20,7 @@ All quality gates must be green before merging: **typecheck**, **lint**, **test*
 
 ## What This Game Is
 
-**Infinity Miner** — an idle/incremental mining game. The player starts broke: rusty pickaxe, one depleted vein. Ore funds upgrades; upgrades fund research; research opens deeper shafts, orbital lifts, asteroid claims, and eventually interstellar/galactic mining. **There is no combat anywhere** — no enemies, no HP, no attack/defence. Hazards (cave-ins, radiation, depleting veins) are environmental modifiers resolved by the extraction pipeline, never by fighting.
+**Infinity Miner** — an idle/incremental mining game about **power, not ore**. The player starts broke: a wooden pickaxe, one depleted vein. Coal mined at the surface fuels generators that make power; the main choice is **power allocation** (Constitution XIII) — there is never enough, so the player splits it between drills (mine more) and labs (science). Research ends eras — the coal era ends at the **Steelworks** goal — and the arc's first finish is the ship to another star, with the galactic mining empire as the long-term arc beyond. **There is no combat anywhere** — no enemies, no HP, no attack/defence, and no countdowns or buried goals: objectives are always visible. Hazards (cave-ins, radiation, depleting veins) are environmental modifiers resolved by the extraction pipeline, never by fighting.
 
 ## Architecture
 

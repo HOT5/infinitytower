@@ -218,7 +218,7 @@ Coarse rows, **NOT numbered/specced yet** — the document's numbers are unsimul
    through `MiningState.rng` (Constitution IV). No `Math.random()`, no
    `Date.now()` anywhere under `src/engine/`.
 4. Saves are versioned + migratable; never lose progress (Constitution V).
-   v5 is the current schema; v1–v4 collapse to a fresh v5 starter mine.
+   v20 is the current schema; v1–v4 collapse to a fresh starter mine.
 5. UI never computes economy; it renders state + dispatches intents.
 6. Extraction is one composable resolver: new mining mechanics (tools, nodes,
    resources, recipes, hazards, automation) are data + small pure effect

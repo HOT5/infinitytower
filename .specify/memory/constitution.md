@@ -125,7 +125,7 @@ Decimal abstraction.
 The simulation is a **pure tick function**: `nextState = tick(state, dtSeconds,
 content)`. Given the same inputs — **including any random seed** — it MUST produce
 the same outputs (no hidden globals, no wall-clock reads inside the engine — time is
-an input). All gameplay math (combat, production, cost scaling, rewards, prestige
+an input). All gameplay math (production, cost scaling, rewards, prestige
 gains, offline earnings) lives in pure, unit-tested functions. UI/React never computes
 gameplay; it only renders state and dispatches intents.
 
