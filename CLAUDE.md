@@ -20,7 +20,7 @@ All quality gates must be green before merging: **typecheck**, **lint**, **test*
 
 ## What This Game Is
 
-**Infinity Miner** — an idle/incremental mining game. The player starts broke: rusty pickaxe, one depleted vein. Ore funds upgrades; upgrades fund research; research opens deeper shafts, orbital lifts, asteroid claims, and eventually interstellar/galactic mining. **There is no combat anywhere** — no enemies, no HP, no attack/defence. Hazards (cave-ins, radiation, depleting veins) are environmental modifiers resolved by the extraction pipeline, never by fighting.
+**Infinity Miner** — an idle/incremental mining game about **power, not ore**. The player starts broke: a wooden pickaxe, one depleted vein. Coal mined at the surface fuels generators that make power; the main choice is **power allocation** (Constitution XIII) — there is never enough, so the player splits it between drills (mine more) and labs (science). Research ends eras — the coal era ends at the **Steelworks** goal — and the arc's first finish is the ship to another star, with the galactic mining empire as the long-term arc beyond. **There is no combat anywhere** — no enemies, no HP, no attack/defence, and no countdowns or buried goals: objectives are always visible. Hazards (cave-ins, radiation, depleting veins) are environmental modifiers resolved by the extraction pipeline, never by fighting.
 
 ## Architecture
 
@@ -36,7 +36,7 @@ content/ → engine/ → state/ → ui/
 - `mining/resolver.ts` — single pure `resolve(action, site, content, rng) → outcome` folding ordered pure effect stages. MVP stage: `extract`. New mechanics (hazards, refining, automation) are new stages in the `actionStages` registry — the resolver is never forked.
 - `mining/stages/extract.ts` — roll yield → clamp to vein remainder → decrement vein → emit result.
 - `rng.ts` — explicit seeded deterministic PRNG (mulberry32). `Math.random()` is banned inside the engine.
-- `save/schema.ts`, `save/migrate.ts`, `save/storage.ts` — versioned save schema (v6), forward migrations, autosave lifecycle. Current chain: v1–v4 all collapse to `discardAndSeed` (fresh v5 starter mine); v5→v6 adds deeper shafts.
+- `save/schema.ts`, `save/migrate.ts`, `save/storage.ts` — versioned save schema (v20 — `CURRENT_SAVE_VERSION`), forward migrations, autosave lifecycle. Current chain: v1–v4 all collapse to `discardAndSeed` (fresh starter mine); v5→v20 adds systems losslessly (shafts, backpack, robots, GTNH veins, tools, furnace, research, mining XP, prestige).
 - `model.ts` — all types and state shape.
 
 **`src/state/store.ts`** — Framework-agnostic store: `getState()`, `subscribe()`, `dispatch(action)`. Reduces pure engine actions. Single source of truth for `MiningState`.
@@ -47,7 +47,7 @@ content/ → engine/ → state/ → ui/
 
 **`src/content/mining.ts`** — The single source of truth for all authored game content. Load-time validated.
 
-## Non-Negotiable Invariants (Constitution v2.0.0)
+## Non-Negotiable Invariants (Constitution v3.1.0 — Principles I–XIII)
 
 1. **Spec-Driven Development** — No feature ships without a spec in `specs/NNN-<name>/spec.md`. Flow: `constitution → spec → plan → tasks → implement`. Bugs fixing code-doesn't-match-spec need no spec update; bugs changing intended behavior do.
 
@@ -57,7 +57,7 @@ content/ → engine/ → state/ → ui/
 
 4. **Deterministic Engine** — `resolve(action, site, content, rng)` is pure. No `Math.random()`, no `Date.now()` anywhere under `src/engine/`. Randomness is threaded via seeded RNG in `MiningState.rng`. Random rewards are bounded by authored min–max ranges; luck factors bias within bounds but never exceed them.
 
-5. **Save Versioning** — Every breaking state change bumps the save version and ships a forward migration. Current: v6. `loadGame()` never throws to the UI — malformed/unknown saves start fresh with a console warning.
+5. **Save Versioning** — Every breaking state change bumps the save version and ships a forward migration. Current: v20. `loadGame()` never throws to the UI — malformed/unknown saves start fresh with a console warning.
 
 6. **Composable Extraction Resolver (Principle XI)** — One pure `resolve()` folds ordered pure stages. New mechanics are data + one new stage handler. No combat code anywhere: no HP, attack, defence, or enemy AI. The smoke test has a combat-regex gate that fails the build if any of those words leak into the rendered UI.
 
@@ -74,7 +74,7 @@ before specify → create branch (mandatory: speckit.git.create-branch)
 ↓
 /speckit.specify  → specs/<NNN>/spec.md + checklists/requirements.md + .specify/feature.json
 ↓
-/speckit.plan     → plan.md with a Constitution Check (all 12 principles)
+/speckit.plan     → plan.md with a Constitution Check (all 13 principles)
 ↓
 /speckit.tasks    → tasks.md
 ↓
@@ -89,24 +89,24 @@ For any UI/UX or frontend design decision, invoke `/frontend-design` before impl
 
 ## Current State
 
-Save schema: **v6** · Tests: **75 green** (resolver, extract stage, economy, migration, RNG, format, viewport, smoke + combat-regex gate)
+Save schema: **v20** (`CURRENT_SAVE_VERSION` in `src/engine/save/schema.ts`) · Tests: **61 test files** on disk — the suite runs in CI only per owner policy and CI is the counting authority (last recorded CI run: 746 green).
 
-Shipped mining tiers:
-- **Tier 0 (012)**: click-to-swing, 1 mine, 1 site, 1 ore-vein node, 3 pickaxe tiers (Rusty/Iron/Steel), sell-for-credits
-- **Tier 1 partial (013)**: multi-channel ore types (keyed yields), auto-regen on depletion, periodic dynamic market
-- **Tier 1 partial (015)**: deeper shafts with richer vein profiles, per-shaft unlock rules, shaft selector UI
+Delivered features: up to **060** — the authoritative history lives in the Feature Ledger (`.specify/memory/roadmap.md`): mining pivot (012), market + automation + backpacks + robots (013–035), 3 tier-grouped shafts, GTNH veins, mining XP (015/025/026/036), furnace smelting (029/031/033), research tree (030), prestige + automation tree (056), durability timing (059), admin panel (060).
 
-Active spec: see `.github/copilot-instructions.md` for current plan pointer and `specs/` for numbered history.
+Planned: **roadmap v2 "Power Era MVP"** — Feature Ledger rows 061–068 (owner-approved 2026-12-23, Constitution v3.1.0, tracked via Orca Items 62–69 only — no Linear). Row 061 (offline Auto-Sell cap fix) lands on `main`; rows 062–068 (coal & power, drills, labs + power-split slider, research trio, village & era end "Steelworks", saving & offline, web build via GitHub Pages) land on the experimental **`coal-era`** branch — sandbox rules there: coal replaces credits (one currency), no save migration while experimenting, fresh `SAVE_KEY`, cloud save off.
+
+No single active spec — features ship strictly sequentially through the SDD flow (Constitution v3.1.0, Development Workflow); `specs/` is the numbered history.
 
 ## Key Files for Context
 
-- `.specify/memory/constitution.md` — 12 governing principles (read before any architectural change)
+- `.specify/memory/constitution.md` — 13 governing principles (v3.1.0; read before any architectural change)
 - `.specify/memory/roadmap.md` — Feature Ledger; current state + decision log; update after every story
 - `src/content/mining.ts` — all authored game content
 - `src/engine/mining/resolver.ts` — the one pure extraction resolver
 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan
-at specs/036-tier-shafts-mining-exp/plan.md
+shell commands, and other important information, read the Feature Ledger
+at .specify/memory/roadmap.md (current state + planned rows); individual
+feature plans live under specs/<NNN-feature>/plan.md.
 <!-- SPECKIT END -->
