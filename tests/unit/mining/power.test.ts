@@ -7,8 +7,11 @@
  * SC-004 (3 generators starve a 20-coal stock ≤ 7 s), tap flatness (FR-001/
  * FR-012 — no RNG, no clamp, no vein spend), same-reference no-ops,
  * seeded-replay determinism (SC-006), the SC-005 save round-trip +
- * malformed-slice degradation (console.warn spy), and the T011 rate
- * helpers (burn/made per second, ZERO made when starved — SC-002/SC-004).
+ * malformed-slice degradation (console.warn spy), the T011 rate
+ * helpers (burn/made per second, ZERO made when starved — SC-002/SC-004),
+ * and the T014 price/purchase cases (curve exactness 15/17.25/19.8375,
+ * exact deduct, same-ref reject below price, affordable AT equality —
+ * SC-003).
  *
  * Engine purity gates (Constitution IV): no Math.random()/Date.now() under
  * src/engine/ — elapsed is an INPUT everywhere below.
@@ -17,7 +20,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { Decimal, d, ZERO } from "../../../src/lib/decimal";
 import { miningContent } from "../../../src/content/mining";
 import { createInitialMiningState } from "../../../src/engine/state";
-import { settleGenerators, applyTap, isGeneratorStarved, generatorBurnPerSec, powerMadePerSec } from "../../../src/engine/power";
+import { settleGenerators, applyTap, isGeneratorStarved, generatorBurnPerSec, powerMadePerSec, generatorPrice, buyGenerator } from "../../../src/engine/power";
 import { serialize, deserialize } from "../../../src/engine/save/schema";
 import type { MiningState } from "../../../src/engine/model";
 
@@ -191,6 +194,41 @@ describe("rate helpers — display layer (T011; SC-002/SC-004)", () => {
       expect(powerMadePerSec(state, miningContent).toString()).toBe(madeExpected);
     }
     expect(state.mine.inventory[fuelId].toString()).toBe(before);
+  });
+});
+
+describe("generator price + purchase (T014; SC-003/SC-004)", () => {
+  /** The §4 curve through the SAME wrapper ops — never a float literal. */
+  const priceAt = (k: number) => gen.basePrice.mul(d(gen.priceGrowth).pow(k));
+
+  it("(a) price exactness at seed, after one purchase, after two", () => {
+    expect(priceAt(0).toString()).toBe("15");
+    expect(generatorPrice(miningContent, starterCount).toString()).toBe(priceAt(0).toString());
+    expect(generatorPrice(miningContent, starterCount + 1).toString()).toBe(priceAt(1).toString());
+    expect(generatorPrice(miningContent, starterCount + 2).toString()).toBe(priceAt(2).toString());
+    // The k-clamp: a count at or below the starter count never discounts.
+    expect(generatorPrice(miningContent, 0).toString()).toBe(priceAt(0).toString());
+  });
+
+  it("(b) purchase success: coal deducts the price EXACTLY, count rises, next price rises", () => {
+    const state = withFuel(fresh(), d(40));
+    const price = generatorPrice(miningContent, starterCount);
+    const next = buyGenerator(state, miningContent);
+    expect(next.mine.inventory[fuelId].toString()).toBe(d(40).sub(price).toString());
+    expect(next.mine.power?.generatorCount).toBe(starterCount + 1);
+    expect(generatorPrice(miningContent, starterCount + 1).gt(price)).toBe(true);
+  });
+
+  it("(c) reject below price: SAME state reference, nothing spent", () => {
+    const state = withFuel(fresh(), priceAt(0).sub(d(1))); // one coal short
+    expect(buyGenerator(state, miningContent)).toBe(state);
+  });
+
+  it("(d) affordable AT equality: a stock of exactly the price succeeds (no float drift)", () => {
+    const state = withFuel(fresh(), priceAt(1)); // 17.25 exactly
+    const next = buyGenerator(state, miningContent);
+    expect(next.mine.inventory[fuelId].toString()).toBe("0");
+    expect(next.mine.power?.generatorCount).toBe(starterCount + 1);
   });
 });
 

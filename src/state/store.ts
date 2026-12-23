@@ -42,7 +42,7 @@ import {
 } from "../engine/economy";
 import { settleMarket } from "../engine/market";
 import { queueBatch, sellBar, sellBars, settleFurnace, upgradeFurnace } from "../engine/furnace";
-import { applyTap, settleGenerators } from "../engine/power";
+import { applyTap, buyGenerator, settleGenerators } from "../engine/power";
 import { veinMaterialIds } from "../engine/mining/veins";
 import type { MiningState } from "../engine/model";
 import { ADMIN_ENABLED } from "../lib/admin";
@@ -75,6 +75,7 @@ export type Action =
   | { type: "settleMarket"; nowMs: number }
   | { type: "tick"; nowMs: number }
   | { type: "buyAutoMiner" }
+  | { type: "buyGenerator" }
   | { type: "buyMinerUpgrade"; minerTierId: string; upgradeId: string }
   | { type: "assignMinerShaft"; minerTierId: string; shaftId: string | null }
   | { type: "sellMiner"; minerTierId: string }
@@ -504,6 +505,11 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
         },
       };
     }
+    case "buyGenerator":
+      // 062 FR-005: the row's only spend sink — the price curve and the
+      // purchase live in engine/power (reject below price → same reference,
+      // nothing spent; affordable AT equality).
+      return buyGenerator(state, content);
     case "buyMinerUpgrade":
       return buyMinerUpgrade(state, content, action.minerTierId, action.upgradeId);
     case "assignMinerShaft":

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { content } from "../../content";
 import { store } from "../../state/store";
 import { ZERO } from "../../lib/decimal";
-import { generatorBurnPerSec, isGeneratorStarved, powerMadePerSec } from "../../engine/power";
+import { generatorBurnPerSec, generatorPrice, isGeneratorStarved, powerMadePerSec } from "../../engine/power";
 import { formatInt } from "../../lib/format";
 
 /**
@@ -13,23 +13,29 @@ import { formatInt } from "../../lib/format";
  * (ZERO when starved — US2 scenario 2), power used/s (an honest 0 with copy
  * that says so; no consumers exist this row), and the STARVED state
  * rendered as a visible, non-silent condition that communicates the fix
- * ("tap Mine to get coal"). The buy control (T017) extends this strip.
- * Read-only presentation: the UI computes no gameplay — every number comes
- * from the power.ts derived helpers + format.ts. No combat vocabulary
- * (standing smoke regex gate).
+ * ("tap Mine to get coal"), and the buy control (T017 — FR-005: the row's
+ * only spend sink; disabled while coal < price, affordable AT equality).
+ * Read-only presentation: the UI computes no gameplay — every number
+ * comes from the power.ts derived helpers + format.ts; the UI never
+ * recomputes the price curve. No combat vocabulary (standing smoke regex
+ * gate).
  */
 export function PowerPanel() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const gen = content.generators[0]; // THE generator (scalar slice — contract §1)
   if (!gen) return null; // invalid content — validator-gated; nothing to render
 
-  const fuelName =
-    content.oreTypes.find((o) => o.id === gen.fuelOreId)?.displayName ?? gen.fuelOreId;
+  const oreName = (id: string) => content.oreTypes.find((o) => o.id === id)?.displayName ?? id;
+  const fuelName = oreName(gen.fuelOreId);
   const stock = state.mine.inventory[gen.fuelOreId] ?? ZERO;
   const count = state.mine.power?.generatorCount ?? content.tuning.starterGenerators;
   const starved = isGeneratorStarved(state, content);
   const burn = generatorBurnPerSec(state, content);
   const made = powerMadePerSec(state, content);
+  // FR-005: the derived price is READ, never recomputed here; the disabled
+  // control is the honest surface, the engine's same-ref reject the backstop.
+  const price = generatorPrice(content, count);
+  const canAfford = !stock.lt(price);
 
   return (
     <section
@@ -61,6 +67,15 @@ export function PowerPanel() {
           Starved — tap Mine to get {fuelName}.
         </span>
       )}
+      <button
+        type="button"
+        className="power-strip__buy"
+        disabled={!canAfford}
+        onClick={() => store.dispatch({ type: "buyGenerator" })}
+        aria-label={`Buy a generator for ${formatInt(price)} ${oreName(gen.priceOreId)}`}
+      >
+        Buy Generator — {formatInt(price)} {oreName(gen.priceOreId)}
+      </button>
     </section>
   );
 }

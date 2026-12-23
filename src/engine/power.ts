@@ -112,3 +112,45 @@ export function powerMadePerSec(state: MiningState, content: MiningContent): Dec
   if (!gen || isGeneratorStarved(state, content)) return ZERO;
   return d(generatorCount(state, content)).mul(gen.powerPerSec);
 }
+
+/**
+ * The price curve (contract §4; research R4): price = basePrice ×
+ * growth^k with k = generators bought beyond the starter count — first
+ * extra costs exactly basePrice. `k` is a native bounded-counter input
+ * (R9 precedent: regenCount, prestige points); the pow reaches Decimal
+ * through the wrapper — NO native Math.pow on this curve (the spec's Edge
+ * Cases bind it to a Decimal computation at large counts; the legacy
+ * economy helpers keep their own bounded-level pattern, out of scope).
+ */
+export function generatorPrice(content: MiningContent, count: number): Decimal {
+  const gen = theGenerator(content);
+  if (!gen) return ZERO; // invalid content — validator-gated; unreachable via buyGenerator
+  const k = Math.max(0, count - content.tuning.starterGenerators);
+  return gen.basePrice.mul(d(gen.priceGrowth).pow(k));
+}
+
+/**
+ * The purchase (FR-005; contract §4) — the row's only spend sink. Reject
+ * paths return the SAME reference with nothing spent: absent generator
+ * content, or the price channel strictly below the price (`lt` —
+ * affordable AT equality, Decimal comparison, no float drift). Success
+ * deducts the price EXACTLY and increments the count.
+ */
+export function buyGenerator(state: MiningState, content: MiningContent): MiningState {
+  const gen = theGenerator(content);
+  if (!gen) return state;
+  const count = generatorCount(state, content);
+  const price = generatorPrice(content, count);
+  const balance = state.mine.inventory[gen.priceOreId] ?? ZERO;
+  if (balance.lt(price)) return state; // unaffordable — same reference, nothing spent
+  const inventory = { ...state.mine.inventory };
+  inventory[gen.priceOreId] = balance.sub(price);
+  return {
+    ...state,
+    mine: {
+      ...state.mine,
+      power: { generatorCount: count + 1 },
+      inventory,
+    },
+  };
+}

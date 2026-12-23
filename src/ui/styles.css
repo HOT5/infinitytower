@@ -1204,6 +1204,33 @@ body:has(
   color: var(--mut2);
 }
 
+/* 062 (T017): the buy control — the house gold-gradient buy CTA
+   (automation-tree__buy treatment), pushed to the strip's right edge. */
+.power-strip__buy {
+  margin-left: auto;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: none;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: #141005;
+  background: linear-gradient(135deg, var(--gold), var(--ember));
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.power-strip__buy:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.power-strip__buy:disabled {
+  color: var(--mut);
+  background: var(--surf);
+  border: 1px solid var(--edge);
+  cursor: not-allowed;
+}
+
 /* Shaft selector */
 .shaft-selector {
   display: flex;
