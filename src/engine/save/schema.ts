@@ -35,7 +35,9 @@ import type {
   SiteState,
 } from "../model";
 
-export const SAVE_KEY = "infinity-tower/save";
+// Coal-era sandbox branch: distinct save key so main's saves stay invisible
+// here (fresh start). No migration while experimenting — decided at merge time.
+export const SAVE_KEY = "infinity-tower/coal-era-save";
 export const CURRENT_SAVE_VERSION = 20;
 
 export interface SerializedRngState {
