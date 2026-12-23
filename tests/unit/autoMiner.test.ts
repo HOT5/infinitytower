@@ -750,4 +750,169 @@ describe("061 uniform cap guard (offline Auto-Sell fix)", () => {
     expect(after.state.mine.credits.toString()).toBe(r.state.mine.credits.toString());
     expect(after.miner.lastSwingMs).toBe(NOW + 9 * ONE_HOUR + 16);
   });
+
+  it("within-cap 4-h absence, Auto-Sell on: total == 8-h reference ÷ 2 at the same settled prices (FR-003 parity, SC-002)", () => {
+    const state = autoSellState();
+    const miner = state.mine.ownedMiners[0];
+    const r = offlineCatchUpMiner(state, miner, NOW + 4 * ONE_HOUR, miningContent);
+    // Exact Decimal scaling: rate × 4h == (rate × 8h) ÷ 2 per channel, and the
+    // credit accumulation lands on the same values at the same prices.
+    expect(totalValue(state, r.state).toString()).toBe(
+      eightHourReference().crawler.div(2).toString(),
+    );
+    // Full consumption + cycling sold through the existing pricing path.
+    expect(r.miner.lastSwingMs).toBe(NOW + 4 * ONE_HOUR);
+    expect(backpackUsed(r.miner.inventory).lte(ZERO)).toBe(true); // rate × 4h ≫ capacity
+  });
+
+  it("within-cap 4-h absence, Auto-Sell off: single-fill saturation with excess cut; the clock consumes the full absence; nothing after (SC-003)", () => {
+    const state = stateWithRobot({});
+    const miner = state.mine.ownedMiners[0];
+    const capacity = effectiveBackpackCapacity(miner, crawlerTier);
+    const r = offlineCatchUpMiner(state, miner, NOW + 4 * ONE_HOUR, miningContent);
+    // 4 h ≈ 360 ore ≫ capacity 50 → one fill saturates exactly (clamp, 023).
+    expect(backpackUsed(r.miner.inventory).toString()).toBe(capacity.toString());
+    // Full consumption: the clock advanced by the FULL 4 h (061 rule —
+    // pre-fix it advanced by the time-to-fill only).
+    expect(r.miner.lastSwingMs).toBe(NOW + 4 * ONE_HOUR);
+    // Online ticks after load add nothing: the full backpack idles the clock.
+    const after = tickMiner(r.state, r.miner, NOW + 4 * ONE_HOUR + 16, miningContent);
+    expect(after.state).toBe(r.state);
+    expect(backpackUsed(after.miner.inventory).toString()).toBe(
+      backpackUsed(r.miner.inventory).toString(),
+    );
+    expect(after.miner.lastSwingMs).toBe(NOW + 4 * ONE_HOUR + 16);
+  });
+
+  it("sub-fill-time absence (1 min), Auto-Sell on: the proportional partial fill stays in the backpack — no sale", () => {
+    const state = autoSellState();
+    const miner = state.mine.ownedMiners[0];
+    const capacity = effectiveBackpackCapacity(miner, crawlerTier);
+    const r = offlineCatchUpMiner(state, miner, NOW + ONE_MINUTE, miningContent);
+    const used = backpackUsed(r.miner.inventory);
+    expect(used.gt(ZERO)).toBe(true);
+    expect(used.lt(capacity)).toBe(true); // 1 min ≈ 1.5 ore ≪ 50 — the window never saturates
+    expect(r.state.mine.credits.toString()).toBe(state.mine.credits.toString()); // no sale
+    expect(r.miner.lastSwingMs).toBe(NOW + ONE_MINUTE);
+  });
+
+  it("(d) normal 16-ms frames: clock exact, on/off inventories identical, no premature sale (FR-005, R3)", () => {
+    const runFrames = (autoSell: boolean) => {
+      const state = autoSell ? autoSellState() : stateWithRobot({});
+      let s = state;
+      let m = state.mine.ownedMiners[0];
+      let now = NOW;
+      let monotone = true;
+      let prevUsed = ZERO;
+      for (let i = 0; i < 200; i++) {
+        now += 16;
+        const r = tickMiner(s, m, now, miningContent);
+        s = r.state;
+        m = r.miner;
+        const used = backpackUsed(m.inventory);
+        if (used.lt(prevUsed)) monotone = false;
+        prevUsed = used;
+      }
+      return { state: s, miner: m, now, monotone };
+    };
+    const off = runFrames(false);
+    const on = runFrames(true);
+    // Clock exact after the sequence: NOW + 200 × 16 ms.
+    expect(off.now).toBe(NOW + 3200);
+    expect(off.miner.lastSwingMs).toBe(NOW + 3200);
+    expect(on.miner.lastSwingMs).toBe(NOW + 3200);
+    // Auto-Sell does not touch the fill rate: identical inventories.
+    for (const ore of miningContent.oreTypes) {
+      const a = on.miner.inventory[ore.id] ?? ZERO;
+      const b = off.miner.inventory[ore.id] ?? ZERO;
+      expect(a.toString()).toBe(b.toString());
+    }
+    // No premature sale in the on-run: credits unchanged (P ≪ headroom per frame).
+    expect(on.state.mine.credits.toString()).toBe(off.state.mine.credits.toString());
+    // The off-run grows monotonically and stays sub-capacity.
+    expect(off.monotone).toBe(true);
+    expect(backpackUsed(off.miner.inventory).gt(ZERO)).toBe(true);
+    expect(
+      backpackUsed(off.miner.inventory).lt(effectiveBackpackCapacity(crawlerMiner(), crawlerTier)),
+    ).toBe(true);
+  });
+
+  it("mid-sequence fill + manual sell (Auto-Sell off): saturation, sell, gradual resumption — clock exact throughout (FR-004)", () => {
+    const state = stateWithRobot({});
+    let s = state;
+    let m = state.mine.ownedMiners[0];
+    let now = NOW;
+    const capacity = effectiveBackpackCapacity(m, crawlerTier);
+    let full = false;
+    for (let i = 0; i < 40 && !full; i++) {
+      now += 2 * ONE_MINUTE; // 2 min per tick ≈ 3 ore — fills 50 in ≈ 17 ticks
+      const r = tickMiner(s, m, now, miningContent);
+      s = r.state;
+      m = r.miner;
+      expect(m.lastSwingMs).toBe(now); // clock == NOW + Σelapsed exactly throughout
+      full = backpackUsed(m.inventory).gte(capacity);
+    }
+    expect(full).toBe(true);
+    expect(backpackUsed(m.inventory).toString()).toBe(capacity.toString());
+    // Mirror the store's merge (store.ts:533-541): tickMiner results are not
+    // written back into ownedMiners by the engine — the caller merges.
+    const merged: MiningState = { ...s, mine: { ...s.mine, ownedMiners: [m] } };
+    const sold = sellMinerOre(merged, miningContent, "crawler");
+    expect(sold.mine.credits.gt(merged.mine.credits)).toBe(true);
+    expect(backpackUsed(sold.mine.ownedMiners[0].inventory).lte(ZERO)).toBe(true);
+    // Gradual resumption: one 2-min tick ≈ 3 ore, not a lump.
+    now += 2 * ONE_MINUTE;
+    const resumed = tickMiner(sold, sold.mine.ownedMiners[0], now, miningContent);
+    expect(resumed.miner.lastSwingMs).toBe(now);
+    expect(backpackUsed(resumed.miner.inventory).gt(ZERO)).toBe(true);
+    expect(backpackUsed(resumed.miner.inventory).lt(capacity)).toBe(true);
+  });
+
+  it("mid-sequence fill crossing (Auto-Sell on): the crossing tick sells through maybeAutoSell — credits gained, backpack empty, clock full (R3/R4)", () => {
+    const state = autoSellState();
+    let s = state;
+    let m = state.mine.ownedMiners[0];
+    let now = NOW;
+    let crossed = false;
+    for (let i = 0; i < 40 && !crossed; i++) {
+      now += 2 * ONE_MINUTE;
+      const before = s.mine.credits.toString();
+      const r = tickMiner(s, m, now, miningContent);
+      s = r.state;
+      m = r.miner;
+      expect(m.lastSwingMs).toBe(now); // the clock consumed the full tick
+      if (s.mine.credits.toString() !== before) crossed = true;
+    }
+    expect(crossed).toBe(true);
+    expect(backpackUsed(m.inventory).lte(ZERO)).toBe(true); // backpack empty after the sale
+    expect(s.mine.credits.gt(state.mine.credits)).toBe(true);
+  });
+
+  it("interaction: full backpack at absence start with Auto-Sell on — no new production, the pre-existing backpack is still sold, clock consumed (R9)", () => {
+    const inv: Record<string, Decimal> = {};
+    inv[miningContent.oreTypes[0].id] = crawlerTier.baseBackpackCapacity;
+    const state = autoSellState(inv);
+    const miner = state.mine.ownedMiners[0];
+    const r = offlineCatchUpMiner(state, miner, NOW + ONE_HOUR, miningContent);
+    // Sold value == the pre-existing backpack's settled value — nothing new was produced.
+    const preValue = minerBackpackValue(state, miningContent, "crawler");
+    expect(r.state.mine.credits.sub(state.mine.credits).toString()).toBe(preValue.toString());
+    expect(backpackUsed(r.miner.inventory).lte(ZERO)).toBe(true);
+    expect(r.miner.lastSwingMs).toBe(NOW + ONE_HOUR);
+  });
+
+  it("interaction: two owned robots at one timestamp are capped independently — each pays its own 8-h plateau", () => {
+    const miners = [crawlerMiner(), { ...crawlerMiner(), tierId: "mining-bot" }];
+    const refs = eightHourReference(miners);
+    // Advance each robot through a 20-h absence (the loadGame per-miner loop shape).
+    let s = autoSellStateWithMiners(miners);
+    for (const tierId of ["crawler", "mining-bot"]) {
+      const before = s;
+      const m = before.mine.ownedMiners.find((x) => x.tierId === tierId)!;
+      const r = offlineCatchUpMiner(before, m, NOW + 20 * ONE_HOUR, miningContent);
+      s = r.state;
+      expect(totalValue(before, r.state, tierId).toString()).toBe(refs[tierId].toString());
+      expect(r.miner.lastSwingMs).toBe(NOW + 20 * ONE_HOUR);
+    }
+  });
 });
