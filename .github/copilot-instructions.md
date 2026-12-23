@@ -1,7 +1,8 @@
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan at
-specs/024-robot-backpack/plan.md
+shell commands, and other important information, read the Feature Ledger
+at .specify/memory/roadmap.md (current state + planned rows); individual
+feature plans live under specs/<NNN-feature>/plan.md.
 <!-- SPECKIT END -->
 
 ## Spec-Driven Development (SDD) — Mandatory Workflow
@@ -31,12 +32,11 @@ constitution → specify → plan → tasks → implement
 7. Check `hooks.after_specify`. Run mandatory hooks; announce optional hooks (e.g. `speckit.agent-context.update`).
 
 **After `/speckit.plan`**:
-8. Check `hooks.after_plan`. Mandatory hooks run automatically; announce optional hooks (e.g. `speckit.agent-context.update`, `speckit.obsidian-mind.log-plan`).
+8. Check `hooks.after_plan`. Mandatory hooks run automatically; announce optional hooks (e.g. `speckit.agent-context.update`).
 
 **After `/speckit.implement`**:
 9. Check `hooks.after_implement`. For every hook where `optional: false`, invoke it automatically.
    - Currently mandatory: `speckit.git.commit-push` — always commit and push after implement.
-   - Announce optional hooks (e.g. `speckit.obsidian-mind.log-implement`).
 
 ### Key invariants
 

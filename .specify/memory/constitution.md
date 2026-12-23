@@ -34,6 +34,28 @@
   - Propagated: root CLAUDE.md (gates list, workflow steps, key files) and
     historical spec compliance rows / task items referencing claude-mem
     cleaned; templates had no claude-mem refs — no changes required ✅
+
+  Sync Impact Report (2026-12-23):
+  - Version: 3.0.0 -> 3.1.0 (MINOR: Principle XIII added; Purpose & Vision
+    arc amended; sequential-delivery workflow rules codified; stale footer
+    corrected)
+  - Added: XIII. Power Is Allocated, Not Accumulated (NON-NEGOTIABLE) —
+    power allocation as the game's main choice; era progression; goals are
+    always visible (no countdown timers, no hidden deadlines, no buried
+    objectives).
+  - Amended: Purpose & Vision — the core fantasy is power, not ore; the
+    progression arc is a ladder of eras. Owner decision 2026-12-23: the
+    first finish is the ship to another star; the galactic mining empire
+    stays the long-term arc beyond it.
+  - Added: Development Workflow — "Sequential delivery & session discipline"
+    (owner standing rules, reaffirmed 2026-12-23).
+  - Fixed: the footer said 2.1.0 while the sync report said 3.0.0 —
+    corrected to 3.1.0.
+  - Propagated: root CLAUDE.md (12 → 13 principles; stale save-version /
+    test-count / current-plan pointers refreshed); templates (Constitution
+    Check pinned to Principles I–XIII); Feature Ledger (new "Power Era MVP
+    (roadmap v2)" rows cite v3.1.0; historical v2.0.0 references left as
+    history) ✅
 -->
 
 <!--
@@ -51,13 +73,21 @@ Research opens deeper shafts, better tools, automation, refineries, surface
 quarries, drill rigs, orbital lifts, asteroid claims, and eventually
 **interstellar and inter-galactic mining expeditions**.
 
-The progression arc is fixed and one-directional:
-**broke surface miner → industrial operation → orbital/asteroid miner →
-interstellar prospector → galactic mining empire**. There is **no combat
-anywhere in the game** — no enemies, no HP, no attack/defence, no fighting
-mechanic. Conflict, where it appears at all, is environmental (cave-ins,
-vacuum, radiation, depleting veins, gravitational hazards) and is resolved by
-**engineering** (gear, shielding, automation, research), never by a fight.
+The core fantasy is **power, not ore**: the player grows a civilization's
+energy from one coal stove to the energy of a star. Mining matters because
+it feeds that power; the main choice is **allocation** — drills (more mining)
+versus labs (science) — decided continuously through the power split (XIII).
+
+The progression arc is a ladder of **eras**: broke surface miner → coal-and-
+power village → industrial operation (Steelworks) → materials and fusion →
+solar-system mines (Moon, asteroids) → deep-space outposts → the first ship
+to another star. The ship to another star is the arc's **first finish**; the
+**galactic mining empire** stays the long-term arc beyond it. There is
+**no combat anywhere in the game** — no enemies, no HP, no attack/defence,
+no fighting mechanic, and no countdowns or buried goals (XIII). Conflict,
+where it appears at all, is environmental (cave-ins, vacuum, radiation,
+depleting veins, power shortages) and is resolved by **engineering** (gear,
+shielding, automation, research), never by a fight.
 
 The game is built to **grow forever**: new content — node types, tools,
 resources, refining recipes, research nodes, biomes, planets, star systems,
@@ -95,7 +125,7 @@ Decimal abstraction.
 The simulation is a **pure tick function**: `nextState = tick(state, dtSeconds,
 content)`. Given the same inputs — **including any random seed** — it MUST produce
 the same outputs (no hidden globals, no wall-clock reads inside the engine — time is
-an input). All gameplay math (combat, production, cost scaling, rewards, prestige
+an input). All gameplay math (production, cost scaling, rewards, prestige
 gains, offline earnings) lives in pure, unit-tested functions. UI/React never computes
 gameplay; it only renders state and dispatches intents.
 
@@ -298,6 +328,30 @@ players read progress. Uncoordinated UI choices accumulate into an inconsistent 
 that is harder to fix than to prevent. The skill gate makes design intent explicit and
 recorded before a single line of component code is written.
 
+### XIII. Power Is Allocated, Not Accumulated (NON-NEGOTIABLE)
+The game's main choice is **power allocation**: there is never enough power,
+so the player decides what gets it — production (drills that mine more) or
+science (labs that research the next era). Every power consumer (generator
+fuel flow, drill, lab, pump, ventilation, life support, any future consumer)
+is **declarative content** (Principle II) interpreted by generic pure
+production math (Principle IV): adding a consumer is a data entry plus at
+most one small pure handler, never an engine edit. Power production and
+consumption run in the pure tick (Decimal throughout — III; seeded RNG for
+any stochasticity — IV; serializable state with migrations — V).
+
+**Era progression.** The game advances through authored **eras** (Coal →
+Industry → Materials → Fusion → Solar system → Oort Cloud → interstellar).
+An era ends through research and opens the next; **Ascension** (the prestige
+layer) resets the run below it while keeping what it unlocked. Old resources
+stay useful across eras (e.g. coal becoming carbon for steel) — a new era is
+additive content, never a rewrite (Principles II, X, XI).
+
+**Goals are always visible.** No countdown timers, no hidden deadlines, no
+buried objectives: the current era's goal and a preview of the next are shown
+from the start. Environmental pressure (vacuum, radiation, cave-ins, power
+shortages) is resolved by engineering — never by combat (XI) and never by
+timed coercion (VII).
+
 ## Technical Standards
 
 - **Language/Runtime**: TypeScript (strict mode) on the web; React + Vite.
@@ -361,12 +415,23 @@ recorded before a single line of component code is written.
      ran. (Applicable only to changes with a UI surface; data/engine-only changes skip
      this gate.)
 - **Constitution Check**: every `plan.md` MUST include a "Constitution Check"
-  section asserting compliance with Principles I–XII (or justifying any exception in a
+  section asserting compliance with Principles I–XIII (or justifying any exception in a
   Complexity Tracking table). This includes confirming the **ponytail skill is active**
   for every implementation task, that `/ponytail-debt` will be run post-implementation
   (Principle X), and that any UI work was preceded by the `/frontend-design` skill gate
   (Principle XII). A plan whose implementation would write code without these gates does
   not pass.
+- **Sequential delivery & session discipline** (owner standing rules;
+  reaffirmed 2026-12-23):
+  1. Features ship **strictly sequentially** — one feature at a time, no
+     parallel implementation work.
+  2. Each feature = **one Orca Item** + **one branch cut from `origin/main`**;
+     the full SDD flow (specify → plan → tasks → implement) runs with each
+     step in its own chat session.
+  3. An Item **closes only when its PR is merged into `main`**.
+  4. **Tests run in CI only** (GitHub Actions). Workers never run the test
+     suite locally; local gates are typecheck + lint.
+  5. All worker-facing instructions are written in **English**.
 - **Definition of new content**: adding a node/tool/resource/recipe/research =
   new data entry + tests; if it needs engine changes, that signals the engine isn't
   generic enough — prefer extending the engine generically over special-casing. Apply
@@ -392,4 +457,4 @@ constitution wins; resolve by amendment, not by exception-in-code.
 - **Compliance review**: every spec/plan must be checkable against these
   principles; reviewers verify the Constitution Check before implementation.
 
-**Version**: 2.1.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2026-06-24
+**Version**: 3.1.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2026-12-23
