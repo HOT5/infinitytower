@@ -21,13 +21,14 @@
  * (never a silent wipe of a *valid* save).
  */
 import { Decimal, d, ZERO } from "../../lib/decimal";
-import { miningContent } from "../../content/mining";
+import { miningContent, type MiningTuning } from "../../content/mining";
 import type {
   FurnaceState,
   MarketState,
   MineState,
   MiningState,
   OwnedMinerState,
+  PowerState,
   QueuedBatch,
   PrestigeState,
   ResearchState,
@@ -111,6 +112,12 @@ export interface SerializedMineState {
   /** v20 (056): prestige slice. Absent in pre-v20 saves — `migrateV19toV20`
    *  always seeds it; deserialize degrades malformed input gracefully. */
   prestige?: { points: number; ownedUpgradeIds: string[]; hasPrestiged: boolean };
+  /** 062 (FR-008/FR-009): power slice — generator count (bounded native
+   *  counter, no Decimal fields). NO version bump on the coal-era sandbox
+   *  branch (fresh SAVE_KEY — no old-shape save exists under this key; the
+   *  migration decision is deferred to merge time). Absent / malformed on
+   *  deserialize → seeded default + console.warn, never throws. */
+  power?: { generatorCount: number };
 }
 
 /** v17 (029): serialized form of a queued/running smelt batch. */
@@ -472,6 +479,30 @@ function parsePrestige(raw: unknown): PrestigeState {
   return { points, ownedUpgradeIds, hasPrestiged: obj.hasPrestiged === true };
 }
 
+/** 062 (FR-008, contracts/generator-engine.md §7): power-slice parse —
+ *  absent / non-object / negative / non-finite → the seeded starter count +
+ *  console.warn; well-formed finite ≥ 0 → Math.trunc (prestige-points
+ *  precedent). Never throws (Constitution V — loadGame never throws to the
+ *  UI). No version bump / no migration on this branch (FR-009). */
+function parsePower(raw: unknown, tuning: MiningTuning): PowerState {
+  const seeded = (): PowerState => {
+    console.warn(
+      `save: mine.power missing/malformed; seeding the starter generator count (${tuning.starterGenerators})`,
+    );
+    return { generatorCount: tuning.starterGenerators };
+  };
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return seeded();
+  const obj = raw as Record<string, unknown>;
+  if (
+    typeof obj.generatorCount !== "number" ||
+    !Number.isFinite(obj.generatorCount) ||
+    obj.generatorCount < 0
+  ) {
+    return seeded();
+  }
+  return { generatorCount: Math.trunc(obj.generatorCount) };
+}
+
 function deserializeMine(raw: unknown): MineState {
   const mine = asObject(raw, "mine");
   const ownedMiners: OwnedMinerState[] = Array.isArray(mine.ownedMiners)
@@ -506,6 +537,7 @@ function deserializeMine(raw: unknown): MineState {
     research: parseResearch(mine.research),
     miningXp: parseMiningXp(mine.miningXp),
     prestige: parsePrestige(mine.prestige),
+    power: parsePower(mine.power, miningContent.tuning),
   };
 }
 
@@ -612,6 +644,11 @@ export function serialize(state: MiningState): SerializedState {
             ownedUpgradeIds: [...state.mine.prestige.ownedUpgradeIds],
             hasPrestiged: state.mine.prestige.hasPrestiged,
           }
+        : undefined,
+      // 062: explicit field-by-field mapping (the 024 lesson: never spread
+      // raw state) — no Decimal fields in this slice.
+      power: state.mine.power
+        ? { generatorCount: state.mine.power.generatorCount }
         : undefined,
     },
     market: {

@@ -67,6 +67,11 @@ export function createInitialMiningState(content: MiningContent, nowMs: number):
   // completeness invariant — see contracts/save-migration.md §3.1).
   const inventory: Record<string, Decimal> = {};
   for (const ore of content.oreTypes) inventory[ore.id] = ZERO;
+  // 062 (FR-002): the fresh-game coal seed rides OVER the all-zero
+  // channel-complete inventory — both values from content refs (Principle
+  // II: no literal ore id / quantity in engine code). NOT clamped by
+  // backpack headroom (FR-012 — coal has no storage limit this row).
+  inventory[content.tuning.starterCoalGrant.oreId] = content.tuning.starterCoalGrant.qty;
 
   const mine: MineState = {
     activeMineId: starterMineId,
@@ -89,6 +94,8 @@ export function createInitialMiningState(content: MiningContent, nowMs: number):
     miningXp: ZERO,
     // 056: prestige slice seeded fresh.
     prestige: { points: 0, ownedUpgradeIds: [], hasPrestiged: false },
+    // 062 (FR-002): power slice seeded fresh — starter generator count.
+    power: { generatorCount: content.tuning.starterGenerators },
   };
 
   // Initial empty market state: lastTickMs = nowMs, tickCount = 0, prices

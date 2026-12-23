@@ -67,6 +67,15 @@ export interface MiningTuning {
   /** 030: the fixed credits → research-points bundle (research R2 — one
    *  bundle per conversion click; both values > 0, validated). */
   researchConversion: { creditsCost: Decimal; pointsGain: Decimal };
+  /** 062 (data-model §1.2): flat coal income per player tap — the resolver
+   *  is bypassed on the tap path (FR-001). oreId ∈ oreTypes; qty > 0. */
+  tapYield: { oreId: string; qty: Decimal };
+  /** 062 (FR-002): fresh-game coal seed, applied over the all-zero
+   *  channel-complete inventory. oreId ∈ oreTypes; qty > 0. */
+  starterCoalGrant: { oreId: string; qty: Decimal };
+  /** 062 (FR-002): generators owned on a fresh start (bounded native
+   *  counter seed; integer ≥ 1, validated). */
+  starterGenerators: number;
 }
 
 /**
@@ -91,6 +100,14 @@ export interface OreType {
   densityTier: number;
   /** Balance hint for mine band + unlock messaging. */
   earliestPickaxeTier: number;
+  /** 062 (FR-015, contracts/fuel-bound-sell.md §1): this channel is
+   *  FUEL-BOUND — never converted to credits by any sell path ("Sell all",
+   *  per-ore Sell, robot Sell, auto-sell). Engine helpers read the flag from
+   *  content; no hard-coded ore id in engine logic (Principle II). Absent /
+   *  `false` = sellable. Does not affect crafting consumption (a spend, not
+   *  a sell), veins, market price rolling, or bar paths. Authored `true` on
+   *  the coal entry ONLY. */
+  fuelBound?: boolean;
 }
 
 export type UnlockRule =
@@ -368,6 +385,37 @@ export interface AutomationUpgradeDef {
   effect: AutomationEffect;
 }
 
+/**
+ * 062 (data-model §1.1): a declarative power generator — burns `fuelOreId`
+ * at `burnPerSec` and makes `powerPerSec` while fuelled; the buy price is
+ * `basePrice × priceGrowth^k` (k = generators bought beyond the starter
+ * count). One data entry; rows 063–065 tune/extend by data edit only
+ * (FR-011). Engine reads `content.generators[0]` as THE generator.
+ *
+ * ponytail: the scalar `mine.power.generatorCount` slice assumes exactly
+ * ONE generator type; the upgrade path is a keyed
+ * `Record<generatorId, number>` per type if a second type is ever authored
+ * (research R6 — resolved at 062 T031).
+ */
+export interface GeneratorDef {
+  /** Stable id; lowercase kebab, unique (validated). */
+  id: string;
+  /** Human-readable name for the UI. */
+  displayName: string;
+  /** Fuel channel consumed while running (∈ `oreTypes[*].id`). */
+  fuelOreId: string;
+  /** Currency channel for purchases (∈ `oreTypes[*].id`). */
+  priceOreId: string;
+  /** Coal burned per second per generator (> 0, Constitution III). */
+  burnPerSec: Decimal;
+  /** Power made per second per generator while fuelled (> 0). */
+  powerPerSec: Decimal;
+  /** Price of the FIRST extra generator (> 0). */
+  basePrice: Decimal;
+  /** Price growth per extra purchase (> 1 — bounded ratio, `costGrowth` precedent). */
+  priceGrowth: number;
+}
+
 /** The whole authoring surface for v6 mining content. */
 export interface MiningContent {
   tuning: MiningTuning;
@@ -389,6 +437,8 @@ export interface MiningContent {
   researchNodes: ResearchNodeDef[];
   /** 056: automation tree upgrades bought with prestige points. */
   automationUpgrades: AutomationUpgradeDef[];
+  /** 062: power generators. ≥ 1 (validated); the engine reads entry 0. */
+  generators: GeneratorDef[];
 }
 
 // ============================================================================
@@ -420,6 +470,11 @@ export const miningContent: MiningContent = {
     wornHitsFactor: 0.5,
     // 030 (research R2/R8): one bundle per conversion click — 400 cr per RP.
     researchConversion: { creditsCost: d(10_000), pointsGain: d(25) },
+    // 062 (owner numbers adopted unchanged, scope decision 5): flat tap
+    // income, fresh-game coal seed, starter generator count.
+    tapYield: { oreId: "coal", qty: d(1) },
+    starterCoalGrant: { oreId: "coal", qty: d(20) },
+    starterGenerators: 1,
   },
   // 026 — the GTNH material universe: the 49 distinct materials of the 17
   // base Overworld veins' slot cells (data-model.md §1; every row traces to
@@ -430,7 +485,7 @@ export const miningContent: MiningContent = {
   // by tier, ×2 sporadic-only premium (Copper, Cinnabar, Sulfur, Opal, Gold).
   oreTypes: [
     { id: "lignite",               displayName: "Lignite",               sellPriceMin: d(0.5), sellPriceMax: d(1),   hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
-    { id: "coal",                  displayName: "Coal",                  sellPriceMin: d(0.5), sellPriceMax: d(1),   hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
+    { id: "coal",                  displayName: "Coal",                  sellPriceMin: d(0.5), sellPriceMax: d(1),   hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1, fuelBound: true },
     { id: "chalcopyrite",          displayName: "Chalcopyrite",          sellPriceMin: d(0.5), sellPriceMax: d(1),   hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
     { id: "copper",                displayName: "Copper",                sellPriceMin: d(1),   sellPriceMax: d(2),   hardnessTier: 2, densityTier: 2, earliestPickaxeTier: 1 },
     { id: "iron",                  displayName: "Iron",                  sellPriceMin: d(1),   sellPriceMax: d(3),   hardnessTier: 3, densityTier: 3, earliestPickaxeTier: 2 },
@@ -1039,6 +1094,21 @@ export const miningContent: MiningContent = {
       effect: { kind: "yield", multiplier: d(1.5) },
     },
   ],
+  // 062 (roadmap v2 "Coal era numbers", owner-adopted unchanged): the single
+  // declarative generator — burns 1 coal/s, makes 2 power/s, first extra
+  // purchase exactly 15 coal (+15% each further one).
+  generators: [
+    {
+      id: "coal-generator",
+      displayName: "Generator",
+      fuelOreId: "coal",
+      priceOreId: "coal",
+      burnPerSec: d(1),
+      powerPerSec: d(2),
+      basePrice: d(15),
+      priceGrowth: 1.15,
+    },
+  ],
 };
 
 // ============================================================================
@@ -1491,6 +1561,44 @@ export function validateMiningContent(content: MiningContent): string[] {
   }
   if (content.tuning.researchConversion.pointsGain.lte(0)) {
     problems.push(`tuning.researchConversion.pointsGain must be > 0`);
+  }
+
+  // 062 — power generators (data-model §1.1 invariants).
+  if (content.generators.length < 1) {
+    problems.push(`generators must contain ≥ 1 entry`);
+  }
+  const generatorIds = new Set<string>();
+  for (const gen of content.generators) {
+    if (!/^[a-z][a-z0-9-]*$/.test(gen.id)) {
+      problems.push(`generators[${gen.id}].id must be lowercase kebab`);
+    }
+    if (generatorIds.has(gen.id)) {
+      problems.push(`generators contains duplicate id "${gen.id}"`);
+    }
+    generatorIds.add(gen.id);
+    if (!oreTypeIds.has(gen.fuelOreId)) {
+      problems.push(`generators[${gen.id}].fuelOreId "${gen.fuelOreId}" not in oreTypes`);
+    }
+    if (!oreTypeIds.has(gen.priceOreId)) {
+      problems.push(`generators[${gen.id}].priceOreId "${gen.priceOreId}" not in oreTypes`);
+    }
+    if (gen.burnPerSec.lte(0)) problems.push(`generators[${gen.id}].burnPerSec must be > 0`);
+    if (gen.powerPerSec.lte(0)) problems.push(`generators[${gen.id}].powerPerSec must be > 0`);
+    if (gen.basePrice.lte(0)) problems.push(`generators[${gen.id}].basePrice must be > 0`);
+    if (!(gen.priceGrowth > 1)) problems.push(`generators[${gen.id}].priceGrowth must be > 1`);
+  }
+
+  // 062 — tuning knobs (data-model §1.2).
+  for (const knob of [content.tuning.tapYield, content.tuning.starterCoalGrant] as const) {
+    if (!oreTypeIds.has(knob.oreId)) {
+      problems.push(`tuning knob oreId "${knob.oreId}" not in oreTypes`);
+    }
+    if (knob.qty.lte(0)) {
+      problems.push(`tuning knob "${knob.oreId}" qty must be > 0`);
+    }
+  }
+  if (!Number.isInteger(content.tuning.starterGenerators) || content.tuning.starterGenerators < 1) {
+    problems.push(`tuning.starterGenerators must be an integer >= 1`);
   }
 
   return problems;
