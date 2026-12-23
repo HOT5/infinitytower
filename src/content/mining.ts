@@ -461,6 +461,17 @@ export interface CoalResearchItemDef {
   effect: CoalResearchEffect;
 }
 
+export interface VillageMilestoneDef {
+  totalPowerThreshold: Decimal;
+  houses: number;
+}
+
+export interface EraEndPreviewDef {
+  eraName: string;
+  teaserLine: string;
+  previewLines: string[];
+}
+
 /** The whole authoring surface for v6 mining content. */
 export interface MiningContent {
   tuning: MiningTuning;
@@ -487,6 +498,8 @@ export interface MiningContent {
   drills: DrillDef[];
   labs: LabDef[];
   coalResearch: CoalResearchItemDef[];
+  villageMilestones: VillageMilestoneDef[];
+  eraEndPreview: EraEndPreviewDef;
 }
 
 // ============================================================================
@@ -1209,6 +1222,18 @@ export const miningContent: MiningContent = {
       effect: { kind: "eraGoal" },
     },
   ],
+  villageMilestones: [
+    { totalPowerThreshold: d(25), houses: 1 },
+    { totalPowerThreshold: d(50), houses: 1 },
+    { totalPowerThreshold: d(100), houses: 1 },
+  ],
+  eraEndPreview: {
+    eraName: "Industry",
+    teaserLine: "Opens the Industry era — better equipment, deeper shafts, new resources.",
+    previewLines: [
+      "Steelworks lets you make better equipment, which lets you dig deeper and discover new resources.",
+    ],
+  },
 };
 
 // ============================================================================
@@ -1766,6 +1791,39 @@ export function validateMiningContent(content: MiningContent): string[] {
   if (content.coalResearch.filter((item) => item.effect.kind === "eraGoal").length !== 1) {
     problems.push(`coalResearch must contain exactly one eraGoal item`);
   }
+
+  if (content.villageMilestones.length < 1) {
+    problems.push(`villageMilestones must contain ≥ 1 entry`);
+  }
+  let previousThreshold: Decimal | null = null;
+  content.villageMilestones.forEach((milestone, index) => {
+    if (milestone.totalPowerThreshold.lte(0)) {
+      problems.push(`villageMilestones[${index}].totalPowerThreshold must be > 0`);
+    }
+    if (previousThreshold !== null && !milestone.totalPowerThreshold.gt(previousThreshold)) {
+      problems.push(
+        `villageMilestones[${index}].totalPowerThreshold must be strictly ascending`,
+      );
+    }
+    previousThreshold = milestone.totalPowerThreshold;
+    if (!Number.isInteger(milestone.houses) || milestone.houses < 1) {
+      problems.push(`villageMilestones[${index}].houses must be an integer >= 1`);
+    }
+  });
+  if (content.eraEndPreview.eraName.length === 0) {
+    problems.push(`eraEndPreview.eraName must be non-empty`);
+  }
+  if (content.eraEndPreview.teaserLine.length === 0) {
+    problems.push(`eraEndPreview.teaserLine must be non-empty`);
+  }
+  if (content.eraEndPreview.previewLines.length < 1) {
+    problems.push(`eraEndPreview.previewLines must contain ≥ 1 line`);
+  }
+  content.eraEndPreview.previewLines.forEach((line, index) => {
+    if (line.length === 0) {
+      problems.push(`eraEndPreview.previewLines[${index}] must be non-empty`);
+    }
+  });
 
   // 062 — tuning knobs (data-model §1.2).
   for (const knob of [content.tuning.tapYield, content.tuning.starterCoalGrant] as const) {

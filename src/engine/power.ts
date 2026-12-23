@@ -108,11 +108,8 @@ export function generatorBurnPerSec(state: MiningState, content: MiningContent):
 
 /** Power made = count × powerPerSec — ZERO when starved (US2 scenario 2). */
 export function powerMadePerSec(state: MiningState, content: MiningContent): Decimal {
-  const gen = theGenerator(content);
-  if (!gen || isGeneratorStarved(state, content)) return ZERO;
-  return d(generatorCount(state, content)).mul(
-    rateOverrideValue("generatorPower", state, content) ?? gen.powerPerSec,
-  );
+  if (!theGenerator(content) || isGeneratorStarved(state, content)) return ZERO;
+  return totalPowerCapacity(state, content);
 }
 
 /**
@@ -448,4 +445,41 @@ export function coalResearchViews(
     const missingPrereqIds = item.prereqIds.filter((id) => !ids.includes(id));
     return { item, status: missingPrereqIds.length > 0 ? "locked" : "available", missingPrereqIds };
   });
+}
+
+function totalPowerCapacity(state: MiningState, content: MiningContent): Decimal {
+  const gen = theGenerator(content);
+  if (!gen) return ZERO;
+  return d(generatorCount(state, content)).mul(
+    rateOverrideValue("generatorPower", state, content) ?? gen.powerPerSec,
+  );
+}
+
+export interface VillageMilestoneView {
+  threshold: Decimal;
+  houses: number;
+  lit: boolean;
+}
+
+export interface VillageView {
+  totalPower: Decimal;
+  milestones: VillageMilestoneView[];
+  litHouses: number;
+  nextThreshold: Decimal | null;
+}
+
+export function villageView(state: MiningState, content: MiningContent): VillageView {
+  const totalPower = totalPowerCapacity(state, content);
+  let litHouses = 0;
+  const milestones = content.villageMilestones.map((milestone): VillageMilestoneView => {
+    const lit = !totalPower.lt(milestone.totalPowerThreshold);
+    if (lit) litHouses += milestone.houses;
+    return {
+      threshold: milestone.totalPowerThreshold,
+      houses: milestone.houses,
+      lit,
+    };
+  });
+  const next = milestones.find((milestone) => !milestone.lit);
+  return { totalPower, milestones, litHouses, nextThreshold: next?.threshold ?? null };
 }
