@@ -20,10 +20,20 @@ function statValue(strip: Element, rowIndex: number, label: string): string {
   return stat?.querySelector("b")?.textContent ?? "";
 }
 
+function seedCoal(amount: number): void {
+  act(() => {
+    const env = JSON.parse(decodeURIComponent(escape(atob(store.exportSave())))) as {
+      state: { mine: { inventory: Record<string, string> } };
+    };
+    env.state.mine.inventory[coalId] = String(amount);
+    store.importSave(btoa(unescape(encodeURIComponent(JSON.stringify(env)))));
+  });
+}
+
 function seedScience(science: number): void {
   act(() => {
-    store.dispatch({ type: "adminGrant", grant: { kind: "ore", oreId: coalId, amount: 50 + science } });
-    store.dispatch({ type: "buyLab" });
+    seedCoal(science + 1000);
+    if (store.getState().mine.power.labCount === 0) store.dispatch({ type: "buyLab" });
     store.dispatch({ type: "setLabSharePercent", percent: 100 });
     let remaining = science * 1000;
     while (remaining > 0) {
@@ -63,7 +73,7 @@ describe("CoalResearchPanel — previews, gating and the buy controls (065 US1)"
     expect(panel.textContent).toContain("Research — 200 science");
     expect(panel.textContent).toContain("Research — 2K science");
     expect(panel.textContent).toContain("Research — 40K science");
-    expect(store.getState().mine.power?.science?.toString()).toBe("0");
+    expect(store.getState().mine.power.science.toString()).toBe("0");
     const buys = panel.querySelectorAll(".coal-research__buy");
     expect(buys).toHaveLength(3);
     for (const btn of buys) expect(btn).toBeDisabled();
@@ -74,13 +84,13 @@ describe("CoalResearchPanel — previews, gating and the buy controls (065 US1)"
     const strip = container.querySelector(".power-strip") as HTMLElement;
     expect(statValue(strip, 0, "Made/s")).toBe("2");
     seedScience(200);
-    expect(store.getState().mine.power?.science?.toString()).toBe("200");
+    expect(store.getState().mine.power.science.toString()).toBe("200");
     act(() => {
       store.dispatch({ type: "buyCoalResearch", itemId: "better-engine" });
     });
     const panel = panelOf(container);
-    expect(store.getState().mine.power?.science?.toString()).toBe("0");
-    expect(store.getState().mine.power?.researchedIds).toEqual(["better-engine"]);
+    expect(store.getState().mine.power.science.toString()).toBe("0");
+    expect(store.getState().mine.power.researchedIds).toEqual(["better-engine"]);
     expect(panel.textContent).toContain("Researched");
     expect(panel.textContent).not.toContain("currently 2");
     expect(panel.querySelectorAll(".coal-research__buy")).toHaveLength(2);
@@ -91,17 +101,17 @@ describe("CoalResearchPanel — previews, gating and the buy controls (065 US1)"
     const { container } = render(<App />);
     const panel = panelOf(container);
     seedScience(1999);
-    expect(store.getState().mine.power?.science?.toString()).toBe("1999");
+    expect(store.getState().mine.power.science.toString()).toBe("1999");
     expect(screen.getByRole("button", { name: "Research Better drill bit for 2K science" })).toBeDisabled();
     expect(panel.textContent).toContain("Each drill digs 5 coal per second.");
     expect(panel.textContent).toContain("currently 3");
 
     seedScience(1);
-    expect(store.getState().mine.power?.science?.toString()).toBe("2000");
+    expect(store.getState().mine.power.science.toString()).toBe("2000");
     act(() => {
       store.dispatch({ type: "buyCoalResearch", itemId: "better-drill-bit" });
     });
-    expect(store.getState().mine.power?.science?.toString()).toBe("0");
+    expect(store.getState().mine.power.science.toString()).toBe("0");
     expect(panel.textContent).toContain("Researched");
     expect(panel.textContent).not.toContain("currently 3");
     expect(panel.querySelectorAll(".coal-research__buy")).toHaveLength(2);
@@ -124,7 +134,7 @@ describe("CoalResearchPanel — previews, gating and the buy controls (065 US1)"
       store.dispatch({ type: "buyCoalResearch", itemId: "better-drill-bit" });
       store.dispatch({ type: "buyCoalResearch", itemId: "steelworks" });
     });
-    expect(store.getState().mine.power?.science?.toString()).toBe("0");
+    expect(store.getState().mine.power.science.toString()).toBe("0");
     const eraRow = panel.querySelector(".coal-research__row--era");
     expect(eraRow?.textContent).toContain("Coal era complete");
     expect(panel.textContent).not.toContain("Requires");

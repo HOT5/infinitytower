@@ -16,9 +16,13 @@ function statValue(strip: Element, rowIndex: number, label: string): string {
   return stat?.querySelector("b")?.textContent ?? "";
 }
 
+function swingCoal(count: number): void {
+  for (let i = 0; i < count; i++) store.dispatch({ type: "swing" });
+}
+
 function fundAndBuyDrills(count: number): void {
   act(() => {
-    store.dispatch({ type: "adminGrant", grant: { kind: "ore", oreId: coalId, amount: 100 } });
+    swingCoal(100);
     for (let i = 0; i < count; i++) store.dispatch({ type: "buyDrill" });
   });
 }
@@ -121,7 +125,7 @@ describe("PowerPanel — labs + the power-split slider (064 FR-003/FR-004/FR-006
   it("moving the slider flips whole machines: counts, reasons and rates change immediately", () => {
     const { container } = render(<App />);
     act(() => {
-      store.dispatch({ type: "adminGrant", grant: { kind: "ore", oreId: coalId, amount: 100 } });
+      swingCoal(100);
       store.dispatch({ type: "buyDrill" });
       store.dispatch({ type: "buyLab" });
     });
@@ -152,7 +156,7 @@ describe("PowerPanel — labs + the power-split slider (064 FR-003/FR-004/FR-006
   it("science accumulates into its own cell while the lab runs; coal keeps funding the generator", () => {
     const { container } = render(<App />);
     act(() => {
-      store.dispatch({ type: "adminGrant", grant: { kind: "ore", oreId: coalId, amount: 100 } });
+      swingCoal(100);
       store.dispatch({ type: "buyDrill" });
       store.dispatch({ type: "buyLab" });
       store.dispatch({ type: "setLabSharePercent", percent: 100 });
@@ -174,7 +178,7 @@ describe("PowerPanel — labs + the power-split slider (064 FR-003/FR-004/FR-006
     expect(labEl).not.toBe(screen.getByRole("button", { name: /Buy a drill/i }));
     expect(labEl).toBeDisabled();
     act(() => {
-      store.dispatch({ type: "adminGrant", grant: { kind: "ore", oreId: coalId, amount: 30 } });
+      swingCoal(30);
     });
     expect(screen.getByRole("button", { name: /Buy a lab/i })).toBeEnabled();
     act(() => {

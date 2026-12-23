@@ -10,10 +10,20 @@ const teaserLine = content.eraEndPreview.teaserLine;
 const previewLine = content.eraEndPreview.previewLines[0];
 const COMBAT_FORBIDDEN = /\b(HP|attack|defen[cs]e|enemy|enemies|skill|dao|spirit\s*stones?|tower|floor|zone)\b/i;
 
+function seedCoal(amount: number): void {
+  act(() => {
+    const env = JSON.parse(decodeURIComponent(escape(atob(store.exportSave())))) as {
+      state: { mine: { inventory: Record<string, string> } };
+    };
+    env.state.mine.inventory[coalId] = String(amount);
+    store.importSave(btoa(unescape(encodeURIComponent(JSON.stringify(env)))));
+  });
+}
+
 function seedScience(science: number): void {
   act(() => {
-    store.dispatch({ type: "adminGrant", grant: { kind: "ore", oreId: coalId, amount: 50 + science } });
-    store.dispatch({ type: "buyLab" });
+    seedCoal(science + 1000);
+    if (store.getState().mine.power.labCount === 0) store.dispatch({ type: "buyLab" });
     store.dispatch({ type: "setLabSharePercent", percent: 100 });
     let remaining = science * 1000;
     while (remaining > 0) {
@@ -33,9 +43,7 @@ function litHouses(container: HTMLElement): number {
 }
 
 function grantCoal(amount: number): void {
-  act(() => {
-    store.dispatch({ type: "adminGrant", grant: { kind: "ore", oreId: coalId, amount } });
-  });
+  seedCoal(amount);
 }
 
 function buyGenerators(count: number): void {
@@ -76,11 +84,11 @@ describe("VillagePanel — the village lights up with the power loop (066 US1)",
     const { container } = render(<App />);
     grantCoal(500);
     buyGenerators(11);
-    expect(store.getState().mine.power?.generatorCount).toBe(12);
+    expect(store.getState().mine.power.generatorCount).toBe(12);
     expect(litHouses(container)).toBe(0);
     expect(villageOf(container).textContent).toContain("24 / 25");
     buyGenerators(1);
-    expect(store.getState().mine.power?.generatorCount).toBe(13);
+    expect(store.getState().mine.power.generatorCount).toBe(13);
     expect(litHouses(container)).toBe(1);
     expect(villageOf(container).textContent).toContain("26 / 50");
   });
@@ -127,8 +135,8 @@ describe("VillagePanel — the era goal is visible from the first frame (066 US3
   it("fresh render at science 0: Steelworks named with its 40K cost, zero progress and the teaser — never gated on research state", () => {
     const { container } = render(<App />);
     const village = villageOf(container);
-    expect(store.getState().mine.power?.researchedIds ?? []).toEqual([]);
-    expect(store.getState().mine.power?.science?.toString()).toBe("0");
+    expect(store.getState().mine.power.researchedIds ?? []).toEqual([]);
+    expect(store.getState().mine.power.science.toString()).toBe("0");
     expect(village.textContent).toContain("Steelworks");
     expect(village.textContent).toContain("40K science");
     expect(village.textContent).toContain("0 / 40K");
@@ -139,7 +147,7 @@ describe("VillagePanel — the era goal is visible from the first frame (066 US3
   it("seeded science moves the goal progress against the 40K cost", () => {
     const { container } = render(<App />);
     seedScience(350);
-    expect(store.getState().mine.power?.science?.toString()).toBe("350");
+    expect(store.getState().mine.power.science.toString()).toBe("350");
     expect(villageOf(container).textContent).toContain("350 / 40K");
   });
 
@@ -179,7 +187,7 @@ describe("VillagePanel — Steelworks ends the coal era with a clear Industry pr
 
     seedScience(42200);
     researchTheTrio();
-    expect(store.getState().mine.power?.science?.toString()).toBe("0");
+    expect(store.getState().mine.power.science.toString()).toBe("0");
     expect(villageOf(container).textContent).toContain("Era goal achieved");
     expect(villageOf(container).textContent).not.toContain(teaserLine);
     expect(villageOf(container).querySelector(".village-panel__era-name")?.textContent).toBe("Industry");
@@ -188,13 +196,13 @@ describe("VillagePanel — Steelworks ends the coal era with a clear Industry pr
     act(() => {
       store.dispatch({ type: "tick", nowMs: store.getState().lastTick + 5_000 });
     });
-    expect(store.getState().mine.power?.science?.toString()).toBe("5");
+    expect(store.getState().mine.power.science.toString()).toBe("5");
 
     act(() => {
       store.dispatch({ type: "buyCoalResearch", itemId: "steelworks" });
     });
-    expect(store.getState().mine.power?.researchedIds).toHaveLength(3);
-    expect(store.getState().mine.power?.science?.toString()).toBe("5");
+    expect(store.getState().mine.power.researchedIds).toHaveLength(3);
+    expect(store.getState().mine.power.science.toString()).toBe("5");
     expect(villageOf(container).textContent).toContain("Era goal achieved");
 
     const blob = store.exportSave();

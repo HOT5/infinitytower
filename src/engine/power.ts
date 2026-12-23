@@ -12,7 +12,7 @@
  * as THE generator (scalar slice, research R6 — a second authored type is out
  * of contract until the slice becomes keyed). They burn `fuelOreId` at
  * `burnPerSec` and make `powerPerSec` while fuelled; settlement rides the
- * existing rAF `tick` fan-out (furnace precedent). Power made is a FLOW —
+ * existing rAF `tick` fan-out. Power made is a FLOW —
  * nothing cumulative is stored (data-model §2.5).
  */
 import { d, ZERO, Decimal } from "../lib/decimal";
@@ -36,7 +36,7 @@ function generatorCount(state: MiningState, content: MiningContent): number {
  *
  * Demand = count × burnPerSec × elapsed/1000 — every operation a Decimal
  * wrapper call (ms→s conversion INSIDE Decimal; native values enter only via
- * `d(...)` at the boundary, precedent autoMiner.ts fill rate). Burn is
+ * `d(...)` at the boundary). Burn is
  * clamped to the available stock: coal NEVER goes negative (FR-004). A settle
  * that cannot cover demand burns all of it and reports starved — continuous,
  * no cliff between "full" and "zero" (Edge Cases).
@@ -70,9 +70,8 @@ export function settleGenerators(
  * The flat tap (FR-001/FR-012; contract §3, research R2): the tap-to-mine
  * button adds exactly `tuning.tapYield.qty` of `tuning.tapYield.oreId` to the
  * stock. ALWAYS succeeds — no reject path (a tap is never blocked), no RNG
- * consumption (`state.rng` byte-identical), no backpack clamp, no vein/site
- * contact, no XP, no wear, no unlock evaluation. The legacy resolver machinery
- * stays inert for tap output (scope decision 1).
+ * consumption (`state.rng` byte-identical), no clamp, no site contact,
+ * no wear, no unlock evaluation.
  */
 export function applyTap(state: MiningState, content: MiningContent): MiningState {
   const { oreId, qty } = content.tuning.tapYield;
@@ -116,7 +115,7 @@ export function powerMadePerSec(state: MiningState, content: MiningContent): Dec
  * The price curve (contract §4; research R4): price = basePrice ×
  * growth^k with k = generators bought beyond the starter count — first
  * extra costs exactly basePrice. `k` is a native bounded-counter input
- * (R9 precedent: regenCount, prestige points); the pow reaches Decimal
+ * the pow reaches Decimal
  * through the wrapper — NO native Math.pow on this curve (the spec's Edge
  * Cases bind it to a Decimal computation at large counts; the legacy
  * economy helpers keep their own bounded-level pattern, out of scope).
