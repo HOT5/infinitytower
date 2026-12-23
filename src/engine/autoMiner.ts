@@ -162,16 +162,25 @@ function robotFillRates(
  * report: no discrete-swing chunks and no one-shot backlog credit remain
  * anywhere).
  *
- * Semantics:
- *  - The backpack accumulates `rate × elapsedMs` continuously.
+ * Semantics (061 uniform cap guard — contract §2):
+ *  - The backpack accumulates `rate × windowMs` continuously, where the
+ *    credited window is `W = min(elapsedMs, 8 h)` per pass-through. The
+ *    cap bounds PRODUCTION, not clock consumption: every path advances
+ *    `lastSwingMs` by the FULL real elapsed.
+ *  - Auto-Sell on: the whole window's production is credited closed-form
+ *    (`rate × W` per channel — in-window sells conceptually restore
+ *    headroom) and deposited UNCLAMPED (transient over-capacity that
+ *    never persists or renders); the caller's byte-unchanged
+ *    `maybeAutoSell` sells the backpack at settled prices in the same
+ *    synchronous call. O(1) — no per-cycle loop, no frame replay (FR-009).
+ *  - Auto-Sell off: single fill — `min(W, ceil(fullMs))` credited; the `W`
+ *    term also caps the slow-robot edge (fill time > 8 h). The deposit
+ *    routes through the shared `depositUpToCapacity` clamp — excess cut
+ *    (023 semantics unchanged).
  *  - Only workable time is credited. A full backpack (blocked, FR-005), an
  *    unassigned robot, or an unworkable node IDLE-ADVANCES the clock —
  *    blocked time is never banked as backlog and dumped in one lump when
  *    space frees (the old lastSwingMs-put semantics did exactly that).
- *  - When the backpack fills mid-window, only the time until full is
- *    credited (headroom ÷ totalRate, ceilinged to whole ms so the clock
- *    stays integral); the deposit still routes through the shared
- *    `depositUpToCapacity` clamp — excess cut, belt-and-braces.
  *
  * Touches no vein, no RNG, no player backpack (FR-006). Unknown tier →
  * same-reference no-op.
@@ -205,9 +214,29 @@ function advanceRobotMiner(
   const headroom = backpackHeadroom(capacity, miner.inventory);
   if (headroom.lte(ZERO)) return idle(); // full → blocked: no production, clock idles
 
-  const fullMs = headroom.div(totalRate).toNumber();
-  const creditedMs = fullMs >= elapsedMs ? elapsedMs : Math.ceil(fullMs);
+  // 061 guard: the production window never exceeds 8 h per pass-through,
+  // while the clock consumes the FULL real elapsed on every path.
+  const windowMs = Math.min(elapsedMs, OFFLINE_CAP_MS);
+
   const adds: Record<string, Decimal> = {};
+  if (modifiers?.autoSell) {
+    // Closed-form cycling credit (research R4): the whole window's
+    // production lands in one unclamped deposit — transient over-capacity
+    // (data-model §4) that the caller's unchanged maybeAutoSell sells at
+    // settled prices in the same synchronous call.
+    for (const [oreId, rate] of Object.entries(rates)) {
+      const add = rate.mul(d(windowMs));
+      if (add.gt(ZERO)) adds[oreId] = add;
+    }
+    const inventory = { ...miner.inventory };
+    for (const [oreId, add] of Object.entries(adds)) {
+      inventory[oreId] = (inventory[oreId] ?? ZERO).add(add);
+    }
+    return { ...miner, inventory, lastSwingMs: miner.lastSwingMs + elapsedMs };
+  }
+
+  const fullMs = headroom.div(totalRate).toNumber();
+  const creditedMs = fullMs >= windowMs ? windowMs : Math.ceil(fullMs);
   for (const [oreId, rate] of Object.entries(rates)) {
     const add = rate.mul(d(creditedMs));
     if (add.gt(ZERO)) adds[oreId] = add;
@@ -215,16 +244,19 @@ function advanceRobotMiner(
   return {
     ...miner,
     inventory: depositUpToCapacity(miner.inventory, adds, capacity),
-    lastSwingMs: miner.lastSwingMs + creditedMs,
+    lastSwingMs: miner.lastSwingMs + elapsedMs,
   };
 }
 
 /**
  * Online tick — continuous fill over the time elapsed since the previous
  * tick (rAF cadence): the backpack accumulates rate × elapsed smoothly.
- * Returns the input `state` reference unchanged — robot mining no longer
- * resolves swings, so vein, RNG, and the player backpack are untouched
- * (FR-006). Clock regression / zero elapsed → same references.
+ * 061: the SAME uniform cap guard applies here — a hidden-tab /
+ * sleeping-device gap credits at most an 8-h window while the clock
+ * consumes the full elapsed (no per-entry special cases). Returns the
+ * input `state` reference unchanged — robot mining no longer resolves
+ * swings, so vein, RNG, and the player backpack are untouched (FR-006).
+ * Clock regression / zero elapsed → same references.
  */
 /** 056: auto-sell — after an advance, if owned and the backpack is full and
  * non-empty, sell the whole backpack via the `sellMinerOre` pricing path. */
@@ -264,11 +296,13 @@ export function tickMiner(
 }
 
 /**
- * Offline catch-up — the SAME shared fill core as the live tick, with
- * elapsed capped at 8 h. Production per elapsed time is identical to what
- * the live path would accumulate (one rate formula, no fork); absences
- * longer than the fill time saturate the backpack, excess cut (023
- * cut-excess semantics).
+ * Offline catch-up — 061: a one-line delegation to `tickMiner`. Both
+ * entries route through the shared fill core's uniform cap guard, so the
+ * 8-h cap lives in exactly ONE place. The entry-level cap line was
+ * DELETED: keeping it double-pays (research R5 — the core would consume
+ * only the pre-capped window and leak the real remainder to the first
+ * online tick, which credits another full window). Public name stable for
+ * `loadGame`'s per-miner loop (storage.ts).
  */
 export function offlineCatchUpMiner(
   state: MiningState,
@@ -276,11 +310,7 @@ export function offlineCatchUpMiner(
   nowMs: number,
   content: MiningContent,
 ): { state: MiningState; miner: OwnedMinerState } {
-  if (nowMs <= miner.lastSwingMs) return { state, miner };
-  const elapsed = Math.min(nowMs - miner.lastSwingMs, OFFLINE_CAP_MS);
-  const modifiers = automationModifiers(state, content);
-  const advanced = advanceRobotMiner(miner, elapsed, content, modifiers);
-  return maybeAutoSell(state, advanced, content, modifiers);
+  return tickMiner(state, miner, nowMs, content);
 }
 
 /**
