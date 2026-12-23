@@ -1199,6 +1199,11 @@ body:has(
   color: var(--accent-danger);
 }
 
+.power-strip__note {
+  font-size: 11px;
+  color: var(--mut2);
+}
+
 /* Shaft selector */
 .shaft-selector {
   display: flex;

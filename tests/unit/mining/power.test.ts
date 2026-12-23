@@ -6,8 +6,9 @@
  * watch-the-drain, partial-burn proportionality, never-negative clamp,
  * SC-004 (3 generators starve a 20-coal stock ≤ 7 s), tap flatness (FR-001/
  * FR-012 — no RNG, no clamp, no vein spend), same-reference no-ops,
- * seeded-replay determinism (SC-006), and the SC-005 save round-trip +
- * malformed-slice degradation (console.warn spy).
+ * seeded-replay determinism (SC-006), the SC-005 save round-trip +
+ * malformed-slice degradation (console.warn spy), and the T011 rate
+ * helpers (burn/made per second, ZERO made when starved — SC-002/SC-004).
  *
  * Engine purity gates (Constitution IV): no Math.random()/Date.now() under
  * src/engine/ — elapsed is an INPUT everywhere below.
@@ -16,7 +17,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { Decimal, d, ZERO } from "../../../src/lib/decimal";
 import { miningContent } from "../../../src/content/mining";
 import { createInitialMiningState } from "../../../src/engine/state";
-import { settleGenerators, applyTap, isGeneratorStarved } from "../../../src/engine/power";
+import { settleGenerators, applyTap, isGeneratorStarved, generatorBurnPerSec, powerMadePerSec } from "../../../src/engine/power";
 import { serialize, deserialize } from "../../../src/engine/save/schema";
 import type { MiningState } from "../../../src/engine/model";
 
@@ -155,6 +156,41 @@ describe("applyTap — flat income inertness (FR-001/FR-012)", () => {
     expect(next.mine.inventory[fuelId].toString()).toBe(
       miningContent.tuning.starterCoalGrant.qty.add(miningContent.tuning.tapYield.qty).toString(),
     );
+  });
+});
+
+describe("rate helpers — display layer (T011; SC-002/SC-004)", () => {
+  it("generatorBurnPerSec = count × burnPerSec — 1 with one generator, 3 with three (SC-004)", () => {
+    expect(generatorBurnPerSec(fresh(), miningContent).toString()).toBe(
+      d(starterCount).mul(gen.burnPerSec).toString(),
+    );
+    expect(generatorBurnPerSec(withCount(fresh(), 3), miningContent).toString()).toBe(
+      d(3).mul(gen.burnPerSec).toString(),
+    );
+  });
+
+  it("powerMadePerSec = count × powerPerSec when fuelled — 2 with one generator", () => {
+    expect(powerMadePerSec(fresh(), miningContent).toString()).toBe(
+      d(starterCount).mul(gen.powerPerSec).toString(),
+    );
+  });
+
+  it("powerMadePerSec reads ZERO when starved (US2 scenario 2 — made 0 + visible starvation)", () => {
+    const starved = withFuel(fresh(), ZERO);
+    expect(isGeneratorStarved(starved, miningContent)).toBe(true);
+    expect(powerMadePerSec(starved, miningContent).toString()).toBe("0");
+  });
+
+  it("pure + same-input stable: repeated calls never mutate state or drift", () => {
+    const state = withFuel(withCount(fresh(), 3), d(7));
+    const before = state.mine.inventory[fuelId].toString();
+    const burnExpected = d(3).mul(gen.burnPerSec).toString();
+    const madeExpected = d(3).mul(gen.powerPerSec).toString();
+    for (let i = 0; i < 3; i++) {
+      expect(generatorBurnPerSec(state, miningContent).toString()).toBe(burnExpected);
+      expect(powerMadePerSec(state, miningContent).toString()).toBe(madeExpected);
+    }
+    expect(state.mine.inventory[fuelId].toString()).toBe(before);
   });
 });
 

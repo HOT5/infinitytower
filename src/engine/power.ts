@@ -15,7 +15,7 @@
  * existing rAF `tick` fan-out (furnace precedent). Power made is a FLOW —
  * nothing cumulative is stored (data-model §2.5).
  */
-import { d, ZERO } from "../lib/decimal";
+import { d, ZERO, Decimal } from "../lib/decimal";
 import type { MiningContent } from "../content/mining";
 import type { MiningState } from "./model";
 
@@ -92,4 +92,23 @@ export function isGeneratorStarved(state: MiningState, content: MiningContent): 
   if (generatorCount(state, content) <= 0) return false;
   const balance = state.mine.inventory[gen.fuelOreId] ?? ZERO;
   return balance.lte(ZERO);
+}
+
+/**
+ * Display helpers (contract §5; FR-006) — read-only, derived, never
+ * persisted. Burn = count × burnPerSec. NO power-used helper this row:
+ * no consumers exist yet (row 063 makes it real — YAGNI rung 1); the UI
+ * displays an honest 0 with copy that says so.
+ */
+export function generatorBurnPerSec(state: MiningState, content: MiningContent): Decimal {
+  const gen = theGenerator(content);
+  if (!gen) return ZERO;
+  return d(generatorCount(state, content)).mul(gen.burnPerSec);
+}
+
+/** Power made = count × powerPerSec — ZERO when starved (US2 scenario 2). */
+export function powerMadePerSec(state: MiningState, content: MiningContent): Decimal {
+  const gen = theGenerator(content);
+  if (!gen || isGeneratorStarved(state, content)) return ZERO;
+  return d(generatorCount(state, content)).mul(gen.powerPerSec);
 }
