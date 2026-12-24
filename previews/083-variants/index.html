@@ -59,19 +59,19 @@
 
   <!-- ============ C: OpenGameArt / LPC — placeholders ============ -->
   <figure>
-    <div class="scene" id="sceneC"><span class="badge">C — UNVERIFIED</span></div>
+    <div class="scene" id="sceneC"><span class="badge">C — PARTIALLY VERIFIED</span></div>
     <figcaption>
-      <strong>C — OpenGameArt / LPC mixed set: NOT yet verified (placeholders).</strong><br>
-      No LPC/OpenGameArt file could be verified this session, so <strong>no asset is faked</strong>:
-      every slot below is a clearly labelled placeholder showing the intended layout
-      (houses, trees, paths, campfire, villagers). What still needs re-verification before
-      any real file is used: LPC house tiles, LPC tree tiles, LPC villager sprites,
-      LPC ground/path tiles, and the licence text of each file.
-      Probed (all failed): <code>opengameart.org/sites/default/files/LPC Base Human Sprites.zip</code>
-      → 404, <code>…/LPC Urban.zip</code> → 502, <code>…/LPC sprites.zip</code> → 404,
-      <code>opengameart.org/content/lpc-urban</code> → 404, <code>github.com/maurycyz/LPC</code> → 404.
-      <strong>License: unconfirmed — do not ship until each file is downloaded, HTTP 200
-      verified, and its licence recorded.</strong>
+      <strong>C — OpenGameArt / LPC mixed set: one real file verified in a browser, the rest placeholders.</strong><br>
+      Browser-verified 2026-12-24 (Playwright/Chromium, not curl): clicking the download link on
+      <code>opengameart.org/content/puck-overland</code> saved <code>puck-ovr.png</code>
+      (HTTP 200, 7,929 bytes, PNG 320×200) into <code>assets-opengameart/</code>, ledgered in
+      <code>assets-opengameart/ASSETS.md</code> with SHA-256. The page lists its licenses as
+      <strong>GPL 2.0, GPL 3.0, CC-BY 3.0, CC-BY-SA 3.0</strong> and requires attribution to
+      Mandi Paugh with a link to opengameart.org. The villagers below are that real sprite.
+      Everything else is still a clearly labelled placeholder — no grass, tree, path, or house
+      pack was downloaded, and Liberated Pixel Cup still fails in the browser with
+      <code>net::ERR_NAME_NOT_RESOLVED</code> (<code>liberatedpixelcup.net</code> and
+      <code>liberatedpixelcup.org</code>). Do not ship C until a coherent, licensed set is downloaded.
     </figcaption>
   </figure>
 </div>
@@ -187,7 +187,7 @@ function person(x, y, shirt) {
 [[150,200,"#b03a2e"],[480,180,"#7d4a2a"],[180,430,"#4a6b2a"],[470,430,"#8e44ad"],[250,150,"#b03a2e"],[390,480,"#7d4a2a"]].forEach(([x,y,r]) => house(x,y,r));
 [[290,290,"#c0392b"],[350,350,"#2471a3"],[200,330,"#27ae60"],[440,300,"#d35400"]].forEach(([x,y,c]) => person(x,y,c));
 
-// ---------- Scene C: labelled placeholders (no real assets) ----------
+// ---------- Scene C: one real verified file (puck-ovr.png), rest placeholders ----------
 const C = document.getElementById("sceneC");
 const LABEL = { H: "PLACEHOLDER<br>house (LPC)", I: "PLACEHOLDER<br>house (LPC)",
   J: "PLACEHOLDER<br>house (LPC)", K: "PLACEHOLDER<br>house (LPC)",
@@ -201,6 +201,14 @@ MAP.forEach((row, y) => [...row].forEach((ch, x) => {
   el.className = "cell ph"; el.style.left = x * 32 + "px"; el.style.top = y * 32 + "px";
   el.innerHTML = LABEL[ch]; C.appendChild(el);
 }));
+// Real verified file: puck-ovr.png (OpenGameArt, browser-downloaded, see ASSETS.md)
+[[8, 8], [11, 10], [4, 4], [15, 15]].forEach(([x, y]) => {
+  const img = document.createElement("img");
+  img.src = "assets-opengameart/puck-ovr.png"; img.alt = "Puck overland sprite (real OpenGameArt file)";
+  img.className = "cell"; img.style.left = x * 32 + "px"; img.style.top = y * 32 + "px";
+  img.style.width = "32px"; img.style.height = "32px"; img.style.objectFit = "cover";
+  C.appendChild(img);
+});
 </script>
 </body>
 </html>
