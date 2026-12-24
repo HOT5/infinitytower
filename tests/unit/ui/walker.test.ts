@@ -7,6 +7,7 @@ import {
   wanderPoints,
   workplaceDoor,
   type Walker,
+  type WalkerJob,
 } from "../../../src/ui/components/walker";
 
 function walker(overrides: Partial<Walker> = {}): Walker {
@@ -117,6 +118,24 @@ describe("work trips", () => {
     const result = stepWalker(walker({ tripCooldownMs: 0, pauseRemaining: 0 }), 100, wanderPoints(0), () => 0.5);
     expect(result.walker.mode).toBe("to-door");
     expect([result.walker.tx, result.walker.ty]).toEqual([250, 140]);
+  });
+  it("every job walks its own door, enters, and exits at the door", () => {
+    const trips: [WalkerJob, { x: number; y: number }][] = [
+      ["stoker", { x: 250, y: 140 }],
+      ["miner", { x: 32, y: 168 }],
+      ["researcher", { x: 540, y: 100 }],
+    ];
+    for (const [job, door] of trips) {
+      const started = stepWalker(walker({ job, tripCooldownMs: 0, pauseRemaining: 0 }), 100, wanderPoints(0), () => 0.5);
+      expect(started.walker.mode).toBe("to-door");
+      expect([started.walker.tx, started.walker.ty]).toEqual([door.x, door.y]);
+      const entered = stepWalker(walker({ job, mode: "to-door", tx: door.x, ty: door.y, x: door.x - 2, y: door.y }), 1000, [], () => 0.5);
+      expect(entered.walker.mode).toBe("inside");
+      expect(entered.entered).toBe(true);
+      const exited = stepWalker({ ...entered.walker, workRemaining: 0 }, 1, [], () => 0.5);
+      expect(exited.exited).toBe(true);
+      expect([exited.walker.x, exited.walker.y]).toEqual([door.x, door.y]);
+    }
   });
   it("assigned walker still cooling down picks a wander target", () => {
     const result = stepWalker(walker({ tripCooldownMs: 5000, pauseRemaining: 0 }), 100, wanderPoints(0), () => 0.5);

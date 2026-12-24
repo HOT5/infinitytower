@@ -3,6 +3,63 @@ import { content } from "../../content";
 import { store } from "../../state/store";
 import { isGeneratorStarved, staffedGenerators, villageView, type VillageJob } from "../../engine/power";
 import { drawTripCooldown, frameOffset, stepWalker, wanderPoints, workplaceDoor, type Walker, type WalkerDir, type WalkerJob } from "./walker";
+import { LAYOUT, STAGE_DISPLAY, houseStage } from "./villageLayout";
+
+type PixiGraphics = import("pixi.js").Graphics;
+type SectorKey = "mine" | "power" | "lab";
+type Crop = [file: string, x: number, y: number, w: number, h: number, nativeW: number, nativeH: number];
+
+const SETTLEMENT = "/assets/village/settlement/";
+const SETTLEMENT_FILES = [
+  "slice-034.png", "slice-035.png", "slice-040.png", "slice-049.png", "slice-107.png", "slice-111.png",
+  "slice-116.png", "slice-117.png", "slice-118.png", "slice-119.png", "slice-120.png", "slice-121.png",
+  "slice-122.png", "slice-123.png", "slice-124.png", "slice-126.png", "slice-128.png",
+  "mine-elevator.png", "mine-grid.png", "mine-frame-red.png", "mine-hazard-a.png", "mine-hazard-b.png",
+  "tbs-power-plant.png", "tbs-cooling-tower.png",
+  "lab-hazard-machine.png", "lab-console.png", "lab-vial-machine.png", "lab-panel.png",
+];
+const CROP_PLACEMENTS: Record<SectorKey, Crop[]> = {
+  mine: [
+    ["mine-elevator.png", 128, 12, 64, 65, 95, 97],
+    ["mine-grid.png", 24, 60, 66, 63, 99, 95],
+    ["mine-frame-red.png", 8, 116, 48, 49, 72, 73],
+    ["mine-hazard-a.png", 60, 140, 21, 32, 31, 47],
+    ["mine-hazard-b.png", 96, 152, 32, 24, 46, 35],
+  ],
+  power: [
+    ["tbs-power-plant.png", 232, 20, 160, 113, 370, 262],
+    ["tbs-cooling-tower.png", 392, 64, 56, 52, 158, 148],
+  ],
+  lab: [
+    ["lab-hazard-machine.png", 456, 112, 64, 39, 106, 64],
+    ["lab-console.png", 556, 124, 46, 31, 46, 31],
+    ["lab-vial-machine.png", 576, 100, 48, 49, 92, 95],
+    ["lab-panel.png", 430, 160, 96, 18, 128, 24],
+  ],
+};
+const SECTOR_LABELS: Record<SectorKey, string> = {
+  mine: "MINE — placeholder sprite",
+  power: "ELECTRICITY — placeholder sprite",
+  lab: "LAB — placeholder sprite",
+};
+const TREE_VARIANTS = ["slice-116.png", "slice-117.png", "slice-118.png", "slice-119.png"];
+const ROCK_VARIANTS = ["slice-120.png", "slice-122.png", "slice-121.png", "slice-123.png", "slice-124.png", "slice-126.png"];
+
+const dashRect = (g: PixiGraphics, x: number, y: number, w: number, h: number) => {
+  const edge = (x1: number, y1: number, x2: number, y2: number) => {
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    const ux = (x2 - x1) / len;
+    const uy = (y2 - y1) / len;
+    for (let d = 0; d < len; d += 12) {
+      const end = Math.min(d + 8, len);
+      g.moveTo(x1 + ux * d, y1 + uy * d).lineTo(x1 + ux * end, y1 + uy * end);
+    }
+  };
+  edge(x, y, x + w, y);
+  edge(x + w, y, x + w, y + h);
+  edge(x + w, y + h, x, y + h);
+  edge(x, y + h, x, y);
+};
 
 export function VillageView() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
@@ -35,19 +92,19 @@ export function VillageView() {
         const textures = new Map<string, import("pixi.js").Texture>();
         const assetPath = (p: string) => `${import.meta.env.BASE_URL}${p}`;
         const paths: string[] = [
-          assetPath("/assets/village/houses/house-a-lit.png"), assetPath("/assets/village/houses/house-a-unlit.png"),
-          assetPath("/assets/village/houses/house-b-lit.png"), assetPath("/assets/village/houses/house-b-unlit.png"),
-          assetPath("/assets/village/houses/house-c-lit.png"), assetPath("/assets/village/houses/house-c-unlit.png"),
-          assetPath("/assets/village/buildings/engine-house.png"), assetPath("/assets/village/buildings/mine.png"),
-          assetPath("/assets/village/buildings/lab.png"), assetPath("/assets/village/buildings/campfire.png"),
+          ...SETTLEMENT_FILES.map((f) => assetPath(`${SETTLEMENT}${f}`)),
+          assetPath("/assets/village/houses/house-stage1.png"),
+          assetPath("/assets/village/houses/house-stage2.png"),
+          assetPath("/assets/village/buildings/campfire.png"),
           assetPath("/assets/village/buildings/steelworks-plot.png"),
         ];
         for (const job of ["idle", "stoker", "miner", "researcher"]) for (const dir of ["n", "s", "e", "w"]) paths.push(assetPath(`/assets/village/villagers/${job}-${dir}.png`));
         await Promise.all(paths.map(async (p) => {
-          try {
-            const tex = await pixi.Assets.load(p);
-            if (tex) textures.set(p, tex);
-          } catch { /* rectangle fallback */ }
+          const tex = await pixi.Assets.load(p).catch(() => null);
+          if (tex) {
+            textures.set(p, tex);
+            if (tex.source && p.includes("/settlement/")) tex.source.scaleMode = "nearest";
+          }
         }));
         let points: import("./walker").WanderPoint[] = wanderPoints(0);
         const draw = () => {
@@ -55,83 +112,196 @@ export function VillageView() {
           points = wanderPoints(current.houses);
           const stage = app!.stage;
           while (stage.children.length > 0) stage.removeChild(stage.children[0]);
-          const ground = new pixi.Graphics();
-          ground.rect(0, 0, 640, 640).fill(0x1e232e);
-          stage.addChild(ground);
-          const building = (x: number, y: number, w: number, h: number, color: number, label: string, job: VillageJob | null) => {
-            const tex = textures.get(assetPath(`/assets/village/buildings/${label === "engine house" ? "engine-house" : label === "mine entrance" ? "mine" : "lab"}.png`));
-            if (tex) {
-              const spr = new pixi.Sprite(tex);
-              spr.position.set(x, y);
-              if (job) {
-                spr.eventMode = "static";
-                spr.hitArea = new pixi.Rectangle(x, y, w, h);
-                spr.on("pointerdown", () => {
-                  const s = store.getState();
-                  const view = villageView(s, content);
-                  const idle = view.population - view.stokers - view.miners - view.researchers;
-                  const assigned = job === "stoker" ? view.stokers : job === "miner" ? view.miners : view.researchers;
-                  const machines = job === "stoker" ? s.mine.power.generatorCount : job === "miner" ? s.mine.power.drillCount : s.mine.power.labCount;
-                  store.dispatch({ type: "assign", job, delta: idle > 0 && assigned < machines ? 1 : -1 });
-                });
+          const grassBase = textures.get(assetPath(`${SETTLEMENT}slice-034.png`));
+          if (grassBase) {
+            const grassVariant = textures.get(assetPath(`${SETTLEMENT}slice-035.png`)) ?? grassBase;
+            for (let ty = 0; ty < 20; ty++) {
+              for (let tx = 0; tx < 20; tx++) {
+                const spr = new pixi.Sprite((tx * 7 + ty * 13) % 13 === 0 ? grassVariant : grassBase);
+                spr.scale.set(2);
+                spr.position.set(tx * LAYOUT.cell, ty * LAYOUT.cell);
+                stage.addChild(spr);
               }
+            }
+          } else {
+            const ground = new pixi.Graphics();
+            ground.rect(0, 0, 640, 640).fill(0x1e232e);
+            stage.addChild(ground);
+          }
+          const dirt = textures.get(assetPath(`${SETTLEMENT}slice-049.png`));
+          if (dirt) {
+            for (const run of [...LAYOUT.paths, LAYOUT.rest.plaza]) {
+              const cols = Math.max(1, Math.floor(run.w / 16));
+              const rows = Math.max(1, Math.floor(run.h / 16));
+              const ox = run.x + (run.w - cols * 16) / 2;
+              const oy = run.y + (run.h - rows * 16) / 2;
+              for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                  const spr = new pixi.Sprite(dirt);
+                  spr.position.set(ox + c * 16, oy + r * 16);
+                  stage.addChild(spr);
+                }
+              }
+            }
+          }
+          const water = textures.get(assetPath(`${SETTLEMENT}slice-040.png`));
+          if (water) {
+            for (const [wx, wy] of LAYOUT.water) {
+              const spr = new pixi.Sprite(water);
+              spr.scale.set(2);
+              spr.position.set(wx * LAYOUT.cell, wy * LAYOUT.cell);
               stage.addChild(spr);
-              return;
             }
-            const g = new pixi.Graphics();
-            g.rect(x, y, w, h).fill(color).stroke({ width: 2, color: 0x2a3040 });
-            if (job) {
-              g.eventMode = "static";
-              g.hitArea = new pixi.Rectangle(x, y, w, h);
-              g.on("pointerdown", () => {
-                const s = store.getState();
-                const view = villageView(s, content);
-                const idle = view.population - view.stokers - view.miners - view.researchers;
-                const assigned = job === "stoker" ? view.stokers : job === "miner" ? view.miners : view.researchers;
-                const machines = job === "stoker" ? s.mine.power.generatorCount : job === "miner" ? s.mine.power.drillCount : s.mine.power.labCount;
-                store.dispatch({ type: "assign", job, delta: idle > 0 && assigned < machines ? 1 : -1 });
-              });
+          }
+          LAYOUT.trees.forEach(([tx, ty], i) => {
+            const tex = textures.get(assetPath(`${SETTLEMENT}${TREE_VARIANTS[i]}`));
+            if (!tex) return;
+            const spr = new pixi.Sprite(tex);
+            spr.position.set(tx * LAYOUT.cell, ty * LAYOUT.cell);
+            stage.addChild(spr);
+          });
+          LAYOUT.rocks.forEach(([rx, ry], i) => {
+            const tex = textures.get(assetPath(`${SETTLEMENT}${ROCK_VARIANTS[i]}`));
+            if (!tex) return;
+            const spr = new pixi.Sprite(tex);
+            spr.scale.set(2);
+            spr.position.set(rx * LAYOUT.cell, ry * LAYOUT.cell);
+            stage.addChild(spr);
+          });
+          const fenceRun = textures.get(assetPath(`${SETTLEMENT}slice-107.png`));
+          if (fenceRun) {
+            for (const [fx, fy] of LAYOUT.fences.run) {
+              const spr = new pixi.Sprite(fenceRun);
+              spr.scale.set(2);
+              spr.position.set(fx * LAYOUT.cell, fy * LAYOUT.cell);
+              stage.addChild(spr);
             }
-            stage.addChild(g);
-            void label;
+          }
+          const fencePost = textures.get(assetPath(`${SETTLEMENT}slice-111.png`));
+          if (fencePost) {
+            for (const post of LAYOUT.fences.posts) {
+              const spr = new pixi.Sprite(fencePost);
+              spr.scale.set(2);
+              spr.position.set(post.x, post.y);
+              stage.addChild(spr);
+            }
+          }
+          const assign = (job: VillageJob) => () => {
+            const s = store.getState();
+            const view = villageView(s, content);
+            const idle = view.population - view.stokers - view.miners - view.researchers;
+            const assigned = job === "stoker" ? view.stokers : job === "miner" ? view.miners : view.researchers;
+            const machines = job === "stoker" ? s.mine.power.generatorCount : job === "miner" ? s.mine.power.drillCount : s.mine.power.labCount;
+            store.dispatch({ type: "assign", job, delta: idle > 0 && assigned < machines ? 1 : -1 });
           };
-          building(80, 100, 80, 60, 0x3a2f1e, "engine house", "stoker");
-          building(60, 40, 90, 60, 0x2a3040, "mine entrance", "miner");
-          building(480, 100, 80, 60, 0x24365e, "lab", "researcher");
-          const plotTex = textures.get(assetPath("/assets/village/buildings/steelworks-plot.png"));
-          if (plotTex) {
-            const spr = new pixi.Sprite(plotTex);
-            spr.position.set(270, 40);
+          const sectors: [SectorKey, VillageJob][] = [["mine", "miner"], ["power", "stoker"], ["lab", "researcher"]];
+          for (const [key, job] of sectors) {
+            const sector = LAYOUT.sectors[key];
+            if (key === "lab") {
+              const shell = new pixi.Graphics();
+              dashRect(shell, 452, 20, 156, 76);
+              shell.stroke({ width: 2, color: 0xffd54f });
+              stage.addChild(shell);
+              const shellLabel = new pixi.Text({ text: SECTOR_LABELS.lab, style: { fill: 0xffd54f, fontSize: 10 } });
+              shellLabel.position.set(464, 52);
+              stage.addChild(shellLabel);
+            }
+            let drawn = 0;
+            for (const [file, x, y, w, h, nativeW, nativeH] of CROP_PLACEMENTS[key]) {
+              const tex = textures.get(assetPath(`${SETTLEMENT}${file}`));
+              if (!tex) continue;
+              drawn++;
+              const spr = new pixi.Sprite(tex);
+              spr.scale.set(w / nativeW, h / nativeH);
+              spr.position.set(x, y);
+              stage.addChild(spr);
+            }
+            if (drawn === 0 && key !== "lab") {
+              const g = new pixi.Graphics();
+              dashRect(g, sector.rect.x, sector.rect.y, sector.rect.w, sector.rect.h);
+              g.stroke({ width: 2, color: 0xffd54f });
+              stage.addChild(g);
+              const label = new pixi.Text({ text: SECTOR_LABELS[key], style: { fill: 0xffd54f, fontSize: 10 } });
+              label.position.set(sector.rect.x + 8, sector.rect.y + 8);
+              stage.addChild(label);
+            }
+            const hit = new pixi.Graphics();
+            hit.eventMode = "static";
+            hit.cursor = "pointer";
+            hit.hitArea = new pixi.Rectangle(sector.rect.x, sector.rect.y, sector.rect.w, sector.rect.h);
+            hit.on("pointerdown", assign(job));
+            stage.addChild(hit);
+          }
+          const steelTex = textures.get(assetPath("/assets/village/buildings/steelworks-plot.png"));
+          if (steelTex) {
+            const spr = new pixi.Sprite(steelTex);
+            spr.position.set(LAYOUT.steelworks.x, LAYOUT.steelworks.y);
             stage.addChild(spr);
           } else {
             const plot = new pixi.Graphics();
-            plot.rect(270, 40, 100, 70).stroke({ width: 2, color: 0xf2b135 });
+            plot.rect(LAYOUT.steelworks.x, LAYOUT.steelworks.y, LAYOUT.steelworks.w, LAYOUT.steelworks.h).stroke({ width: 2, color: 0xf2b135 });
             stage.addChild(plot);
           }
+          const tableG = new pixi.Graphics();
+          for (const t of LAYOUT.rest.tables) {
+            tableG.rect(t.x + 10, t.y + 14, 44, 6).fill(0xa8703c);
+            tableG.rect(t.x + 14, t.y + 20, 4, 12).fill(0x7a4a26);
+            tableG.rect(t.x + 46, t.y + 20, 4, 12).fill(0x7a4a26);
+            tableG.rect(t.x + 2, t.y + 24, 16, 4).fill(0x8a5a30);
+            tableG.rect(t.x + 4, t.y + 28, 3, 8).fill(0x6b3f20);
+            tableG.rect(t.x + 46, t.y + 24, 16, 4).fill(0x8a5a30);
+            tableG.rect(t.x + 57, t.y + 28, 3, 8).fill(0x6b3f20);
+          }
+          stage.addChild(tableG);
+          const tableLabel = new pixi.Text({ text: "tables — placeholder", style: { fill: 0xffd54f, fontSize: 10 } });
+          tableLabel.position.set(237, 356);
+          stage.addChild(tableLabel);
           const campTex = textures.get(assetPath("/assets/village/buildings/campfire.png"));
           if (campTex) {
             const spr = new pixi.Sprite(campTex);
-            spr.position.set(296, 536);
+            spr.position.set(LAYOUT.rest.campfire.x - 24, LAYOUT.rest.campfire.y - 24);
             stage.addChild(spr);
           } else {
             const camp = new pixi.Graphics();
-            camp.circle(320, 560, 14).fill(0xe8873a);
+            camp.circle(LAYOUT.rest.campfire.x, LAYOUT.rest.campfire.y, 14).fill(0xe8873a);
             stage.addChild(camp);
           }
-          for (let i = 0; i < current.houses; i++) {
-            const x = 60 + (i % 6) * 90;
-            const y = 440 + Math.floor(i / 6) * 80;
-            const variant = "abc"[i % 3];
-            const tex = textures.get(assetPath(`/assets/village/houses/house-${variant}-${i < current.litHouses ? "lit" : "unlit"}.png`));
-            if (tex) {
-              const spr = new pixi.Sprite(tex);
-              spr.position.set(x, y);
+          for (let i = 0; i < LAYOUT.plots.length; i++) {
+            const plot = LAYOUT.plots[i];
+            if (i >= current.houses) {
+              const marker = new pixi.Graphics();
+              marker.rect(plot.x, plot.y, plot.w, plot.h).fill({ color: 0x000000, alpha: 0.25 });
+              dashRect(marker, plot.x, plot.y, plot.w, plot.h);
+              marker.stroke({ width: 2, color: 0xffd54f });
+              stage.addChild(marker);
+              continue;
+            }
+            const stageIdx = houseStage(current.population, i, content.village.starterPopulation);
+            const display = STAGE_DISPLAY[stageIdx];
+            const hx = plot.x + (plot.w - display.w) / 2;
+            const hy = plot.y + (plot.h - display.h) / 2;
+            const lit = i < current.litHouses;
+            const houseTex = stageIdx === 0
+              ? textures.get(assetPath(`${SETTLEMENT}slice-128.png`))
+              : textures.get(assetPath(`/assets/village/houses/house-stage${stageIdx}.png`));
+            if (houseTex) {
+              const spr = new pixi.Sprite(houseTex);
+              if (stageIdx === 0) spr.scale.set(0.5);
+              spr.position.set(hx, hy);
               stage.addChild(spr);
             } else {
               const g = new pixi.Graphics();
-              g.rect(x, y, 60, 44).fill(i < current.litHouses ? 0x5a4a22 : 0x2a3040).stroke({ width: 2, color: 0x2a3040 });
-              if (i < current.litHouses) g.rect(x + 22, y + 14, 16, 12).fill(0xf2b135);
+              g.rect(hx, hy, display.w, display.h).fill(lit ? 0x5a4a22 : 0x2a3040).stroke({ width: 2, color: 0x2a3040 });
+              if (lit) g.rect(hx + (display.w - 16) / 2, hy + (display.h - 12) / 2, 16, 12).fill(0xf2b135);
               stage.addChild(g);
+            }
+            if (lit) {
+              const glow = new pixi.Graphics();
+              const cx = hx + display.w / 2;
+              const cy = hy + display.h / 2;
+              glow.circle(cx, cy, 14).fill({ color: 0xf2b135, alpha: 0.2 });
+              glow.rect(cx - 3, cy - 3, 6, 6).fill({ color: 0xf2b135, alpha: 0.8 });
+              stage.addChild(glow);
             }
           }
           const jobs: WalkerJob[] = [
@@ -170,10 +340,10 @@ export function VillageView() {
             } else {
               kept.push({
                 job,
-                x: 320,
-                y: 560,
-                tx: 320,
-                ty: 560,
+                x: LAYOUT.spawn.x,
+                y: LAYOUT.spawn.y,
+                tx: LAYOUT.spawn.x,
+                ty: LAYOUT.spawn.y,
                 mode: "idle",
                 dir: null,
                 frame: 0,
@@ -241,12 +411,12 @@ export function VillageView() {
             }
             node.position.set(walker.x, walker.y);
           }
-          if (running && smokes.length < 6) smokes.push({ x: 120, y: 100, r: 4 });
+          if (running && smokes.length < 6) smokes.push({ x: LAYOUT.smokeOrigin.x, y: LAYOUT.smokeOrigin.y, r: 4 });
           for (const s of smokes) {
             s.y -= 1;
             s.r += 0.2;
           }
-          for (let i = smokes.length - 1; i >= 0; i--) if (smokes[i].y < 40) smokes.splice(i, 1);
+          for (let i = smokes.length - 1; i >= 0; i--) if (smokes[i].y < 0) smokes.splice(i, 1);
         });
         const onVisibilityChange = () => {
           if (document.hidden) next.ticker.stop();
