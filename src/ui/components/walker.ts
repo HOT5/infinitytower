@@ -52,10 +52,11 @@ export function pickTarget(
       Math.hypot(p.x - walker.x, p.y - walker.y) >= MIN_TARGET_DISTANCE,
   );
   const pool = eligible.length > 0 ? eligible : points.filter((p) => !(p.x === walker.tx && p.y === walker.ty));
+  const reachable = points.filter((p) => !(p.x === walker.tx && p.y === walker.ty));
   const preferred =
     walker.job === "idle"
-      ? pool.filter((p) => p.tag === "campfire" || p.tag === "house")
-      : pool.filter((p) => p.tag === "anchor" && p.job === walker.job);
+      ? reachable.filter((p) => p.tag === "campfire" || p.tag === "house")
+      : reachable.filter((p) => p.tag === "anchor" && p.job === walker.job);
   const chosen = rng() < OWN_ANCHOR_PREFERENCE && preferred.length > 0 ? preferred : pool;
   return chosen[Math.floor(rng() * chosen.length)];
 }
