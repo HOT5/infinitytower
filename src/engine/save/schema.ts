@@ -17,6 +17,12 @@ export interface SerializedPowerState {
   science: string;
   labSharePercent: number;
   researchedIds: string[];
+  houseCount?: number;
+  population?: number;
+  stokerCount?: number;
+  minerCount?: number;
+  researcherCount?: number;
+  arrivalAccumulatorMs?: number;
 }
 
 export interface SerializedMineState {
@@ -92,6 +98,12 @@ function parsePower(raw: unknown, tuning: MiningTuning): PowerState {
       science: ZERO,
       labSharePercent: tuning.defaultLabSharePercent,
       researchedIds: [],
+      houseCount: 0,
+      population: miningContent.village.starterPopulation,
+      stokerCount: 0,
+      minerCount: 0,
+      researcherCount: 0,
+      arrivalAccumulatorMs: 0,
     };
   };
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return seeded();
@@ -117,6 +129,10 @@ function parsePower(raw: unknown, tuning: MiningTuning): PowerState {
       if (!researchedIds.includes(entry)) researchedIds.push(entry);
     }
   }
+  const population = count(obj.population, miningContent.village.starterPopulation);
+  const stokers = Math.min(count(obj.stokerCount, 0), population);
+  const miners = Math.min(count(obj.minerCount, 0), population - stokers);
+  const researchers = Math.min(count(obj.researcherCount, 0), population - stokers - miners);
   return {
     generatorCount: Math.trunc(obj.generatorCount),
     drillCount: count(obj.drillCount, tuning.starterDrills),
@@ -124,6 +140,12 @@ function parsePower(raw: unknown, tuning: MiningTuning): PowerState {
     science,
     labSharePercent: Math.min(100, count(obj.labSharePercent, tuning.defaultLabSharePercent)),
     researchedIds,
+    houseCount: count(obj.houseCount, 0),
+    population,
+    stokerCount: stokers,
+    minerCount: miners,
+    researcherCount: researchers,
+    arrivalAccumulatorMs: count(obj.arrivalAccumulatorMs, 0),
   };
 }
 
@@ -154,6 +176,12 @@ export function serialize(state: MiningState): SerializedState {
         science: state.mine.power.science.toString(),
         labSharePercent: state.mine.power.labSharePercent,
         researchedIds: [...state.mine.power.researchedIds],
+        houseCount: state.mine.power.houseCount,
+        population: state.mine.power.population,
+        stokerCount: state.mine.power.stokerCount,
+        minerCount: state.mine.power.minerCount,
+        researcherCount: state.mine.power.researcherCount,
+        arrivalAccumulatorMs: state.mine.power.arrivalAccumulatorMs,
       },
     },
     lastTick: state.lastTick,

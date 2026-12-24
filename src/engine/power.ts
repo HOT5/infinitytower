@@ -43,14 +43,30 @@ function generatorCount(state: MiningState, content: MiningContent): number {
  *
  * Nothing else is stored — power made is a flow (data-model §2.5).
  */
+export function stokerCount(state: MiningState): number {
+  return state.mine.power?.stokerCount ?? 0;
+}
+
+export function minerCount(state: MiningState): number {
+  return state.mine.power?.minerCount ?? 0;
+}
+
+export function researcherCount(state: MiningState): number {
+  return state.mine.power?.researcherCount ?? 0;
+}
+
+export function staffedGenerators(state: MiningState, content: MiningContent): number {
+  return Math.min(generatorCount(state, content), stokerCount(state));
+}
+
 export function settleGenerators(
   state: MiningState,
   content: MiningContent,
   elapsedMs: number,
 ): MiningState {
   const gen = theGenerator(content);
-  if (!gen) return state; // invalid content — validator-gated; defensive no-op
-  const count = generatorCount(state, content);
+  if (!gen) return state;
+  const count = staffedGenerators(state, content);
   if (elapsedMs <= 0 || count <= 0) return state; // same reference (store convention)
   const demand = d(count).mul(gen.burnPerSec).mul(d(elapsedMs)).div(d(1000));
   const balance = state.mine.inventory[gen.fuelOreId] ?? ZERO;
@@ -102,12 +118,12 @@ export function isGeneratorStarved(state: MiningState, content: MiningContent): 
 export function generatorBurnPerSec(state: MiningState, content: MiningContent): Decimal {
   const gen = theGenerator(content);
   if (!gen) return ZERO;
-  return d(generatorCount(state, content)).mul(gen.burnPerSec);
+  return d(staffedGenerators(state, content)).mul(gen.burnPerSec);
 }
 
 /** Power made = count × powerPerSec — ZERO when starved (US2 scenario 2). */
 export function powerMadePerSec(state: MiningState, content: MiningContent): Decimal {
-  if (!theGenerator(content) || isGeneratorStarved(state, content)) return ZERO;
+  if (!theGenerator(content) || staffedGenerators(state, content) <= 0 || isGeneratorStarved(state, content)) return ZERO;
   return totalPowerCapacity(state, content);
 }
 
@@ -168,11 +184,8 @@ export function settleDrills(
 ): MiningState {
   const drill = theDrill(content);
   if (!drill) return state;
-  const owned = drillCount(state, content);
-  if (elapsedMs <= 0 || owned <= 0) return state;
-  const allocated = drillPower(state, content);
-  const capacity = allocated.div(drill.powerDrawPerSec).floor();
-  const running = capacity.lt(owned) ? capacity.toNumber() : owned;
+  if (elapsedMs <= 0) return state;
+  const running = drillsRunning(state, content);
   if (running <= 0) return state;
   const dug = d(running)
     .mul(rateOverrideValue("drillDig", state, content) ?? drill.digPerSec)
@@ -191,11 +204,10 @@ export function settleDrills(
 export function drillsRunning(state: MiningState, content: MiningContent): number {
   const drill = theDrill(content);
   if (!drill) return 0;
-  const owned = drillCount(state, content);
-  if (owned <= 0) return 0;
-  const allocated = drillPower(state, content);
-  const capacity = allocated.div(drill.powerDrawPerSec).floor();
-  return capacity.lt(owned) ? capacity.toNumber() : owned;
+  const cap = Math.min(drillCount(state, content), minerCount(state));
+  if (cap <= 0) return 0;
+  const capacity = drillPower(state, content).div(drill.powerDrawPerSec).floor();
+  return capacity.lt(cap) ? capacity.toNumber() : cap;
 }
 
 export function drillsStopped(state: MiningState, content: MiningContent): number {
@@ -207,9 +219,10 @@ export function drillsStopped(state: MiningState, content: MiningContent): numbe
 export function drillStopReason(
   state: MiningState,
   content: MiningContent,
-): "starved" | "diverted" | "supply" | null {
+): "starved" | "unstaffed" | "diverted" | "supply" | null {
   if (drillsStopped(state, content) <= 0) return null;
   if (isGeneratorStarved(state, content)) return "starved";
+  if (minerCount(state) <= 0) return "unstaffed";
   return labSharePercent(state, content) > 0 ? "diverted" : "supply";
 }
 
@@ -280,6 +293,12 @@ function powerSlice(state: MiningState, content: MiningContent): Required<PowerS
     science: slice?.science ?? ZERO,
     labSharePercent: slice?.labSharePercent ?? content.tuning.defaultLabSharePercent,
     researchedIds: slice?.researchedIds ?? [],
+    houseCount: slice?.houseCount ?? 0,
+    population: slice?.population ?? content.village.starterPopulation,
+    stokerCount: slice?.stokerCount ?? 0,
+    minerCount: slice?.minerCount ?? 0,
+    researcherCount: slice?.researcherCount ?? 0,
+    arrivalAccumulatorMs: slice?.arrivalAccumulatorMs ?? 0,
   };
 }
 
@@ -300,10 +319,8 @@ export function settleLabs(
 ): MiningState {
   const lab = theLab(content);
   if (!lab) return state;
-  const owned = labCount(state, content);
-  if (elapsedMs <= 0 || owned <= 0) return state;
-  const capacity = labPower(state, content).div(lab.powerDrawPerSec).floor();
-  const running = capacity.lt(owned) ? capacity.toNumber() : owned;
+  if (elapsedMs <= 0) return state;
+  const running = labsRunning(state, content);
   if (running <= 0) return state;
   const gain = d(running).mul(lab.sciencePerSec).mul(d(elapsedMs)).div(d(1000));
   const slice = powerSlice(state, content);
@@ -325,8 +342,12 @@ export function settleProducers(
   let remaining = windowMs;
   while (remaining > 0) {
     const stepMs = Math.min(remaining, 1000);
-    current = settleLabs(
-      settleDrills(settleGenerators(current, content, stepMs), content, stepMs),
+    current = settleVillage(
+      settleLabs(
+        settleDrills(settleGenerators(current, content, stepMs), content, stepMs),
+        content,
+        stepMs,
+      ),
       content,
       stepMs,
     );
@@ -338,10 +359,10 @@ export function settleProducers(
 export function labsRunning(state: MiningState, content: MiningContent): number {
   const lab = theLab(content);
   if (!lab) return 0;
-  const owned = labCount(state, content);
-  if (owned <= 0) return 0;
+  const cap = Math.min(labCount(state, content), researcherCount(state));
+  if (cap <= 0) return 0;
   const capacity = labPower(state, content).div(lab.powerDrawPerSec).floor();
-  return capacity.lt(owned) ? capacity.toNumber() : owned;
+  return capacity.lt(cap) ? capacity.toNumber() : cap;
 }
 
 export function labsStopped(state: MiningState, content: MiningContent): number {
@@ -353,9 +374,10 @@ export function labsStopped(state: MiningState, content: MiningContent): number 
 export function labStopReason(
   state: MiningState,
   content: MiningContent,
-): "starved" | "no-allocation" | "short" | null {
+): "starved" | "unstaffed" | "no-allocation" | "short" | null {
   if (labsStopped(state, content) <= 0) return null;
   if (isGeneratorStarved(state, content)) return "starved";
+  if (researcherCount(state) <= 0) return "unstaffed";
   return labSharePercent(state, content) > 0 ? "short" : "no-allocation";
 }
 
@@ -471,36 +493,103 @@ export function coalResearchViews(
 function totalPowerCapacity(state: MiningState, content: MiningContent): Decimal {
   const gen = theGenerator(content);
   if (!gen) return ZERO;
-  return d(generatorCount(state, content)).mul(
+  return d(staffedGenerators(state, content)).mul(
     rateOverrideValue("generatorPower", state, content) ?? gen.powerPerSec,
   );
 }
 
-export interface VillageMilestoneView {
-  threshold: Decimal;
-  houses: number;
-  lit: boolean;
+export type VillageJob = "stoker" | "miner" | "researcher";
+
+export function assignVillager(
+  state: MiningState,
+  content: MiningContent,
+  job: VillageJob,
+  delta: 1 | -1,
+): MiningState {
+  const slice = powerSlice(state, content);
+  const assigned = job === "stoker" ? slice.stokerCount : job === "miner" ? slice.minerCount : slice.researcherCount;
+  const totalAssigned = slice.stokerCount + slice.minerCount + slice.researcherCount;
+  const machines = job === "stoker" ? generatorCount(state, content) : job === "miner" ? drillCount(state, content) : labCount(state, content);
+  if (delta === 1 && (assigned >= slice.population - totalAssigned || assigned >= machines)) return state;
+  if (delta === -1 && assigned <= 0) return state;
+  const field = job === "stoker" ? "stokerCount" : job === "miner" ? "minerCount" : "researcherCount";
+  return { ...state, mine: { ...state.mine, power: { ...slice, [field]: assigned + delta } } };
+}
+
+export function housePrice(content: MiningContent, houseCount: number): Decimal {
+  return content.village.basePrice.mul(d(content.village.priceGrowth).pow(houseCount));
+}
+
+export function villageBeds(content: MiningContent, houseCount: number): number {
+  return content.village.starterPopulation + houseCount * content.village.bedsPerHouse;
+}
+
+export function buyHouse(state: MiningState, content: MiningContent): MiningState {
+  const slice = powerSlice(state, content);
+  if (slice.houseCount >= content.village.maxHouses) return state;
+  const price = housePrice(content, slice.houseCount);
+  const balance = state.mine.inventory[content.village.housePriceOreId] ?? ZERO;
+  if (balance.lt(price)) return state;
+  return {
+    ...state,
+    mine: {
+      ...state.mine,
+      inventory: { ...state.mine.inventory, [content.village.housePriceOreId]: balance.sub(price) },
+      power: { ...slice, houseCount: slice.houseCount + 1 },
+    },
+  };
+}
+
+export function settleVillage(state: MiningState, content: MiningContent, elapsedMs: number): MiningState {
+  const slice = powerSlice(state, content);
+  const beds = villageBeds(content, slice.houseCount);
+  if (slice.population >= beds) {
+    return slice.arrivalAccumulatorMs === 0
+      ? state
+      : { ...state, mine: { ...state.mine, power: { ...slice, arrivalAccumulatorMs: 0 } } };
+  }
+  const intervalMs = content.village.arrivalIntervalSec * 1000;
+  let accumulator = slice.arrivalAccumulatorMs + elapsedMs;
+  let population = slice.population;
+  while (accumulator >= intervalMs && population < beds) {
+    accumulator -= intervalMs;
+    population++;
+  }
+  if (population === slice.population && accumulator === slice.arrivalAccumulatorMs) return state;
+  return { ...state, mine: { ...state.mine, power: { ...slice, population, arrivalAccumulatorMs: accumulator } } };
+}
+
+export function litHouses(state: MiningState, content: MiningContent): number {
+  const slice = powerSlice(state, content);
+  const spare = powerUnusedPerSec(state, content).div(content.village.housePowerDraw).floor().toNumber();
+  return Math.max(0, Math.min(slice.houseCount, spare));
 }
 
 export interface VillageView {
-  totalPower: Decimal;
-  milestones: VillageMilestoneView[];
+  houses: number;
+  population: number;
+  beds: number;
+  idle: number;
+  stokers: number;
+  miners: number;
+  researchers: number;
   litHouses: number;
-  nextThreshold: Decimal | null;
+  nextHousePrice: Decimal | null;
+  maxHouses: number;
 }
 
 export function villageView(state: MiningState, content: MiningContent): VillageView {
-  const totalPower = totalPowerCapacity(state, content);
-  let litHouses = 0;
-  const milestones = content.villageMilestones.map((milestone): VillageMilestoneView => {
-    const lit = !totalPower.lt(milestone.totalPowerThreshold);
-    if (lit) litHouses += milestone.houses;
-    return {
-      threshold: milestone.totalPowerThreshold,
-      houses: milestone.houses,
-      lit,
-    };
-  });
-  const next = milestones.find((milestone) => !milestone.lit);
-  return { totalPower, milestones, litHouses, nextThreshold: next?.threshold ?? null };
+  const slice = powerSlice(state, content);
+  return {
+    houses: slice.houseCount,
+    population: slice.population,
+    beds: villageBeds(content, slice.houseCount),
+    idle: slice.population - slice.stokerCount - slice.minerCount - slice.researcherCount,
+    stokers: slice.stokerCount,
+    miners: slice.minerCount,
+    researchers: slice.researcherCount,
+    litHouses: litHouses(state, content),
+    nextHousePrice: slice.houseCount >= content.village.maxHouses ? null : housePrice(content, slice.houseCount),
+    maxHouses: content.village.maxHouses,
+  };
 }

@@ -7,6 +7,8 @@ import { SAVE_KEY, toEnvelope } from "../../../src/engine/save/schema";
 import { createInitialMiningState } from "../../../src/engine/state";
 import { reduceAction } from "../../../src/state/store";
 import type { MiningState } from "../../../src/engine/model";
+import { staffAll } from "./fixtures";
+import { deserialize, serialize } from "../../../src/engine/save/schema";
 
 const HOUR_MS = 3_600_000;
 const HALF_HOUR_MS = 30 * 60 * 1000;
@@ -23,22 +25,25 @@ interface ProducerSaveOptions {
 
 function buildProducerSave(savedAt: number, opts: ProducerSaveOptions = {}): MiningState {
   const base = createInitialMiningState(miningContent, savedAt);
-  return {
-    ...base,
-    mine: {
-      ...base.mine,
-      inventory: { coal: opts.coal ?? d(0) },
-      power: {
-        ...base.mine.power,
-        generatorCount: opts.generatorCount ?? 2,
-        drillCount: opts.drillCount ?? 2,
-        labCount: opts.labCount ?? 2,
-        science: opts.science ?? d(0),
-        labSharePercent: opts.labSharePercent ?? 50,
-        researchedIds: opts.researchedIds ?? [],
+  return staffAll(
+    {
+      ...base,
+      mine: {
+        ...base.mine,
+        inventory: { coal: opts.coal ?? d(0) },
+        power: {
+          ...base.mine.power,
+          generatorCount: opts.generatorCount ?? 2,
+          drillCount: opts.drillCount ?? 2,
+          labCount: opts.labCount ?? 2,
+          science: opts.science ?? d(0),
+          labSharePercent: opts.labSharePercent ?? 50,
+          researchedIds: opts.researchedIds ?? [],
+        },
       },
     },
-  };
+    miningContent,
+  );
 }
 
 describe("loadGame — integrated round-trip (FR-001)", () => {
@@ -199,5 +204,29 @@ describe("loadGame + live tick — the cap is honest end-to-end", () => {
     expect(ticked.mine.inventory.coal.toString()).toBe("175200");
     expect(ticked.mine.power.science.toString()).toBe("28800");
     expect(ticked.lastTick).toBe(t + 10 * HOUR_MS);
+  });
+});
+
+describe("village save round-trip", () => {
+  it("round-trips village fields", () => {
+    const state = staffAll(createInitialMiningState(miningContent, 1700000000000), miningContent);
+    const restored = deserialize(serialize(state));
+    expect(restored.mine.power.houseCount).toBe(0);
+    expect(restored.mine.power.population).toBe(state.mine.power.population);
+    expect(restored.mine.power.stokerCount).toBe(state.mine.power.stokerCount);
+  });
+
+  it("loads a pre-feature save as a fresh camp", () => {
+    const raw = JSON.parse(JSON.stringify(serialize(createInitialMiningState(miningContent, 1700000000000))));
+    delete raw.mine.power.houseCount;
+    delete raw.mine.power.population;
+    delete raw.mine.power.stokerCount;
+    delete raw.mine.power.minerCount;
+    delete raw.mine.power.researcherCount;
+    delete raw.mine.power.arrivalAccumulatorMs;
+    const loaded = deserialize(raw);
+    expect(loaded.mine.power.houseCount).toBe(0);
+    expect(loaded.mine.power.population).toBe(2);
+    expect(loaded.mine.power.stokerCount).toBe(0);
   });
 });

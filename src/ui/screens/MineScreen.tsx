@@ -6,7 +6,8 @@ import { store } from "../../state/store";
 import { CoalResearchPanel } from "../components/CoalResearchPanel";
 import { DrillCard, GeneratorCard, LabCard, PowerSplitCard, StarvedBanner } from "../components/PowerPanel";
 import { SwingButton, type FloatItem } from "../components/SwingButton";
-import { VillageGrid, VillageStatusCard } from "../components/VillageGrid";
+import { VillagePanel } from "../components/VillagePanel";
+import { VillageView } from "../components/VillageView";
 import { formatInt } from "../../lib/format";
 
 const HINT_FLAG_KEY = "infinity-tower/mine-hint-dismissed";
@@ -62,12 +63,12 @@ export function MineScreen() {
         <SwingButton floats={floatRef.current.items} floatKey={floatRef.current.key} onSwing={() => store.dispatch({ type: "swing" })} />
       </div>
       <div className="control-room__centre">
-        <VillageGrid />
+        <VillageView />
       </div>
       <div className="control-room__col control-room__col--right">
         <LabCard />
         <CoalResearchPanel />
-        <VillageStatusCard />
+        <VillagePanel />
       </div>
     </div>
   );

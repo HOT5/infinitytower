@@ -26,7 +26,7 @@ describe("App smoke — coal/power shell", () => {
     const { container } = render(<App />);
     expect(screen.getByLabelText("Generators")).toBeInTheDocument();
     expect(container.querySelector(".research-sequence")).not.toBeNull();
-    expect(container.querySelector(".village-grid")).not.toBeNull();
+    expect(container.querySelector(".village-view")).not.toBeNull();
     const screenArea = container.querySelector(".screen-area") as HTMLElement;
     expect(within(screenArea).getByRole("button", { name: "Mine" })).toBeInTheDocument();
   });
@@ -109,6 +109,7 @@ describe("App smoke — coal-era loop", () => {
     expect(totalInventoryFromStore()).toBe(startCoal + 5 * tapQty);
 
     act(() => {
+      store.dispatch({ type: "assign", job: "stoker", delta: 1 });
       store.dispatch({ type: "tick", nowMs: store.getState().lastTick + 25_000 });
     });
     expect(totalInventoryFromStore()).toBe(0);

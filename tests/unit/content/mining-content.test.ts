@@ -69,11 +69,19 @@ describe("validateMiningContent", () => {
     expect(validateMiningContent(bad).join(" ")).toContain("prereq");
   });
 
-  it("flags an empty village milestone", () => {
-    const bad: MiningContent = {
-      ...miningContent,
-      villageMilestones: [{ ...miningContent.villageMilestones[0], houses: 0 }, ...miningContent.villageMilestones.slice(1)],
-    };
-    expect(validateMiningContent(bad).join(" ")).toContain("houses");
+});
+
+describe("village content validation", () => {
+  it("flags invalid village values", () => {
+    const bad = (patch: Partial<MiningContent["village"]>) =>
+      validateMiningContent({ ...miningContent, village: { ...miningContent.village, ...patch } }).join(" ");
+    expect(bad({ basePrice: d(0) })).toContain("basePrice");
+    expect(bad({ priceGrowth: 1 })).toContain("priceGrowth");
+    expect(bad({ bedsPerHouse: 0 })).toContain("bedsPerHouse");
+    expect(bad({ arrivalIntervalSec: 0 })).toContain("arrivalIntervalSec");
+    expect(bad({ housePowerDraw: d(0) })).toContain("housePowerDraw");
+    expect(bad({ maxHouses: 0 })).toContain("maxHouses");
+    expect(bad({ starterPopulation: 0 })).toContain("starterPopulation");
+    expect(bad({ housePriceOreId: "unobtainium" })).toContain("housePriceOreId");
   });
 });

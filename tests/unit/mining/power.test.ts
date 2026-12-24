@@ -13,6 +13,7 @@ import {
 } from "../../../src/engine/power";
 import { serialize, deserialize } from "../../../src/engine/save/schema";
 import type { MiningState } from "../../../src/engine/model";
+import { staffAll } from "./fixtures";
 
 const T0 = 1700000000000;
 const gen = miningContent.generators[0];
@@ -28,14 +29,14 @@ function withFuel(state: MiningState, amount: typeof ZERO): MiningState {
 
 describe("settleGenerators", () => {
   it("drains stock to exactly zero and starves, never negative", () => {
-    const settled = settleGenerators(fresh(), miningContent, 20_000);
+    const settled = settleGenerators(staffAll(fresh(), miningContent), miningContent, 20_000);
     expect(settled.mine.inventory[fuelId].toString()).toBe("0");
     expect(isGeneratorStarved(settled, miningContent)).toBe(true);
     expect(powerMadePerSec(settled, miningContent).toString()).toBe("0");
   });
 
   it("burns proportionally for partial elapsed", () => {
-    const settled = settleGenerators(fresh(), miningContent, 5000);
+    const settled = settleGenerators(staffAll(fresh(), miningContent), miningContent, 5000);
     expect(settled.mine.inventory[fuelId].toString()).toBe("15");
     expect(generatorBurnPerSec(settled, miningContent).toString()).toBe("1");
     expect(powerMadePerSec(settled, miningContent).toString()).toBe("2");

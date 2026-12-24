@@ -19,11 +19,23 @@ function swingCoal(count: number): void {
   for (let i = 0; i < count; i++) store.dispatch({ type: "swing" });
 }
 
+function seedStaff(population: number, stoker: number, miner: number, researcher: number): void {
+  act(() => {
+    const save = JSON.parse(store.exportSave()) as { mine: { power: Record<string, number> } };
+    save.mine.power.population = population;
+    save.mine.power.stokerCount = stoker;
+    save.mine.power.minerCount = miner;
+    save.mine.power.researcherCount = researcher;
+    store.importSave(JSON.stringify(save));
+  });
+}
+
 function fundAndBuyDrills(count: number): void {
   act(() => {
     swingCoal(100);
     for (let i = 0; i < count; i++) store.dispatch({ type: "buyDrill" });
   });
+  seedStaff(4, 1, 3, 0);
 }
 
 describe("PowerPanel — drill readouts + stopped reasons (063 FR-005a)", () => {
@@ -114,6 +126,7 @@ describe("PowerPanel — labs + the power-split slider (064 FR-003/FR-004/FR-006
 
   it("fresh strip: the slider sits at the default 0% and Unused/s renders the honest remainder", () => {
     const { container } = render(<App />);
+    seedStaff(2, 1, 0, 0);
     const strip = container as unknown as HTMLElement;
     expect(slider()).toHaveValue("0");
     expect(strip.textContent).toContain("0%");
@@ -130,6 +143,7 @@ describe("PowerPanel — labs + the power-split slider (064 FR-003/FR-004/FR-006
       store.dispatch({ type: "buyDrill" });
       store.dispatch({ type: "buyLab" });
     });
+    seedStaff(3, 1, 1, 1);
     const strip = container as unknown as HTMLElement;
     expect(strip.textContent).toContain("Drills ×1 · 1 running");
     expect(strip.textContent).toContain("Labs ×1 · 0 running");
@@ -162,6 +176,7 @@ describe("PowerPanel — labs + the power-split slider (064 FR-003/FR-004/FR-006
       store.dispatch({ type: "buyLab" });
       store.dispatch({ type: "setLabSharePercent", percent: 100 });
     });
+    seedStaff(3, 1, 1, 1);
     act(() => {
       store.dispatch({ type: "tick", nowMs: store.getState().lastTick + 5_000 });
     });

@@ -4,6 +4,7 @@ import { miningContent } from "../../../src/content/mining";
 import { createInitialMiningState } from "../../../src/engine/state";
 import { buyCoalResearch, coalResearchViews, powerMadePerSec } from "../../../src/engine/power";
 import type { MiningState } from "../../../src/engine/model";
+import { staffAll } from "./fixtures";
 
 const T0 = 1700000000000;
 
@@ -23,7 +24,7 @@ describe("coal research", () => {
   });
 
   it("buys with science and applies generator rate override", () => {
-    const bought = buyCoalResearch(withScience(fresh(), "200"), miningContent, "better-engine");
+    const bought = buyCoalResearch(staffAll(withScience(fresh(), "200"), miningContent), miningContent, "better-engine");
     expect(bought.mine.power.researchedIds).toContain("better-engine");
     expect(bought.mine.power.science.toString()).toBe("0");
     expect(powerMadePerSec(bought, miningContent).toString()).toBe("3");
