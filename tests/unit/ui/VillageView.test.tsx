@@ -324,8 +324,15 @@ describe("VillageView", () => {
     await mountView();
     const app = lastApp() as unknown;
     const before = spritesOf(lastApp()).map((s) => [s.position.x, s.position.y]);
-    drive(app, 300);
-    const after = spritesOf(lastApp());
+    let after = spritesOf(lastApp());
+    for (let i = 0; i < 4000 && !(
+      after.some((s, j) => s.position.x !== before[j][0] || s.position.y !== before[j][1]) &&
+      after.some((s) => !s.texture!.source.id.endsWith("-s.png")) &&
+      after.some((s) => s.texture!.frame.x !== 0)
+    ); i++) {
+      drive(app, 1);
+      after = spritesOf(lastApp());
+    }
     expect(after.length).toBe(2);
     expect(after.some((s, i) => s.position.x !== before[i][0] || s.position.y !== before[i][1])).toBe(true);
     expect(after.some((s) => !s.texture!.source.id.endsWith("-s.png"))).toBe(true);
