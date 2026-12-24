@@ -9,6 +9,7 @@ vi.mock("pixi.js", () => {
     handlers: Record<string, () => void> = {};
     eventMode = "";
     hitArea: unknown = null;
+    visible = true;
     position = { x: 0, y: 0, set(x: number, y: number) { this.x = x; this.y = y; } };
     rect(...args: unknown[]) {
       this.calls.push(["rect", ...args]);
@@ -61,6 +62,7 @@ vi.mock("pixi.js", () => {
     position = { x: 0, y: 0, set(x: number, y: number) { this.x = x; this.y = y; } };
     scale = { set: () => undefined };
     texture: FakeTexture;
+    visible = true;
     eventMode = "";
     hitArea: unknown = null;
     handlers: Record<string, () => void> = {};
@@ -292,6 +294,30 @@ describe("VillageView", () => {
       for (let i = 0; i < seconds / 30; i++) store.dispatch({ type: "tick", nowMs: store.getState().lastTick + 30000 });
     });
   }
+  type Placeholder = { visible: boolean; position: { x: number; y: number }; calls: unknown[][] };
+  function placeholder(app: FakeApp, color: number): Placeholder {
+    const found = (app.stage.children as unknown as Placeholder[]).find(
+      (c) => hasCall(c, "rect", 0, 0, 14, 14) && hasCall(c, "fill", color),
+    );
+    if (!found) throw new Error("placeholder not found");
+    return found;
+  }
+  function driveUntilHidden(app: unknown, color: number, maxFrames = 4000): Placeholder {
+    for (let i = 0; i < maxFrames; i++) {
+      drive(app, 1);
+      const node = placeholder(lastApp(), color);
+      if (!node.visible) return node;
+    }
+    throw new Error("walker never entered");
+  }
+  function driveUntilVisible(app: unknown, color: number, maxFrames = 4000): Placeholder {
+    for (let i = 0; i < maxFrames; i++) {
+      drive(app, 1);
+      const node = placeholder(lastApp(), color);
+      if (node.visible) return node;
+    }
+    throw new Error("walker never exited");
+  }
 
   it("villagers leave the campfire and face their direction of travel", async () => {
     (pixi.Assets as unknown as { villagerSheets: boolean }).villagerSheets = true;
@@ -383,5 +409,101 @@ describe("VillageView", () => {
     swing(10);
     buyHouse();
     expect(screen.getByText(/0 of 1 houses lit/)).toBeTruthy();
+  });
+
+  it("assigned stoker enters the engine house door, hides, then exits", async () => {
+    await mountView();
+    act(() => store.dispatch({ type: "assign", job: "stoker", delta: 1 }));
+    const app = lastApp() as unknown;
+    const hidden = driveUntilHidden(app, 0xe8873a);
+    expect([hidden.position.x, hidden.position.y]).toEqual([120, 160]);
+    const exited = driveUntilVisible(app, 0xe8873a);
+    expect([exited.position.x, exited.position.y]).toEqual([120, 160]);
+  });
+
+  it("miner and researcher enter their own doors", async () => {
+    await mountView();
+    act(() => {
+      store.dispatch({ type: "buyDrill" });
+      store.dispatch({ type: "assign", job: "miner", delta: 1 });
+    });
+    const app = lastApp() as unknown;
+    const hiddenMiner = driveUntilHidden(app, 0xf2b135);
+    expect([hiddenMiner.position.x, hiddenMiner.position.y]).toEqual([105, 100]);
+    driveUntilVisible(app, 0xf2b135);
+    expect(placeholder(lastApp(), 0x8b93a4).visible).toBe(true);
+  });
+
+  it("researcher enters the lab door", async () => {
+    await mountView();
+    swing(40);
+    act(() => {
+      store.dispatch({ type: "buyLab" });
+      store.dispatch({ type: "assign", job: "researcher", delta: 1 });
+    });
+    const app = lastApp() as unknown;
+    const hidden = driveUntilHidden(app, 0x6ea8fe);
+    expect([hidden.position.x, hidden.position.y]).toEqual([520, 160]);
+  });
+
+  it("hidden villager still counts and production settles on tick", async () => {
+    await mountView();
+    act(() => store.dispatch({ type: "assign", job: "stoker", delta: 1 }));
+    const app = lastApp() as unknown;
+    driveUntilHidden(app, 0xe8873a);
+    expect(store.getState().mine.power.stokerCount).toBe(1);
+    expect(screen.getByRole("img").getAttribute("aria-label")).toContain("1 stokers");
+    advance(30);
+    expect(store.getState().mine.power.stokerCount).toBe(1);
+  });
+
+  it("unassigning mid-trip exits the villager as idle", async () => {
+    await mountView();
+    act(() => store.dispatch({ type: "assign", job: "stoker", delta: 1 }));
+    const app = lastApp() as unknown;
+    driveUntilHidden(app, 0xe8873a);
+    act(() => store.dispatch({ type: "assign", job: "stoker", delta: -1 }));
+    expect(placeholder(lastApp(), 0x8b93a4).visible).toBe(true);
+    expect(store.getState().mine.power.stokerCount).toBe(0);
+  });
+
+  it("redraw while inside keeps the villager hidden", async () => {
+    await mountView();
+    act(() => store.dispatch({ type: "assign", job: "stoker", delta: 1 }));
+    const app = lastApp() as unknown;
+    driveUntilHidden(app, 0xe8873a);
+    swing(10);
+    buyHouse();
+    expect(placeholder(lastApp(), 0xe8873a).visible).toBe(false);
+  });
+
+  it("hidden tab freezes a work trip and resumes without a jump", async () => {
+    await mountView();
+    act(() => store.dispatch({ type: "assign", job: "stoker", delta: 1 }));
+    const app = lastApp() as unknown;
+    driveUntilHidden(app, 0xe8873a);
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect(tickerOf(app).stopped).toBe(true);
+    drive(app, 200);
+    expect(placeholder(lastApp(), 0xe8873a).visible).toBe(false);
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect(tickerOf(app).stopped).toBe(false);
+    driveUntilVisible(app, 0xe8873a);
+  });
+
+  it("reassigning retargets the next trip to the new building", async () => {
+    await mountView();
+    act(() => store.dispatch({ type: "buyDrill" }));
+    act(() => store.dispatch({ type: "assign", job: "stoker", delta: 1 }));
+    const app = lastApp() as unknown;
+    driveUntilHidden(app, 0xe8873a);
+    act(() => {
+      store.dispatch({ type: "assign", job: "stoker", delta: -1 });
+      store.dispatch({ type: "assign", job: "miner", delta: 1 });
+    });
+    const hidden = driveUntilHidden(app, 0xf2b135);
+    expect([hidden.position.x, hidden.position.y]).toEqual([105, 100]);
   });
 });

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { content } from "../../content";
 import { store } from "../../state/store";
 import { isGeneratorStarved, staffedGenerators, villageView, type VillageJob } from "../../engine/power";
-import { frameOffset, stepWalker, wanderPoints, type Walker, type WalkerDir, type WalkerJob } from "./walker";
+import { drawTripCooldown, frameOffset, stepWalker, wanderPoints, workplaceDoor, type Walker, type WalkerDir, type WalkerJob } from "./walker";
 
 export function VillageView() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
@@ -140,10 +140,32 @@ export function VillageView() {
             ...Array.from({ length: current.idle }, () => "idle" as const),
           ];
           const kept: Walker[] = [];
+          const pending: WalkerJob[] = [];
           for (const job of jobs) {
             const existing = walkers.find((w) => w.job === job && !kept.includes(w));
-            if (existing) {
-              kept.push(existing);
+            if (existing) kept.push(existing);
+            else pending.push(job);
+          }
+          for (const job of pending) {
+            const leftover = walkers.find((w) => !kept.includes(w) && (w.mode === "to-door" || w.mode === "inside")) ?? walkers.find((w) => !kept.includes(w));
+            if (leftover) {
+              if (leftover.mode === "inside") {
+                const door = workplaceDoor(leftover.job);
+                if (door) {
+                  leftover.x = door.x;
+                  leftover.y = door.y;
+                  leftover.tx = door.x;
+                  leftover.ty = door.y;
+                }
+              }
+              leftover.job = job;
+              leftover.mode = "idle";
+              leftover.frame = 0;
+              leftover.frameAccum = 0;
+              leftover.pauseRemaining = Math.random() * 1500;
+              leftover.tripCooldownMs = drawTripCooldown();
+              leftover.workRemaining = 0;
+              kept.push(leftover);
             } else {
               kept.push({
                 job,
@@ -156,6 +178,8 @@ export function VillageView() {
                 frame: 0,
                 frameAccum: 0,
                 pauseRemaining: Math.random() * 1500,
+                tripCooldownMs: drawTripCooldown(),
+                workRemaining: 0,
                 speed: 60,
                 node: null,
               });
@@ -171,12 +195,14 @@ export function VillageView() {
               const spr = new pixi.Sprite(new pixi.Texture({ source: sheet.source, frame: new pixi.Rectangle(offset.x, offset.y, 16, 16), dynamic: true }));
               spr.scale.set(2);
               spr.position.set(walker.x, walker.y);
+              if (walker.mode === "inside") spr.visible = false;
               stage.addChild(spr);
               walker.node = spr;
             } else {
               const g = new pixi.Graphics();
               g.rect(0, 0, 14, 14).fill(walker.job === "idle" ? 0x8b93a4 : walker.job === "stoker" ? 0xe8873a : walker.job === "miner" ? 0xf2b135 : 0x6ea8fe);
               g.position.set(walker.x, walker.y);
+              if (walker.mode === "inside") g.visible = false;
               stage.addChild(g);
               walker.node = g;
             }
@@ -193,6 +219,8 @@ export function VillageView() {
             walkers[i] = walker;
             const node = walker.node as import("pixi.js").Sprite | import("pixi.js").Graphics | null;
             if (!node) continue;
+            if (result.entered) node.visible = false;
+            if (result.exited) node.visible = true;
             if (result.directionChanged && walker.dir) {
               const spr = node as import("pixi.js").Sprite;
               const sheet = textures.get(`/assets/village/villagers/${walker.job}-${walker.dir}.png`);
