@@ -57,21 +57,21 @@
     </figcaption>
   </figure>
 
-  <!-- ============ C: OpenGameArt / LPC — placeholders ============ -->
+  <!-- ============ C: Ishtar Pixels "cozy asset pack" CC0 ============ -->
   <figure>
-    <div class="scene" id="sceneC"><span class="badge">C — PARTIALLY VERIFIED</span></div>
+    <div class="scene" id="sceneC"><span class="badge">C — CC0 verified pack</span></div>
     <figcaption>
-      <strong>C — OpenGameArt / LPC mixed set: one real file verified in a browser, the rest placeholders.</strong><br>
-      Browser-verified 2026-12-24 (Playwright/Chromium, not curl): clicking the download link on
-      <code>opengameart.org/content/puck-overland</code> saved <code>puck-ovr.png</code>
-      (HTTP 200, 7,929 bytes, PNG 320×200) into <code>assets-opengameart/</code>, ledgered in
-      <code>assets-opengameart/ASSETS.md</code> with SHA-256. The page lists its licenses as
-      <strong>GPL 2.0, GPL 3.0, CC-BY 3.0, CC-BY-SA 3.0</strong> and requires attribution to
-      Mandi Paugh with a link to opengameart.org. The villagers below are that real sprite.
-      Everything else is still a clearly labelled placeholder — no grass, tree, path, or house
-      pack was downloaded, and Liberated Pixel Cup still fails in the browser with
-      <code>net::ERR_NAME_NOT_RESOLVED</code> (<code>liberatedpixelcup.net</code> and
-      <code>liberatedpixelcup.org</code>). Do not ship C until a coherent, licensed set is downloaded.
+      <strong>C — “cozy asset pack 1.0” by Ishtar Pixels, CC0 (real tiles, browser-downloaded).</strong><br>
+      Downloaded 2026-12-24 with Playwright/Chromium (not curl) from
+      <code>opengameart.org/content/cozy-asset-pack-10</code>:
+      <code>ishtar_pixels_cozy_pack_1.0.zip</code>, HTTP 200, 168,916 bytes. Ledgered in
+      <code>assets-stardew/ASSETS.md</code> with the exact <code>License.txt</code> text and a
+      SHA-256 per used file. <strong>License: CC0</strong> — “free to use in personal, educational
+      and commercial projects”, credit appreciated but not mandatory. Warm 16×16 top-down farm set:
+      grass, dirt path, pond, tilled soil, crops, fences, trees, rocks, one house and four villagers
+      are all real pack tiles. <strong>Placeholder:</strong> the campfire — the pack has no campfire
+      sprite, so it stays a drawn-in-code overlay (dashed label). This replaces the discarded
+      single-sprite OpenGameArt attempt (<code>puck-ovr.png</code>), which was not a coherent set.
     </figcaption>
   </figure>
 </div>
@@ -187,27 +187,80 @@ function person(x, y, shirt) {
 [[150,200,"#b03a2e"],[480,180,"#7d4a2a"],[180,430,"#4a6b2a"],[470,430,"#8e44ad"],[250,150,"#b03a2e"],[390,480,"#7d4a2a"]].forEach(([x,y,r]) => house(x,y,r));
 [[290,290,"#c0392b"],[350,350,"#2471a3"],[200,330,"#27ae60"],[440,300,"#d35400"]].forEach(([x,y,c]) => person(x,y,c));
 
-// ---------- Scene C: one real verified file (puck-ovr.png), rest placeholders ----------
+// ---------- Scene C: Ishtar Pixels "cozy asset pack 1.0" (CC0), browser-downloaded ----------
 const C = document.getElementById("sceneC");
-const LABEL = { H: "PLACEHOLDER<br>house (LPC)", I: "PLACEHOLDER<br>house (LPC)",
-  J: "PLACEHOLDER<br>house (LPC)", K: "PLACEHOLDER<br>house (LPC)",
-  T: "PLACEHOLDER<br>tree (LPC)", t: "PLACEHOLDER<br>tree (LPC)",
-  r: "PLACEHOLDER<br>tree (LPC)", b: "PLACEHOLDER<br>bush (LPC)",
-  W: "PLACEHOLDER<br>water (LPC)", C: "PLACEHOLDER<br>campfire (LPC)",
-  d: "path", p: "path" };
-MAP.forEach((row, y) => [...row].forEach((ch, x) => {
-  if (!LABEL[ch]) return;
-  const el = document.createElement("div");
-  el.className = "cell ph"; el.style.left = x * 32 + "px"; el.style.top = y * 32 + "px";
-  el.innerHTML = LABEL[ch]; C.appendChild(el);
-}));
-// Real verified file: puck-ovr.png (OpenGameArt, browser-downloaded, see ASSETS.md)
-[[8, 8], [11, 10], [4, 4], [15, 15]].forEach(([x, y]) => {
+const A_STARD = "assets-stardew/";
+const CT = {
+  grass: "slice-034.png", grassB: "slice-035.png",
+  crop1: "slice-102.png", crop2: "slice-103.png", crop3: "slice-104.png",
+  water: "slice-040.png",
+  dirt: "slice-049.png", dirtPeb: "slice-023.png",
+  soil: "slice-063.png", soil2: "slice-064.png",
+  fenceH: "slice-107.png", fenceV: "slice-108.png", fencePost: "slice-111.png",
+  treeY: "slice-116.png", treeO: "slice-117.png", treeS1: "slice-118.png", treeS2: "slice-119.png",
+  rockB1: "slice-120.png", rockB2: "slice-121.png", rockT1: "slice-122.png", rockT2: "slice-123.png",
+  house: "slice-128.png",
+};
+function cPut(x, y, file, wCells, hCells) {
+  if (!file) return;
   const img = document.createElement("img");
-  img.src = "assets-opengameart/puck-ovr.png"; img.alt = "Puck overland sprite (real OpenGameArt file)";
-  img.className = "cell"; img.style.left = x * 32 + "px"; img.style.top = y * 32 + "px";
-  img.style.width = "32px"; img.style.height = "32px"; img.style.objectFit = "cover";
+  img.src = A_STARD + file; img.alt = ""; img.className = "cell";
+  img.style.left = x * 32 + "px"; img.style.top = y * 32 + "px";
+  if (wCells) { img.style.width = wCells * 32 + "px"; img.style.height = hCells * 32 + "px"; }
   C.appendChild(img);
+}
+// 1. base grass, deterministic variants (clean olive tiles only)
+for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) {
+  const v = (x * 7 + y * 13) % 13;
+  cPut(x, y, v === 0 ? CT.grassB : CT.grass);
+}
+// 2. pond (top-left): water blob with a sand shore ring
+const POND = [[1,0],[2,0],[0,1],[1,1],[2,1],[0,2],[1,2],[2,2],[1,3]];
+POND.forEach(([x, y]) => cPut(x, y, CT.water));
+[[0,0],[3,0],[3,1],[3,2],[0,3],[1,4],[2,4],[3,3]].forEach(([x, y]) => cPut(x, y, CT.dirt));
+// 3. dirt paths (vertical + horizontal + spur)
+for (let y = 0; y < 20; y++) cPut(9, y, y % 4 === 0 ? CT.dirtPeb : CT.dirt);
+for (let x = 0; x < 20; x++) if (x !== 9) cPut(x, 10, x % 5 === 0 ? CT.dirtPeb : CT.dirt);
+for (let y = 11; y <= 14; y++) cPut(12, y, CT.dirt);
+// 4. house (80x96 sprite = 5x6 cells), drawn over grass
+cPut(2, 4, CT.house, 5, 6);
+// 5. fenced farm plot: crop field inside, fence border around, tilled soil patch
+const FX = 13, FY = 13, FW = 5, FH = 5;
+for (let y = FY; y < FY + FH; y++) for (let x = FX; x < FX + FW; x++) {
+  const tilled = x >= FX + 1 && x <= FX + 2 && y >= FY + 1 && y <= FY + 2;
+  const f = (x * 3 + y * 5) % 7;
+  cPut(x, y, tilled ? (f < 3 ? CT.soil : CT.soil2) : (f < 2 ? CT.crop1 : f < 4 ? CT.crop2 : CT.crop3));
+}
+for (let x = FX - 1; x <= FX + FW; x++) { cPut(x, FY - 1, CT.fenceH); cPut(x, FY + FH, CT.fenceH); }
+for (let y = FY; y < FY + FH; y++) { cPut(FX - 1, y, CT.fenceV); cPut(FX + FW, y, CT.fenceV); }
+cPut(FX - 1, FY - 1, CT.fencePost); cPut(FX + FW, FY - 1, CT.fencePost);
+cPut(FX - 1, FY + FH, CT.fencePost); cPut(FX + FW, FY + FH, CT.fencePost);
+// 6. trees, rocks
+[[6,1,CT.treeY],[15,2,CT.treeO],[17,6,CT.treeS1],[4,13,CT.treeS2],[16,9,CT.treeY],
+ [1,15,CT.treeO],[7,17,CT.treeS1],[18,15,CT.treeS2],[12,3,CT.treeY],[19,11,CT.treeO]]
+  .forEach(([x, y, f]) => cPut(x, y, f));
+[[7,3,CT.rockB1],[14,7,CT.rockT1],[11,16,CT.rockB2],[3,18,CT.rockT2],[18,18,CT.rockB1]]
+  .forEach(([x, y, f]) => cPut(x, y, f));
+// 7. villagers (real pack characters)
+[[9,6,"slice-129.png"],[10,12,"slice-130.png"],[6,10,"slice-131.png"],[15,11,"slice-132.png"]]
+  .forEach(([x, y, f]) => cPut(x, y, f));
+// 8. campfire — PLACEHOLDER: pack has no campfire sprite, drawn in code
+[[8, 10], [9, 10]].forEach(([x, y], i) => {
+  const el = document.createElement("div");
+  el.className = "cell"; el.style.left = x * 32 + "px"; el.style.top = y * 32 + "px"; el.style.zIndex = 3;
+  el.innerHTML = `<svg width="32" height="32" viewBox="0 0 32 32">
+    <ellipse cx="16" cy="26" rx="11" ry="4" fill="#5a3a22"/>
+    <rect x="8" y="20" width="16" height="4" rx="2" fill="#7a4a26" transform="rotate(-12 16 22)"/>
+    <rect x="8" y="20" width="16" height="4" rx="2" fill="#8a5a30" transform="rotate(12 16 22)"/>
+    <polygon points="16,6 11,20 21,20" fill="#f7b733"/>
+    <polygon points="16,11 13,20 19,20" fill="#e85d26"/></svg>`;
+  C.appendChild(el);
+  if (i === 0) {
+    const lab = document.createElement("div");
+    lab.className = "cell ph"; lab.style.left = x * 32 + "px"; lab.style.top = (y - 1) * 32 + "px";
+    lab.style.zIndex = 4; lab.innerHTML = "PLACEHOLDER<br>campfire<br>(no pack sprite)";
+    C.appendChild(lab);
+  }
 });
 </script>
 </body>
