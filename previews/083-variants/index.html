@@ -209,22 +209,17 @@ function cPut(x, y, file, wCells, hCells) {
   if (wCells) { img.style.width = wCells * 32 + "px"; img.style.height = hCells * 32 + "px"; }
   C.appendChild(img);
 }
-// 1. base grass, deterministic variants (clean olive tiles only)
 for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) {
   const v = (x * 7 + y * 13) % 13;
   cPut(x, y, v === 0 ? CT.grassB : CT.grass);
 }
-// 2. pond (top-left): water blob with a sand shore ring
 const POND = [[1,0],[2,0],[0,1],[1,1],[2,1],[0,2],[1,2],[2,2],[1,3]];
 POND.forEach(([x, y]) => cPut(x, y, CT.water));
 [[0,0],[3,0],[3,1],[3,2],[0,3],[1,4],[2,4],[3,3]].forEach(([x, y]) => cPut(x, y, CT.dirt));
-// 3. dirt paths (vertical + horizontal + spur)
 for (let y = 0; y < 20; y++) cPut(9, y, y % 4 === 0 ? CT.dirtPeb : CT.dirt);
 for (let x = 0; x < 20; x++) if (x !== 9) cPut(x, 10, x % 5 === 0 ? CT.dirtPeb : CT.dirt);
 for (let y = 11; y <= 14; y++) cPut(12, y, CT.dirt);
-// 4. house (80x96 sprite = 5x6 cells), drawn over grass
 cPut(2, 4, CT.house, 5, 6);
-// 5. fenced farm plot: crop field inside, fence border around, tilled soil patch
 const FX = 13, FY = 13, FW = 5, FH = 5;
 for (let y = FY; y < FY + FH; y++) for (let x = FX; x < FX + FW; x++) {
   const tilled = x >= FX + 1 && x <= FX + 2 && y >= FY + 1 && y <= FY + 2;
@@ -235,16 +230,13 @@ for (let x = FX - 1; x <= FX + FW; x++) { cPut(x, FY - 1, CT.fenceH); cPut(x, FY
 for (let y = FY; y < FY + FH; y++) { cPut(FX - 1, y, CT.fenceV); cPut(FX + FW, y, CT.fenceV); }
 cPut(FX - 1, FY - 1, CT.fencePost); cPut(FX + FW, FY - 1, CT.fencePost);
 cPut(FX - 1, FY + FH, CT.fencePost); cPut(FX + FW, FY + FH, CT.fencePost);
-// 6. trees, rocks
 [[6,1,CT.treeY],[15,2,CT.treeO],[17,6,CT.treeS1],[4,13,CT.treeS2],[16,9,CT.treeY],
  [1,15,CT.treeO],[7,17,CT.treeS1],[18,15,CT.treeS2],[12,3,CT.treeY],[19,11,CT.treeO]]
   .forEach(([x, y, f]) => cPut(x, y, f));
 [[7,3,CT.rockB1],[14,7,CT.rockT1],[11,16,CT.rockB2],[3,18,CT.rockT2],[18,18,CT.rockB1]]
   .forEach(([x, y, f]) => cPut(x, y, f));
-// 7. villagers (real pack characters)
 [[9,6,"slice-129.png"],[10,12,"slice-130.png"],[6,10,"slice-131.png"],[15,11,"slice-132.png"]]
   .forEach(([x, y, f]) => cPut(x, y, f));
-// 8. campfire — PLACEHOLDER: pack has no campfire sprite, drawn in code
 [[8, 10], [9, 10]].forEach(([x, y], i) => {
   const el = document.createElement("div");
   el.className = "cell"; el.style.left = x * 32 + "px"; el.style.top = y * 32 + "px"; el.style.zIndex = 3;
