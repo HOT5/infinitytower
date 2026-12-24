@@ -5,6 +5,7 @@ import {
   pickTarget,
   stepWalker,
   wanderPoints,
+  workplaceDoor,
   type Walker,
 } from "../../../src/ui/components/walker";
 
@@ -20,6 +21,8 @@ function walker(overrides: Partial<Walker> = {}): Walker {
     frame: 0,
     frameAccum: 0,
     pauseRemaining: 0,
+    tripCooldownMs: 20000,
+    workRemaining: 0,
     speed: 60,
     node: null,
     ...overrides,
@@ -100,5 +103,69 @@ describe("pickTarget", () => {
   it("idle villagers prefer campfire and house row", () => {
     const target = pickTarget(walker({ job: "idle", x: 100, y: 100 }), wanderPoints(1), () => 0.1);
     expect(["campfire", "house"]).toContain(target.tag);
+  });
+});
+
+describe("work trips", () => {
+  it("workplaceDoor returns south-edge doors and no door for idle", () => {
+    expect(workplaceDoor("stoker")).toEqual({ x: 120, y: 160 });
+    expect(workplaceDoor("miner")).toEqual({ x: 105, y: 100 });
+    expect(workplaceDoor("researcher")).toEqual({ x: 520, y: 160 });
+    expect(workplaceDoor("idle")).toBeNull();
+  });
+  it("assigned walker with expired cooldown heads to the door", () => {
+    const result = stepWalker(walker({ tripCooldownMs: 0, pauseRemaining: 0 }), 100, wanderPoints(0), () => 0.5);
+    expect(result.walker.mode).toBe("to-door");
+    expect([result.walker.tx, result.walker.ty]).toEqual([120, 160]);
+  });
+  it("assigned walker still cooling down picks a wander target", () => {
+    const result = stepWalker(walker({ tripCooldownMs: 5000, pauseRemaining: 0 }), 100, wanderPoints(0), () => 0.5);
+    expect(result.walker.mode).toBe("walk");
+  });
+  it("idle walkers never head to a door", () => {
+    const result = stepWalker(walker({ job: "idle", tripCooldownMs: 0, pauseRemaining: 0 }), 100, wanderPoints(0), () => 0.5);
+    expect(result.walker.mode).toBe("walk");
+  });
+  it("to-door arrival enters with a bounded work period", () => {
+    const result = stepWalker(walker({ mode: "to-door", tx: 120, ty: 160, x: 118, y: 160 }), 1000, [], () => 0.5);
+    expect(result.walker.mode).toBe("inside");
+    expect(result.entered).toBe(true);
+    expect(result.walker.workRemaining).toBeGreaterThanOrEqual(8000);
+    expect(result.walker.workRemaining).toBeLessThanOrEqual(15000);
+  });
+  it("inside counts down, freezes, then exits at the door", () => {
+    const inside = walker({ mode: "inside", x: 120, y: 160, tx: 120, ty: 160, frame: 2, workRemaining: 1000 });
+    const ticked = stepWalker(inside, 400, [], () => 0.5);
+    expect(ticked.walker.workRemaining).toBe(600);
+    expect(ticked.walker.x).toBe(120);
+    expect(ticked.walker.frame).toBe(2);
+    expect(ticked.exited).toBe(false);
+    const exited = stepWalker(ticked.walker, 600, [], () => 0.5);
+    expect(exited.walker.mode).toBe("idle");
+    expect(exited.exited).toBe(true);
+    expect([exited.walker.x, exited.walker.y]).toEqual([120, 160]);
+    expect(exited.walker.tripCooldownMs).toBeGreaterThanOrEqual(8000);
+    expect(exited.walker.tripCooldownMs).toBeLessThanOrEqual(20000);
+  });
+  it("work period stays bounded at rng extremes", () => {
+    for (const value of [0, 0.999]) {
+      const result = stepWalker(walker({ mode: "to-door", tx: 120, ty: 160, x: 120, y: 160 }), 1000, [], () => value);
+      expect(result.walker.workRemaining).toBeGreaterThanOrEqual(8000);
+      expect(result.walker.workRemaining).toBeLessThanOrEqual(15000);
+    }
+  });
+  it("staggers trips by per-walker cooldown", () => {
+    const first = stepWalker(walker({ tripCooldownMs: 0, pauseRemaining: 0 }), 100, wanderPoints(0), () => 0.5);
+    const second = stepWalker(walker({ tripCooldownMs: 10000, pauseRemaining: 0 }), 100, wanderPoints(0), () => 0.5);
+    expect(first.walker.mode).toBe("to-door");
+    expect(second.walker.mode).toBe("walk");
+  });
+  it("demotion shape: a trip walker reset to idle resumes as idle", () => {
+    const inside = walker({ mode: "inside", x: 120, y: 160, tx: 120, ty: 160, workRemaining: 9000 });
+    const result = stepWalker({ ...inside, job: "idle" }, 100, [], () => 0.5);
+    expect(result.walker.mode).toBe("idle");
+    expect(result.exited).toBe(true);
+    const toDoor = walker({ mode: "to-door", tx: 120, ty: 160 });
+    expect(stepWalker({ ...toDoor, job: "idle" }, 100, [], () => 0.5).walker.mode).toBe("idle");
   });
 });

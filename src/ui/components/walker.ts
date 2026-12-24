@@ -7,11 +7,13 @@ export interface Walker {
   y: number;
   tx: number;
   ty: number;
-  mode: "idle" | "walk";
+  mode: "idle" | "walk" | "to-door" | "inside";
   dir: WalkerDir | null;
   frame: number;
   frameAccum: number;
   pauseRemaining: number;
+  tripCooldownMs: number;
+  workRemaining: number;
   speed: number;
   node: unknown;
 }
@@ -31,6 +33,31 @@ export const FRAME_MS = 130;
 export const ARRIVAL_RADIUS = 4;
 export const MIN_TARGET_DISTANCE = 40;
 export const OWN_ANCHOR_PREFERENCE = 0.7;
+export const WORK_MIN_MS = 8000;
+export const WORK_MAX_MS = 15000;
+export const TRIP_COOLDOWN_MIN_MS = 8000;
+export const TRIP_COOLDOWN_MAX_MS = 20000;
+
+export function drawWorkPeriod(rng: () => number = Math.random): number {
+  return WORK_MIN_MS + rng() * (WORK_MAX_MS - WORK_MIN_MS);
+}
+
+export function drawTripCooldown(rng: () => number = Math.random): number {
+  return TRIP_COOLDOWN_MIN_MS + rng() * (TRIP_COOLDOWN_MAX_MS - TRIP_COOLDOWN_MIN_MS);
+}
+
+export function workplaceDoor(job: WalkerJob): { x: number; y: number } | null {
+  switch (job) {
+    case "stoker":
+      return { x: 120, y: 160 };
+    case "miner":
+      return { x: 105, y: 100 };
+    case "researcher":
+      return { x: 520, y: 160 };
+    default:
+      return null;
+  }
+}
 
 export function directionFromDelta(dx: number, dy: number): WalkerDir {
   if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? "e" : "w";
@@ -94,6 +121,8 @@ export interface StepResult {
   walker: Walker;
   directionChanged: boolean;
   frameChanged: boolean;
+  entered: boolean;
+  exited: boolean;
 }
 
 export function stepWalker(
@@ -102,9 +131,70 @@ export function stepWalker(
   points: WanderPoint[],
   rng: () => number = Math.random,
 ): StepResult {
+  if (walker.job === "idle" && (walker.mode === "to-door" || walker.mode === "inside")) {
+    const wasInside = walker.mode === "inside";
+    return {
+      walker: {
+        ...walker,
+        mode: "idle",
+        frame: 0,
+        frameAccum: 0,
+        pauseRemaining: PAUSE_MIN_MS + rng() * (PAUSE_MAX_MS - PAUSE_MIN_MS),
+        tripCooldownMs: drawTripCooldown(rng),
+        workRemaining: 0,
+      },
+      directionChanged: false,
+      frameChanged: false,
+      entered: false,
+      exited: wasInside,
+    };
+  }
+  if (walker.mode === "inside") {
+    const remaining = walker.workRemaining - deltaMS;
+    if (remaining > 0) {
+      return { walker: { ...walker, workRemaining: remaining }, directionChanged: false, frameChanged: false, entered: false, exited: false };
+    }
+    return {
+      walker: {
+        ...walker,
+        mode: "idle",
+        frame: 0,
+        frameAccum: 0,
+        pauseRemaining: PAUSE_MIN_MS + rng() * (PAUSE_MAX_MS - PAUSE_MIN_MS),
+        tripCooldownMs: drawTripCooldown(rng),
+        workRemaining: 0,
+      },
+      directionChanged: false,
+      frameChanged: false,
+      entered: false,
+      exited: true,
+    };
+  }
   if (walker.mode === "idle") {
     const remaining = walker.pauseRemaining - deltaMS;
-    if (remaining > 0) return { walker: { ...walker, pauseRemaining: remaining }, directionChanged: false, frameChanged: false };
+    const cooldown = Math.max(0, walker.tripCooldownMs - deltaMS);
+    if (remaining > 0) {
+      return { walker: { ...walker, pauseRemaining: remaining, tripCooldownMs: cooldown }, directionChanged: false, frameChanged: false, entered: false, exited: false };
+    }
+    const door = walker.job !== "idle" && cooldown <= 0 ? workplaceDoor(walker.job) : null;
+    if (door) {
+      return {
+        walker: {
+          ...walker,
+          mode: "to-door",
+          tx: door.x,
+          ty: door.y,
+          pauseRemaining: 0,
+          tripCooldownMs: 0,
+          frameAccum: 0,
+          speed: WALK_SPEED_MIN + rng() * (WALK_SPEED_MAX - WALK_SPEED_MIN),
+        },
+        directionChanged: false,
+        frameChanged: false,
+        entered: false,
+        exited: false,
+      };
+    }
     const target = pickTarget(walker, points, rng);
     const next: Walker = {
       ...walker,
@@ -112,10 +202,11 @@ export function stepWalker(
       tx: target.x,
       ty: target.y,
       pauseRemaining: 0,
+      tripCooldownMs: cooldown,
       frameAccum: 0,
       speed: WALK_SPEED_MIN + rng() * (WALK_SPEED_MAX - WALK_SPEED_MIN),
     };
-    return { walker: next, directionChanged: false, frameChanged: false };
+    return { walker: next, directionChanged: false, frameChanged: false, entered: false, exited: false };
   }
   const dx = walker.tx - walker.x;
   const dy = walker.ty - walker.y;
@@ -124,6 +215,24 @@ export function stepWalker(
   const directionChanged = dir !== walker.dir;
   const step = (walker.speed * deltaMS) / 1000;
   if (dist <= step + ARRIVAL_RADIUS) {
+    if (walker.mode === "to-door") {
+      return {
+        walker: {
+          ...walker,
+          x: walker.tx,
+          y: walker.ty,
+          mode: "inside",
+          dir,
+          frame: 0,
+          frameAccum: 0,
+          workRemaining: drawWorkPeriod(rng),
+        },
+        directionChanged,
+        frameChanged: true,
+        entered: true,
+        exited: false,
+      };
+    }
     return {
       walker: {
         ...walker,
@@ -134,9 +243,13 @@ export function stepWalker(
         frame: 0,
         frameAccum: 0,
         pauseRemaining: PAUSE_MIN_MS + rng() * (PAUSE_MAX_MS - PAUSE_MIN_MS),
+        tripCooldownMs: drawTripCooldown(rng),
+        workRemaining: 0,
       },
       directionChanged,
       frameChanged: true,
+      entered: false,
+      exited: false,
     };
   }
   let frame = walker.frame;
@@ -158,5 +271,7 @@ export function stepWalker(
     },
     directionChanged,
     frameChanged,
+    entered: false,
+    exited: false,
   };
 }
