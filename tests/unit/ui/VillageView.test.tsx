@@ -9,7 +9,7 @@ vi.mock("pixi.js", () => {
     handlers: Record<string, () => void> = {};
     eventMode = "";
     hitArea: unknown = null;
-    position = { set: () => undefined };
+    position = { x: 0, y: 0, set(x: number, y: number) { this.x = x; this.y = y; } };
     rect(...args: unknown[]) {
       this.calls.push(["rect", ...args]);
       return this;
@@ -43,6 +43,44 @@ vi.mock("pixi.js", () => {
       return child;
     }
   }
+  class FakeTexture {
+    source: unknown;
+    frame: { x: number; y: number; width: number; height: number };
+    dynamic: boolean;
+    updates = 0;
+    constructor(opts: { source: unknown; frame: { x: number; y: number; width: number; height: number }; dynamic?: boolean }) {
+      this.source = opts.source;
+      this.frame = opts.frame;
+      this.dynamic = opts.dynamic ?? false;
+    }
+    update() {
+      this.updates++;
+    }
+  }
+  class FakeSprite {
+    position = { x: 0, y: 0, set(x: number, y: number) { this.x = x; this.y = y; } };
+    scale = { set: () => undefined };
+    texture: FakeTexture;
+    eventMode = "";
+    hitArea: unknown = null;
+    handlers: Record<string, () => void> = {};
+    constructor(texture: FakeTexture) {
+      this.texture = texture;
+    }
+    on(event: string, handler: () => void) {
+      this.handlers[event] = handler;
+      return this;
+    }
+  }
+  const sheetCache = new Map<string, { source: { id: string } }>();
+  const FakeAssets = {
+    villagerSheets: false,
+    async load(path: string) {
+      if (!FakeAssets.villagerSheets || !path.includes("/villagers/")) return null;
+      if (!sheetCache.has(path)) sheetCache.set(path, { source: { id: path } });
+      return sheetCache.get(path)!;
+    },
+  };
   class FakeApplication {
     static instances: FakeApplication[] = [];
     static holdInit = false;
@@ -50,7 +88,19 @@ vi.mock("pixi.js", () => {
     static pendingInit: (() => void) | null = null;
     canvas: HTMLCanvasElement;
     stage = new FakeContainer();
-    ticker = { add: () => undefined };
+    ticker = {
+      callbacks: [] as ((ticker: { deltaMS: number }) => void)[],
+      stopped: false,
+      add(cb: (ticker: { deltaMS: number }) => void) {
+        this.callbacks.push(cb);
+      },
+      stop() {
+        this.stopped = true;
+      },
+      start() {
+        this.stopped = false;
+      },
+    };
     constructor() {
       this.canvas = document.createElement("canvas");
       FakeApplication.instances.push(this);
@@ -64,6 +114,7 @@ vi.mock("pixi.js", () => {
       }
     }
     destroy() {
+      this.ticker.callbacks = [];
       FakeApplication.instances = FakeApplication.instances.filter((app) => app !== this);
     }
   }
@@ -75,7 +126,7 @@ vi.mock("pixi.js", () => {
       public height: number,
     ) {}
   }
-  return { Application: FakeApplication, Graphics: FakeGraphics, Rectangle: FakeRectangle };
+  return { Application: FakeApplication, Graphics: FakeGraphics, Rectangle: FakeRectangle, Sprite: FakeSprite, Texture: FakeTexture, Assets: FakeAssets };
 });
 
 import * as pixi from "pixi.js";
@@ -140,6 +191,7 @@ beforeEach(() => {
   (pixi.Application as unknown as { instances: unknown[] }).instances = [];
   (pixi.Application as unknown as { holdInit: boolean }).holdInit = false;
   (pixi.Application as unknown as { failInit: boolean }).failInit = false;
+  (pixi.Assets as unknown as { villagerSheets: boolean }).villagerSheets = false;
 });
 
 afterEach(() => {
@@ -222,6 +274,106 @@ describe("VillageView", () => {
     const childrenBefore = app.stage.children.length;
     swing(1);
     expect(app.stage.children.length).toBe(childrenBefore);
+  });
+
+  function tickerOf(app: unknown) {
+    return (app as { ticker: { callbacks: ((t: { deltaMS: number }) => void)[]; stopped: boolean } }).ticker;
+  }
+  function drive(app: unknown, frames: number, deltaMS = 100) {
+    const ticker = tickerOf(app);
+    if (ticker.stopped) return;
+    for (let i = 0; i < frames; i++) for (const cb of ticker.callbacks) cb({ deltaMS });
+  }
+  function spritesOf(app: FakeApp) {
+    return (app.stage.children as unknown as { texture?: { source: { id: string }; frame: { x: number } }; position: { x: number; y: number } }[]).filter((c) => c.texture);
+  }
+  function advance(seconds: number) {
+    act(() => {
+      for (let i = 0; i < seconds / 30; i++) store.dispatch({ type: "tick", nowMs: store.getState().lastTick + 30000 });
+    });
+  }
+
+  it("villagers leave the campfire and face their direction of travel", async () => {
+    (pixi.Assets as unknown as { villagerSheets: boolean }).villagerSheets = true;
+    await mountView();
+    const app = lastApp() as unknown;
+    const before = spritesOf(lastApp()).map((s) => [s.position.x, s.position.y]);
+    drive(app, 300);
+    const after = spritesOf(lastApp());
+    expect(after.length).toBe(2);
+    expect(after.some((s, i) => s.position.x !== before[i][0] || s.position.y !== before[i][1])).toBe(true);
+    expect(after.some((s) => !s.texture!.source.id.endsWith("-s.png"))).toBe(true);
+    expect(after.some((s) => s.texture!.frame.x !== 0)).toBe(true);
+  });
+
+  it("walker count follows houses through population", async () => {
+    await mountView();
+    expect(villagerCount(lastApp())).toBe(2);
+    swing(10);
+    buyHouse();
+    expect(villagerCount(lastApp())).toBe(2);
+    advance(60);
+    expect(villagerCount(lastApp())).toBe(4);
+    swing(40);
+    buyHouse();
+    swing(60);
+    buyHouse();
+    advance(120);
+    expect(villagerCount(lastApp())).toBe(8);
+  });
+
+  it("preserves walker position across a redraw and spawns newcomers at the campfire", async () => {
+    (pixi.Assets as unknown as { villagerSheets: boolean }).villagerSheets = true;
+    await mountView();
+    const app = lastApp() as unknown;
+    drive(app, 300);
+    const moved = spritesOf(lastApp()).find((s) => s.position.x !== 320 || s.position.y !== 560);
+    expect(moved).toBeTruthy();
+    swing(10);
+    buyHouse();
+    advance(60);
+    const after = spritesOf(lastApp());
+    expect(after.length).toBe(4);
+    expect(after.some((s) => s.position.x === 320 && s.position.y === 560)).toBe(true);
+    expect(after.some((s) => s.position.x !== 320 || s.position.y !== 560)).toBe(true);
+  });
+
+  it("pauses walking while the tab is hidden and resumes without a jump", async () => {
+    (pixi.Assets as unknown as { villagerSheets: boolean }).villagerSheets = true;
+    await mountView();
+    const app = lastApp() as unknown;
+    drive(app, 200);
+    const before = spritesOf(lastApp()).map((s) => [s.position.x, s.position.y]);
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect(tickerOf(app).stopped).toBe(true);
+    drive(app, 100);
+    expect(spritesOf(lastApp()).map((s) => [s.position.x, s.position.y])).toEqual(before);
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect(tickerOf(app).stopped).toBe(false);
+    drive(app, 10);
+    expect(spritesOf(lastApp()).length).toBe(2);
+  });
+
+  it("unmounting destroys the app and remounting runs exactly one ticker", async () => {
+    const view = render(<VillageView />);
+    await waitFor(() => expect(lastApp().stage.children.length).toBeGreaterThan(0));
+    const first = lastApp() as unknown;
+    expect(tickerOf(first).callbacks.length).toBe(1);
+    view.unmount();
+    expect((pixi.Application as unknown as { instances: unknown[] }).instances.length).toBe(0);
+    await mountView();
+    expect(tickerOf(lastApp()).callbacks.length).toBe(1);
+  });
+
+  it("rectangle placeholder still moves when villager sheets fail to load", async () => {
+    await mountView();
+    const app = lastApp() as unknown;
+    const before = (lastApp().stage.children as unknown as { position: { x: number; y: number } }[]).map((c) => [c.position.x, c.position.y]);
+    drive(app, 300);
+    const after = (lastApp().stage.children as unknown as { position: { x: number; y: number } }[]).map((c) => [c.position.x, c.position.y]);
+    expect(after).not.toEqual(before);
   });
 
   it("fallback reports current house counts after a purchase", async () => {

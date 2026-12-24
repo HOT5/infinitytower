@@ -2,21 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { content } from "../../content";
 import { store } from "../../state/store";
 import { isGeneratorStarved, staffedGenerators, villageView, type VillageJob } from "../../engine/power";
-
-interface Villager {
-  x: number;
-  y: number;
-  tx: number;
-  ty: number;
-  job: VillageJob | "idle";
-}
-
-const ANCHORS: Record<VillageJob | "idle", { x: number; y: number }> = {
-  stoker: { x: 120, y: 130 },
-  miner: { x: 110, y: 70 },
-  researcher: { x: 520, y: 130 },
-  idle: { x: 320, y: 560 },
-};
+import { frameOffset, stepWalker, wanderPoints, type Walker, type WalkerDir, type WalkerJob } from "./walker";
 
 export function VillageView() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
@@ -31,7 +17,8 @@ export function VillageView() {
     if (!host) return;
     let cancelled = false;
     let app: import("pixi.js").Application | null = null;
-    const villagers: Villager[] = [];
+    let cleanupVisibility: (() => void) | null = null;
+    const walkers: Walker[] = [];
     const smokes: { x: number; y: number; r: number }[] = [];
     void (async () => {
       try {
@@ -61,8 +48,10 @@ export function VillageView() {
             if (tex) textures.set(p, tex);
           } catch { /* rectangle fallback */ }
         }));
+        let points: import("./walker").WanderPoint[] = wanderPoints(0);
         const draw = () => {
           const current = villageView(store.getState(), content);
+          points = wanderPoints(current.houses);
           const stage = app!.stage;
           while (stage.children.length > 0) stage.removeChild(stage.children[0]);
           const ground = new pixi.Graphics();
@@ -144,48 +133,84 @@ export function VillageView() {
               stage.addChild(g);
             }
           }
-          villagers.length = 0;
-          const jobs: (VillageJob | "idle")[] = [
+          const jobs: WalkerJob[] = [
             ...Array.from({ length: current.stokers }, () => "stoker" as const),
             ...Array.from({ length: current.miners }, () => "miner" as const),
             ...Array.from({ length: current.researchers }, () => "researcher" as const),
             ...Array.from({ length: current.idle }, () => "idle" as const),
           ];
+          const kept: Walker[] = [];
           for (const job of jobs) {
-            const a = ANCHORS[job];
-            const sheet = textures.get(`/assets/village/villagers/${job}-s.png`);
+            const existing = walkers.find((w) => w.job === job && !kept.includes(w));
+            if (existing) {
+              kept.push(existing);
+            } else {
+              kept.push({
+                job,
+                x: 320,
+                y: 560,
+                tx: 320,
+                ty: 560,
+                mode: "idle",
+                dir: null,
+                frame: 0,
+                frameAccum: 0,
+                pauseRemaining: Math.random() * 1500,
+                speed: 60,
+                node: null,
+              });
+            }
+          }
+          walkers.length = 0;
+          walkers.push(...kept);
+          for (const walker of walkers) {
+            const dir: WalkerDir = walker.dir ?? "s";
+            const sheet = textures.get(`/assets/village/villagers/${walker.job}-${dir}.png`);
             if (sheet) {
-              const spr = new pixi.Sprite(new pixi.Texture({ source: sheet.source, frame: new pixi.Rectangle(0, 0, 16, 16), dynamic: true }));
+              const offset = frameOffset(walker.frame);
+              const spr = new pixi.Sprite(new pixi.Texture({ source: sheet.source, frame: new pixi.Rectangle(offset.x, offset.y, 16, 16), dynamic: true }));
               spr.scale.set(2);
-              spr.position.set(a.x, a.y);
+              spr.position.set(walker.x, walker.y);
               stage.addChild(spr);
+              walker.node = spr;
             } else {
               const g = new pixi.Graphics();
-              g.rect(0, 0, 14, 14).fill(job === "idle" ? 0x8b93a4 : job === "stoker" ? 0xe8873a : job === "miner" ? 0xf2b135 : 0x6ea8fe);
+              g.rect(0, 0, 14, 14).fill(walker.job === "idle" ? 0x8b93a4 : walker.job === "stoker" ? 0xe8873a : walker.job === "miner" ? 0xf2b135 : 0x6ea8fe);
+              g.position.set(walker.x, walker.y);
               stage.addChild(g);
+              walker.node = g;
             }
-            villagers.push({ x: a.x, y: a.y, tx: a.x, ty: a.y, job });
           }
         };
         drawRef.current = draw;
         draw();
-        let tickCount = 0;
-        next.ticker.add(() => {
+        next.ticker.add((ticker) => {
           if (cancelled || !app) return;
-          tickCount++;
           const running = staffedGenerators(store.getState(), content) > 0 && !isGeneratorStarved(store.getState(), content);
-          for (const v of villagers) {
-            v.x += (v.tx - v.x) * 0.06;
-            v.y += (v.ty - v.y) * 0.06;
-            const child = app!.stage.children[app!.stage.children.length - villagers.length + villagers.indexOf(v)] as import("pixi.js").Container | undefined;
-            if (child) {
-              child.position.set(v.x + Math.sin(Date.now() / 400 + v.x) * 1.5, v.y);
-              const spr = child as import("pixi.js").Sprite;
-              if (spr.texture && tickCount % 12 === 0 && spr.texture.frame.width === 16) {
-                spr.texture.frame.x = ((spr.texture.frame.x / 16 + 1) % 4) * 16;
+          for (let i = 0; i < walkers.length; i++) {
+            const result = stepWalker(walkers[i], ticker.deltaMS, points);
+            const walker = result.walker;
+            walkers[i] = walker;
+            const node = walker.node as import("pixi.js").Sprite | import("pixi.js").Graphics | null;
+            if (!node) continue;
+            if (result.directionChanged && walker.dir) {
+              const spr = node as import("pixi.js").Sprite;
+              const sheet = textures.get(`/assets/village/villagers/${walker.job}-${walker.dir}.png`);
+              if (sheet && "texture" in spr) {
+                const offset = frameOffset(walker.frame);
+                spr.texture = new pixi.Texture({ source: sheet.source, frame: new pixi.Rectangle(offset.x, offset.y, 16, 16), dynamic: true });
+              }
+            }
+            if (result.frameChanged && "texture" in (node as import("pixi.js").Sprite)) {
+              const spr = node as import("pixi.js").Sprite;
+              if (spr.texture && spr.texture.frame.width === 16) {
+                const offset = frameOffset(walker.frame);
+                spr.texture.frame.x = offset.x;
+                spr.texture.frame.y = offset.y;
                 spr.texture.update();
               }
             }
+            node.position.set(walker.x, walker.y);
           }
           if (running && smokes.length < 6) smokes.push({ x: 120, y: 100, r: 4 });
           for (const s of smokes) {
@@ -194,12 +219,19 @@ export function VillageView() {
           }
           for (let i = smokes.length - 1; i >= 0; i--) if (smokes[i].y < 40) smokes.splice(i, 1);
         });
+        const onVisibilityChange = () => {
+          if (document.hidden) next.ticker.stop();
+          else next.ticker.start();
+        };
+        document.addEventListener("visibilitychange", onVisibilityChange);
+        cleanupVisibility = () => document.removeEventListener("visibilitychange", onVisibilityChange);
       } catch {
         if (!cancelled) setFailed(true);
       }
     })();
     return () => {
       cancelled = true;
+      cleanupVisibility?.();
       if (app) app.destroy();
     };
   }, []);
