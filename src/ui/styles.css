@@ -843,6 +843,7 @@ body {
 .village-panel__step { width: 28px; height: 28px; border: 1px solid var(--edge); border-radius: 7px; background: var(--surf); color: var(--txt); font-size: 16px; cursor: pointer; }
 .village-panel__step:hover { filter: brightness(1.15); }
 .village-panel__cap { font-size: 12px; color: var(--gold); font-weight: 600; }
+.village-panel__credit { font-size: 10px; color: var(--mut); }
 .village-panel__goal { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 8px; }
 .research-sequence { display: flex; flex-direction: column; }
 .research-sequence__chain {

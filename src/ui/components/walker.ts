@@ -1,3 +1,5 @@
+import { LAYOUT } from "./villageLayout";
+
 export type WalkerJob = "stoker" | "miner" | "researcher" | "idle";
 export type WalkerDir = "n" | "s" | "e" | "w";
 
@@ -49,11 +51,11 @@ export function drawTripCooldown(rng: () => number = Math.random): number {
 export function workplaceDoor(job: WalkerJob): { x: number; y: number } | null {
   switch (job) {
     case "stoker":
-      return { x: 120, y: 160 };
+      return LAYOUT.sectors.power.door;
     case "miner":
-      return { x: 105, y: 100 };
+      return LAYOUT.sectors.mine.door;
     case "researcher":
-      return { x: 520, y: 160 };
+      return LAYOUT.sectors.lab.door;
     default:
       return null;
   }
@@ -90,27 +92,29 @@ export function pickTarget(
 
 export function wanderPoints(houses: number): WanderPoint[] {
   const points: WanderPoint[] = [
-    { x: 120, y: 130, tag: "anchor", job: "stoker" },
-    { x: 110, y: 70, tag: "anchor", job: "miner" },
-    { x: 520, y: 130, tag: "anchor", job: "researcher" },
-    { x: 320, y: 560, tag: "campfire", job: "idle" },
+    { x: LAYOUT.sectors.power.anchor.x, y: LAYOUT.sectors.power.anchor.y, tag: "anchor", job: "stoker" },
+    { x: LAYOUT.sectors.mine.anchor.x, y: LAYOUT.sectors.mine.anchor.y, tag: "anchor", job: "miner" },
+    { x: LAYOUT.sectors.lab.anchor.x, y: LAYOUT.sectors.lab.anchor.y, tag: "anchor", job: "researcher" },
+    { x: LAYOUT.rest.campfire.x, y: LAYOUT.rest.campfire.y, tag: "campfire", job: "idle" },
   ];
   for (let i = 0; i < houses; i++) {
-    points.push({ x: 60 + (i % 6) * 90 + 30, y: 440 + Math.floor(i / 6) * 80 + 22, tag: "house" });
+    const plot = LAYOUT.plots[i];
+    points.push({ x: plot.x + plot.w / 2, y: plot.y + plot.h / 2, tag: "house" });
   }
-  const footprints: [number, number, number, number][] = [
-    [80, 100, 80, 60],
-    [60, 40, 90, 60],
-    [480, 100, 80, 60],
-    [270, 40, 100, 70],
-    [296, 536, 48, 48],
+  const footprints: { x: number; y: number; w: number; h: number }[] = [
+    LAYOUT.sectors.mine.rect,
+    LAYOUT.sectors.power.rect,
+    LAYOUT.sectors.lab.rect,
+    LAYOUT.steelworks,
+    { x: LAYOUT.rest.campfire.x - 24, y: LAYOUT.rest.campfire.y - 24, w: 48, h: 48 },
+    ...LAYOUT.rest.tables,
   ];
   for (let i = 0; i < houses; i++) {
-    footprints.push([60 + (i % 6) * 90, 440 + Math.floor(i / 6) * 80, 60, 44]);
+    footprints.push({ ...LAYOUT.plots[i] });
   }
   for (let x = 40; x <= 600; x += 80) {
     for (let y = 40; y <= 600; y += 80) {
-      if (footprints.some(([fx, fy, fw, fh]) => x >= fx && x <= fx + fw && y >= fy && y <= fy + fh)) continue;
+      if (footprints.some((f) => x >= f.x && x <= f.x + f.w && y >= f.y && y <= f.y + f.h)) continue;
       points.push({ x, y, tag: "ground" });
     }
   }
