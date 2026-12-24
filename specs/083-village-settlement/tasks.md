@@ -60,8 +60,8 @@ No edits to `src/engine/`, `src/state/`, `src/content/`, `src/lib/`, save schema
 
 **Independent test**: `npx vitest run tests/unit/ui/walker.test.ts` passes — every semantics test unchanged and green, coordinate assertions updated to `LAYOUT` values.
 
-- [ ] T010 Replace the hardcoded coordinate literals in `src/ui/components/walker.ts` with `LAYOUT` reads — `wanderPoints` job anchors, campfire point (tag stays `"campfire"` — internal name for the rest-zone social point, R6), house-row points, and the 80 px open-ground grid; `workplaceDoor(job)` returns each sector's `LAYOUT` door. Signatures, `mode` union, phases, `ARRIVAL_RADIUS`, walk speed, pause and trip-cooldown draws, and frame cadence are untouched. Depends on T008
-- [ ] T011 Update the coordinate assertions in `tests/unit/ui/walker.test.ts` to the `LAYOUT`-derived values (new doors, new anchors, new spawn); every movement/trip/pause/frame-cycling semantics test stays byte-identical and green, including the 081 frame-by-frame walk pattern. Depends on T010
+- [X] T010 Replace the hardcoded coordinate literals in `src/ui/components/walker.ts` with `LAYOUT` reads — `wanderPoints` job anchors, campfire point (tag stays `"campfire"` — internal name for the rest-zone social point, R6), house-row points, and the 80 px open-ground grid; `workplaceDoor(job)` returns each sector's `LAYOUT` door. Signatures, `mode` union, phases, `ARRIVAL_RADIUS`, walk speed, pause and trip-cooldown draws, and frame cadence are untouched. Depends on T008
+- [X] T011 Update the coordinate assertions in `tests/unit/ui/walker.test.ts` to the `LAYOUT`-derived values (new doors, new anchors, new spawn); every movement/trip/pause/frame-cycling semantics test stays byte-identical and green, including the 081 frame-by-frame walk pattern. Depends on T010
 
 **Checkpoint**: walkers walk on the new geometry with frozen semantics — both scene stories can now build on it.
 
