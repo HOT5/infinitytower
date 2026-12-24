@@ -160,7 +160,7 @@ describe("VillageView", () => {
     await mountView();
     swing(10);
     buyHouse();
-    swing(39);
+    swing(40);
     buyHouse();
     expect(houseCount(lastApp())).toBe(2);
     expect(screen.getByRole("img").getAttribute("aria-label")).toContain("2 houses lit");
@@ -195,7 +195,7 @@ describe("VillageView", () => {
 
   it("lights a house window when spare power becomes available", async () => {
     await mountView();
-    swing(10);
+    swing(11);
     buyHouse();
     expect(litWindowCount(lastApp())).toBe(0);
     act(() => {
