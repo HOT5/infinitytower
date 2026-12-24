@@ -29,10 +29,24 @@ function seedCoal(amount: number): void {
   });
 }
 
+function seedStaff(population: number, stoker: number, miner: number, researcher: number): void {
+  act(() => {
+    const env = JSON.parse(decodeURIComponent(escape(atob(store.exportSave())))) as {
+      state: { mine: { power: Record<string, number> } };
+    };
+    env.state.mine.power.population = population;
+    env.state.mine.power.stokerCount = stoker;
+    env.state.mine.power.minerCount = miner;
+    env.state.mine.power.researcherCount = researcher;
+    store.importSave(btoa(unescape(encodeURIComponent(JSON.stringify(env)))));
+  });
+}
+
 function seedScience(science: number): void {
   act(() => {
     seedCoal(science + 1000);
     if (store.getState().mine.power.labCount === 0) store.dispatch({ type: "buyLab" });
+    seedStaff(3, 1, 0, 1);
     store.dispatch({ type: "setLabSharePercent", percent: 100 });
     let remaining = science * 1000;
     while (remaining > 0) {
@@ -80,6 +94,7 @@ describe("CoalResearchPanel — previews, gating and the buy controls (065 US1)"
 
   it("buying Better engine flips the row to researched, deducts exactly 200 and lifts Made/s", () => {
     const { container } = render(<App />);
+    seedStaff(3, 1, 0, 1);
     const strip = container as unknown as HTMLElement;
     expect(statValue(strip, "Made/s")).toBe("2");
     seedScience(200);

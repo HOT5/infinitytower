@@ -21,12 +21,14 @@ function swingCoal(count: number): void {
 
 function seedStaff(population: number, stoker: number, miner: number, researcher: number): void {
   act(() => {
-    const save = JSON.parse(store.exportSave()) as { mine: { power: Record<string, number> } };
-    save.mine.power.population = population;
-    save.mine.power.stokerCount = stoker;
-    save.mine.power.minerCount = miner;
-    save.mine.power.researcherCount = researcher;
-    store.importSave(JSON.stringify(save));
+    const env = JSON.parse(decodeURIComponent(escape(atob(store.exportSave())))) as {
+      state: { mine: { power: Record<string, number> } };
+    };
+    env.state.mine.power.population = population;
+    env.state.mine.power.stokerCount = stoker;
+    env.state.mine.power.minerCount = miner;
+    env.state.mine.power.researcherCount = researcher;
+    store.importSave(btoa(unescape(encodeURIComponent(JSON.stringify(env)))));
   });
 }
 
@@ -91,6 +93,7 @@ describe("PowerPanel — drill readouts + stopped reasons (063 FR-005a)", () => 
 
   it("0 drills: no stopped copy anywhere; the drill buy control is enabled AT the price and disabled below it", () => {
     const { container } = render(<App />);
+    seedStaff(2, 1, 0, 0);
     const strip = container as unknown as HTMLElement;
     expect(strip.querySelector(".machine-card__status")).toBeNull();
     expect(strip.textContent).not.toContain("stopped");
