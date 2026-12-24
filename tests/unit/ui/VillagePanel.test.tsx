@@ -75,7 +75,7 @@ describe("VillagePanel — the village lights up with the power loop (066 US1)",
     expect(container.querySelectorAll(".village-grid__cell--unlit")).toHaveLength(3);
     expect(litHouses(container)).toBe(0);
     expect(village.textContent).toContain("2 / 25");
-    expect(village.textContent).toContain("Village");
+    expect(container.querySelector(".village-grid__header")?.textContent).toContain("Village");
     expect(container.querySelector(".research-sequence .village-status")).toBeNull();
     expect(container.querySelector(".control-room__col--left .village-status")).toBeNull();
   });

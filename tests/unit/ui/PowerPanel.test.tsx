@@ -68,7 +68,7 @@ describe("PowerPanel — drill readouts + stopped reasons (063 FR-005a)", () => 
     expect(strip.textContent).toContain("Starved");
     expect(strip.textContent).toContain("tap Mine");
     expect(strip.textContent).toContain("Drills ×3 · 0 running");
-    const stopped = strip.querySelector(".machine-card__status")!;
+    const stopped = container.querySelector('section[aria-label="Drills"] .machine-card__status')!;
     expect(stopped.className).toContain("machine-card__status--starved");
     expect(stopped.textContent).toContain("3 stopped");
     expect(stopped.textContent).toContain("generators starved");
