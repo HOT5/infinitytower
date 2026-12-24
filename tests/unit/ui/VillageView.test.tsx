@@ -423,7 +423,10 @@ describe("VillageView", () => {
 
   it("miner and researcher enter their own doors", async () => {
     await mountView();
-    act(() => store.dispatch({ type: "assign", job: "miner", delta: 1 }));
+    act(() => {
+      store.dispatch({ type: "buyDrill" });
+      store.dispatch({ type: "assign", job: "miner", delta: 1 });
+    });
     const app = lastApp() as unknown;
     const hiddenMiner = driveUntilHidden(app, 0xf2b135);
     expect([hiddenMiner.position.x, hiddenMiner.position.y]).toEqual([105, 100]);
@@ -433,7 +436,11 @@ describe("VillageView", () => {
 
   it("researcher enters the lab door", async () => {
     await mountView();
-    act(() => store.dispatch({ type: "assign", job: "researcher", delta: 1 }));
+    swing(40);
+    act(() => {
+      store.dispatch({ type: "buyLab" });
+      store.dispatch({ type: "assign", job: "researcher", delta: 1 });
+    });
     const app = lastApp() as unknown;
     const hidden = driveUntilHidden(app, 0x6ea8fe);
     expect([hidden.position.x, hidden.position.y]).toEqual([520, 160]);
@@ -488,6 +495,7 @@ describe("VillageView", () => {
 
   it("reassigning retargets the next trip to the new building", async () => {
     await mountView();
+    act(() => store.dispatch({ type: "buyDrill" }));
     act(() => store.dispatch({ type: "assign", job: "stoker", delta: 1 }));
     const app = lastApp() as unknown;
     driveUntilHidden(app, 0xe8873a);
