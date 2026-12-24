@@ -4,7 +4,12 @@
 
 **Created**: 2026-12-24
 
-**Status**: Draft — awaiting owner variant approval before `/speckit-plan`
+**Status**: Draft — awaiting owner variant approval before `/speckit-plan`.
+**2026-12-24 layout direction** (owner, after seeing the first previews): the screen is divided
+into three horizontal bands — UPPER: three workplace sectors (mine, electricity station, lab);
+CENTER: a rest zone with tables where workers come out of work, rest, then go home to sleep;
+LOWER: the settlement/houses get built there. Buildings must be smaller. All three preview
+variants were rebuilt on this layout the same day; the owner still picks the variant.
 
 **Input**: Item 83 — turn the Village screen (`src/ui/components/VillageView.tsx`, 640×640 PixiJS top-down view) into a beautiful settlement scene: grass, trees, paths, settlement details. Original work only; inspiration may be studied, not copied. Research first, present variants for owner approval, then stop.
 
@@ -47,9 +52,37 @@ Studied: Kenney Tiny Town preview/sample (top-down tile town), and the general t
 5. **Props are sparse**: fences, crates, and barrels appear in ones and twos near buildings — a handful of set pieces, not decoration scattered over the whole field.
 6. **Readability first**: villagers (16×16 frames, scaled ×2) and house lit/unlit states must stay instantly legible against the new ground; the scene must never be busier than the walkers.
 
+## Layout direction — owner, 2026-12-24 (applies to every variant)
+
+The owner reviewed the first previews and gave a new layout direction (no variant pick yet).
+All three variants show this layout in their 640×640 top-down scene:
+
+1. **UPPER band — three workplace sectors**, side by side: **mine** (rock cluster, mine
+   machinery/entrance), **electricity station** (power-plant building, cooling tower),
+   **lab** (lab building + equipment). One sector per workplace; each sector reads as a
+   distinct building group, not a single tile.
+2. **CENTER band — rest zone**: a plaza with **tables** (and benches) where villagers come
+   out of work, rest, and then head home to sleep. Work trips animate through this zone
+   (exit workplace → rest → house) while keeping the walking semantics of FR-006.
+3. **LOWER band — settlement**: the houses get built here, in a row/clusters along the bottom
+   of the scene, connected to the rest zone by paths.
+4. **Buildings are smaller** than the current 082-era footprints: workplace sprites and houses
+   are drawn at reduced scale (preview: cozy house at half scale ≈ 40×48 px, power plant
+   ≈ 160 px wide), leaving open ground between them.
+
+Asset sourcing for the sectors (verified 2026-12-24, ledgered in
+`previews/083-variants/assets-industrial/ASSETS.md`): the cozy pack (CC0, Ishtar Pixels) has
+**no** mine/power/lab sprites — only rocks, one house, crops, fences, trees, water, villagers;
+the rocks and the house are reused. Newly verified packs: Turn-Based Strategy Buildings Set
+(mauriku, CC-BY 3.0 — explicit top-down power plant/cooling tower), Industrial Mine Tileset
+(Spring Spring, CC0 — mine machinery/entrance frame), Laboratory tileset PixelArt 16px
+(marceles/LandOfPixels, CC-BY 4.0 — lab equipment), factory tileset (rubberduck, CC0 —
+downloaded, unused). Tables/benches and the lab building exterior have no verified sprite and
+stay clearly labelled drawn placeholders in the previews.
+
 ## Variants — owner to pick one before planning
 
-The owner must approve a variant before `/speckit-plan` starts. All three variants preserve the behaviour in "Preservation" below and the performance rules; they differ only in scene composition and asset strategy.
+The owner must approve a variant before `/speckit-plan` starts. All three variants preserve the behaviour in "Preservation" below and the performance rules, and all three now render the layout direction above; they differ only in scene composition and asset strategy.
 
 ### Variant A — Kenney CC0 tile ground + original props (recommended by research)
 
@@ -146,6 +179,10 @@ The player opens the Village screen repeatedly, hides and shows the tab, and unm
 - **FR-011**: The chosen variant's asset strategy MUST be executed as approved: Variant A downloads and extracts only the Kenney CC0 tiles needed (re-verifying the download before use); Variant B uses only original drawn work; Variant C re-verifies a real file download per pack before adopting it. No variant copies another project's art or layout.
 - **FR-012**: The scene MUST keep villagers (16×16 frames, scaled ×2) and lit/unlit house states legible against the new ground; settlement detail MUST NOT obscure a walker, a door, or a lit window.
 - **FR-013**: No engine, store, save, production, assignment, or tick behaviour changes; no save-version bump; no new state persisted.
+- **FR-014**: The 640×640 scene MUST be divided into three horizontal bands per the owner's 2026-12-24 layout direction: UPPER = three workplace sectors (mine, electricity station, lab), CENTER = rest zone with tables/benches where workers rest after a work trip before going home, LOWER = settlement band where houses are built. Workplace sectors, rest zone, and houses MUST be visually distinguishable bands, not one undifferentiated field.
+- **FR-015**: Workplace buildings and houses MUST be drawn smaller than the current 082-era footprints (reduced-scale sprites), with open ground between them; the house row stays in the LOWER band and the three workplaces stay in the UPPER band.
+- **FR-016**: The CENTER rest zone MUST contain at least one table prop and at least one resting villager position; work-trip animation (exit workplace → rest → house) MUST pass through the rest zone while FR-006 walking semantics (door entry/exit, wander, count-follows-houses) stay unchanged.
+- **FR-017**: Any sector asset adopted from a newly verified pack MUST carry its ledger row in `previews/083-variants/assets-industrial/ASSETS.md` (source page, author, license, download hash) and, for CC-BY sources, in-game attribution at implementation time; assets with no verified sprite (tables/benches, lab building exterior) MUST be drawn as clearly labelled placeholders, never copied from another project.
 
 ## Key Entities
 

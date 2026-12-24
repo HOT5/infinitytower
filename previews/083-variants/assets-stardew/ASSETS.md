@@ -77,6 +77,8 @@ a cozy top-down farm set — see "Why not the closer-looking packs" below.
 | `slice-121.png` | 401 | `a956920f9dc1e2283266d0eb598ad31a0400b512bdb04acb737ea336bc406776` | rock (brown) |
 | `slice-122.png` | 434 | `6ad5ad6e184b1ac9415d3a889bcf414f0c975d89a9f2e0525186a668decfcbcc` | rock (teal) |
 | `slice-123.png` | 411 | `92e4a3f59c0fe9f44c8e0c5afc86aa15f5787096c1534953bf2be4e26a015573` | rock (teal) |
+| `slice-124.png` | 460 | `53b0f42412c4804476c45eedb8fc36a9a694f9f9d763cb08dc85cf01c96efe86` | rock (brown, third variant) |
+| `slice-126.png` | 485 | `de273aa72d726be44a88370fce44a0d6eae686a20e0097d7c8d6f818b6b88179` | rock (teal, third variant) |
 | `slice-128.png` | 3353 | `3f1f6f66d45030289d1221674f9355be9fca389d8c4f7273d433e1a86875301d` | house (80×96 sprite, 5×6 cells) |
 | `slice-129.png` | 812 | `4d673a2f0268f746455da685106a5ee440954be6f8535588fad20191c753c215` | villager |
 | `slice-130.png` | 1169 | `203f315bfc9ab6ae23d172853497a928a2b759bb653e2880f161deffa2ab2e06` | villager |
