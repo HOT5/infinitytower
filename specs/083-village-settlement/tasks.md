@@ -112,13 +112,13 @@ No edits to `src/engine/`, `src/state/`, `src/content/`, `src/lib/`, save schema
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T022 [P] Add the in-game CC-BY attribution credit line in `src/ui/components/VillagePanel.tsx` (TBS Buildings Set — mauriku, CC-BY 3.0; Laboratory tileset — marceles/LandOfPixels, CC-BY 4.0), DOM-accessible, at the T001-gate-confirmed surface (FR-017). Depends on T001
-- [ ] T023 [P] Ledger diff check: every file under `public/assets/village/` has an `ASSETS.md` row — scriptable comparison of the file list against ledger rows (acceptance criterion 6, SC-005). Depends on T004, T005, T006, T007
-- [ ] T024 [P] Ad-hoc Playwright/Chromium script (precedent: commit `2483774`, no screenshots): serve the build; assert every settlement-layer asset request is `BASE_URL`-prefixed and returns 200; assert a deliberately missing settlement texture falls back without breaking the canvas; assert the container `role="img"` + `aria-label` survive mount and update after a purchase (acceptance criterion 3 and criterion 1 DOM checks, programmatic only). Depends on T012
-- [ ] T025 Run the local gates green: `npm run typecheck && npm run lint && npm run build` (npm only; full suite runs in CI per owner policy). Depends on T008–T021
-- [ ] T026 Manual quickstart (`npm run dev`): buy houses → plots fill in order → stages grow as population rises (plot 0 upgrades first); assign villagers → animated work trips through the rest zone; smoke rises from the power-plant chimney only while running; no console errors. Depends on T017, T019
-- [ ] T027 Run `/ponytail-debt` — resolve every `ponytail:` comment introduced during this feature (Principle X; mandatory after implement). Depends on T025
-- [ ] T028 Update the Feature Ledger `.specify/memory/roadmap.md` with the 083 row outcome (current state + decision log). Depends on T025, T026
+- [X] T022 [P] Add the in-game CC-BY attribution credit line in `src/ui/components/VillagePanel.tsx` (TBS Buildings Set — mauriku, CC-BY 3.0; Laboratory tileset — marceles/LandOfPixels, CC-BY 4.0), DOM-accessible, at the T001-gate-confirmed surface (FR-017). Depends on T001
+- [X] T023 [P] Ledger diff check: every file under `public/assets/village/` has an `ASSETS.md` row — scriptable comparison of the file list against ledger rows (acceptance criterion 6, SC-005). Depends on T004, T005, T006, T007
+- [X] T024 [P] Ad-hoc Playwright/Chromium script (precedent: commit `2483774`, no screenshots): serve the build; assert every settlement-layer asset request is `BASE_URL`-prefixed and returns 200; assert a deliberately missing settlement texture falls back without breaking the canvas; assert the container `role="img"` + `aria-label` survive mount and update after a purchase (acceptance criterion 3 and criterion 1 DOM checks, programmatic only). Depends on T012
+- [X] T025 Run the local gates green: `npm run typecheck && npm run lint && npm run build` (npm only; full suite runs in CI per owner policy). Depends on T008–T021
+- [X] T026 Manual quickstart (`npm run dev`): buy houses → plots fill in order → stages grow as population rises (plot 0 upgrades first); assign villagers → animated work trips through the rest zone; smoke rises from the power-plant chimney only while running; no console errors. Depends on T017, T019
+- [X] T027 Run `/ponytail-debt` — resolve every `ponytail:` comment introduced during this feature (Principle X; mandatory after implement). Depends on T025
+- [X] T028 Update the Feature Ledger `.specify/memory/roadmap.md` with the 083 row outcome (current state + decision log). Depends on T025, T026
 
 ---
 

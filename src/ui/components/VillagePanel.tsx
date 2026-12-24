@@ -44,6 +44,7 @@ export function VillagePanel() {
           Buy House — {formatInt(village.nextHousePrice!)} Coal
         </button>
       )}
+      <p className="village-panel__credit">Village art: Ishtar Pixels (CC0) · mauriku (CC-BY 3.0) · Spring Spring (CC0) · marceles/LandOfPixels (CC-BY 4.0)</p>
       {goalView && (
         <div className="village-panel__goal">
           <div className="machine-card__row">
