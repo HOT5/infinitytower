@@ -4,12 +4,12 @@
 
 **Created**: 2026-12-24
 
-**Status**: Draft — awaiting owner variant approval before `/speckit-plan`.
+**Status**: Owner-approved — **Variant C approved 2026-12-24 with corrections** (see "Owner approval and corrections" below); `/speckit-plan` in progress.
 **2026-12-24 layout direction** (owner, after seeing the first previews): the screen is divided
 into three horizontal bands — UPPER: three workplace sectors (mine, electricity station, lab);
 CENTER: a rest zone with tables where workers come out of work, rest, then go home to sleep;
 LOWER: the settlement/houses get built there. Buildings must be smaller. All three preview
-variants were rebuilt on this layout the same day; the owner still picks the variant.
+variants were rebuilt on this layout the same day.
 
 **Input**: Item 83 — turn the Village screen (`src/ui/components/VillageView.tsx`, 640×640 PixiJS top-down view) into a beautiful settlement scene: grass, trees, paths, settlement details. Original work only; inspiration may be studied, not copied. Research first, present variants for owner approval, then stop.
 
@@ -54,7 +54,8 @@ Studied: Kenney Tiny Town preview/sample (top-down tile town), and the general t
 
 ## Layout direction — owner, 2026-12-24 (applies to every variant)
 
-The owner reviewed the first previews and gave a new layout direction (no variant pick yet).
+The owner reviewed the first previews and gave a new layout direction. **Variant C was approved
+2026-12-24 with corrections** — see "Owner approval and corrections" below.
 All three variants show this layout in their 640×640 top-down scene:
 
 1. **UPPER band — three workplace sectors**, side by side: **mine** (rock cluster, mine
@@ -78,11 +79,34 @@ the rocks and the house are reused. Newly verified packs: Turn-Based Strategy Bu
 (Spring Spring, CC0 — mine machinery/entrance frame), Laboratory tileset PixelArt 16px
 (marceles/LandOfPixels, CC-BY 4.0 — lab equipment), factory tileset (rubberduck, CC0 —
 downloaded, unused). Tables/benches and the lab building exterior have no verified sprite and
-stay clearly labelled drawn placeholders in the previews.
+stay clearly labelled drawn placeholders in the previews. The post-approval lab-exterior search
+of 2026-12-24 also found no fitting source — see "Owner approval and corrections" below.
 
-## Variants — owner to pick one before planning
+## Owner approval and corrections — 2026-12-24
 
-The owner must approve a variant before `/speckit-plan` starts. All three variants preserve the behaviour in "Preservation" below and the performance rules, and all three now render the layout direction above; they differ only in scene composition and asset strategy.
+The owner approved **Variant C** (cozy CC0 pack + verified industrial packs) on 2026-12-24, with four corrections folded into this spec before planning:
+
+1. **Lab exterior — real-asset search re-run.** The owner required a real verified asset (browser download, ledger row, hash) for a lab building exterior/sprite, because the cozy pack cannot supply one. A second OpenGameArt search was run through Playwright/Chromium on 2026-12-24 (queries: `laboratory building`, `lab tileset`, `hospital`, `science building`, `top down buildings`, `city building tileset`, `research facility`, `observatory pixel`, `university building`). Three files were browser-downloaded and hashed as search evidence:
+
+   | File | Source / license | Size / dims | SHA-256 | Verdict |
+   |---|---|---|---|---|
+   | `Research-Globe-for-mobile-stategy-games.zip` | CityBuildingKit — https://opengameart.org/content/research-building-for-mobile-strategy-games — CC0 (credit not mandatory) | 9,616,261 bytes; contains `05 Research Globe.png` 3000×3000 (5,326,155 bytes) + Blender source | `dfd55d0b207b32996420ef8b322e5e36745902b5f403f44c32a64ba4a1fdc57c` | **Not adopted.** The page describes "a science building … taken from an isometric angle" — a hi-res isometric 3D render, not pixel art and not top-down orthogonal; it clashes with the 16px cozy pixel scene. |
+   | `top_down_lab_files.zip` | Warped Top-Down Tech Lab — ansimuz — https://opengameart.org/content/warped-top-down-tech-lab — CC0 | 55,324 bytes; contains `Tileset.png` 240×176 (16px tiles), Aseprite source, license text | `8f7c832e697b3f46c728c31009b5b0410959720c871c08a5954c93f3f17fa5e3` | **Not adopted as exterior.** "Everything to create a top-down layout of a SciFi lab" — room-layout tiles (floor/wall/door/equipment), not a building exterior. |
+   | `warped_top_down_tech_lab_extension.png` | Warped Top-Down Tech Lab Extension — knekko (+ ansimuz) — https://opengameart.org/content/warped-top-down-tech-lab-extension — CC0 / public domain | 20,033 bytes, 288×320 | `6e93ec30000dee2a4a06ebb2158f39b61c6d92baae1dab787e96897b8879176b` | **Not adopted.** Animated doors, wall lights, incubators, crates, displays — interior pieces, not an exterior. |
+
+   Pages examined and rejected without download: Hospital TopDown perspective (CC-BY 4.0 — interior hospital room sheets incl. TileSheet-Labs), Sprite City Series "Hospital" (CC0 — vector art, not pixel art), University (CC0 — SVG clipart), Alien Building (CC0 — alien style), modern-city-extension (CC0 — Kenney-style modern/industrial buildings, no explicit lab), 12x12 City Tiles Top Down (CC0 — 12px building kit, grid/style mismatch), Top down city pack (CC-BY 3.0 — building-parts kit needing visual assembly decisions), The Lost Library (CC-BY 3.0 — sidescroll), Top down village elements (CC-BY 3.0 — ruined buildings only), Pixel top down buildings and tiles (GPL 3.0/2.0 — copyleft, excluded by license), Terraforming Building Pack (CC0 — 3D .fbx assets), isaiah658 Pixel Pack #2 (CC0 — general RPG pack, no explicit lab building).
+
+   **Conclusion**: no verified pixel-art top-down lab building exterior exists among the sources reachable from this machine. Per the owner's fallback, the lab exterior **stays a clearly labelled drawn placeholder**, surrounded by the already-verified LandOfPixels equipment crops (CC-BY 4.0, ledgered in `previews/083-variants/assets-industrial/ASSETS.md`). The three downloads above are recorded here as search evidence only; none is adopted into the scene.
+
+2. **Build zones.** The scene must show WHERE houses will be built: the LOWER settlement band renders fixed buildable plot markers (FR-018). An empty plot is visibly marked; a purchased plot shows its house.
+
+3. **House growth.** As population grows, small houses transform into larger multi-storey houses: a deterministic visual upgrade stage per plot derived from existing village state (FR-019). Scene-rendering behaviour only — the store's house-purchase mechanics keep working unchanged.
+
+4. **Everything else is kept.** All prior spec content stands: upper three sectors (mine/electricity/lab), center rest zone with tables, lower settlement, smaller buildings, connected paths, walking villagers, animated work trips, programmatic Playwright acceptance, license ledger, no copying.
+
+## Variants — Variant C approved (2026-12-24)
+
+The owner approved **Variant C** on 2026-12-24 with the corrections recorded above; A and B are retained as rejected alternatives. All three variants preserved the behaviour in "Preservation" below and the performance rules, and all three render the layout direction above; they differed only in scene composition and asset strategy.
 
 ### Variant A — Kenney CC0 tile ground + original props (recommended by research)
 
@@ -133,6 +157,7 @@ The player opens the Village screen and sees a grass field with varied patches, 
 2. **Given** the scene is rendered, **When** observed, **Then** at least one dirt path connects the campfire or house row to a workplace, and paths do not cover any building.
 3. **Given** the scene is rendered, **When** observed, **Then** at least one tree is visible and no tree overlaps a building footprint, the steelworks plot, the campfire, or a wander anchor.
 4. **Given** the scene is rendered, **When** observed, **Then** at least one existing prop (tree, fence, crate, or barrel) is drawn near a building, and the existing houses and workplaces are unchanged in position.
+5. **Given** the Village screen is open with fewer houses than `maxHouses`, **When** the scene renders, **Then** the LOWER settlement band shows visibly marked empty buildable plots (FR-018) — one per remaining house slot — and buying a house fills the next empty plot with a house.
 
 ### User Story 2 — Villagers still walk, work, and follow house counts (Priority: P1)
 
@@ -148,6 +173,7 @@ The player assigns villagers and watches: they still wander, take work trips int
 2. **Given** an idle villager, **When** the view runs, **Then** the villager wanders only (campfire, house row, open ground) and never enters a building.
 3. **Given** the house count changes, **When** a house is bought, **Then** the redraw rebuilds the settlement scene and the walker count follows the new house count, with no walker left without a node and no crash.
 4. **Given** any game value is read during the scene, **When** observed, **Then** power, lit houses, job counts, and save data are identical to a view without the settlement scene.
+5. **Given** houses and population grow, **When** the authored stage thresholds are crossed, **Then** at least one plot renders a larger multi-storey growth-stage house (FR-019), deterministically from existing state, with no engine/store/save change and no walker regression.
 
 ### User Story 3 — The scene loads cleanly and stays cheap (Priority: P1)
 
@@ -171,7 +197,7 @@ The player opens the Village screen repeatedly, hides and shows the tab, and unm
 - **FR-003**: The scene MUST draw trees at fixed authored positions that exclude every building footprint, the steelworks plot, the campfire, and every `wanderPoints` target (job anchors, campfire point, house points, and the open-ground grid).
 - **FR-004**: The scene MUST render at least one of the existing `props/` assets (tree, fence, crate, barrel) near a building; prop placements MUST follow the same exclusion rule as trees.
 - **FR-005**: Settlement geometry MUST be built once per `draw()` (signature-change redraw) and MUST NOT be rebuilt per frame; the ticker MUST keep updating only walker position, direction, and frame, plus the existing smoke behaviour.
-- **FR-006**: Villager walking, pauses, direction changes, frame animation, work trips (`to-door` → `inside` → exit), and the count-follows-houses rule MUST behave exactly as in 079/080/081/082; the settlement layer MUST NOT change `walker.ts` movement semantics or any `wanderPoints` coordinate.
+- **FR-006**: Villager walking, pauses, direction changes, frame animation, work trips (`to-door` → `inside` → exit), and the count-follows-houses rule MUST behave exactly as in 079/080/081/082; the settlement layer MUST NOT change `walker.ts` movement semantics. Wander/workplace-door anchor coordinates are scene layout data: when FR-014/FR-015 move buildings into the new bands, `wanderPoints`/`workplaceDoor` anchors move with them via a single authored layout table, while the step/walk/pause/work-trip semantics stay frozen.
 - **FR-007**: A house purchase (signature change) MUST rebuild the settlement scene and the walker set together, preserving trees, paths, and props after the redraw.
 - **FR-008**: Asset loading MUST use `Assets.load` with `import.meta.env.BASE_URL`-prefixed paths and MUST fall back per-asset to the existing flat ground / rectangle behaviour on failure; a failed settlement texture MUST NOT blank the village or throw an unhandled rejection.
 - **FR-009**: The PixiJS lifecycle MUST be preserved: `cancelled` flag, `app.destroy()` on unmount, and ticker pause on `visibilitychange` hidden / resume on visible, with no ticker callback firing after destroy.
@@ -182,23 +208,28 @@ The player opens the Village screen repeatedly, hides and shows the tab, and unm
 - **FR-014**: The 640×640 scene MUST be divided into three horizontal bands per the owner's 2026-12-24 layout direction: UPPER = three workplace sectors (mine, electricity station, lab), CENTER = rest zone with tables/benches where workers rest after a work trip before going home, LOWER = settlement band where houses are built. Workplace sectors, rest zone, and houses MUST be visually distinguishable bands, not one undifferentiated field.
 - **FR-015**: Workplace buildings and houses MUST be drawn smaller than the current 082-era footprints (reduced-scale sprites), with open ground between them; the house row stays in the LOWER band and the three workplaces stay in the UPPER band.
 - **FR-016**: The CENTER rest zone MUST contain at least one table prop and at least one resting villager position; work-trip animation (exit workplace → rest → house) MUST pass through the rest zone while FR-006 walking semantics (door entry/exit, wander, count-follows-houses) stay unchanged.
-- **FR-017**: Any sector asset adopted from a newly verified pack MUST carry its ledger row in `previews/083-variants/assets-industrial/ASSETS.md` (source page, author, license, download hash) and, for CC-BY sources, in-game attribution at implementation time; assets with no verified sprite (tables/benches, lab building exterior) MUST be drawn as clearly labelled placeholders, never copied from another project.
+- **FR-017**: Any sector asset adopted from a newly verified pack MUST carry its ledger row in `previews/083-variants/assets-industrial/ASSETS.md` (source page, author, license, download hash) and, for CC-BY sources, in-game attribution at implementation time; assets with no verified sprite (tables/benches, lab building exterior) MUST be drawn as clearly labelled placeholders, never copied from another project. The lab-exterior search was re-run after approval (2026-12-24, see "Owner approval and corrections"); no fitting verified source exists, so the placeholder stands.
+- **FR-018**: The LOWER settlement band MUST render a fixed set of buildable plot markers — one per house the village can own (`content.village.maxHouses`, currently 12) — at authored positions that exclude paths, trees, props, building footprints, and every `wanderPoints` target. Plot indexes below the current house count render a house; plot indexes at or above it render an empty-plot marker that is visually distinguishable from bare ground. A house purchase (FR-007) fills the next empty plot.
+- **FR-019**: Each plot's house MUST render at a visual growth stage derived deterministically from existing village state (house count and population) — a small house at early stages, larger multi-storey houses as the village grows. Stage derivation is scene-rendering behaviour only: no engine, store, save, or house-purchase mechanic changes; existing purchase behaviour (price, count, beds, walkers) is unchanged; lit/unlit house states MUST stay legible at every stage; growth-stage art MUST carry an `ASSETS.md` ledger row (FR-010).
 
 ## Key Entities
 
 - **Settlement layer**: the static ground, paths, trees, and props drawn under buildings and walkers on each `draw()`. Built once per redraw, never per frame.
 - **Placement rule set**: the fixed exclusion rules (building footprints, steelworks plot, campfire, `wanderPoints` targets) that every tree, prop, and path placement obeys.
 - **Asset ledger row**: one `ASSETS.md` entry per file — source URL, author, license, date, native size, notes.
-- **Variant**: one of A (Kenney CC0 + original props), B (fully original), or C (OpenGameArt/LPC mixed-license) — exactly one is approved by the owner before planning.
+- **Variant**: one of A (Kenney CC0 + original props), B (fully original), or C (OpenGameArt/LPC mixed-license) — **Variant C was approved by the owner on 2026-12-24** with corrections.
+- **Buildable plot**: one of `maxHouses` authored positions in the LOWER band; index below the house count renders a house, at/above it renders an empty-plot marker (FR-018).
+- **House growth stage**: a deterministic visual upgrade level per plot (small house → larger house → multi-storey), derived from existing house-count/population state; scene-rendering only, no new persisted state (FR-019).
 
 ## Success Criteria
 
 - **SC-001**: On the Village screen, a player can distinguish grass, paths, trees, and props at a glance, and can still identify every building, house, and villager immediately.
 - **SC-002**: After the change, assigned villagers still complete work trips and idle villagers still wander, with no observable change in walking behaviour over a one-minute observation.
-- **SC-003**: Buying a house redraws the settlement scene and grows the walker count, with zero console errors and zero failed asset requests for the settlement layer (fallbacks aside).
+- **SC-003**: Buying a house fills the next buildable plot, redraws the settlement scene, and grows the walker count, with zero console errors and zero failed asset requests for the settlement layer (fallbacks aside).
 - **SC-004**: The settlement layer adds no per-frame scene rebuilding: the ticker's per-frame work stays limited to walker movement, direction, frame, and smoke.
 - **SC-005**: Every asset in the scene has an `ASSETS.md` row with a verifiable source and license, and the chosen variant's download (if any) was re-verified with a real HTTP request before implementation.
 - **SC-006**: The Village screen mounts, hides, shows, and unmounts with no console errors and no ticker callbacks after destroy.
+- **SC-007**: As house count and population grow, at least one plot renders a larger multi-storey growth-stage house than at start, empty plots remain visibly marked, and every growth-stage asset has an `ASSETS.md` ledger row.
 
 ## Acceptance Criteria (programmatic — Playwright DOM/console/network, no screenshots)
 
@@ -213,10 +244,10 @@ These are checkable without screenshots. The implementation phase MUST add or ex
 
 ## Assumptions
 
-- The owner picks one variant (A, B, or C) before planning; until then, no asset is downloaded into the repo and no code is written.
-- The existing Charcoal Forge palette remains the visual identity; Variant A's Kenney tiles are tinted or selected to sit with it (plan detail, not a spec blocker).
+- The owner picked **Variant C** on 2026-12-24 (with corrections); the approval gate is closed and planning is in progress. Assets are still not downloaded into the repo and no code is written until the implement step.
+- The existing Charcoal Forge palette remains the visual identity; the approved Variant C packs are selected/tinted to sit with it (plan detail, not a spec blocker). (Superseded 2026-12-24: this bullet originally referenced Variant A's Kenney tiles; Variant C is approved.)
 - The 640×640 viewport, the `draw()` signature-redraw model, and the `walker.ts` movement model are retained; the settlement layer is additive.
-- Kenney's download flow (browser User-Agent + Referer, JSON download-link endpoint, signed zip URL) stays reachable; if it is not at implementation time, Variant A degrades to Variant B's original drawn fallback rather than blocking.
+- Download flows for the approved Variant C packs (cozy farm pack, industrial crops) stay reachable at implementation time for re-verification (SC-005); if a source goes down, the file stands on its already-recorded hash and ledger row rather than blocking. (Superseded 2026-12-24: this bullet originally described Variant A's Kenney download flow; Variant C is approved.)
 - PixiJS v8 `Assets.load` with per-asset `try/catch` and `BASE_URL` prefixing (the existing pattern) is sufficient for settlement assets; no new PixiJS dependency is needed.
 
 ## Out of Scope
@@ -226,4 +257,4 @@ These are checkable without screenshots. The implementation phase MUST add or ex
 - Animation of trees, props, or paths (static settlement detail only).
 - Mobile layouts, viewport resizing, or changes to the 640×640 fixed scene.
 - Downloading asset packs into the repo during this step (research only).
-- Plan, tasks, implementation, and PR — all start only after owner variant approval.
+- Tasks, implementation, and PR — these start only at their own SDD steps (plan is in progress after the 2026-12-24 owner approval).

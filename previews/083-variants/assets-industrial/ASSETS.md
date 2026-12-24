@@ -69,3 +69,10 @@ inspected bounding boxes), re-encoded losslessly as RGBA PNG:
   bench sprite; the preview draws them as labelled SVG overlays.
 - **Lab building exterior**: the lab pack is interior equipment only; the lab sector shows a
   labelled dashed placeholder shell plus the verified equipment crops around it.
+  Post-approval search re-run 2026-12-24 (OpenGameArt via Playwright/Chromium, queries and
+  rejected candidates recorded in `specs/083-village-settlement/spec.md`, "Owner approval and
+  corrections"): three CC0 files browser-downloaded and hashed as evidence — Research Globe
+  zip (`dfd55d0b…fdc57c`, isometric hi-res 3D render, style-clash), Warped Top-Down Tech Lab
+  zip (`8f7c832e…fa5e3`, interior room tiles), Tech Lab Extension png (`6e93ec30…76b`,
+  interior pieces). None is a pixel-art top-down building exterior; none adopted. The drawn
+  placeholder stands per the owner's fallback rule.
