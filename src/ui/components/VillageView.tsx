@@ -46,6 +46,7 @@ export function VillageView() {
         app = next;
         host.appendChild(next.canvas);
         const draw = () => {
+          const current = villageView(store.getState(), content);
           const stage = app!.stage;
           while (stage.children.length > 0) stage.removeChild(stage.children[0]);
           const ground = new pixi.Graphics();
@@ -78,20 +79,20 @@ export function VillageView() {
           const camp = new pixi.Graphics();
           camp.circle(320, 560, 14).fill(0xe8873a);
           stage.addChild(camp);
-          for (let i = 0; i < village.houses; i++) {
+          for (let i = 0; i < current.houses; i++) {
             const x = 60 + (i % 6) * 90;
             const y = 440 + Math.floor(i / 6) * 80;
             const g = new pixi.Graphics();
-            g.rect(x, y, 60, 44).fill(i < village.litHouses ? 0x5a4a22 : 0x2a3040).stroke({ width: 2, color: 0x2a3040 });
-            if (i < village.litHouses) g.rect(x + 22, y + 14, 16, 12).fill(0xf2b135);
+            g.rect(x, y, 60, 44).fill(i < current.litHouses ? 0x5a4a22 : 0x2a3040).stroke({ width: 2, color: 0x2a3040 });
+            if (i < current.litHouses) g.rect(x + 22, y + 14, 16, 12).fill(0xf2b135);
             stage.addChild(g);
           }
           villagers.length = 0;
           const jobs: (VillageJob | "idle")[] = [
-            ...Array.from({ length: village.stokers }, () => "stoker" as const),
-            ...Array.from({ length: village.miners }, () => "miner" as const),
-            ...Array.from({ length: village.researchers }, () => "researcher" as const),
-            ...Array.from({ length: village.idle }, () => "idle" as const),
+            ...Array.from({ length: current.stokers }, () => "stoker" as const),
+            ...Array.from({ length: current.miners }, () => "miner" as const),
+            ...Array.from({ length: current.researchers }, () => "researcher" as const),
+            ...Array.from({ length: current.idle }, () => "idle" as const),
           ];
           for (const job of jobs) {
             const a = ANCHORS[job];
