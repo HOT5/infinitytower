@@ -102,7 +102,6 @@ describe("VillagePanel — the village lights up with the power loop (066 US1)",
     act(() => {
       store.dispatch({ type: "tick", nowMs: store.getState().lastTick + 60_000 });
     });
-    const strip = container as unknown as HTMLElement;
     expect(container.querySelector(".starved-banner")?.textContent).toContain("Starved");
     expect(store.getState().mine.inventory[coalId]?.toString()).toBe("0");
     expect(litHouses(container)).toBe(1);
