@@ -33,15 +33,16 @@ export function VillageView() {
         app = next;
         host.appendChild(next.canvas);
         const textures = new Map<string, import("pixi.js").Texture>();
+        const assetPath = (p: string) => `${import.meta.env.BASE_URL}${p}`;
         const paths: string[] = [
-          "/assets/village/houses/house-a-lit.png", "/assets/village/houses/house-a-unlit.png",
-          "/assets/village/houses/house-b-lit.png", "/assets/village/houses/house-b-unlit.png",
-          "/assets/village/houses/house-c-lit.png", "/assets/village/houses/house-c-unlit.png",
-          "/assets/village/buildings/engine-house.png", "/assets/village/buildings/mine.png",
-          "/assets/village/buildings/lab.png", "/assets/village/buildings/campfire.png",
-          "/assets/village/buildings/steelworks-plot.png",
+          assetPath("/assets/village/houses/house-a-lit.png"), assetPath("/assets/village/houses/house-a-unlit.png"),
+          assetPath("/assets/village/houses/house-b-lit.png"), assetPath("/assets/village/houses/house-b-unlit.png"),
+          assetPath("/assets/village/houses/house-c-lit.png"), assetPath("/assets/village/houses/house-c-unlit.png"),
+          assetPath("/assets/village/buildings/engine-house.png"), assetPath("/assets/village/buildings/mine.png"),
+          assetPath("/assets/village/buildings/lab.png"), assetPath("/assets/village/buildings/campfire.png"),
+          assetPath("/assets/village/buildings/steelworks-plot.png"),
         ];
-        for (const job of ["idle", "stoker", "miner", "researcher"]) for (const dir of ["n", "s", "e", "w"]) paths.push(`/assets/village/villagers/${job}-${dir}.png`);
+        for (const job of ["idle", "stoker", "miner", "researcher"]) for (const dir of ["n", "s", "e", "w"]) paths.push(assetPath(`/assets/village/villagers/${job}-${dir}.png`));
         await Promise.all(paths.map(async (p) => {
           try {
             const tex = await pixi.Assets.load(p);
@@ -58,7 +59,7 @@ export function VillageView() {
           ground.rect(0, 0, 640, 640).fill(0x1e232e);
           stage.addChild(ground);
           const building = (x: number, y: number, w: number, h: number, color: number, label: string, job: VillageJob | null) => {
-            const tex = textures.get(`/assets/village/buildings/${label === "engine house" ? "engine-house" : label === "mine entrance" ? "mine" : "lab"}.png`);
+            const tex = textures.get(assetPath(`/assets/village/buildings/${label === "engine house" ? "engine-house" : label === "mine entrance" ? "mine" : "lab"}.png`));
             if (tex) {
               const spr = new pixi.Sprite(tex);
               spr.position.set(x, y);
@@ -97,7 +98,7 @@ export function VillageView() {
           building(80, 100, 80, 60, 0x3a2f1e, "engine house", "stoker");
           building(60, 40, 90, 60, 0x2a3040, "mine entrance", "miner");
           building(480, 100, 80, 60, 0x24365e, "lab", "researcher");
-          const plotTex = textures.get("/assets/village/buildings/steelworks-plot.png");
+          const plotTex = textures.get(assetPath("/assets/village/buildings/steelworks-plot.png"));
           if (plotTex) {
             const spr = new pixi.Sprite(plotTex);
             spr.position.set(270, 40);
@@ -107,7 +108,7 @@ export function VillageView() {
             plot.rect(270, 40, 100, 70).stroke({ width: 2, color: 0xf2b135 });
             stage.addChild(plot);
           }
-          const campTex = textures.get("/assets/village/buildings/campfire.png");
+          const campTex = textures.get(assetPath("/assets/village/buildings/campfire.png"));
           if (campTex) {
             const spr = new pixi.Sprite(campTex);
             spr.position.set(296, 536);
@@ -121,7 +122,7 @@ export function VillageView() {
             const x = 60 + (i % 6) * 90;
             const y = 440 + Math.floor(i / 6) * 80;
             const variant = "abc"[i % 3];
-            const tex = textures.get(`/assets/village/houses/house-${variant}-${i < current.litHouses ? "lit" : "unlit"}.png`);
+            const tex = textures.get(assetPath(`/assets/village/houses/house-${variant}-${i < current.litHouses ? "lit" : "unlit"}.png`));
             if (tex) {
               const spr = new pixi.Sprite(tex);
               spr.position.set(x, y);
@@ -189,8 +190,8 @@ export function VillageView() {
           walkers.push(...kept);
           for (const walker of walkers) {
             const dir: WalkerDir = walker.dir ?? "s";
-            const sheet = textures.get(`/assets/village/villagers/${walker.job}-${dir}.png`);
-            if (sheet) {
+            const sheet = textures.get(assetPath(`/assets/village/villagers/${walker.job}-${dir}.png`));
+            if (sheet?.source) {
               const offset = frameOffset(walker.frame);
               const spr = new pixi.Sprite(new pixi.Texture({ source: sheet.source, frame: new pixi.Rectangle(offset.x, offset.y, 16, 16), dynamic: true }));
               spr.scale.set(2);
@@ -223,15 +224,15 @@ export function VillageView() {
             if (result.exited) node.visible = true;
             if (result.directionChanged && walker.dir) {
               const spr = node as import("pixi.js").Sprite;
-              const sheet = textures.get(`/assets/village/villagers/${walker.job}-${walker.dir}.png`);
-              if (sheet && "texture" in spr) {
+              const sheet = textures.get(assetPath(`/assets/village/villagers/${walker.job}-${walker.dir}.png`));
+              if (sheet?.source && "texture" in spr) {
                 const offset = frameOffset(walker.frame);
                 spr.texture = new pixi.Texture({ source: sheet.source, frame: new pixi.Rectangle(offset.x, offset.y, 16, 16), dynamic: true });
               }
             }
             if (result.frameChanged && "texture" in (node as import("pixi.js").Sprite)) {
               const spr = node as import("pixi.js").Sprite;
-              if (spr.texture && spr.texture.frame.width === 16) {
+              if (spr.texture?.frame?.width === 16) {
                 const offset = frameOffset(walker.frame);
                 spr.texture.frame.x = offset.x;
                 spr.texture.frame.y = offset.y;

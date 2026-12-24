@@ -46,12 +46,12 @@ vi.mock("pixi.js", () => {
   }
   class FakeTexture {
     source: unknown;
-    frame: { x: number; y: number; width: number; height: number };
+    frame: { x: number; y: number; width: number; height: number } | undefined;
     dynamic: boolean;
     updates = 0;
     constructor(opts: { source: unknown; frame: { x: number; y: number; width: number; height: number }; dynamic?: boolean }) {
       this.source = opts.source;
-      this.frame = opts.frame;
+      if (opts.source != null) this.frame = opts.frame;
       this.dynamic = opts.dynamic ?? false;
     }
     update() {
@@ -77,8 +77,10 @@ vi.mock("pixi.js", () => {
   const sheetCache = new Map<string, { source: { id: string } }>();
   const FakeAssets = {
     villagerSheets: false,
+    brokenSheets: false,
     async load(path: string) {
       if (!FakeAssets.villagerSheets || !path.includes("/villagers/")) return null;
+      if (FakeAssets.brokenSheets) return {};
       if (!sheetCache.has(path)) sheetCache.set(path, { source: { id: path } });
       return sheetCache.get(path)!;
     },
@@ -194,6 +196,7 @@ beforeEach(() => {
   (pixi.Application as unknown as { holdInit: boolean }).holdInit = false;
   (pixi.Application as unknown as { failInit: boolean }).failInit = false;
   (pixi.Assets as unknown as { villagerSheets: boolean }).villagerSheets = false;
+  (pixi.Assets as unknown as { brokenSheets: boolean }).brokenSheets = false;
 });
 
 afterEach(() => {
@@ -401,6 +404,17 @@ describe("VillageView", () => {
   });
 
   it("rectangle placeholder still moves when villager sheets fail to load", async () => {
+    await mountView();
+    const app = lastApp() as unknown;
+    const before = (lastApp().stage.children as unknown as { position: { x: number; y: number } }[]).map((c) => [c.position.x, c.position.y]);
+    drive(app, 300);
+    const after = (lastApp().stage.children as unknown as { position: { x: number; y: number } }[]).map((c) => [c.position.x, c.position.y]);
+    expect(after).not.toEqual(before);
+  });
+
+  it("ticker survives villager sheets that load without a source and walkers still move", async () => {
+    (pixi.Assets as unknown as { villagerSheets: boolean }).villagerSheets = true;
+    (pixi.Assets as unknown as { brokenSheets: boolean }).brokenSheets = true;
     await mountView();
     const app = lastApp() as unknown;
     const before = (lastApp().stage.children as unknown as { position: { x: number; y: number } }[]).map((c) => [c.position.x, c.position.y]);
