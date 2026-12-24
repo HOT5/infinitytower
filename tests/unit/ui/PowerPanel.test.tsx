@@ -8,17 +8,20 @@ const drill = content.drills[0];
 const coalId = drill.priceOreId;
 const drillBtn = { name: /Buy a drill/i } as const;
 
-function statValue(strip: Element, rowIndex: number, label: string): string {
-  const row = strip.querySelectorAll(".power-strip__row")[rowIndex];
-  const stat = Array.from(row.querySelectorAll(".power-strip__stat")).find(
+function statValue(root: Element, label: string): string {
+  const stat = Array.from(root.querySelectorAll(".machine-card__kpi")).find(
     (s) => s.querySelector(".eyebrow")?.textContent === label,
   );
   return stat?.querySelector("b")?.textContent ?? "";
 }
 
+function swingCoal(count: number): void {
+  for (let i = 0; i < count; i++) store.dispatch({ type: "swing" });
+}
+
 function fundAndBuyDrills(count: number): void {
   act(() => {
-    store.dispatch({ type: "adminGrant", grant: { kind: "ore", oreId: coalId, amount: 100 } });
+    swingCoal(100);
     for (let i = 0; i < count; i++) store.dispatch({ type: "buyDrill" });
   });
 }
@@ -40,15 +43,15 @@ describe("PowerPanel — drill readouts + stopped reasons (063 FR-005a)", () => 
   it("3 drills + 1 fueled generator: the stopped indication states the supply reason, readouts show the split", () => {
     const { container } = render(<App />);
     fundAndBuyDrills(3);
-    const strip = container.querySelector(".power-strip")!;
+    const strip = container as unknown as HTMLElement;
     expect(strip.textContent).toContain("Drills ×3 · 2 running");
-    const stopped = strip.querySelector(".power-strip__stopped")!;
-    expect(stopped.className).toContain("power-strip__stopped--supply");
+    const stopped = strip.querySelector(".machine-card__status")!;
+    expect(stopped.className).toContain("machine-card__status--supply");
     expect(stopped.textContent).toContain("1 stopped");
     expect(stopped.textContent).toContain("power supply exhausted");
     expect(stopped.textContent).not.toContain("starved");
-    expect(statValue(strip, 1, "Dug/s")).toBe("6");
-    expect(statValue(strip, 0, "Used/s")).toBe("2");
+    expect(statValue(strip, "Dug/s")).toBe("6");
+    expect(statValue(strip, "Used/s")).toBe("2");
     expect(strip.textContent).not.toContain("Starved");
   });
 
@@ -56,26 +59,28 @@ describe("PowerPanel — drill readouts + stopped reasons (063 FR-005a)", () => 
     const { container } = render(<App />);
     fundAndBuyDrills(3);
     act(() => {
+      store.dispatch({ type: "buyLab" });
+      store.dispatch({ type: "setLabSharePercent", percent: 100 });
       store.dispatch({ type: "tick", nowMs: store.getState().lastTick + 86_000 });
     });
-    const strip = container.querySelector(".power-strip")!;
-    expect(strip.className).toContain("power-strip--starved");
+    const strip = container as unknown as HTMLElement;
+    expect(container.querySelector(".starved-banner")).not.toBeNull();
     expect(strip.textContent).toContain("Starved");
     expect(strip.textContent).toContain("tap Mine");
     expect(strip.textContent).toContain("Drills ×3 · 0 running");
-    const stopped = strip.querySelector(".power-strip__stopped")!;
-    expect(stopped.className).toContain("power-strip__stopped--starved");
+    const stopped = container.querySelector('section[aria-label="Drills"] .machine-card__status')!;
+    expect(stopped.className).toContain("machine-card__status--starved");
     expect(stopped.textContent).toContain("3 stopped");
     expect(stopped.textContent).toContain("generators starved");
     expect(stopped.textContent).toContain("no power made");
-    expect(statValue(strip, 1, "Dug/s")).toBe("0");
-    expect(statValue(strip, 0, "Used/s")).toBe("0");
+    expect(statValue(strip, "Dug/s")).toBe("0");
+    expect(statValue(strip, "Used/s")).toBe("0");
   });
 
   it("0 drills: no stopped copy anywhere; the drill buy control is enabled AT the price and disabled below it", () => {
     const { container } = render(<App />);
-    const strip = container.querySelector(".power-strip")!;
-    expect(strip.querySelector(".power-strip__stopped")).toBeNull();
+    const strip = container as unknown as HTMLElement;
+    expect(strip.querySelector(".machine-card__status")).toBeNull();
     expect(strip.textContent).not.toContain("stopped");
     expect(strip.textContent).not.toContain("power supply exhausted");
     expect(strip.textContent).not.toContain("generators starved");
@@ -109,29 +114,29 @@ describe("PowerPanel — labs + the power-split slider (064 FR-003/FR-004/FR-006
 
   it("fresh strip: the slider sits at the default 0% and Unused/s renders the honest remainder", () => {
     const { container } = render(<App />);
-    const strip = container.querySelector(".power-strip")!;
+    const strip = container as unknown as HTMLElement;
     expect(slider()).toHaveValue("0");
     expect(strip.textContent).toContain("0%");
-    expect(statValue(strip, 0, "Made/s")).toBe("2");
-    expect(statValue(strip, 0, "Used/s")).toBe("0");
-    expect(statValue(strip, 0, "Unused/s")).toBe("2");
+    expect(statValue(strip, "Made/s")).toBe("2");
+    expect(statValue(strip, "Used/s")).toBe("0");
+    expect(statValue(strip, "Unused/s")).toBe("2");
     expect(strip.textContent).not.toContain("stopped");
   });
 
   it("moving the slider flips whole machines: counts, reasons and rates change immediately", () => {
     const { container } = render(<App />);
     act(() => {
-      store.dispatch({ type: "adminGrant", grant: { kind: "ore", oreId: coalId, amount: 100 } });
+      swingCoal(100);
       store.dispatch({ type: "buyDrill" });
       store.dispatch({ type: "buyLab" });
     });
-    const strip = container.querySelector(".power-strip")!;
+    const strip = container as unknown as HTMLElement;
     expect(strip.textContent).toContain("Drills ×1 · 1 running");
     expect(strip.textContent).toContain("Labs ×1 · 0 running");
     expect(strip.textContent).toContain("no power allocated to labs");
-    expect(statValue(strip, 1, "Dug/s")).toBe("3");
-    expect(statValue(strip, 0, "Used/s")).toBe("1");
-    expect(statValue(strip, 0, "Unused/s")).toBe("1");
+    expect(statValue(strip, "Dug/s")).toBe("3");
+    expect(statValue(strip, "Used/s")).toBe("1");
+    expect(statValue(strip, "Unused/s")).toBe("1");
 
     act(() => {
       store.dispatch({ type: "setLabSharePercent", percent: 100 });
@@ -139,20 +144,20 @@ describe("PowerPanel — labs + the power-split slider (064 FR-003/FR-004/FR-006
     expect(slider()).toHaveValue("100");
     expect(strip.textContent).toContain("100%");
     expect(strip.textContent).toContain("Labs ×1 · 1 running");
-    const diverted = strip.querySelector(".power-strip__stopped")!;
-    expect(diverted.className).toContain("power-strip__stopped--diverted");
+    const diverted = strip.querySelector(".machine-card__status")!;
+    expect(diverted.className).toContain("machine-card__status--diverted");
     expect(diverted.textContent).toContain("1 stopped");
     expect(diverted.textContent).toContain("power diverted to labs");
-    expect(statValue(strip, 2, "Science/s")).toBe("1");
-    expect(statValue(strip, 1, "Dug/s")).toBe("0");
-    expect(statValue(strip, 0, "Used/s")).toBe("2");
-    expect(statValue(strip, 0, "Unused/s")).toBe("0");
+    expect(statValue(strip, "Science/s")).toBe("1");
+    expect(statValue(strip, "Dug/s")).toBe("0");
+    expect(statValue(strip, "Used/s")).toBe("2");
+    expect(statValue(strip, "Unused/s")).toBe("0");
   });
 
   it("science accumulates into its own cell while the lab runs; coal keeps funding the generator", () => {
     const { container } = render(<App />);
     act(() => {
-      store.dispatch({ type: "adminGrant", grant: { kind: "ore", oreId: coalId, amount: 100 } });
+      swingCoal(100);
       store.dispatch({ type: "buyDrill" });
       store.dispatch({ type: "buyLab" });
       store.dispatch({ type: "setLabSharePercent", percent: 100 });
@@ -160,9 +165,9 @@ describe("PowerPanel — labs + the power-split slider (064 FR-003/FR-004/FR-006
     act(() => {
       store.dispatch({ type: "tick", nowMs: store.getState().lastTick + 5_000 });
     });
-    const strip = container.querySelector(".power-strip")!;
-    expect(statValue(strip, 2, "Science/s")).toBe("1");
-    expect(statValue(strip, 2, "Science")).toBe("5");
+    const strip = container as unknown as HTMLElement;
+    expect(statValue(strip, "Science/s")).toBe("1");
+    expect(statValue(strip, "Science")).toBe("5");
     expect(store.getState().mine.inventory[coalId].toString()).toBe("55");
     expect(Object.keys(store.getState().mine.inventory)).not.toContain("science");
   });
@@ -174,7 +179,7 @@ describe("PowerPanel — labs + the power-split slider (064 FR-003/FR-004/FR-006
     expect(labEl).not.toBe(screen.getByRole("button", { name: /Buy a drill/i }));
     expect(labEl).toBeDisabled();
     act(() => {
-      store.dispatch({ type: "adminGrant", grant: { kind: "ore", oreId: coalId, amount: 30 } });
+      swingCoal(30);
     });
     expect(screen.getByRole("button", { name: /Buy a lab/i })).toBeEnabled();
     act(() => {

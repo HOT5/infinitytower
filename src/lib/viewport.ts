@@ -46,7 +46,7 @@ export const DEFAULT_UI_SIZE: UISizePresetId = "default";
 
 const UI_SIZE_STORAGE_KEY = "infinity-tower/ui-size";
 
-/** Resolve any id (or unknown/absent input) to its preset, defaulting safely. */
+/** Map any id (or unknown/absent input) to its preset, defaulting safely. */
 export function resolveUISizePreset(id: string | null | undefined): UISizePreset {
   const match = UI_SIZE_PRESETS.find((p) => p.id === id);
   return match ?? UI_SIZE_PRESETS.find((p) => p.id === DEFAULT_UI_SIZE)!;

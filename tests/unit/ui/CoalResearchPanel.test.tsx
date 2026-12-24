@@ -9,21 +9,30 @@ const drill = content.drills[0];
 const coalId = drill.priceOreId;
 
 function panelOf(container: HTMLElement): HTMLElement {
-  return container.querySelector(".coal-research") as HTMLElement;
+  return container.querySelector(".research-sequence") as HTMLElement;
 }
 
-function statValue(strip: Element, rowIndex: number, label: string): string {
-  const row = strip.querySelectorAll(".power-strip__row")[rowIndex];
-  const stat = Array.from(row.querySelectorAll(".power-strip__stat")).find(
+function statValue(root: Element, label: string): string {
+  const stat = Array.from(root.querySelectorAll(".machine-card__kpi")).find(
     (s) => s.querySelector(".eyebrow")?.textContent === label,
   );
   return stat?.querySelector("b")?.textContent ?? "";
 }
 
+function seedCoal(amount: number): void {
+  act(() => {
+    const env = JSON.parse(decodeURIComponent(escape(atob(store.exportSave())))) as {
+      state: { mine: { inventory: Record<string, string> } };
+    };
+    env.state.mine.inventory[coalId] = String(amount);
+    store.importSave(btoa(unescape(encodeURIComponent(JSON.stringify(env)))));
+  });
+}
+
 function seedScience(science: number): void {
   act(() => {
-    store.dispatch({ type: "adminGrant", grant: { kind: "ore", oreId: coalId, amount: 50 + science } });
-    store.dispatch({ type: "buyLab" });
+    seedCoal(science + 1000);
+    if (store.getState().mine.power.labCount === 0) store.dispatch({ type: "buyLab" });
     store.dispatch({ type: "setLabSharePercent", percent: 100 });
     let remaining = science * 1000;
     while (remaining > 0) {
@@ -63,55 +72,55 @@ describe("CoalResearchPanel — previews, gating and the buy controls (065 US1)"
     expect(panel.textContent).toContain("Research — 200 science");
     expect(panel.textContent).toContain("Research — 2K science");
     expect(panel.textContent).toContain("Research — 40K science");
-    expect(store.getState().mine.power?.science?.toString()).toBe("0");
-    const buys = panel.querySelectorAll(".coal-research__buy");
+    expect(store.getState().mine.power.science.toString()).toBe("0");
+    const buys = panel.querySelectorAll(".research-sequence__buy");
     expect(buys).toHaveLength(3);
     for (const btn of buys) expect(btn).toBeDisabled();
   });
 
   it("buying Better engine flips the row to researched, deducts exactly 200 and lifts Made/s", () => {
     const { container } = render(<App />);
-    const strip = container.querySelector(".power-strip") as HTMLElement;
-    expect(statValue(strip, 0, "Made/s")).toBe("2");
+    const strip = container as unknown as HTMLElement;
+    expect(statValue(strip, "Made/s")).toBe("2");
     seedScience(200);
-    expect(store.getState().mine.power?.science?.toString()).toBe("200");
+    expect(store.getState().mine.power.science.toString()).toBe("200");
     act(() => {
       store.dispatch({ type: "buyCoalResearch", itemId: "better-engine" });
     });
     const panel = panelOf(container);
-    expect(store.getState().mine.power?.science?.toString()).toBe("0");
-    expect(store.getState().mine.power?.researchedIds).toEqual(["better-engine"]);
+    expect(store.getState().mine.power.science.toString()).toBe("0");
+    expect(store.getState().mine.power.researchedIds).toEqual(["better-engine"]);
     expect(panel.textContent).toContain("Researched");
     expect(panel.textContent).not.toContain("currently 2");
-    expect(panel.querySelectorAll(".coal-research__buy")).toHaveLength(2);
-    expect(statValue(strip, 0, "Made/s")).toBe("3");
+    expect(panel.querySelectorAll(".research-sequence__buy")).toHaveLength(2);
+    expect(statValue(strip, "Made/s")).toBe("3");
   });
 
   it("the bit row reads its preview while gated by cost and flips to researched at exactly 2 000", () => {
     const { container } = render(<App />);
     const panel = panelOf(container);
     seedScience(1999);
-    expect(store.getState().mine.power?.science?.toString()).toBe("1999");
+    expect(store.getState().mine.power.science.toString()).toBe("1999");
     expect(screen.getByRole("button", { name: "Research Better drill bit for 2K science" })).toBeDisabled();
     expect(panel.textContent).toContain("Each drill digs 5 coal per second.");
     expect(panel.textContent).toContain("currently 3");
 
     seedScience(1);
-    expect(store.getState().mine.power?.science?.toString()).toBe("2000");
+    expect(store.getState().mine.power.science.toString()).toBe("2000");
     act(() => {
       store.dispatch({ type: "buyCoalResearch", itemId: "better-drill-bit" });
     });
-    expect(store.getState().mine.power?.science?.toString()).toBe("0");
+    expect(store.getState().mine.power.science.toString()).toBe("0");
     expect(panel.textContent).toContain("Researched");
     expect(panel.textContent).not.toContain("currently 3");
-    expect(panel.querySelectorAll(".coal-research__buy")).toHaveLength(2);
+    expect(panel.querySelectorAll(".research-sequence__buy")).toHaveLength(2);
   });
 
   it("the era goal names its missing prereqs while gated, flips to the achieved marker at 40 000 and rides the save", () => {
     const { container } = render(<App />);
     const panel = panelOf(container);
     expect(panel.textContent).toContain("Requires Better engine + Better drill bit");
-    expect(panel.querySelector(".coal-research__row--era")).toBeNull();
+    expect(panel.querySelector(".research-sequence__card--era")?.textContent).not.toContain("Coal era complete");
 
     seedScience(42200);
     act(() => {
@@ -124,8 +133,8 @@ describe("CoalResearchPanel — previews, gating and the buy controls (065 US1)"
       store.dispatch({ type: "buyCoalResearch", itemId: "better-drill-bit" });
       store.dispatch({ type: "buyCoalResearch", itemId: "steelworks" });
     });
-    expect(store.getState().mine.power?.science?.toString()).toBe("0");
-    const eraRow = panel.querySelector(".coal-research__row--era");
+    expect(store.getState().mine.power.science.toString()).toBe("0");
+    const eraRow = panel.querySelector(".research-sequence__card--era");
     expect(eraRow?.textContent).toContain("Coal era complete");
     expect(panel.textContent).not.toContain("Requires");
     expect(panel.textContent).not.toMatch(/village/i);
@@ -135,11 +144,11 @@ describe("CoalResearchPanel — previews, gating and the buy controls (065 US1)"
     act(() => {
       store.dispatch({ type: "reset" });
     });
-    expect(panel.querySelector(".coal-research__row--era")).toBeNull();
+    expect(panel.querySelector(".research-sequence__card--era")?.textContent).not.toContain("Coal era complete");
     act(() => {
       store.importSave(blob);
     });
-    expect(panel.querySelector(".coal-research__row--era")?.textContent).toContain(
+    expect(panel.querySelector(".research-sequence__card--era")?.textContent).toContain(
       "Coal era complete",
     );
   });
@@ -158,6 +167,6 @@ describe("CoalResearchPanel — previews, gating and the buy controls (065 US1)"
     expect(screen.getAllByRole("button", { name: /Buy a generator/i })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: /Buy a drill/i })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: /Buy a lab/i })).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: "Research" })).toHaveLength(1);
+    expect(screen.queryAllByRole("button", { name: "Research" })).toHaveLength(0);
   });
 });

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>C — Survey Map</title>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg-deep:#0b0d12;--panel:#181c25;--panel-2:#1e232e;--edge:#2a3040;--txt:#e9e4d6;--mut:#8b93a4;--gold:#f2b135;--ember:#e8873a;--em:#5ec98d;--res:#6ea8fe;--danger:#f27d72;--line:rgba(255,255,255,.07);--line-strong:rgba(255,255,255,.14);--glow-gold:rgba(242,177,53,.35);--glow-ember:rgba(232,135,58,.5)}
+*{box-sizing:border-box;margin:0}body{background:#050608;display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:'Space Grotesk',sans-serif;color:var(--txt)}
+.stage{width:1280px;height:720px;background:#10141c radial-gradient(circle at 30% 20%,rgba(110,168,254,.06),transparent 50%),radial-gradient(circle at 80% 80%,rgba(232,135,58,.06),transparent 50%);border:1px solid var(--edge);position:relative;overflow:hidden}
+.map{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:40px 40px}
+header{position:relative;display:flex;gap:14px;align-items:center;padding:14px 18px;border-bottom:1px dashed var(--line-strong)}
+.brand{font-family:'Patrick Hand',cursive;font-size:28px;color:var(--gold)}
+.tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);border:1px dashed var(--edge);padding:4px 8px;border-radius:99px}
+.pin{position:absolute;background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:12px;width:280px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.pin::before{content:"";position:absolute;left:12px;top:-7px;width:10px;height:10px;background:var(--gold);transform:rotate(45deg);border:1px solid var(--bg-deep)}
+.pin h3{font-family:'Patrick Hand',cursive;font-weight:400;font-size:18px;color:var(--gold)}
+.pin .kpi{font-size:12px;color:var(--mut)} .pin .kpi b{display:block;font-size:18px;color:var(--txt);font-variant-numeric:tabular-nums}
+.buy{margin-top:8px;width:100%;padding:7px;background:linear-gradient(180deg,var(--gold),var(--ember));border:0;border-radius:8px;font:600 13px 'Space Grotesk';cursor:pointer;color:#1a1206}
+.buy:disabled{filter:grayscale(.6) brightness(.6);cursor:not-allowed}
+.mineface{position:absolute;left:440px;top:120px;width:400px;height:320px;border:1px dashed var(--line-strong);border-radius:12px;background:linear-gradient(180deg,#1c222e 0%,#14171e 45%,#0d0f14 100%);text-align:center;padding-top:36px}
+.mineface .face{font-family:'Patrick Hand',cursive;font-size:22px;color:var(--mut)}
+.mineface .strata{margin:18px auto;width:220px;border-top:2px solid var(--edge);padding-top:8px;font-size:12px;color:var(--mut)}
+.minebtn{font-family:'Patrick Hand',cursive;font-size:34px;background:linear-gradient(180deg,var(--gold),var(--ember));color:#1a1206;border:0;border-radius:12px;padding:16px 40px;cursor:pointer;box-shadow:0 0 28px var(--glow-ember);position:relative;margin-top:20px}
+.pop{position:absolute;font-family:'Patrick Hand',cursive;color:var(--gold);pointer-events:none;animation:pop .8s ease-out forwards}
+@keyframes pop{to{transform:translateY(-50px);opacity:0}}
+.settlement{position:absolute;right:20px;top:80px;width:384px}
+.gridwrap{position:relative;background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:10px}
+.grid{display:grid;grid-template-columns:repeat(16,1fr);gap:2px}
+.cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--mut);background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:3px}
+.cell.lit{color:var(--gold);background:rgba(242,177,53,.18);box-shadow:0 0 6px var(--glow-gold);animation:flicker 3s infinite}
+@keyframes flicker{50%{opacity:.85}}
+.cell.shaft{color:var(--ember);font-weight:700}
+.worker{position:absolute;left:16px;top:16px;font-size:15px;z-index:2;animation:walk 6s linear infinite}
+.worker.d1{animation-delay:1.8s}.worker.d2{animation-delay:3.4s;animation-duration:7.5s}.worker.d3{animation-delay:4.6s;animation-duration:5.2s}
+@keyframes walk{0%{transform:translate(0,0)}50%{transform:translate(180px,180px)}100%{transform:translate(350px,350px)}}
+input[type=range]{width:100%;accent-color:var(--gold)}
+.footnote{position:absolute;left:18px;bottom:14px;font-size:12px;color:var(--mut);font-style:italic}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<div class="stage"><div class="map"></div>
+<header><span class="brand">⛏ Survey No. 1 — Coal &amp; Power</span><span class="tag">Field sheet</span><span style="margin-left:auto;font-size:13px">Coal <b id="coalTop" style="color:var(--gold)">120</b> · Science <b>14</b> · Power <b>120 W/s</b></span></header>
+
+<div class="pin" style="left:20px;top:80px"><h3>⚙ Generators ×<span id="genN">3</span></h3><div class="kpi">Output<b>120 W/s</b></div><button class="buy" data-buy="gen">Buy generator — <span class="price">25</span> coal</button></div>
+<div class="pin" style="left:20px;top:260px"><h3>⛏ Drills ×<span id="drillN">2</span></h3><div class="kpi">Draw<b id="drillP">84 W</b></div><button class="buy" data-buy="drill">Buy drill — <span class="price">40</span> coal</button></div>
+<div class="pin" style="left:20px;top:440px"><h3>🔬 Labs ×<span id="labN">1</span></h3><div class="kpi">Draw<b id="labP">36 W</b> · Lab share <b id="labPct">30%</b></div><input type="range" id="split" min="0" max="100" value="30" aria-label="Lab power share"><button class="buy" data-buy="lab">Buy lab — <span class="price">60</span> coal</button></div>
+
+<div class="mineface"><div class="face">▽ CROSS-SECTION · SURFACE VEIN ▽</div><div class="strata">strata: topsoil → coal seam → bedrock<br>Store: <b id="coalBig" style="color:var(--gold)">120</b> coal</div><button class="minebtn" id="mine">MINE</button></div>
+
+<div class="settlement"><div class="pin" style="position:relative;width:auto"><h3>🏠 Settlement map — 16 × 16</h3><div class="kpi"><b id="litN">28</b> lit houses · shaft at bottom-right</div></div>
+<div class="gridwrap" style="margin-top:10px"><div class="grid" id="grid"></div><span class="worker">⛏</span><span class="worker d1">⛏</span><span class="worker d2">⚗</span><span class="worker d3">⛏</span></div></div>
+
+<div class="pin" style="left:440px;bottom:24px;width:400px"><h3>⚒ Research route</h3><div style="font-size:13px;color:var(--mut)">Coal Dust ✓ → Steam Pressure ✓ → <b style="color:var(--gold)">Steelworks</b> (era goal, needs 40 lit houses)</div></div>
+<div class="footnote">Surveyed 2026-12-24 · workers walk settlement → shaft while machines run.</div>
+</div>
+<script>
+const state={coal:120,gen:3,drill:2,lab:1,price:{gen:25,drill:40,lab:60},key:{gen:'genN',drill:'drillN',lab:'labN'}};
+const grid=document.getElementById('grid');
+for(let i=0;i<256;i++){const c=document.createElement('div');c.className='cell';if(i===255){c.className='cell shaft';c.textContent='▼'}else if(i<28){c.className='cell lit';c.textContent='⌂'}else if(i<42)c.textContent='⌂';grid.appendChild(c)}
+function render(){document.getElementById('coalTop').textContent=state.coal;document.getElementById('coalBig').textContent=state.coal;for(const k in state.key)document.getElementById(state.key[k]).textContent=state[k];document.querySelectorAll('[data-buy]').forEach(b=>{const k=b.dataset.buy;b.querySelector('.price').textContent=state.price[k];b.disabled=state.coal<state.price[k]})}
+document.getElementById('mine').addEventListener('click',()=>{state.coal++;const p=document.createElement('span');p.className='pop';p.textContent='+1';p.style.left='70px';p.style.top='-4px';document.getElementById('mine').appendChild(p);setTimeout(()=>p.remove(),800);render()});
+document.querySelectorAll('[data-buy]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.buy;if(state.coal<state.price[k])return;state.coal-=state.price[k];state[k]++;state.price[k]=Math.ceil(state.price[k]*1.15);render()}));
+document.getElementById('split').addEventListener('input',e=>{const v=+e.target.value;document.getElementById('labPct').textContent=v+'%';document.getElementById('labP').textContent=Math.round(120*v/100)+' W';document.getElementById('drillP').textContent=Math.round(120*(100-v)/100)+' W'});
+render();
+</script></body></html>

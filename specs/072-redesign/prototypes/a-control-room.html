@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>A — Control Room</title>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg-deep:#0b0d12;--panel:#181c25;--panel-2:#1e232e;--edge:#2a3040;--txt:#e9e4d6;--mut:#8b93a4;--gold:#f2b135;--ember:#e8873a;--em:#5ec98d;--res:#6ea8fe;--danger:#f27d72;--line:rgba(255,255,255,.07);--line-strong:rgba(255,255,255,.14);--glow-gold:rgba(242,177,53,.35);--glow-ember:rgba(232,135,58,.5)}
+*{box-sizing:border-box;margin:0}body{background:#050608;display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:'Space Grotesk',sans-serif;color:var(--txt)}
+.stage{width:1280px;height:720px;background:var(--bg-deep);border:1px solid var(--edge);display:flex;flex-direction:column;overflow:hidden}
+.topbar{height:52px;display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid var(--line-strong);background:var(--panel)}
+.brand{font-family:'Patrick Hand',cursive;font-size:26px;color:var(--gold)}
+.chip{background:var(--panel-2);border:1px solid var(--edge);border-radius:999px;padding:5px 12px;font-size:12px;font-variant-numeric:tabular-nums}.chip b{color:var(--gold)}
+.main{flex:1;display:grid;grid-template-columns:300px 1fr 360px;gap:12px;padding:12px}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:12px}
+.card h3{font-family:'Patrick Hand',cursive;font-size:17px;font-weight:400;color:var(--gold);margin-bottom:6px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;color:var(--mut)}.kpis b{display:block;color:var(--txt);font-size:16px;font-variant-numeric:tabular-nums}
+.buy{width:100%;margin-top:8px;padding:7px;background:linear-gradient(180deg,var(--gold),var(--ember));border:0;border-radius:8px;font:600 13px 'Space Grotesk';cursor:pointer;color:#1a1206}
+.buy:disabled{filter:grayscale(.6) brightness(.6);cursor:not-allowed}
+.plant{display:flex;flex-direction:column;gap:12px}
+.centre{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 60%,rgba(232,135,58,.14),transparent 60%),var(--panel);border:1px solid var(--edge);border-radius:10px;position:relative}
+.mineface{font-family:'Patrick Hand',cursive;font-size:22px;color:var(--mut)}
+.minebtn{font-family:'Patrick Hand',cursive;font-size:34px;background:linear-gradient(180deg,var(--gold),var(--ember));color:#1a1206;border:0;border-radius:12px;padding:18px 42px;cursor:pointer;box-shadow:0 0 28px var(--glow-ember);animation:breathe 3s ease-in-out infinite}
+@keyframes breathe{50%{box-shadow:0 0 40px var(--glow-ember)}}
+.pop{position:absolute;font-family:'Patrick Hand',cursive;font-size:20px;color:var(--gold);pointer-events:none;animation:pop .8s ease-out forwards}
+@keyframes pop{to{transform:translateY(-52px);opacity:0}}
+.slidercard label{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+input[type=range]{width:100%;accent-color:var(--gold)}
+.right{display:flex;flex-direction:column;gap:10px}
+.gridwrap{position:relative;background:var(--panel-2);border:1px solid var(--edge);border-radius:10px;padding:10px}
+.grid{display:grid;grid-template-columns:repeat(16,1fr);gap:2px}
+.cell{aspect-ratio:1;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--mut)}
+.cell.lit{color:var(--gold);background:rgba(242,177,53,.18);box-shadow:0 0 6px var(--glow-gold);animation:flicker 3s infinite}
+@keyframes flicker{50%{opacity:.85}}
+.cell.shaft{color:var(--ember);font-weight:700}
+.worker{position:absolute;left:22px;top:22px;font-size:15px;z-index:2;animation:walk 6s linear infinite}
+.worker.d1{animation-delay:1.5s}.worker.d2{animation-delay:3s;animation-duration:7.5s}.worker.d3{animation-delay:4.5s;animation-duration:5.5s}
+@keyframes walk{0%{transform:translate(0,0)}50%{transform:translate(170px,170px)}100%{transform:translate(330px,330px)}}
+.bottom{height:128px;border-top:1px solid var(--line-strong);padding:12px 16px;display:flex;gap:12px;align-items:stretch}
+.research{display:flex;gap:10px;flex:1}
+.rcard{flex:1;background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:10px;position:relative}
+.rcard.done{border-color:var(--gold)}.rcard.goal{border-color:var(--gold);background:linear-gradient(180deg,rgba(242,177,53,.15),var(--panel))}
+.rcard h4{font-family:'Patrick Hand',cursive;font-weight:400;font-size:16px;color:var(--txt)}
+.rcard p{font-size:11px;color:var(--mut)}
+.status{font-size:12px;color:var(--mut)} .status b{color:var(--em)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<div class="stage">
+<header class="topbar"><span class="brand">⛏ Infinity Miner</span>
+<span class="chip">Coal <b id="coalTop">120</b></span><span class="chip">Science <b>14</b></span><span class="chip">Power made/s <b id="powerTop">120</b></span></header>
+<div class="main">
+<div class="plant">
+<div class="card"><h3>⚙ Generators ×<span id="genN">3</span></h3><div class="kpis"><span>Output<b>120 W/s</b></span><span>Fuel<b>Coal</b></span></div><button class="buy" data-buy="gen">Buy generator — <span class="price">25</span> coal</button></div>
+<div class="card"><h3>⛏ Drills ×<span id="drillN">2</span></h3><div class="kpis"><span>Power draw<b id="drillP">72 W</b></span><span>Yield<b>+1 coal / swing</b></span></div><button class="buy" data-buy="drill">Buy drill — <span class="price">40</span> coal</button></div>
+<div class="card slidercard"><h3>⚖ Power split</h3><label>Lab share — <span id="labPct">30%</span> · Drills <span id="drillPct">70%</span></label><input type="range" id="split" min="0" max="100" value="30" aria-label="Lab power share"><div class="status">Labs draw <b id="labW">36 W</b> · Drills draw <b id="drillW2">84 W</b></div></div>
+<div class="card"><h3>🔬 Labs ×<span id="labN">1</span></h3><div class="kpis"><span>Power draw<b id="labP">36 W</b></span><span>Science<b>+2 / s</b></span></div><button class="buy" data-buy="lab">Buy lab — <span class="price">60</span> coal</button></div>
+</div>
+<section class="centre" id="centre"><div class="mineface">▼ Mine face — surface vein ▼</div><button class="minebtn" id="mine">MINE</button><div class="status">Coal in store: <b id="coalBig">120</b> · Click to swing. Drills and labs run on generator power.</div></section>
+<div class="right"><div class="card" style="padding:10px"><h3>Village — 16 × 16</h3><div class="status"><span id="litN">28</span> lit houses · next threshold: <b>40 houses</b></div></div>
+<div class="gridwrap"><div class="grid" id="grid"></div><span class="worker">⛏</span><span class="worker d1">⛏</span><span class="worker d2">⚗</span><span class="worker d3">⛏</span></div></div>
+</div>
+<footer class="bottom"><div class="research">
+<div class="rcard done"><h4>Coal Dust</h4><p>Researched ✓</p></div>
+<div class="rcard done"><h4>Steam Pressure</h4><p>Researched ✓</p></div>
+<div class="rcard"><h4>Steelworks</h4><p>Era goal — next. Needs 40 lit houses.</p></div>
+<div class="rcard goal"><h4>⚒ THE STEELWORKS</h4><p>Era end. Coal era closes here.</p></div>
+</div><div class="status" style="align-self:center">Research rail →<br>prereq chain, left to right.</div></footer>
+</div>
+<script>
+const state={coal:120,gen:3,drill:2,lab:1,price:{gen:25,drill:40,lab:60},key:{gen:'genN',drill:'drillN',lab:'labN'}};
+const grid=document.getElementById('grid');
+for(let i=0;i<256;i++){const c=document.createElement('div');c.className='cell';if(i===255)c.textContent='▼';else if(i<28){c.className='cell lit';c.textContent='⌂'}else if(i<42){c.textContent='⌂'}grid.appendChild(c)}
+function render(){document.getElementById('coalTop').textContent=state.coal;document.getElementById('coalBig').textContent=state.coal;for(const k in state.key)document.getElementById(state.key[k]).textContent=state[k];document.querySelectorAll('[data-buy]').forEach(b=>{const k=b.dataset.buy;b.querySelector('.price').textContent=state.price[k];b.disabled=state.coal<state.price[k]})}
+document.getElementById('mine').addEventListener('click',e=>{state.coal++;const p=document.createElement('span');p.className='pop';p.textContent='+1';p.style.left=(e.clientX-640+80)+'px';p.style.top='300px';document.getElementById('centre').appendChild(p);setTimeout(()=>p.remove(),800);render()});
+document.querySelectorAll('[data-buy]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.buy;if(state.coal<state.price[k])return;state.coal-=state.price[k];state[k]++;state.price[k]=Math.ceil(state.price[k]*1.15);render()}));
+document.getElementById('split').addEventListener('input',e=>{const v=+e.target.value;document.getElementById('labPct').textContent=v+'%';document.getElementById('drillPct').textContent=(100-v)+'%';document.getElementById('labW').textContent=Math.round(120*v/100)+' W';document.getElementById('drillW2').textContent=Math.round(120*(100-v)/100)+' W';document.getElementById('labP').textContent=Math.round(120*v/100)+' W';document.getElementById('drillP').textContent=Math.round(120*(100-v)/100)+' W'});
+render();
+</script></body></html>
