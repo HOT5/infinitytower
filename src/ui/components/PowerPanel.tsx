@@ -16,9 +16,12 @@ import {
   labStopReason,
   labsRunning,
   labsStopped,
+  minerCount,
   powerMadePerSec,
   powerUnusedPerSec,
   powerUsedPerSec,
+  researcherCount,
+  staffedGenerators,
 } from "../../engine/power";
 import { formatInt } from "../../lib/format";
 
@@ -47,7 +50,7 @@ export function GeneratorCard() {
   const price = generatorPrice(content, count);
   return (
     <section className="machine-card" aria-label="Generators">
-      <h3 className="machine-card__head">Generators ×{count}</h3>
+      <h3 className="machine-card__head">Generators ×{count} · {staffedGenerators(state, content)} staffed</h3>
       <div className="machine-card__kpis">
         <span className="machine-card__kpi"><span className="eyebrow">{oreName(gen.fuelOreId)}</span><b>{formatInt(stock)}</b></span>
         <span className="machine-card__kpi"><span className="eyebrow">Burn/s</span><b>{formatInt(generatorBurnPerSec(state, content))}</b></span>
@@ -75,13 +78,13 @@ export function DrillCard() {
   const cost = drillPrice(content, owned);
   return (
     <section className="machine-card" aria-label="Drills">
-      <h3 className="machine-card__head">{owned > 0 ? `Drills ×${owned} · ${running} running` : `Drills ×${owned}`}</h3>
+      <h3 className="machine-card__head">{owned > 0 ? `Drills ×${owned} · ${running} running · ${minerCount(state)} staffed` : `Drills ×${owned} · ${minerCount(state)} staffed`}</h3>
       <div className="machine-card__kpis">
         <span className="machine-card__kpi"><span className="eyebrow">Dug/s</span><b>{formatInt(drillDigPerSec(state, content))}</b></span>
       </div>
       {stopped > 0 && (
-        <span className={`machine-card__status machine-card__status--${reason === "starved" ? "starved" : reason === "diverted" ? "diverted" : "supply"}`} role="status">
-          {reason === "starved" ? `${stopped} stopped — generators starved — no power made.` : reason === "diverted" ? `${stopped} stopped — power diverted to labs.` : `${stopped} stopped — power supply exhausted.`}
+        <span className={`machine-card__status machine-card__status--${reason === "starved" ? "starved" : reason === "unstaffed" ? "unstaffed" : reason === "diverted" ? "diverted" : "supply"}`} role="status">
+          {reason === "starved" ? `${stopped} stopped — generators starved — no power made.` : reason === "unstaffed" ? `${stopped} stopped — no miner assigned.` : reason === "diverted" ? `${stopped} stopped — power diverted to labs.` : `${stopped} stopped — power supply exhausted.`}
         </span>
       )}
       <button type="button" className="machine-card__buy" disabled={stock.lt(cost)} onClick={() => store.dispatch({ type: "buyDrill" })} aria-label={`Buy a drill for ${formatInt(cost)} ${oreName(drill.priceOreId)}`}>
@@ -103,14 +106,14 @@ export function LabCard() {
   const cost = labPrice(content, owned);
   return (
     <section className="machine-card" aria-label="Labs">
-      <h3 className="machine-card__head">{owned > 0 ? `Labs ×${owned} · ${running} running` : `Labs ×${owned}`}</h3>
+      <h3 className="machine-card__head">{owned > 0 ? `Labs ×${owned} · ${running} running · ${researcherCount(state)} staffed` : `Labs ×${owned} · ${researcherCount(state)} staffed`}</h3>
       <div className="machine-card__kpis">
         <span className="machine-card__kpi"><span className="eyebrow">Science/s</span><b>{formatInt(labSciencePerSec(state, content))}</b></span>
         <span className="machine-card__kpi"><span className="eyebrow">Science</span><b>{formatInt(state.mine.power?.science ?? ZERO)}</b></span>
       </div>
       {stopped > 0 && (
-        <span className={`machine-card__status machine-card__status--${reason === "starved" ? "starved" : reason === "no-allocation" ? "noalloc" : "short"}`} role="status">
-          {reason === "starved" ? `${stopped} stopped — generators starved — no power made.` : reason === "no-allocation" ? `${stopped} stopped — no power allocated to labs.` : `${stopped} stopped — allocation short of draw.`}
+        <span className={`machine-card__status machine-card__status--${reason === "starved" ? "starved" : reason === "unstaffed" ? "unstaffed" : reason === "no-allocation" ? "noalloc" : "short"}`} role="status">
+          {reason === "starved" ? `${stopped} stopped — generators starved — no power made.` : reason === "unstaffed" ? `${stopped} stopped — no researcher assigned.` : reason === "no-allocation" ? `${stopped} stopped — no power allocated to labs.` : `${stopped} stopped — allocation short of draw.`}
         </span>
       )}
       <button type="button" className="machine-card__buy" disabled={stock.lt(cost)} onClick={() => store.dispatch({ type: "buyLab" })} aria-label={`Buy a lab for ${formatInt(cost)} ${oreName(lab.priceOreId)}`}>

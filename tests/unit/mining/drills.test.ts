@@ -13,6 +13,7 @@ import {
   settleProducers,
 } from "../../../src/engine/power";
 import type { MiningState } from "../../../src/engine/model";
+import { staffAll } from "./fixtures";
 
 const T0 = 1700000000000;
 const drill = miningContent.drills[0];
@@ -22,7 +23,7 @@ function fresh(): MiningState {
 }
 
 function withPower(state: MiningState, patch: Partial<MiningState["mine"]["power"]>): MiningState {
-  return { ...state, mine: { ...state.mine, power: { ...state.mine.power, ...patch } } };
+  return staffAll({ ...state, mine: { ...state.mine, power: { ...state.mine.power, ...patch } } }, miningContent);
 }
 
 describe("drills", () => {

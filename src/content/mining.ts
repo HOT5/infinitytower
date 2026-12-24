@@ -61,9 +61,15 @@ export interface CoalResearchItemDef {
   effect: CoalResearchEffect;
 }
 
-export interface VillageMilestoneDef {
-  totalPowerThreshold: Decimal;
-  houses: number;
+export interface VillageDef {
+  housePriceOreId: string;
+  basePrice: Decimal;
+  priceGrowth: number;
+  bedsPerHouse: number;
+  arrivalIntervalSec: number;
+  housePowerDraw: Decimal;
+  maxHouses: number;
+  starterPopulation: number;
 }
 
 export interface EraEndPreviewDef {
@@ -79,7 +85,7 @@ export interface MiningContent {
   drills: DrillDef[];
   labs: LabDef[];
   coalResearch: CoalResearchItemDef[];
-  villageMilestones: VillageMilestoneDef[];
+  village: VillageDef;
   eraEndPreview: EraEndPreviewDef;
 }
 
@@ -154,11 +160,16 @@ export const miningContent: MiningContent = {
       effect: { kind: "eraGoal" },
     },
   ],
-  villageMilestones: [
-    { totalPowerThreshold: d(25), houses: 1 },
-    { totalPowerThreshold: d(50), houses: 1 },
-    { totalPowerThreshold: d(100), houses: 1 },
-  ],
+  village: {
+    housePriceOreId: "coal",
+    basePrice: d(30),
+    priceGrowth: 1.3,
+    bedsPerHouse: 2,
+    arrivalIntervalSec: 30,
+    housePowerDraw: d(1),
+    maxHouses: 12,
+    starterPopulation: 2,
+  },
   eraEndPreview: {
     eraName: "Industry",
     teaserLine: "Opens the Industry era — better equipment, deeper shafts, new resources.",
@@ -212,9 +223,14 @@ export function validateMiningContent(content: MiningContent): string[] {
       problems.push(`coalResearch "${item.id}" rateOverride value must be > 0`);
     }
   }
-  for (const m of content.villageMilestones) {
-    if (!m.totalPowerThreshold.gt(0)) problems.push("villageMilestones threshold must be > 0");
-    if (m.houses < 1) problems.push("villageMilestones houses must be >= 1");
-  }
+  const v = content.village;
+  if (!oreIds.has(v.housePriceOreId)) problems.push(`village.housePriceOreId "${v.housePriceOreId}" not in oreTypes`);
+  if (!v.basePrice.gt(0)) problems.push("village.basePrice must be > 0");
+  if (!(v.priceGrowth > 1)) problems.push("village.priceGrowth must be > 1");
+  if (v.bedsPerHouse < 1) problems.push("village.bedsPerHouse must be >= 1");
+  if (v.arrivalIntervalSec <= 0) problems.push("village.arrivalIntervalSec must be > 0");
+  if (!v.housePowerDraw.gt(0)) problems.push("village.housePowerDraw must be > 0");
+  if (v.maxHouses < 1) problems.push("village.maxHouses must be >= 1");
+  if (v.starterPopulation < 1) problems.push("village.starterPopulation must be >= 1");
   return problems;
 }

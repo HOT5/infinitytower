@@ -12,6 +12,12 @@ export interface PowerState {
   science: Decimal;
   labSharePercent: number;
   researchedIds: string[];
+  houseCount: number;
+  population: number;
+  stokerCount: number;
+  minerCount: number;
+  researcherCount: number;
+  arrivalAccumulatorMs: number;
 }
 
 export interface MineState {

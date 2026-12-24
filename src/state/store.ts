@@ -1,9 +1,11 @@
 import { content } from "../content";
 import {
   applyTap,
+  assignVillager,
   buyCoalResearch,
   buyDrill,
   buyGenerator,
+  buyHouse,
   buyLab,
   setLabSharePercent,
   settleProducers,
@@ -27,6 +29,8 @@ export type Action =
   | { type: "buyLab" }
   | { type: "buyCoalResearch"; itemId: string }
   | { type: "setLabSharePercent"; percent: number }
+  | { type: "assign"; job: "stoker" | "miner" | "researcher"; delta: 1 | -1 }
+  | { type: "buyHouse" }
   | { type: "reset" };
 
 export function reduceAction(state: MiningState, action: Action): MiningState {
@@ -47,6 +51,10 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
       return buyCoalResearch(state, content, action.itemId);
     case "setLabSharePercent":
       return setLabSharePercent(state, content, action.percent);
+    case "assign":
+      return assignVillager(state, content, action.job, action.delta);
+    case "buyHouse":
+      return buyHouse(state, content);
     default:
       return state;
   }
