@@ -4,9 +4,9 @@ import { content } from "../../content";
 import { Decimal, ZERO } from "../../lib/decimal";
 import { store } from "../../state/store";
 import { CoalResearchPanel } from "../components/CoalResearchPanel";
-import { PowerPanel } from "../components/PowerPanel";
+import { DrillCard, GeneratorCard, LabCard, PowerSplitCard, StarvedBanner } from "../components/PowerPanel";
 import { SwingButton, type FloatItem } from "../components/SwingButton";
-import { VillagePanel } from "../components/VillagePanel";
+import { VillageGrid, VillageStatusCard } from "../components/VillageGrid";
 import { formatInt } from "../../lib/format";
 
 const HINT_FLAG_KEY = "infinity-tower/mine-hint-dismissed";
@@ -29,7 +29,7 @@ export function MineScreen() {
     try {
       localStorage.setItem(HINT_FLAG_KEY, seed);
     } catch {
-      // storage unavailable; hint dismissal stays in-memory only
+      void seed;
     }
   };
   const tapOre = content.oreTypes.find((o) => o.id === content.tuning.tapYield.oreId);
@@ -47,20 +47,27 @@ export function MineScreen() {
   }
   prevInvRef.current = state.mine.inventory;
   return (
-    <div className="mine-screen">
-      <div className="mine-screen__bottom">
+    <div className="control-room">
+      <div className="control-room__col control-room__col--left">
         {showHint && (
           <p className="ops-hint mine-hint">
             Tap Mine to get {tapName} — each tap: +{formatInt(content.tuning.tapYield.qty)}. Generators burn it to make power.
-            <button type="button" onClick={dismissHint}>
-              Got it
-            </button>
+            <button type="button" onClick={dismissHint}>Got it</button>
           </p>
         )}
-        <VillagePanel />
-        <CoalResearchPanel />
-        <PowerPanel />
+        <GeneratorCard />
+        <DrillCard />
+        <PowerSplitCard />
+        <StarvedBanner />
         <SwingButton floats={floatRef.current.items} floatKey={floatRef.current.key} onSwing={() => store.dispatch({ type: "swing" })} />
+      </div>
+      <div className="control-room__centre">
+        <VillageGrid />
+      </div>
+      <div className="control-room__col control-room__col--right">
+        <LabCard />
+        <CoalResearchPanel />
+        <VillageStatusCard />
       </div>
     </div>
   );

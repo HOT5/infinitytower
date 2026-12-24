@@ -24,9 +24,9 @@ beforeEach(() => {
 describe("App smoke — coal/power shell", () => {
   it("mounts the single Mine screen with the power strip, research and village panels", () => {
     const { container } = render(<App />);
-    expect(screen.getByLabelText("Power status")).toBeInTheDocument();
-    expect(container.querySelector(".coal-research")).not.toBeNull();
-    expect(container.querySelector(".village-panel")).not.toBeNull();
+    expect(screen.getByLabelText("Generators")).toBeInTheDocument();
+    expect(container.querySelector(".research-sequence")).not.toBeNull();
+    expect(container.querySelector(".village-grid")).not.toBeNull();
     const screenArea = container.querySelector(".screen-area") as HTMLElement;
     expect(within(screenArea).getByRole("button", { name: "Mine" })).toBeInTheDocument();
   });
@@ -113,8 +113,7 @@ describe("App smoke — coal-era loop", () => {
     });
     expect(totalInventoryFromStore()).toBe(0);
 
-    const strip = container.querySelector(".power-strip") as HTMLElement;
-    expect(strip.className).toContain("power-strip--starved");
+    const strip = container.querySelector(".starved-banner") as HTMLElement;
     expect(strip.textContent).toContain("Starved");
     expect(strip.textContent).toContain("tap Mine");
 

@@ -4,6 +4,7 @@ import { content } from "../content";
 import { formatInt } from "../lib/format";
 import { fitScale, loadUISize, resolveUISizePreset, saveUISize, UI_SIZE_PRESETS } from "../lib/viewport";
 import type { UISizePresetId } from "../lib/viewport";
+import { powerMadePerSec } from "../engine/power";
 import { store } from "../state/store";
 import { MineScreen } from "./screens/MineScreen";
 
@@ -111,6 +112,10 @@ export function App() {
               <span className="wallet-chip">
                 <span className="wallet-chip__label">Science</span>
                 <span className="wallet-chip__value">{formatInt(state.mine.power.science)}</span>
+              </span>
+              <span className="wallet-chip">
+                <span className="wallet-chip__label">Power made/s</span>
+                <span className="wallet-chip__value">{formatInt(powerMadePerSec(state, content))}</span>
               </span>
             </div>
             <button

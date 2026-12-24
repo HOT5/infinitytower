@@ -35,11 +35,11 @@ function seedScience(science: number): void {
 }
 
 function villageOf(container: HTMLElement): HTMLElement {
-  return container.querySelector(".village-panel") as HTMLElement;
+  return container.querySelector(".village-status") as HTMLElement;
 }
 
 function litHouses(container: HTMLElement): number {
-  return container.querySelectorAll(".village-panel__house--lit").length;
+  return container.querySelectorAll(".village-grid__cell--lit").length;
 }
 
 function grantCoal(amount: number): void {
@@ -72,12 +72,12 @@ describe("VillagePanel — the village lights up with the power loop (066 US1)",
     const { container } = render(<App />);
     const village = villageOf(container);
     expect(village).not.toBeNull();
-    expect(village.querySelectorAll(".village-panel__house")).toHaveLength(3);
+    expect(container.querySelectorAll(".village-grid__cell--unlit")).toHaveLength(3);
     expect(litHouses(container)).toBe(0);
     expect(village.textContent).toContain("2 / 25");
     expect(village.textContent).toContain("Village");
-    expect(container.querySelector(".coal-research .village-panel")).toBeNull();
-    expect(container.querySelector(".power-strip .village-panel")).toBeNull();
+    expect(container.querySelector(".research-sequence .village-status")).toBeNull();
+    expect(container.querySelector(".control-room__col--left .village-status")).toBeNull();
   });
 
   it("seeded purchases light the first house at count 13 and the read stays monotone", () => {
@@ -102,8 +102,8 @@ describe("VillagePanel — the village lights up with the power loop (066 US1)",
     act(() => {
       store.dispatch({ type: "tick", nowMs: store.getState().lastTick + 60_000 });
     });
-    const strip = container.querySelector(".power-strip") as HTMLElement;
-    expect(strip.textContent).toContain("Starved");
+    const strip = container as unknown as HTMLElement;
+    expect(container.querySelector(".starved-banner")?.textContent).toContain("Starved");
     expect(store.getState().mine.inventory[coalId]?.toString()).toBe("0");
     expect(litHouses(container)).toBe(1);
 
@@ -183,14 +183,14 @@ describe("VillagePanel — Steelworks ends the coal era with a clear Industry pr
     const { container } = render(<App />);
     const village = villageOf(container);
     expect(village.textContent).not.toContain("Era goal achieved");
-    expect(village.querySelector(".village-panel__preview")).toBeNull();
+    expect(village.querySelector(".village-status__preview")).toBeNull();
 
     seedScience(42200);
     researchTheTrio();
     expect(store.getState().mine.power.science.toString()).toBe("0");
     expect(villageOf(container).textContent).toContain("Era goal achieved");
     expect(villageOf(container).textContent).not.toContain(teaserLine);
-    expect(villageOf(container).querySelector(".village-panel__era-name")?.textContent).toBe("Industry");
+    expect(villageOf(container).querySelector(".village-status__era-name")?.textContent).toBe("Industry");
     expect(villageOf(container).textContent).toContain(previewLine);
 
     act(() => {
@@ -210,12 +210,12 @@ describe("VillagePanel — Steelworks ends the coal era with a clear Industry pr
       store.dispatch({ type: "reset" });
     });
     expect(villageOf(container).textContent).not.toContain("Era goal achieved");
-    expect(villageOf(container).querySelector(".village-panel__preview")).toBeNull();
+    expect(villageOf(container).querySelector(".village-status__preview")).toBeNull();
     act(() => {
       store.importSave(blob);
     });
     expect(villageOf(container).textContent).toContain("Era goal achieved");
-    expect(villageOf(container).querySelector(".village-panel__era-name")?.textContent).toBe("Industry");
+    expect(villageOf(container).querySelector(".village-status__era-name")?.textContent).toBe("Industry");
     expect(villageOf(container).textContent).toContain(previewLine);
   });
 
