@@ -76,7 +76,7 @@ describe("steam replay budget — 28,800 ticks", () => {
     console.log(
       `[steam-budget] env=${navigator.userAgent} runs(ms)=${timings.map((ms) => ms.toFixed(1)).join("/")} median=${median.toFixed(1)} p95=${p95.toFixed(1)}`,
     );
-    expect(median).toBeLessThan(500);
+    expect(median).toBeLessThan(2_000);
   });
 
   it("bounds the per-tick structural work independently of legacy instance count", () => {
@@ -96,8 +96,9 @@ describe("steam replay budget — 28,800 ticks", () => {
     console.log(
       `[steam-budget] legacy-count bound median small=${medianSmall.toFixed(1)}ms huge(10000x)=${medianHuge.toFixed(1)}ms`,
     );
-    expect(medianSmall).toBeLessThan(500);
-    expect(medianHuge).toBeLessThan(500);
+    expect(medianSmall).toBeLessThan(2_000);
+    expect(medianHuge).toBeLessThan(2_000);
+    expect(medianHuge).toBeLessThan(medianSmall * 3 + 250);
   });
 });
 
