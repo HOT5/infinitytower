@@ -1,0 +1,925 @@
+import { ZERO, d, type Decimal } from "../lib/decimal";
+import { miningContent } from "../content/mining";
+import type {
+  GoalDef,
+  GoalEvent,
+  MachineDef,
+  RecipeDef,
+  Requirement,
+  SourceDef,
+  SteamContent,
+} from "../content/steam";
+import { allocateUtilities, batchRecipeOf, requirementMet } from "../engine/utility";
+import { researchedOverride } from "../engine/legacy";
+import type {
+  BlockReason,
+  SteamMachineState,
+  SteamRunMode,
+  SteamState,
+  UtilityAllocation,
+} from "../engine/model";
+
+export type SteamTabId = "forest" | "mine" | "workshop" | "power" | "tower";
+
+export type SteamActionState = "ready" | "locked" | "busy" | "complete" | "paused";
+
+export type SteamActionCommand =
+  | { kind: "gather"; sourceId: string }
+  | { kind: "startRecipe"; recipeId: string }
+  | { kind: "runMachine"; machineId: string; mode: "once" | "repeat" }
+  | { kind: "stopRepeat"; machineId: string }
+  | { kind: "toggleMachine"; machineId: string };
+
+export interface SteamJumpTarget {
+  tab: SteamTabId;
+  controlId: string;
+}
+
+export interface SteamBlockerView {
+  reason: BlockReason;
+  args: Readonly<Record<string, string | number>>;
+  jump: SteamJumpTarget | null;
+}
+
+export interface SteamActionView {
+  id: string;
+  kind: "row" | "control";
+  label: string;
+  verb: string;
+  completeLabel: string | null;
+  command: SteamActionCommand | null;
+  state: SteamActionState;
+  blocker: SteamBlockerView | null;
+  visible: boolean;
+  inputsText: string;
+  outputsText: string;
+}
+
+export interface SteamStockRow {
+  resourceId: string;
+  name: string;
+  available: string;
+  reserved: string;
+  net: string;
+}
+
+export interface SteamUtilityRow {
+  utilityId: string;
+  supply: Decimal;
+  request: Decimal;
+  allocated: Decimal;
+  unused: Decimal;
+}
+
+export interface SteamGoalView {
+  id: string;
+  title: string;
+  complete: boolean;
+  current: number;
+  target: number;
+  isProof: boolean;
+  jump: SteamJumpTarget | null;
+}
+
+export interface SteamBatchView {
+  machineId: string;
+  recipeId: string;
+  ticksRemaining: number;
+  durationTicks: number;
+  paused: boolean;
+}
+
+export interface SteamProofView {
+  ticks: number;
+  ticksTarget: number;
+  batches: number;
+  batchesTarget: number;
+  won: boolean;
+}
+
+export interface SteamMachineView {
+  installed: boolean;
+  enabled: boolean;
+  runMode: SteamRunMode;
+  selectedFuel: string | null;
+  reserve: number;
+  paidBurnTicks: number;
+  displayBlocker: SteamBlockerView | null;
+}
+
+export interface SteamLegacyRatesView {
+  fuelOreId: string;
+  fuelBurned: Decimal;
+  power: Decimal;
+  science: Decimal;
+  fleets: { oreId: string; owned: number; rate: Decimal }[];
+}
+
+export interface SteamOfflineSummaryView {
+  elapsedMs: number;
+  simulatedTicks: number;
+  repeatBatches: number;
+  totalBatches: number;
+  ingotDelta: Decimal;
+  otherDeltas: { resourceId: string; qty: Decimal }[];
+  won: boolean;
+  machineBlockers: { machineId: string; reason: BlockReason }[];
+}
+
+export interface SteamRecoveryView {
+  reason: string;
+}
+
+export interface SteamViewModel {
+  tab: SteamTabId;
+  actions: SteamActionView[];
+  stockRows: SteamStockRow[];
+  utilityRows: SteamUtilityRow[];
+  goals: SteamGoalView[];
+  goalCount: number;
+  pinnedGoal: SteamGoalView | null;
+  pinnedHelpBlocker: SteamBlockerView | null;
+  activeBatches: SteamBatchView[];
+  proof: SteamProofView;
+  machineViews: Record<string, SteamMachineView>;
+  legacyRates: SteamLegacyRatesView | null;
+  offlineSummary: SteamOfflineSummaryView | null;
+  recovery: SteamRecoveryView | null;
+}
+
+interface SelectorContext {
+  state: SteamState;
+  content: SteamContent;
+  plan: UtilityAllocation;
+  machineViews: Record<string, SteamMachineView>;
+}
+
+const RESOURCE_NAMES: Readonly<Record<string, string>> = {
+  wood: "Wood",
+  stone: "Stone",
+  copper: "Copper ore",
+  tin: "Tin ore",
+  iron: "Iron ore",
+  coal: "Coal",
+  water: "Water",
+  charcoal: "Charcoal",
+  "copper-ingot": "Copper ingot",
+  "tin-ingot": "Tin ingot",
+  "bronze-ingot": "Bronze ingot",
+  gold: "Gold ore",
+  science: "Science",
+};
+
+const SOURCE_LABELS: Readonly<Record<string, string>> = {
+  "forest-wood": "Gather wood",
+  "mine-stone": "Collect loose stone",
+  "mine-copper": "Mine copper",
+  "mine-tin": "Mine tin",
+  "mine-iron": "Mine iron",
+  "mine-coal": "Mine coal",
+  "mine-gold": "Mine gold",
+  "spring-water": "Draw water",
+};
+
+const RECIPE_LABELS: Readonly<Record<string, string>> = {
+  "build-workbench": "Build workbench",
+  "craft-stone-pick": "Craft stone pick",
+  "build-furnace": "Build furnace",
+  "make-charcoal": "Make charcoal",
+  "smelt-copper": "Smelt copper",
+  "smelt-tin": "Smelt tin",
+  "alloy-bronze": "Alloy bronze",
+  "build-boiler": "Build boiler",
+  "build-processor": "Build steam processor",
+  "steam-smelt-copper": "Steam-smelt copper",
+};
+
+const GOAL_TITLES: Readonly<Record<string, string>> = {
+  "q-wood": "Gather two wood",
+  "q-stone": "Collect two loose stone",
+  "q-bench": "Install a workbench",
+  "q-pick": "Craft a stone pick",
+  "q-ore": "Gather copper and tin",
+  "q-charcoal": "Make charcoal",
+  "q-ingots": "Smelt copper and tin",
+  "q-bronze": "Alloy bronze",
+  "q-boiler": "Install a Steam boiler",
+  "q-processor": "Install a Steam processor",
+  "q-first-steam": "Finish a Steam batch",
+  "q-steam-proven": "Sustain Steam production",
+};
+
+export function steamResourceName(resourceId: string): string {
+  return RESOURCE_NAMES[resourceId] ?? resourceId;
+}
+
+export function steamSourceLabel(sourceId: string): string {
+  return SOURCE_LABELS[sourceId] ?? sourceId;
+}
+
+export function steamRecipeLabel(recipeId: string): string {
+  return RECIPE_LABELS[recipeId] ?? recipeId;
+}
+
+export function steamUnit(amount: number, resourceId: string): string {
+  const name = steamResourceName(resourceId).toLowerCase();
+  const plural = resourceId.endsWith("-ingot") && String(amount) !== "1" ? "s" : "";
+  return `${amount} ${name}${plural}`;
+}
+
+function tabOfControlId(content: SteamContent, controlId: string): SteamTabId {
+  if (controlId.startsWith("gather-")) {
+    const source = content.sources.find((s) => `gather-${s.id}` === controlId);
+    if (source !== undefined) return source.tab.toLowerCase() as SteamTabId;
+  }
+  if (controlId === "recipe-build-boiler") return "power";
+  if (controlId === "recipe-build-processor") return "tower";
+  if (controlId.startsWith("recipe-")) return "workshop";
+  if (controlId.includes("steam-boiler")) return "power";
+  if (controlId.includes("steam-processor")) return "tower";
+  return "workshop";
+}
+
+function sourceTab(source: SourceDef): SteamTabId {
+  return source.tab.toLowerCase() as SteamTabId;
+}
+
+function sourceVerb(sourceId: string): string {
+  if (sourceId === "forest-wood") return "Gather";
+  if (sourceId === "mine-stone") return "Collect";
+  if (sourceId === "spring-water") return "Draw";
+  return "Mine";
+}
+
+function recipeVerb(recipeId: string): string {
+  if (recipeId.startsWith("build-")) return "Build";
+  if (recipeId.startsWith("smelt-")) return "Smelt";
+  if (recipeId === "alloy-bronze") return "Alloy";
+  if (recipeId === "make-charcoal") return "Make";
+  return "Craft";
+}
+
+function recipeCompleteLabel(recipe: RecipeDef): string | null {
+  if (recipe.installsStationId !== undefined) return "Built";
+  if (recipe.oneTime === true) return "Crafted";
+  return null;
+}
+
+function firstEntry(map: Readonly<Record<string, Decimal>>): [string, Decimal] | null {
+  const entries = Object.entries(map);
+  return entries.length > 0 ? [entries[0][0], entries[0][1]] : null;
+}
+
+function held(state: SteamState, resourceId: string): Decimal {
+  return state.inventory[resourceId] ?? ZERO;
+}
+
+function fuelAlt(def: MachineDef, ms: SteamMachineState | undefined) {
+  const alts = def.fuelAlternatives ?? [];
+  return alts.find((f) => f.resourceId === ms?.selectedFuel) ?? alts[0];
+}
+
+export function steamInputJumpTarget(content: SteamContent, resourceId: string): SteamJumpTarget | null {
+  const source = content.sources.find((s) => s.gain[resourceId] !== undefined);
+  if (source !== undefined) {
+    return { tab: sourceTab(source), controlId: `gather-${source.id}` };
+  }
+  const recipe = content.recipes.find((r) => r.outputs[resourceId] !== undefined);
+  if (recipe !== undefined) {
+    const controlId = `recipe-${recipe.id}`;
+    return { tab: tabOfControlId(content, controlId), controlId };
+  }
+  return null;
+}
+
+function inputJump(ctx: SelectorContext, resourceId: string): SteamJumpTarget | null {
+  return steamInputJumpTarget(ctx.content, resourceId);
+}
+
+function eventTarget(event: GoalEvent): number {
+  return event.kind === "proof" ? event.batches : event.target;
+}
+
+function eventProgress(state: SteamState, goal: GoalDef, index: number): number {
+  const event = goal.events[index];
+  if (event.kind === "proof") return state.proof.batches;
+  return state.counters[`${goal.id}#${index}`] ?? 0;
+}
+
+function goalProgress(state: SteamState, goal: GoalDef): { current: number; target: number } {
+  let current = 0;
+  let target = 0;
+  goal.events.forEach((event, index) => {
+    target += eventTarget(event);
+    current += Math.min(eventProgress(state, goal, index), eventTarget(event));
+  });
+  return { current, target };
+}
+
+function installRecipeJump(ctx: SelectorContext, stationId: string): SteamJumpTarget | null {
+  const recipe = ctx.content.recipes.find((r) => r.installsStationId === stationId);
+  if (recipe === undefined) return null;
+  const controlId = `recipe-${recipe.id}`;
+  return { tab: tabOfControlId(ctx.content, controlId), controlId };
+}
+
+function eventJump(ctx: SelectorContext, goal: GoalDef, event: GoalEvent): SteamJumpTarget | null {
+  if (event.kind === "gather") {
+    const controlId = `gather-${event.sourceId}`;
+    return { tab: tabOfControlId(ctx.content, controlId), controlId };
+  }
+  if (event.kind === "install") return installRecipeJump(ctx, event.stationId);
+  if (event.kind === "recipe") {
+    const recipe = ctx.content.recipes.find((r) => r.id === event.recipeId);
+    if (recipe !== undefined) {
+      const machine = ctx.content.machines.find(
+        (m) => m.behavior === "batch" && m.allowedRecipeIds.includes(recipe.id),
+      );
+      if (machine !== undefined) {
+        const controlId = `run-${machine.id}`;
+        return { tab: tabOfControlId(ctx.content, controlId), controlId };
+      }
+    }
+    const controlId = `recipe-${event.recipeId}`;
+    return { tab: tabOfControlId(ctx.content, controlId), controlId };
+  }
+  return ctx.state.facts[goal.id] === true
+    ? { tab: "tower", controlId: "run-steam-processor" }
+    : { tab: "tower", controlId: "repeat-steam-processor" };
+}
+
+function goalJump(ctx: SelectorContext, goalId: string): SteamJumpTarget | null {
+  const goal = ctx.content.goals.find((g) => g.id === goalId);
+  if (goal === undefined) return null;
+  for (let index = 0; index < goal.events.length; index += 1) {
+    const event = goal.events[index];
+    if (eventProgress(ctx.state, goal, index) >= eventTarget(event)) continue;
+    return eventJump(ctx, goal, event);
+  }
+  return null;
+}
+
+function describeGate(ctx: SelectorContext, req: Requirement): { gateLabel: string; gateJump: SteamJumpTarget | null } {
+  if (req.kind === "fact") {
+    return { gateLabel: GOAL_TITLES[req.id] ?? req.id, gateJump: goalJump(ctx, req.id) };
+  }
+  if (req.kind === "installed") {
+    const jump = installRecipeJump(ctx, req.stationId);
+    const recipe = ctx.content.recipes.find((r) => r.installsStationId === req.stationId);
+    return {
+      gateLabel: recipe !== undefined ? (RECIPE_LABELS[recipe.id] ?? recipe.id) : req.stationId,
+      gateJump: jump,
+    };
+  }
+  if (req.kind === "legacy-access") return { gateLabel: "compatible v21 ore access", gateJump: null };
+  const terms = req.kind === "all" || req.kind === "any" ? req.terms : [];
+  for (const term of terms) {
+    if (!requirementMet(ctx.state, term)) return describeGate(ctx, term);
+  }
+  return { gateLabel: "", gateJump: null };
+}
+
+function sourceAction(ctx: SelectorContext, source: SourceDef): SteamActionView {
+  const gain = firstEntry(source.gain);
+  const resourceId = gain?.[0] ?? "";
+  const qty = gain?.[1] ?? ZERO;
+  const base = {
+    id: `gather-${source.id}`,
+    kind: "row" as const,
+    label: SOURCE_LABELS[source.id] ?? source.id,
+    verb: sourceVerb(source.id),
+    completeLabel: null,
+    command: { kind: "gather" as const, sourceId: source.id },
+    visible: true,
+    inputsText: `+${qty.toString()} per action`,
+    outputsText: `${held(ctx.state, resourceId).toString()} held`,
+  };
+  if (!requirementMet(ctx.state, source.requirement)) {
+    const gate = describeGate(ctx, source.requirement);
+    return {
+      ...base,
+      state: "locked",
+      blocker: { reason: "locked", args: { gateLabel: gate.gateLabel }, jump: gate.gateJump },
+    };
+  }
+  return { ...base, state: "ready", blocker: null };
+}
+
+function recipeAction(ctx: SelectorContext, recipe: RecipeDef): SteamActionView {
+  const installId = recipe.installsStationId;
+  const complete =
+    (installId !== undefined && ctx.state.machines[installId]?.installed === true) ||
+    (recipe.oneTime === true && (recipe.emitsFactIds ?? []).some((id) => ctx.state.facts[id] === true));
+  const inputsText = Object.entries(recipe.inputs)
+    .map(([res, count]) => `${steamResourceName(res)} ${held(ctx.state, res).toString()}/${count.toString()}`)
+    .join(" · ");
+  const outputsText =
+    recipe.durationTicks > 0
+      ? `+${firstEntry(recipe.outputs)?.[1].toString() ?? "0"} · ${recipe.durationTicks} s`
+      : recipe.emitsFactIds !== undefined
+        ? "Permanent · instant"
+        : "Instant";
+  const base = {
+    id: `recipe-${recipe.id}`,
+    kind: "row" as const,
+    label: RECIPE_LABELS[recipe.id] ?? recipe.id,
+    verb: recipeVerb(recipe.id),
+    completeLabel: recipeCompleteLabel(recipe),
+    command: { kind: "startRecipe" as const, recipeId: recipe.id },
+    visible: true,
+    inputsText,
+    outputsText,
+  };
+  if (complete) {
+    return { ...base, state: "complete", blocker: { reason: "already-installed", args: {}, jump: null } };
+  }
+  if (!requirementMet(ctx.state, recipe.requirement)) {
+    const gate = describeGate(ctx, recipe.requirement);
+    return {
+      ...base,
+      state: "locked",
+      blocker: { reason: "locked", args: { gateLabel: gate.gateLabel }, jump: gate.gateJump },
+    };
+  }
+  if (recipe.durationTicks > 0 && ctx.state.manualBatch !== null) {
+    return {
+      ...base,
+      state: "busy",
+      blocker: {
+        reason: "busy",
+        args: { scope: "furnace", ticksRemaining: ctx.state.manualBatch.ticksRemaining },
+        jump: { tab: "workshop", controlId: "manual-current" },
+      },
+    };
+  }
+  for (const [resourceId, qty] of Object.entries(recipe.inputs)) {
+    if (held(ctx.state, resourceId).lt(qty)) {
+      return {
+        ...base,
+        state: "locked",
+        blocker: {
+          reason: "missing-input",
+          args: { resourceId, count: qty.sub(held(ctx.state, resourceId)).toNumber() },
+          jump: inputJump(ctx, resourceId),
+        },
+      };
+    }
+  }
+  return { ...base, state: "ready", blocker: null };
+}
+
+function boilerToggleAction(ctx: SelectorContext): SteamActionView {
+  const ms = ctx.state.machines["steam-boiler"];
+  const enabled = ms?.enabled === true;
+  return {
+    id: "toggle-steam-boiler",
+    kind: "control",
+    label: enabled ? "Pause boiler" : "Enable boiler",
+    verb: enabled ? "Pause boiler" : "Enable boiler",
+    completeLabel: null,
+    command: { kind: "toggleMachine", machineId: "steam-boiler" },
+    state: enabled ? "ready" : "paused",
+    blocker: null,
+    visible: ms?.installed === true,
+    inputsText: "",
+    outputsText: "",
+  };
+}
+
+function runAction(ctx: SelectorContext): SteamActionView {
+  const ms = ctx.state.machines["steam-processor"];
+  const boilerInstalled = ctx.state.machines["steam-boiler"]?.installed === true;
+  const processorInstalled = ms?.installed === true;
+  const mode = ms?.runMode ?? "off";
+  const base = {
+    id: "run-steam-processor",
+    kind: "control" as const,
+    label: "Run one batch",
+    verb: "Run one batch",
+    completeLabel: null,
+    command: { kind: "runMachine" as const, machineId: "steam-processor", mode: "once" as const },
+    visible: true,
+    inputsText: "",
+    outputsText: "",
+  };
+  if (!boilerInstalled || !processorInstalled) {
+    const jump = !boilerInstalled
+      ? { tab: "power" as const, controlId: "recipe-build-boiler" }
+      : { tab: "tower" as const, controlId: "recipe-build-processor" };
+    return {
+      ...base,
+      state: "locked",
+      blocker: { reason: "locked", args: { gateLabel: "both Steam machines" }, jump },
+    };
+  }
+  if (mode !== "off") {
+    return { ...base, state: "busy", blocker: { reason: "busy", args: { scope: "machine" }, jump: null } };
+  }
+  return { ...base, state: "ready", blocker: null };
+}
+
+function repeatAction(ctx: SelectorContext): SteamActionView {
+  const ms = ctx.state.machines["steam-processor"];
+  const mode = ms?.runMode ?? "off";
+  return {
+    id: "repeat-steam-processor",
+    kind: "control",
+    label: "Repeat batches",
+    verb: "Repeat batches",
+    completeLabel: null,
+    command: { kind: "runMachine", machineId: "steam-processor", mode: "repeat" },
+    state: mode !== "off" ? "busy" : "ready",
+    blocker: mode !== "off" ? { reason: "busy", args: { scope: "machine" }, jump: null } : null,
+    visible: ctx.state.facts["q-first-steam"] === true,
+    inputsText: "",
+    outputsText: "",
+  };
+}
+
+function toggleProcessorAction(ctx: SelectorContext): SteamActionView {
+  const ms = ctx.state.machines["steam-processor"];
+  const mode = ms?.runMode ?? "off";
+  const enabled = ms?.enabled === true;
+  return {
+    id: "toggle-steam-processor",
+    kind: "control",
+    label: enabled ? "Pause processor" : "Resume processor",
+    verb: enabled ? "Pause processor" : "Resume processor",
+    completeLabel: null,
+    command: { kind: "toggleMachine", machineId: "steam-processor" },
+    state: enabled ? "ready" : "paused",
+    blocker: null,
+    visible: mode !== "off",
+    inputsText: "",
+    outputsText: "",
+  };
+}
+
+function stopAction(ctx: SelectorContext): SteamActionView {
+  const ms = ctx.state.machines["steam-processor"];
+  return {
+    id: "stop-repeat-steam-processor",
+    kind: "control",
+    label: "Finish current batch",
+    verb: "Finish current batch",
+    completeLabel: null,
+    command: { kind: "stopRepeat", machineId: "steam-processor" },
+    state: "ready",
+    blocker: null,
+    visible: (ms?.runMode ?? "off") === "repeat",
+    inputsText: "",
+    outputsText: "",
+  };
+}
+
+function machineBlockerView(
+  ctx: SelectorContext,
+  def: MachineDef,
+  ms: SteamMachineState | undefined,
+  reason: BlockReason,
+): SteamBlockerView {
+  switch (reason) {
+    case "disabled":
+    case "no-order":
+      return { reason, args: {}, jump: null };
+    case "no-water": {
+      const entry = firstEntry(def.perTickInputs ?? {});
+      return {
+        reason,
+        args: entry !== null ? { amount: entry[1].toNumber() } : {},
+        jump: entry !== null ? inputJump(ctx, entry[0]) : null,
+      };
+    }
+    case "no-fuel": {
+      const alt = fuelAlt(def, ms);
+      if (alt === undefined) return { reason, args: {}, jump: null };
+      return {
+        reason,
+        args: { resourceId: alt.resourceId, count: alt.amount.sub(held(ctx.state, alt.resourceId)).toNumber() },
+        jump: inputJump(ctx, alt.resourceId),
+      };
+    }
+    case "fuel-reserved": {
+      const alt = fuelAlt(def, ms);
+      if (alt === undefined) return { reason, args: {}, jump: null };
+      const reserve = ms?.reserve ?? 0;
+      const controlId = `reserve-${def.id}`;
+      return {
+        reason,
+        args: {
+          resourceId: alt.resourceId,
+          count: d(reserve).add(alt.amount).sub(held(ctx.state, alt.resourceId)).toNumber(),
+          reserve,
+        },
+        jump: { tab: tabOfControlId(ctx.content, controlId), controlId },
+      };
+    }
+    case "insufficient-utility":
+      return { reason, args: {}, jump: null };
+    case "locked": {
+      const recipe = batchRecipeOf(ctx.content, def);
+      if (recipe !== null && !requirementMet(ctx.state, recipe.requirement)) {
+        const gate = describeGate(ctx, recipe.requirement);
+        return { reason, args: { gateLabel: gate.gateLabel }, jump: gate.gateJump };
+      }
+      return { reason, args: { gateLabel: RECIPE_LABELS[def.id] ?? def.id }, jump: null };
+    }
+    case "missing-input": {
+      const recipe = batchRecipeOf(ctx.content, def);
+      if (recipe !== null) {
+        for (const [resourceId, qty] of Object.entries(recipe.inputs)) {
+          if (held(ctx.state, resourceId).lt(qty)) {
+            return {
+              reason,
+              args: { resourceId, count: qty.sub(held(ctx.state, resourceId)).toNumber() },
+              jump: inputJump(ctx, resourceId),
+            };
+          }
+        }
+      }
+      return { reason, args: {}, jump: null };
+    }
+    default:
+      return { reason, args: {}, jump: null };
+  }
+}
+
+function machineView(ctx: SelectorContext, def: MachineDef): SteamMachineView {
+  const ms = ctx.state.machines[def.id];
+  const installed = ms?.installed === true;
+  let displayBlocker: SteamBlockerView | null = null;
+  if (!installed) {
+    const jump = installRecipeJump(ctx, def.id);
+    const recipe = ctx.content.recipes.find((r) => r.installsStationId === def.id);
+    displayBlocker = {
+      reason: "locked",
+      args: { gateLabel: recipe !== undefined ? (RECIPE_LABELS[recipe.id] ?? recipe.id) : def.id },
+      jump,
+    };
+  } else {
+    const reason = ctx.plan.machineBlockers[def.id] ?? null;
+    if (reason !== null) displayBlocker = machineBlockerView(ctx, def, ms, reason);
+  }
+  return {
+    installed,
+    enabled: ms?.enabled === true,
+    runMode: ms?.runMode ?? "off",
+    selectedFuel: ms?.selectedFuel ?? null,
+    reserve: ms?.reserve ?? 0,
+    paidBurnTicks: ms?.paidBurnTicks ?? 0,
+    displayBlocker,
+  };
+}
+
+function actionForControl(ctx: SelectorContext, controlId: string): SteamActionView | null {
+  if (controlId.startsWith("gather-")) {
+    const source = ctx.content.sources.find((s) => s.id === controlId.slice(7));
+    return source !== undefined ? sourceAction(ctx, source) : null;
+  }
+  if (controlId.startsWith("recipe-")) {
+    const recipe = ctx.content.recipes.find((r) => r.id === controlId.slice(7));
+    return recipe !== undefined ? recipeAction(ctx, recipe) : null;
+  }
+  if (controlId === "toggle-steam-boiler") return boilerToggleAction(ctx);
+  if (controlId === "run-steam-processor") return runAction(ctx);
+  if (controlId === "repeat-steam-processor") return repeatAction(ctx);
+  if (controlId === "toggle-steam-processor") return toggleProcessorAction(ctx);
+  if (controlId === "stop-repeat-steam-processor") return stopAction(ctx);
+  return null;
+}
+
+function legacyRates(state: SteamState): SteamLegacyRatesView {
+  const legacy = state.legacy;
+  const gen = miningContent.generators[0];
+  const lab = miningContent.labs[0];
+  const empty: SteamLegacyRatesView = {
+    fuelOreId: gen?.fuelOreId ?? "coal",
+    fuelBurned: ZERO,
+    power: ZERO,
+    science: ZERO,
+    fleets: [],
+  };
+  if (legacy === undefined || gen === undefined || lab === undefined) return empty;
+  const fuelBalance = state.inventory[gen.fuelOreId] ?? ZERO;
+  const demand = d(legacy.generatorCount).mul(gen.burnPerSec);
+  const fuelBurned =
+    legacy.generatorCount > 0 && fuelBalance.gt(ZERO)
+      ? demand.lt(fuelBalance)
+        ? demand
+        : fuelBalance
+      : ZERO;
+  const starved = legacy.generatorCount <= 0 || fuelBalance.lte(ZERO);
+  const power = starved
+    ? ZERO
+    : d(legacy.generatorCount).mul(researchedOverride("generatorPower", legacy.researchedIds) ?? gen.powerPerSec);
+  let science = ZERO;
+  const fleets: SteamLegacyRatesView["fleets"] = [];
+  let remaining = ZERO;
+  if (power.gt(ZERO)) {
+    const labBudget = power.mul(d(legacy.labSharePercent)).div(d(100)).floor();
+    const labsRunning = Math.min(legacy.labCount, labBudget.div(lab.powerDrawPerSec).floor().toNumber());
+    if (labsRunning > 0) science = d(labsRunning).mul(lab.sciencePerSec);
+    remaining = power.sub(labBudget);
+  }
+  miningContent.drills.forEach((fleet, index) => {
+    const owned = legacy.drillCounts[fleet.digsOreId] ?? 0;
+    if (owned <= 0) return;
+    let running = 0;
+    if (remaining.gt(ZERO)) {
+      const capacity = remaining.div(fleet.powerDrawPerSec).floor();
+      running = capacity.lt(d(owned)) ? capacity.toNumber() : owned;
+      if (running > 0) remaining = remaining.sub(d(running).mul(fleet.powerDrawPerSec));
+    }
+    const digRate =
+      index === 0 ? (researchedOverride("drillDig", legacy.researchedIds) ?? fleet.digPerSec) : fleet.digPerSec;
+    fleets.push({ oreId: fleet.digsOreId, owned, rate: d(running).mul(digRate) });
+  });
+  return { fuelOreId: gen.fuelOreId, fuelBurned, power, science, fleets };
+}
+
+export function selectSteamView(
+  state: SteamState,
+  content: SteamContent,
+  tab: SteamTabId,
+  pinnedGoalId: string | null,
+): SteamViewModel {
+  const plan = allocateUtilities(state, content);
+  const machineViews: Record<string, SteamMachineView> = {};
+  const ctx: SelectorContext = { state, content, plan, machineViews };
+  for (const def of content.machines) {
+    machineViews[def.id] = machineView(ctx, def);
+  }
+  const supplyDef = content.machines.find((m) => m.behavior === "supply");
+  for (const def of content.machines) {
+    const view = machineViews[def.id];
+    if (view.displayBlocker?.reason === "insufficient-utility" && supplyDef !== undefined) {
+      view.displayBlocker = {
+        ...view.displayBlocker,
+        jump: machineViews[supplyDef.id]?.displayBlocker?.jump ?? null,
+      };
+    }
+  }
+
+  const actions: SteamActionView[] = [];
+  for (const source of content.sources) {
+    if (sourceTab(source) !== tab) continue;
+    if (source.id === "mine-gold" && state.legacy === undefined) continue;
+    actions.push(sourceAction(ctx, source));
+  }
+  for (const recipe of content.recipes) {
+    if (content.machines.some((m) => m.behavior === "batch" && m.allowedRecipeIds.includes(recipe.id))) continue;
+    if (tabOfControlId(content, `recipe-${recipe.id}`) !== tab) continue;
+    actions.push(recipeAction(ctx, recipe));
+  }
+  if (tab === "power" && state.machines["steam-boiler"]?.installed === true) {
+    actions.push(boilerToggleAction(ctx));
+  }
+  if (tab === "tower") {
+    actions.push(runAction(ctx), repeatAction(ctx), toggleProcessorAction(ctx), stopAction(ctx));
+  }
+
+  const reserves: Record<string, Decimal> = {};
+  for (const reservation of plan.reservations) {
+    reserves[reservation.resourceId] = (reserves[reservation.resourceId] ?? ZERO).add(reservation.amount);
+  }
+  const net: Record<string, Decimal> = {};
+  const addNet = (resourceId: string, qty: Decimal): void => {
+    net[resourceId] = (net[resourceId] ?? ZERO).add(qty);
+  };
+  const manual = state.manualBatch;
+  if (manual !== null) {
+    const recipe = content.recipes.find((r) => r.id === manual.recipeId);
+    if (recipe !== undefined && recipe.durationTicks > 0) {
+      for (const [resourceId, qty] of Object.entries(recipe.outputs)) {
+        addNet(resourceId, qty.div(d(recipe.durationTicks)));
+      }
+    }
+  }
+  for (const machineId of plan.grantedMachineIds) {
+    const def = content.machines.find((m) => m.id === machineId);
+    if (def === undefined) continue;
+    const ms = state.machines[machineId];
+    if (def.behavior === "supply") {
+      for (const [resourceId, qty] of Object.entries(def.perTickInputs ?? {})) {
+        addNet(resourceId, qty.neg());
+      }
+      const alt = fuelAlt(def, ms);
+      if (alt !== undefined) addNet(alt.resourceId, alt.amount.div(d(alt.paidTicks)).neg());
+    } else if (def.behavior === "batch" && ms?.batchRecipeId !== null) {
+      const recipe = content.recipes.find((r) => r.id === ms.batchRecipeId);
+      if (recipe !== undefined && recipe.durationTicks > 0) {
+        for (const [resourceId, qty] of Object.entries(recipe.inputs)) {
+          addNet(resourceId, qty.div(d(recipe.durationTicks)).neg());
+        }
+        for (const [resourceId, qty] of Object.entries(recipe.outputs)) {
+          addNet(resourceId, qty.div(d(recipe.durationTicks)));
+        }
+      }
+    }
+  }
+  const legacy = state.legacy;
+  const legacyView = legacy !== undefined ? legacyRates(state) : null;
+  if (legacyView !== null && legacy?.enabled === true) {
+    addNet(legacyView.fuelOreId, legacyView.fuelBurned.neg());
+    for (const fleet of legacyView.fleets) addNet(fleet.oreId, fleet.rate);
+  }
+  const stockRows: SteamStockRow[] = content.resources
+    .filter((resourceId) => legacy !== undefined || (resourceId !== "gold" && resourceId !== "science"))
+    .map((resourceId) => {
+      const available = held(state, resourceId);
+      const reserved = reserves[resourceId] ?? ZERO;
+      const rate = net[resourceId] ?? ZERO;
+      return {
+        resourceId,
+        name: steamResourceName(resourceId),
+        available: available.toString(),
+        reserved: reserved.gt(ZERO) ? `${reserved.toString()} reserved` : "",
+        net: rate.gt(ZERO) || rate.lt(ZERO) ? `${rate.gt(ZERO) ? "+" : ""}${Number(rate.toFixed(2))}/s` : "",
+      };
+    });
+
+  const goals: SteamGoalView[] = [];
+  for (const goal of content.goals) {
+    if (!requirementMet(state, goal.prerequisite)) continue;
+    const progress = goalProgress(state, goal);
+    const complete = state.facts[goal.id] === true;
+    goals.push({
+      id: goal.id,
+      title: GOAL_TITLES[goal.id] ?? goal.id,
+      complete,
+      current: progress.current,
+      target: progress.target,
+      isProof: goal.events.some((event) => event.kind === "proof"),
+      jump: goalJump(ctx, goal.id),
+    });
+  }
+
+  const pinnedGoal = goals.find((goal) => goal.id === pinnedGoalId) ?? null;
+  let pinnedJump = pinnedGoal?.jump ?? null;
+  if (pinnedGoal !== null && pinnedGoal.isProof && pinnedGoal.complete) {
+    pinnedJump = { tab: "tower", controlId: "run-steam-processor" };
+  }
+  const pinnedHelpBlocker =
+    pinnedJump !== null ? (actionForControl(ctx, pinnedJump.controlId)?.blocker ?? null) : null;
+
+  const activeBatches: SteamBatchView[] = [];
+  const manualSlot = state.manualBatch;
+  if (manualSlot !== null) {
+    const recipe = content.recipes.find((r) => r.id === manualSlot.recipeId);
+    if (recipe !== undefined) {
+      activeBatches.push({
+        machineId: recipe.stationId,
+        recipeId: recipe.id,
+        ticksRemaining: manualSlot.ticksRemaining,
+        durationTicks: recipe.durationTicks,
+        paused: false,
+      });
+    }
+  }
+  for (const def of content.machines) {
+    const ms = state.machines[def.id];
+    if (def.behavior !== "batch" || ms === undefined || ms.batchRecipeId === null) continue;
+    const recipe = content.recipes.find((r) => r.id === ms.batchRecipeId);
+    if (recipe === undefined) continue;
+    activeBatches.push({
+      machineId: def.id,
+      recipeId: recipe.id,
+      ticksRemaining: ms.batchTicksRemaining,
+      durationTicks: recipe.durationTicks,
+      paused: machineViews[def.id]?.displayBlocker != null,
+    });
+  }
+
+  const proofGoal = content.goals.find((goal) => goal.events.some((event) => event.kind === "proof"));
+  const proofEvent = proofGoal?.events.find((event) => event.kind === "proof");
+  const proof: SteamProofView = {
+    ticks: state.proof.ticks,
+    ticksTarget: proofEvent !== undefined && proofEvent.kind === "proof" ? proofEvent.ticks : 0,
+    batches: state.proof.batches,
+    batchesTarget: proofEvent !== undefined && proofEvent.kind === "proof" ? proofEvent.batches : 0,
+    won: proofGoal !== undefined && state.facts[proofGoal.id] === true,
+  };
+
+  return {
+    tab,
+    actions,
+    stockRows,
+    utilityRows: plan.utilities.map((utility) => ({
+      utilityId: utility.utilityId,
+      supply: utility.supply,
+      request: utility.request,
+      allocated: utility.allocated,
+      unused: utility.unused,
+    })),
+    goals,
+    goalCount: content.goals.length,
+    pinnedGoal,
+    pinnedHelpBlocker,
+    activeBatches,
+    proof,
+    machineViews,
+    legacyRates: legacyView,
+    offlineSummary: null,
+    recovery: null,
+  };
+}

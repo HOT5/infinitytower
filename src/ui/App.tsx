@@ -7,6 +7,7 @@ import type { UISizePresetId } from "../lib/viewport";
 import { powerMadePerSec } from "../engine/power";
 import { store } from "../state/store";
 import { MineScreen } from "./screens/MineScreen";
+import { SteamMvpScreen } from "./screens/SteamMvpScreen";
 
 type GameDialog =
   | { kind: "confirm"; message: string; onOk: () => void }
@@ -16,6 +17,7 @@ type GameDialog =
 
 export function App() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
+  const steamRuntime = useSyncExternalStore(store.subscribe, store.getSteam);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [uiSize, setUiSize] = useState<UISizePresetId>(loadUISize);
   const [dialog, setDialog] = useState<GameDialog>(null);
@@ -135,7 +137,7 @@ export function App() {
             </button>
           </header>
           <div className="screen-area">
-            <MineScreen />
+            {steamRuntime.cohort === "steam" ? <SteamMvpScreen /> : <MineScreen />}
           </div>
           <div
             className={`settings-overlay${settingsOpen ? " settings-overlay--open" : ""}`}

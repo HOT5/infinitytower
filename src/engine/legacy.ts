@@ -3,7 +3,7 @@ import { miningContent } from "../content/mining";
 import type { CoalResearchRateTarget } from "../content/mining";
 import type { SteamState } from "./model";
 
-function researchedOverride(target: CoalResearchRateTarget, researchedIds: readonly string[]): Decimal | null {
+export function researchedOverride(target: CoalResearchRateTarget, researchedIds: readonly string[]): Decimal | null {
   for (const item of miningContent.coalResearch) {
     if (item.effect.kind !== "rateOverride") continue;
     if (item.effect.target !== target) continue;
