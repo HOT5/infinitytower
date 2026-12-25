@@ -1,4 +1,4 @@
-import { content } from "../content";
+import { content, steamContent } from "../content";
 import {
   applyTap,
   assignVillager,
@@ -11,16 +11,28 @@ import {
   setTapTarget,
   settleProducers,
 } from "../engine/power";
-import type { MiningState } from "../engine/model";
+import type { MiningState, ReplaySummary, SteamCommand, SteamState } from "../engine/model";
 import { createInitialMiningState } from "../engine/state";
+import { createInitialSteamState, applySteamCommand } from "../engine/steam";
+import { batchRecipeOf } from "../engine/utility";
 import {
   exportSave as exportSaveString,
+  exportSteamSave,
   importSave as importSaveString,
+  importSteamSave,
   loadGame,
+  loadSteamGame,
   resetGame,
   saveGame,
+  saveSteamGame,
   startAutosave,
 } from "../engine/save/storage";
+import { SAVE_KEY, STEAM_SAVE_KEY } from "../engine/save/schema";
+import { ZERO } from "../lib/decimal";
+import type { SteamOfflineSummaryView, SteamRecoveryView } from "./steam-selectors";
+
+const STORAGE_PROBLEM = "Browser storage unavailable. Export to save this session.";
+const NEW_PROFILE_NOTE = "New profile started. Original data is still available for export.";
 
 export type Action =
   | { type: "swing" }
@@ -64,6 +76,83 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
   }
 }
 
+export interface SteamRuntime {
+  cohort: "steam" | "coal";
+  state: SteamState | null;
+  recovery: SteamRecoveryView | null;
+  originalRaw: string | null;
+  offlineSummary: SteamOfflineSummaryView | null;
+  storageProblem: string | null;
+}
+
+function buildOfflineSummary(summary: ReplaySummary): SteamOfflineSummaryView | null {
+  if (summary.simulatedTicks <= 0 || summary.elapsedMs < 5000) return null;
+  const batchRecipeIds = new Set<string>();
+  for (const def of steamContent.machines) {
+    if (def.behavior !== "batch") continue;
+    const recipe = batchRecipeOf(steamContent, def);
+    if (recipe !== null) batchRecipeIds.add(recipe.id);
+  }
+  let repeatBatches = 0;
+  let totalBatches = 0;
+  for (const [recipeId, count] of Object.entries(summary.completedRecipeCounts)) {
+    totalBatches += count;
+    if (batchRecipeIds.has(recipeId)) repeatBatches += count;
+  }
+  return {
+    elapsedMs: summary.elapsedMs,
+    simulatedTicks: summary.simulatedTicks,
+    repeatBatches,
+    totalBatches,
+    ingotDelta: summary.inventoryDelta["copper-ingot"] ?? ZERO,
+    otherDeltas: Object.entries(summary.inventoryDelta)
+      .filter(([resourceId, qty]) => resourceId !== "copper-ingot" && (qty.gt(ZERO) || qty.lt(ZERO)))
+      .map(([resourceId, qty]) => ({ resourceId, qty })),
+    won: summary.wonDuringReplay,
+    machineBlockers: Object.entries(summary.machineBlockers).flatMap(([machineId, reason]) =>
+      reason !== null ? [{ machineId, reason }] : [],
+    ),
+  };
+}
+
+function initSteamRuntime(nowMs: number): SteamRuntime {
+  let steamRaw: string | null = null;
+  let legacyRaw: string | null = null;
+  try {
+    steamRaw = localStorage.getItem(STEAM_SAVE_KEY);
+    legacyRaw = localStorage.getItem(SAVE_KEY);
+  } catch {
+    return {
+      cohort: "steam",
+      state: null,
+      recovery: { reason: "storage read failed" },
+      originalRaw: null,
+      offlineSummary: null,
+      storageProblem: STORAGE_PROBLEM,
+    };
+  }
+  const result = loadSteamGame(nowMs, steamContent);
+  if (!result.ok) {
+    return {
+      cohort: "steam",
+      state: null,
+      recovery: { reason: result.reason },
+      originalRaw: typeof result.raw === "string" ? result.raw : (steamRaw ?? legacyRaw),
+      offlineSummary: null,
+      storageProblem: result.raw === null ? STORAGE_PROBLEM : null,
+    };
+  }
+  const migrated = result.state.legacy !== undefined;
+  return {
+    cohort: steamRaw !== null || migrated ? "steam" : "coal",
+    state: result.state,
+    recovery: null,
+    originalRaw: migrated ? legacyRaw : null,
+    offlineSummary: buildOfflineSummary(result.summary),
+    storageProblem: null,
+  };
+}
+
 export interface Store {
   getState(): MiningState;
   subscribe(listener: () => void): () => void;
@@ -71,10 +160,18 @@ export interface Store {
   exportSave(): string;
   importSave(text: string): void;
   start(): () => void;
+  getSteam(): SteamRuntime;
+  dispatchSteam(command: SteamCommand): void;
+  toggleSteamLegacy(): void;
+  exportSteam(): string | null;
+  importSteam(text: string): { ok: true } | { ok: false; reason: string };
+  startNewSteamProfile(): void;
+  reinitSteam(nowMs?: number): void;
 }
 
 export function createStore(): Store {
   let state: MiningState = loadGame(content, Date.now());
+  let steamRuntime = initSteamRuntime(Date.now());
   const listeners = new Set<() => void>();
   const emit = () => {
     for (const listener of listeners) listener();
@@ -91,6 +188,64 @@ export function createStore(): Store {
       state = next;
       emit();
     }
+  };
+  const dispatchSteam = (command: SteamCommand): void => {
+    if (steamRuntime.state === null) return;
+    const transition = applySteamCommand(steamRuntime.state, command, steamContent);
+    steamRuntime = { ...steamRuntime, state: transition.state };
+    if (command.kind !== "tick" && steamRuntime.storageProblem === null) {
+      const saved = saveSteamGame(transition.state, command.nowMs);
+      if (!saved) steamRuntime = { ...steamRuntime, storageProblem: STORAGE_PROBLEM };
+    }
+    emit();
+  };
+  const toggleSteamLegacy = (): void => {
+    const current = steamRuntime.state;
+    if (current?.legacy === undefined) return;
+    const next: SteamState = { ...current, legacy: { ...current.legacy, enabled: !current.legacy.enabled } };
+    steamRuntime = { ...steamRuntime, state: next };
+    if (steamRuntime.storageProblem === null) {
+      const saved = saveSteamGame(next, Date.now());
+      if (!saved) steamRuntime = { ...steamRuntime, storageProblem: STORAGE_PROBLEM };
+    }
+    emit();
+  };
+  const importSteam = (text: string): { ok: true } | { ok: false; reason: string } => {
+    const result = importSteamSave(text, Date.now(), steamContent);
+    if (!result.ok) return { ok: false, reason: result.reason };
+    steamRuntime = {
+      ...steamRuntime,
+      state: result.state,
+      recovery: null,
+      offlineSummary: buildOfflineSummary(result.summary),
+      storageProblem: null,
+    };
+    emit();
+    return { ok: true };
+  };
+  const startNewSteamProfile = (): void => {
+    const fresh = createInitialSteamState(Date.now(), steamContent);
+    const result = importSteamSave(exportSteamSave(fresh), Date.now(), steamContent);
+    steamRuntime = result.ok
+      ? {
+          ...steamRuntime,
+          state: result.state,
+          recovery: null,
+          offlineSummary: null,
+          storageProblem: NEW_PROFILE_NOTE,
+        }
+      : {
+          ...steamRuntime,
+          state: fresh,
+          recovery: null,
+          offlineSummary: null,
+          storageProblem: STORAGE_PROBLEM,
+        };
+    emit();
+  };
+  const reinitSteam = (nowMs: number = Date.now()): void => {
+    steamRuntime = initSteamRuntime(nowMs);
+    emit();
   };
   return {
     getState: () => state,
@@ -112,6 +267,13 @@ export function createStore(): Store {
         saveGame(state, Date.now());
       };
     },
+    getSteam: () => steamRuntime,
+    dispatchSteam,
+    toggleSteamLegacy,
+    exportSteam: () => (steamRuntime.state !== null ? exportSteamSave(steamRuntime.state) : null),
+    importSteam,
+    startNewSteamProfile,
+    reinitSteam,
   };
 }
 

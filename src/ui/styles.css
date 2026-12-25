@@ -988,3 +988,170 @@ body {
 }
 .village-status__era-name { font-size: 13px; font-weight: 700; color: var(--gold); text-transform: uppercase; letter-spacing: 0.06em; }
 .village-status__preview-line { font-size: 12px; color: var(--txt); }
+
+.steam-grid {
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+  grid-template-areas:
+    "routes routes"
+    "work quest"
+    "work side";
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, auto);
+  gap: 14px;
+}
+.steam-routes { grid-area: routes; display: flex; gap: 8px; }
+.steam-work { grid-area: work; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; padding-right: 2px; }
+.steam-quest { grid-area: quest; align-self: start; }
+.steam-side { grid-area: side; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+
+.steam-panel {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--sketch-radius);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.steam-panel h2 { margin: 0; font-size: 16px; color: var(--txt); }
+.steam-panel h3 { margin: 0; font-size: 13px; color: var(--txt); text-transform: uppercase; letter-spacing: 0.06em; }
+.steam-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.steam-muted { margin: 0; font-size: 12px; color: var(--mut); }
+.steam-coal { font-size: 11px; font-weight: 600; color: var(--gold); }
+
+.steam-routes button {
+  flex: 1;
+  padding: 8px 10px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--sketch-radius);
+  color: var(--mut);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.steam-routes button[aria-selected="true"] {
+  color: var(--gold);
+  border-color: rgba(242, 177, 53, 0.55);
+  background: rgba(242, 177, 53, 0.08);
+}
+
+.steam-button {
+  padding: 7px 12px;
+  background: rgba(242, 177, 53, 0.12);
+  border: 1px solid rgba(242, 177, 53, 0.45);
+  border-radius: 7px;
+  color: var(--gold);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.steam-button:hover { background: rgba(242, 177, 53, 0.2); }
+.steam-jump {
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--res);
+  font-family: var(--sans);
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+  align-self: flex-start;
+}
+.steam-reason { font-size: 11px; color: var(--accent-danger); }
+.steam-reason:empty { display: none; }
+.steam-fallback { margin: 0; font-size: 12px; color: var(--accent-danger); }
+
+.steam-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surf);
+}
+.steam-row-info b { font-size: 13px; color: var(--txt); }
+.steam-row-facts { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.steam-row-facts small { font-size: 11px; color: var(--mut); }
+.steam-row-controls { display: flex; align-items: center; gap: 8px; grid-column: 1 / -1; justify-content: flex-end; flex-wrap: wrap; }
+.steam-row[data-state="complete"] { opacity: 0.65; }
+.steam-row[data-state="locked"] .steam-row-info b { color: var(--mut); }
+.steam-row[data-state="busy"] { border-color: rgba(242, 177, 53, 0.35); }
+
+.steam-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.steam-control-slot { display: flex; flex-direction: column; gap: 2px; }
+.steam-controls label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mut); }
+.steam-controls select,
+.steam-controls input[type="number"] {
+  background: var(--panel-2);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  color: var(--txt);
+  font-family: var(--sans);
+  font-size: 12px;
+  padding: 5px 8px;
+}
+.steam-controls input[type="number"] { width: 72px; }
+
+.steam-kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-size: 12px; }
+.steam-kv dt { color: var(--mut); }
+.steam-kv dd { margin: 0; color: var(--txt); font-variant-numeric: var(--num-features); }
+
+.steam-progress { display: flex; flex-direction: column; gap: 3px; }
+.steam-progress small { font-size: 11px; color: var(--mut); }
+.steam-progress progress { width: 100%; height: 6px; accent-color: var(--gold); }
+
+.steam-route {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px dashed var(--edge);
+  border-radius: 7px;
+}
+.steam-route span { display: flex; flex-direction: column; gap: 2px; }
+.steam-route strong { font-size: 12px; color: var(--txt); }
+.steam-route small { font-size: 11px; color: var(--mut); }
+
+.steam-quest-name { font-size: 14px; color: var(--gold); }
+.steam-quest-links { display: flex; gap: 12px; flex-wrap: wrap; }
+
+.steam-notice { border-color: rgba(242, 177, 53, 0.45); background: rgba(242, 177, 53, 0.06); }
+.steam-notice p { margin: 0; font-size: 12px; color: var(--txt); }
+.steam-notice ul { margin: 0; padding-left: 16px; font-size: 11px; color: var(--mut); display: flex; flex-direction: column; gap: 2px; }
+
+.steam-feedback { margin: 0; min-height: 1em; font-size: 12px; color: var(--gold); }
+.steam-feedback:empty { display: none; }
+
+.steam-ledger { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.steam-ledger li { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--txt); }
+.steam-ledger li > div { display: flex; flex-direction: column; align-items: flex-end; }
+.steam-ledger small { font-size: 10px; color: var(--mut); }
+
+.steam-quest-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.steam-quest-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--txt); }
+
+.steam-grid details summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--txt); margin-bottom: 6px; }
+
+@media (max-width: 960px) {
+  .steam-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "routes"
+      "quest"
+      "work"
+      "side";
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    overflow-y: auto;
+  }
+  .steam-work { overflow-y: visible; }
+  .steam-side { overflow-y: visible; }
+}

@@ -4,9 +4,9 @@
 
 **Prerequisites**: plan.md, spec.md; the owner package design D1–D8, catalog tables and plan T1–T6.
 
-**Scope of this branch**: **T4** (versioned persistence and compatibility) on `HOT5/steam-age-t4-persistence`, continuing feature 085 after merged T3. T5–T6 are listed as follow-on phases and are NOT actionable here.
+**Scope of this branch**: **T5** (player-facing selectors and shell) on `HOT5/steam-age-t5-ui-shell`, continuing feature 085 after merged T4. T1–T4 are merged; T6 remains a follow-on phase and is NOT actionable here.
 
-**Tests**: INCLUDED — SC-001/SC-002 (T1, merged), the T2 manual.test module, the T3 production.test module, the T4 persistence/legacy modules and the retained save.storage module. This dispatch runs `npx vitest run tests/unit/steam/persistence.test.ts tests/unit/steam/legacy.test.ts tests/unit/mining/save.storage.test.ts`; local gates are `typecheck` + `lint`.
+**Tests**: INCLUDED — the new `tests/unit/ui/SteamMvpScreen.test.tsx` module. This dispatch runs `npx vitest run tests/unit/ui/SteamMvpScreen.test.tsx tests/smoke/app.test.tsx`; local gates are `typecheck` + `lint`.
 
 ## Format: `[ID] [P?] Description`
 
@@ -62,9 +62,22 @@
 
 **Checkpoint**: T4 exit check per the owner plan — automatic v21 migration leaves the v21 key unchanged and writes v22 only after successful validation; a valid v22 slot always wins over a v21 slot so repeating startup never re-awards legacy stock; failed load/import preserves the original bytes with export available; the mixed fixture migrates paused with intact stocks/science and the floored-lab allocation rule holds; save v21 behavior is unchanged.
 
-## Phase 5+: Follow-on slices (NOT actionable on this branch)
+## Phase 5: T5 · Player-facing selectors and shell
 
-T5 player-facing selectors and shell (frontend-design gate) · T6 end-to-end and budget checks. Each ships through the SDD flow on its own branch per the owner package plan.
+**Purpose**: the player-facing Steam surface — a typed view model over the engine allocation view, one store command path, and the 70/30 desktop / stacked mobile shell — wired for fresh and migrated profiles without touching the shipped coal behavior.
+
+- [X] T023 Create `src/state/steam-selectors.ts`: `SteamTabId` (forest/mine/workshop/power/tower per the handoff contract) and the `SteamViewModel` types (ordered `actions` with stable IDs/labels/command parameters and ready/locked/busy/complete/paused states, stable blockers with argument values and jump targets, `stockRows` available/reserved/gross-in/gross-out/net, `utilityRows`, `goals`, `pinnedGoal`, `activeBatches`, `proof`, optional `offlineSummary`/`recovery`); `selectSteamView(state, content, tab, pinnedGoalId)` reads `allocateUtilities` for rates/reservations/blockers, derives goal progress from counters/proof, formats display labels from stable IDs, and maps every denial to the handoff's stable reason + jump (unavailable ore gate, missing input, busy slot, machine blockers). Display-data maps only; no engine edits; no code comments (FR-009).
+- [X] T024 Extend `src/state/store.ts` with the steam runtime and the one store command path: boot through `loadSteamGame` (cohort detection — steam screen for v22/migrated/recovery profiles, coal shell untouched for fresh no-slot profiles), recovery payload + original bytes for export, offline summary from the boot replay (shown on return after ≥5 s away), storage-problem capture on guarded write failure with in-memory progress kept playable, `dispatchSteam(command)` applying `applySteamCommand` and saving on non-tick commands, the legacy enable/pause toggle for migrated profiles, export/import and explicit start-a-new-profile, and `reinitSteam()`; emissions shared with the coal store so the App re-renders on steam events.
+- [X] T025 Create `src/ui/screens/SteamMvpScreen.tsx`: roving-focus tablist with arrow/Home/End routing and named panels; quest pin summary (progress meter, jump, help); work-tab action rows where blocked actions stay focusable with `aria-disabled`, `aria-describedby` points at the adjacent reason and a separate navigation link moves focus to the target control (cross-tab jumps switch tabs first); clicking a blocked action routes focus to its reason/jump instead of dispatching; Power tab boiler controls (fuel select, reserve input, status with reason + jump) and the migrated-only Legacy Plant group (enable/pause, preserved share, owned-group rates); Tower tab processor controls (run/repeat/toggle/stop-repeat), batch progress ("Paused at N/5 s" with reason + Power link), proof meters (productive seconds / repeat batches) and the win + LV preview with no reset prompt; stock/goal collapsibles with native button semantics; save settings (export/import; export-original-data and start-new-profile only when prior-save bytes exist); dismissible offline summary with Inspect Tower; polite live announcements for completions, new blockers and pinned-goal changes only (never per tick); requestAnimationFrame tick loop through the same command path. Reuse `SwingButton` only where native disabled behavior and single activation are preserved — the handoff's `aria-disabled` focusable rows do not preserve it, so plain buttons are used.
+- [X] T026 Update `src/ui/App.tsx` and `src/ui/styles.css`: render `SteamMvpScreen` for the steam cohort inside the existing shell (coal screen and all coal behavior unchanged); desktop ≥960px 70/30 grid after the gap (work left, quest + sidebar right), below 960px a single-column stack in source order routes → quest → work → sidebar; one DOM node per control (CSS grid areas reorder — no duplicate focusable controls); steam row/meter/notice/ledger styles derived from the existing industrial token palette; visible focus and reduced-motion-safe state changes.
+- [X] T027 Create `tests/unit/ui/SteamMvpScreen.test.tsx` (red-first against T023–T025): first-click focus routing after a blocked action, keyboard tab routing, unavailable-ore explanation + jump target, missing-fuel reason, in-progress and paused displays, win + LV preview, recovery/export on save failure; queries use roles and names; selector stages match the fixture values (walkthrough 87 s row, 6/4/4/2 steam rates, proof 0/30 + 0/6, offline return summary).
+- [X] T028 Run `npx vitest run tests/unit/ui/SteamMvpScreen.test.tsx tests/smoke/app.test.tsx` — both green with the coal smoke unchanged; then `npm run typecheck` and `npm run lint`. Save version stays 22, v21 codec and `SAVE_KEY` untouched.
+
+**Checkpoint**: T5 exit check per the owner plan — fresh and migrated profiles reach the Steam surface without rewriting old bytes or duplicating grants; the coal shell, v21 codec and save keys keep their existing behavior; blocked actions never dispatch and route focus to their reason; announcements are polite and event-scoped, never per tick.
+
+## Phase 6+: Follow-on slices (NOT actionable on this branch)
+
+T6 end-to-end and budget checks. Ships through the SDD flow on its own branch per the owner package plan.
 
 ## Dependencies & Execution Order
 
@@ -75,6 +88,7 @@ T5 player-facing selectors and shell (frontend-design gate) · T6 end-to-end and
 - T008 runs after T006; T009 runs after T007–T008.
 - T010 → T011/T012 (tick contract types first); T013 after T011/T012; T014 red-first against T013; T015 after T014.
 - T016 → T017–T020 (persistence contract types first); T018 after T016/T017; T019 after T016–T018; T020 after T017/T019; T021 red-first against T016–T020; T022 after T021.
+- T023 → T024 (view-model types first); T025 after T023/T024; T026 after T025; T027 red-first against T023–T026; T028 after T023–T027. The frontend-design gate ran before T023 (handoff-pinned industrial direction; existing token palette).
 
 ## Notes
 
