@@ -4,9 +4,9 @@
 
 **Prerequisites**: plan.md, spec.md; the owner package design D1–D8, catalog tables and plan T1–T6.
 
-**Scope of this branch**: **T2** (hand gathering, manual crafting and proof facts) on `HOT5/steam-age-t2-gathering`, continuing feature 085 after merged T1. T3–T6 are listed as follow-on phases and are NOT actionable here.
+**Scope of this branch**: **T3** (steam tick, rate allocation, replay and extension) on `HOT5/steam-age-t3-utilities`, continuing feature 085 after merged T2. T4–T6 are listed as follow-on phases and are NOT actionable here.
 
-**Tests**: INCLUDED — SC-001/SC-002 (T1, merged) and the T2 manual.test module. This dispatch runs `npx vitest run tests/unit/steam/manual.test.ts`; local gates are `typecheck` + `lint`.
+**Tests**: INCLUDED — SC-001/SC-002 (T1, merged), the T2 manual.test module and the T3 production.test module. This dispatch runs `npx vitest run tests/unit/steam/production.test.ts tests/unit/steam/manual.test.ts`; local gates are `typecheck` + `lint`.
 
 ## Format: `[ID] [P?] Description`
 
@@ -35,9 +35,22 @@
 
 **Checkpoint**: T2 exit check per the owner plan — every T2 test asserts the exact catalog figures and denial reasons; existing starter, v21 codec, save keys and game UI untouched; no behavior change to the shipped coal-era game.
 
-## Phase 3+: Follow-on slices (NOT actionable on this branch)
+## Phase 3: T3 · Steam tick, rate allocation, replay and extension
 
-T3 steam tick/allocation/replay · T4 versioned persistence and v21 compatibility · T5 player-facing selectors and shell (frontend-design gate) · T6 end-to-end and budget checks. Each ships through the SDD flow on its own branch per the owner package plan.
+**Purpose**: pure tick simulation for the steam machines behind tests — readiness/reservation planning, all-or-nothing utility allocation in priority order, paid fuel burns, batch production, proof accounting with interruption, replay equivalence and the LV/MV data-only extension. No persistence (T4), no UI (T5).
+
+- [x] T010 Extend `src/engine/model.ts` with the steam tick contract: `SteamRunMode`, machine run fields (`runMode`, `batchRecipeId`, `batchTicksRemaining`, `batchCounted`, `paidBurnTicks`, `selectedFuel`, `reserve`, `priority`, `placement`), `SteamProofState` on `SteamState`, the run/stop/toggle/fuel/reserve command variants, `UtilityReservation`/`UtilityRateView`/`UtilityAllocation` and `ReplaySummary.machineBlockers`. Manual-batch shape unchanged (T2 `toEqual` tests keep passing). No code comments (FR-009).
+- [x] T011 Create `src/engine/utility.ts` exporting `allocateUtilities(state, content): UtilityAllocation` — a pure one-tick readiness/reservation plan: priority-ordered machines (priority desc, placement asc, id), converter engagement fixpoint (converters engage only on ready downstream demand so idle machines cause no upstream burn), topological utility passes, all-or-nothing supply grants, source reservations in machine order (prepaid fuel on a new burn with the whole-unit reserve floor, per-tick inputs, batch inputs reserved once at batch start) and stable per-machine blocker reasons (`disabled`, `no-order`, `no-water`, `no-fuel`, `fuel-reserved`, `locked`, `missing-input`, `insufficient-utility`).
+- [x] T012 Extend `src/engine/steam.ts`: per-tick `settleMachineTick` inside `advanceSteam` in the D8 order (resolve readiness → reserve inputs → allocate supplies → advance → commit outputs → record facts; production credited at tick end powers new work only next tick), supply paid-burn cycles (1 fuel per 10 productive ticks, paused burns spend nothing), batch start/progress/commit, proof accounting (counted batches only, completion tick counts, interruption = active attempt without a productive counted tick → counters reset and the in-flight batch uncounted), `evaluateProof` after output commit with the win fact permanent, and the five machine command handlers gated by install. `machineBlockers` summary = first non-null blocker per machine observed during replay. Same-timestamp commands settle zero ticks (no phantom ticks).
+- [x] T013 Create `tests/unit/steam/fixtures.ts`: the full timed clean-profile `steamWalkthrough` exactly per the catalog schedule (gathers, installs, charcoal, copper/tin, smelts, alloy, machine installs, water, boiler toggle + one-batch order at 82 s, Repeat at 87 s), the LV/MV data-only extension catalog (`steamLvMvContent` with converter/batch machines and a circular-utility fixture), and the recovery setups (dry restart, missing input, disabled boiler, reserve).
+- [x] T014 Create `tests/unit/steam/production.test.ts`: catalog figures at 24/37/51/68/73/74/81 s; the 87 s row (copper 6, water 30, charcoal 3, ingot 2, burn remaining 5, `q-first-steam`, proof zero, Repeat on); proof at 117 only with the end figures (copper 0, ingot 14, water 0, charcoal 0, paid remaining 5, six repeat batches in the replay summary, win once); idle at 118 burns nothing and reports `missing-input`/`no-order`; the 82 s reservation plan and 6/4/4/2 steam rates; save-state equivalence at 116 across per-tick/irregular/bulk replay; clock rollback keeps the cursor; a large gap drops time after the 8 h cap; same-timestamp commands without phantom ticks; the recovery fixtures; the LV/MV extension (converter demand propagation, competing-supply priority loss, conversion-cycle rejection, MV batch output); engine contract guards.
+- [x] T015 Run `npx vitest run tests/unit/steam/production.test.ts tests/unit/steam/manual.test.ts` — all pass; then `npm run typecheck` and `npm run lint`. Save version stays 21, no storage writes (persistence is T4).
+
+**Checkpoint**: T3 exit check per the owner plan — the clean-profile walkthrough reproduces every catalog figure and the win at 117 s; replay equivalence holds across per-tick/irregular/bulk; idle machines burn nothing; the LV/MV extension is data-only; existing starter, v21 codec, save keys and game UI untouched.
+
+## Phase 4+: Follow-on slices (NOT actionable on this branch)
+
+T4 versioned persistence and v21 compatibility · T5 player-facing selectors and shell (frontend-design gate) · T6 end-to-end and budget checks. Each ships through the SDD flow on its own branch per the owner package plan.
 
 ## Dependencies & Execution Order
 
@@ -46,6 +59,7 @@ T3 steam tick/allocation/replay · T4 versioned persistence and v21 compatibilit
 - T005 runs after T001–T004.
 - T006 → T007 (tests assert the engine contract types) — T007 may be written red-first against T006/T008 contracts.
 - T008 runs after T006; T009 runs after T007–T008.
+- T010 → T011/T012 (tick contract types first); T013 after T011/T012; T014 red-first against T013; T015 after T014.
 
 ## Notes
 
