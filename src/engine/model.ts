@@ -1,4 +1,5 @@
 import type { Decimal } from "../lib/decimal";
+import type { GoalId, RecipeId, SourceId, StationId } from "../content/steam";
 
 export interface RngState {
   seed: string;
@@ -31,6 +32,62 @@ export interface MiningState {
   rng: RngState;
   mine: MineState;
   lastTick: number;
+}
+
+export type BlockReason =
+  | "locked"
+  | "missing-input"
+  | "busy"
+  | "already-installed"
+  | "disabled"
+  | "no-order"
+  | "no-water"
+  | "no-fuel"
+  | "fuel-reserved"
+  | "insufficient-utility"
+  | "invalid-command";
+
+export interface SteamMachineState {
+  installed: boolean;
+}
+
+export interface ManualBatchState {
+  recipeId: RecipeId;
+  ticksRemaining: number;
+}
+
+export interface SteamState {
+  inventory: Record<string, Decimal>;
+  machines: Record<StationId, SteamMachineState>;
+  manualBatch: ManualBatchState | null;
+  facts: Record<string, boolean>;
+  counters: Record<string, number>;
+  cursorMs: number;
+  remainderMs: number;
+}
+
+export type SteamCommand =
+  | { kind: "gather"; sourceId: SourceId; nowMs: number }
+  | { kind: "startRecipe"; recipeId: RecipeId; nowMs: number }
+  | { kind: "tick"; nowMs: number };
+
+export interface Transition {
+  state: SteamState;
+  blockReason: BlockReason | null;
+  facts: GoalId[];
+}
+
+export interface ReplaySummary {
+  elapsedMs: number;
+  simulatedTicks: number;
+  inventoryDelta: Record<string, Decimal>;
+  completedRecipeCounts: Record<string, number>;
+  wonDuringReplay: boolean;
+}
+
+export interface ReplayResult {
+  state: SteamState;
+  summary: ReplaySummary;
 }
 
 export type {
