@@ -137,26 +137,27 @@ describe("Steam MVP smoke — full catalog walkthrough through ordinary UI actio
     const victory = document.getElementById("victory");
     expect(victory?.textContent).toContain("Steam Age complete");
     expect(victory?.textContent).toContain("Future LV machines will turn Steam into electrical power.");
-    expect(container.querySelector(".steam-quest-name")?.textContent).toBe("Steam Age complete");
+    expect(container.querySelector(".quest-name")?.textContent).toBe("Steam Age complete");
   });
 });
 
 describe("Steam MVP smoke — layout reflow contracts", () => {
-  it("declares the 70/30 desktop grid and a single-column mobile stack with quest-first overview ordering", () => {
+  it("declares the 70/30 desktop grid and a single-column mobile stack with work-first overview ordering", () => {
     const { container } = render(<SteamMvpScreen />);
     expect(steamStyles).toContain("grid-template-columns: minmax(0, 7fr) minmax(0, 3fr)");
     expect(steamStyles).toContain("@media (max-width: 959px)");
     const stacked = steamStyles.slice(steamStyles.indexOf("@media (max-width: 959px)"));
     expect(stacked).toContain("grid-template-columns: minmax(0, 1fr)");
-    expect(stacked).toContain(".steam-main:not(.steam-main--overview) .steam-quest { order: 0; }");
-    expect(stacked).toContain(".steam-main:not(.steam-main--overview) .steam-work { order: 1; }");
-    expect(stacked).toContain(".steam-outpost { order: 2; }");
+    expect(stacked).toContain(".steam-screen .quest { order: 0; }");
+    expect(stacked).toContain(".steam-screen .work { order: 1; }");
+    expect(stacked).toContain(".steam-screen .outpost { order: 2; }");
+    expect(stacked).toContain("main:has(#overview:not([hidden])) > .work { order: 0; }");
 
     expect(container.querySelectorAll(".steam-screen")).toHaveLength(1);
-    expect(container.querySelectorAll(".steam-routes")).toHaveLength(1);
-    expect(container.querySelectorAll(".steam-quest")).toHaveLength(1);
-    expect(container.querySelectorAll(".steam-work")).toHaveLength(1);
-    expect(container.querySelectorAll(".steam-summary")).toHaveLength(1);
+    expect(container.querySelectorAll(".routes")).toHaveLength(1);
+    expect(container.querySelectorAll(".quest")).toHaveLength(1);
+    expect(container.querySelectorAll(".work")).toHaveLength(1);
+    expect(container.querySelectorAll(".summary")).toHaveLength(1);
     const ids = [...container.querySelectorAll("[id]")].map((el) => el.id);
     expect(new Set(ids).size).toBe(ids.length);
   });

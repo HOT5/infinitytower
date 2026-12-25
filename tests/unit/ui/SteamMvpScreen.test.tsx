@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { steamContent } from "../../../src/content/steam";
 import { advanceSteam, applySteamCommand } from "../../../src/engine/steam";
 import type { SteamState } from "../../../src/engine/model";
@@ -28,14 +28,14 @@ afterEach(() => {
 });
 
 describe("Steam MVP shell — focus and tab routing", () => {
-  it("routes the first click on a blocked gather to its jump link", () => {
+  it("announces the blocker in place and keeps the reason attached to a disabled gather", () => {
     render(<SteamMvpScreen />);
     fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
     const gather = screen.getByRole("button", { name: "Mine copper" });
     expect(gather).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(gather);
-    expect(document.activeElement?.id).toBe("jump-gather-mine-copper");
-    expect(document.getElementById("reason-gather-mine-copper")?.textContent).toBe("Requires Craft a stone pick.");
+    expect(document.getElementById("feedback")?.textContent).toBe("Requires Craft a stone pick.");
+    expect(document.getElementById("gather-mine-copper-reason")?.textContent).toBe("Requires Craft a stone pick.");
   });
 
   it("routes tabs with arrow keys and moves focus to the new tab", () => {
@@ -53,7 +53,10 @@ describe("Steam MVP shell — focus and tab routing", () => {
     render(<SteamMvpScreen />);
     fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
     fireEvent.click(screen.getByRole("button", { name: "Mine copper" }));
-    fireEvent.click(document.getElementById("jump-gather-mine-copper")!);
+    const jump = document.getElementById("gather-mine-copper")?.closest(".row")?.querySelector("button.jump");
+    expect(jump).not.toBeNull();
+    expect(jump).not.toHaveAttribute("hidden");
+    fireEvent.click(jump!);
     expect(
       screen.getByText("Smelt copper and tin in a furnace, then alloy bronze for Steam equipment."),
     ).toBeInTheDocument();
@@ -77,7 +80,7 @@ describe("Steam MVP shell — machine states", () => {
     seedSteam(state, 24000);
     render(<SteamMvpScreen />);
     fireEvent.click(screen.getByRole("tab", { name: "Workshop" }));
-    expect(document.getElementById("reason-recipe-smelt-copper")?.textContent).toBe("Furnace busy, 2 s remaining.");
+    expect(document.getElementById("recipe-smelt-copper-reason")?.textContent).toBe("Furnace busy, 2 s remaining.");
     expect(screen.getByText("Make charcoal · 2 s remaining")).toBeInTheDocument();
   });
 
@@ -113,11 +116,11 @@ describe("Steam MVP shell — overview composition", () => {
     expect(document.getElementById("overview-phase")?.textContent).toBe("Hand gathering");
     expect(document.getElementById("gather-forest-wood")).not.toBeNull();
     expect(document.getElementById("gather-mine-stone")).not.toBeNull();
-    expect(document.getElementById("gather-mine-copper")).toBeNull();
-    expect(document.getElementById("gather-mine-iron")).toBeNull();
+    expect(document.getElementById("gather-mine-copper")?.closest(".row")).toHaveClass("awaiting-stage");
+    expect(document.getElementById("gather-mine-iron")?.closest(".row")).toHaveClass("awaiting-stage");
     expect(document.getElementById("recipe-build-workbench")).not.toBeNull();
-    expect(document.getElementById("recipe-build-furnace")).toBeNull();
-    expect(document.getElementById("overview-steam")).toBeNull();
+    expect(document.getElementById("recipe-build-furnace")?.closest(".row")).toHaveClass("awaiting-stage");
+    expect(document.getElementById("overview-steam")).toHaveAttribute("hidden");
     expect(document.querySelector('[data-stat="wood"] b')?.textContent).toBe("0");
     expect(document.querySelector('[data-stat="goals"] b')?.textContent).toBe("0 / 12");
   });
@@ -151,10 +154,12 @@ describe("Steam MVP shell — recovery and storage", () => {
     store.reinitSteam(0);
     render(<SteamMvpScreen />);
     expect(screen.getByText("Save recovery")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Export original data" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Start a new profile" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Start a new profile" }));
-    expect(screen.queryByText("Save recovery")).toBeNull();
+    const recovery = document.getElementById("recovery");
+    expect(recovery).not.toBeNull();
+    expect(within(recovery!).getByRole("button", { name: "Export original data" })).toBeInTheDocument();
+    expect(within(recovery!).getByRole("button", { name: "Start a new profile" })).toBeInTheDocument();
+    fireEvent.click(within(recovery!).getByRole("button", { name: "Start a new profile" }));
+    expect(document.getElementById("recovery")).toHaveAttribute("hidden");
     fireEvent.click(screen.getByRole("button", { name: "Gather wood" }));
     expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("1");
     expect(
@@ -204,6 +209,6 @@ describe("Steam MVP shell — selector stages", () => {
     const text = "30 s simulated, 6 repeat batches, +12 copper ingots, Steam Age complete.";
     expect(screen.getByText(text)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(screen.queryByText(text)).toBeNull();
+    expect(document.getElementById("offline")).toHaveAttribute("hidden");
   });
 });
