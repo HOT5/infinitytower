@@ -1,8 +1,18 @@
 import { ZERO, type Decimal } from "../lib/decimal";
 import { HAND_STATION_ID } from "../content/steam";
-import type { AmountMap, GoalEvent, GoalId, Requirement, SteamContent } from "../content/steam";
-import { PRODUCER_OFFLINE_CAP_MS } from "./power";
 import type {
+  AmountMap,
+  GoalDef,
+  GoalEvent,
+  GoalId,
+  MachineDef,
+  RecipeDef,
+  SteamContent,
+} from "../content/steam";
+import { PRODUCER_OFFLINE_CAP_MS } from "./power";
+import { allocateUtilities, batchRecipeOf, requirementMet } from "./utility";
+import type {
+  BlockReason,
   ReplayResult,
   ReplaySummary,
   SteamCommand,
@@ -13,37 +23,39 @@ import type {
 
 const TICK_MS = 1000;
 
+function machineDefaults(def: MachineDef | undefined): SteamMachineState {
+  return {
+    installed: false,
+    enabled: false,
+    runMode: "off",
+    batchRecipeId: null,
+    batchTicksRemaining: 0,
+    batchCounted: false,
+    paidBurnTicks: 0,
+    selectedFuel: def?.fuelAlternatives?.[0]?.resourceId ?? null,
+    reserve: 0,
+    priority: 0,
+    placement: 0,
+  };
+}
+
 export function createInitialSteamState(nowMs: number, content: SteamContent): SteamState {
   const inventory: Record<string, Decimal> = {};
   for (const resourceId of content.resources) inventory[resourceId] = ZERO;
   const machines: Record<string, SteamMachineState> = {};
-  for (const machine of content.machines) machines[machine.id] = { installed: false };
+  for (const machine of content.machines) machines[machine.id] = machineDefaults(machine);
   const facts: Record<string, boolean> = {};
   for (const goal of content.goals) facts[goal.id] = false;
   return {
     inventory,
     machines,
     manualBatch: null,
+    proof: { batches: 0, ticks: 0, output: {} },
     facts,
     counters: {},
     cursorMs: nowMs,
     remainderMs: 0,
   };
-}
-
-function requirementMet(state: SteamState, req: Requirement): boolean {
-  switch (req.kind) {
-    case "fact":
-      return state.facts[req.id] === true;
-    case "installed":
-      return state.machines[req.stationId]?.installed === true;
-    case "legacy-access":
-      return false;
-    case "all":
-      return req.terms.every((term) => requirementMet(state, term));
-    case "any":
-      return req.terms.some((term) => requirementMet(state, term));
-  }
 }
 
 function counterKey(goalId: GoalId, index: number): string {
@@ -91,6 +103,35 @@ function settleFacts(state: SteamState, content: SteamContent): SteamState {
   return current;
 }
 
+function hasProofEvent(goal: GoalDef): boolean {
+  return goal.events.some((event) => event.kind === "proof");
+}
+
+function evaluateProof(state: SteamState, content: SteamContent): SteamState {
+  let current = state;
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const goal of content.goals) {
+      if (current.facts[goal.id] === true) continue;
+      if (!hasProofEvent(goal)) continue;
+      if (!requirementMet(current, goal.prerequisite)) continue;
+      const done = goal.events.every((event) => {
+        if (event.kind !== "proof") return true;
+        if (current.proof.batches < event.batches) return false;
+        if (current.proof.ticks < event.ticks) return false;
+        return Object.entries(event.output).every(
+          ([resourceId, qty]) => (current.proof.output[resourceId] ?? ZERO).gte(qty),
+        );
+      });
+      if (!done) continue;
+      current = { ...current, facts: { ...current.facts, [goal.id]: true } };
+      changed = true;
+    }
+  }
+  return current;
+}
+
 function newlyFacts(before: SteamState, after: SteamState): GoalId[] {
   const facts: GoalId[] = [];
   for (const [goalId, value] of Object.entries(after.facts)) {
@@ -107,14 +148,129 @@ function deltaFor(before: SteamState, after: SteamState, content: SteamContent):
   return delta;
 }
 
+function allMachineBlockers(state: SteamState): Record<string, BlockReason | null> {
+  const blockers: Record<string, BlockReason | null> = {};
+  for (const machineId of Object.keys(state.machines)) blockers[machineId] = null;
+  return blockers;
+}
+
 function zeroSummary(state: SteamState, content: SteamContent, elapsedMs: number): ReplaySummary {
   return {
     elapsedMs,
     simulatedTicks: 0,
     inventoryDelta: deltaFor(state, state, content),
     completedRecipeCounts: {},
+    machineBlockers: allMachineBlockers(state),
     wonDuringReplay: false,
   };
+}
+
+interface MachineTickResult {
+  state: SteamState;
+  completedRecipeCounts: Record<string, number>;
+  machineBlockers: Record<string, BlockReason | null>;
+}
+
+function settleMachineTick(state: SteamState, content: SteamContent): MachineTickResult {
+  const plan = allocateUtilities(state, content);
+  const attemptActive =
+    state.proof.batches > 0 ||
+    state.proof.ticks > 0 ||
+    Object.values(state.machines).some((ms) => ms.batchCounted && ms.batchRecipeId !== null);
+  if (plan.grantedMachineIds.length === 0 && plan.reservations.length === 0 && !attemptActive) {
+    return { state, completedRecipeCounts: {}, machineBlockers: plan.machineBlockers };
+  }
+  const granted = new Set(plan.grantedMachineIds);
+  let inventory = state.inventory;
+  for (const reservation of plan.reservations) {
+    inventory = {
+      ...inventory,
+      [reservation.resourceId]: (inventory[reservation.resourceId] ?? ZERO).sub(reservation.amount),
+    };
+  }
+  let machines = state.machines;
+  let countedAdvanced = false;
+  const completed: { recipe: RecipeDef; counted: boolean }[] = [];
+  for (const def of content.machines) {
+    const ms = machines[def.id];
+    if (!ms || !ms.installed || !granted.has(def.id)) continue;
+    if (def.behavior === "supply") {
+      let paid = ms.paidBurnTicks;
+      if (paid === 0) {
+        const alt = (def.fuelAlternatives ?? []).find((f) => f.resourceId === ms.selectedFuel);
+        if (alt !== undefined) paid = alt.paidTicks;
+      }
+      machines = { ...machines, [def.id]: { ...ms, paidBurnTicks: Math.max(0, paid - 1) } };
+    } else if (def.behavior === "batch") {
+      let next = ms;
+      if (next.batchRecipeId === null) {
+        const recipe = batchRecipeOf(content, def);
+        if (recipe === null) continue;
+        next = {
+          ...next,
+          batchRecipeId: recipe.id,
+          batchTicksRemaining: recipe.durationTicks,
+          batchCounted: next.runMode === "repeat",
+        };
+      }
+      const ticksRemaining = next.batchTicksRemaining - 1;
+      if (ticksRemaining > 0) {
+        machines = { ...machines, [def.id]: { ...next, batchTicksRemaining: ticksRemaining } };
+        if (next.batchCounted) countedAdvanced = true;
+      } else {
+        const recipe = content.recipes.find((r) => r.id === next.batchRecipeId);
+        if (next.batchCounted) countedAdvanced = true;
+        let cleared: SteamMachineState = {
+          ...next,
+          batchRecipeId: null,
+          batchTicksRemaining: 0,
+          batchCounted: false,
+        };
+        if (cleared.runMode === "once") cleared = { ...cleared, runMode: "off" };
+        machines = { ...machines, [def.id]: cleared };
+        if (recipe !== undefined) completed.push({ recipe, counted: next.batchCounted });
+      }
+    }
+  }
+  let current: SteamState = { ...state, inventory, machines };
+  if (countedAdvanced) {
+    current = { ...current, proof: { ...current.proof, ticks: current.proof.ticks + 1 } };
+  }
+  const completedRecipeCounts: Record<string, number> = {};
+  for (const { recipe, counted } of completed) {
+    let nextInventory = current.inventory;
+    for (const [resourceId, qty] of Object.entries(recipe.outputs)) {
+      nextInventory = { ...nextInventory, [resourceId]: (nextInventory[resourceId] ?? ZERO).add(qty) };
+    }
+    current = { ...current, inventory: nextInventory };
+    completedRecipeCounts[recipe.id] = (completedRecipeCounts[recipe.id] ?? 0) + 1;
+    if (counted) {
+      const output = { ...current.proof.output };
+      for (const [resourceId, qty] of Object.entries(recipe.outputs)) {
+        output[resourceId] = (output[resourceId] ?? ZERO).add(qty);
+      }
+      current = {
+        ...current,
+        proof: { ...current.proof, batches: current.proof.batches + 1, output },
+      };
+    }
+    current = bumpCounters(current, content, (event) => event.kind === "recipe" && event.recipeId === recipe.id);
+    for (const factId of recipe.emitsFactIds ?? []) {
+      current = { ...current, facts: { ...current.facts, [factId]: true } };
+    }
+    current = settleFacts(current, content);
+    current = evaluateProof(current, content);
+  }
+  if (attemptActive && !countedAdvanced) {
+    let machinesReset = current.machines;
+    for (const [machineId, ms] of Object.entries(current.machines)) {
+      if (ms.batchCounted && ms.batchRecipeId !== null) {
+        machinesReset = { ...machinesReset, [machineId]: { ...ms, batchCounted: false } };
+      }
+    }
+    current = { ...current, proof: { batches: 0, ticks: 0, output: {} }, machines: machinesReset };
+  }
+  return { state: current, completedRecipeCounts, machineBlockers: plan.machineBlockers };
 }
 
 export function advanceSteam(state: SteamState, nowMs: number, content: SteamContent): ReplayResult {
@@ -134,38 +290,55 @@ export function advanceSteam(state: SteamState, nowMs: number, content: SteamCon
   let current = state;
   let batch = current.manualBatch;
   const completedRecipeCounts: Record<string, number> = {};
+  const firstBlockers: Record<string, BlockReason> = {};
   for (let i = 0; i < ticks; i++) {
-    if (batch === null) continue;
-    const ticksRemaining = batch.ticksRemaining - 1;
-    if (ticksRemaining > 0) {
-      batch = { ...batch, ticksRemaining };
-      current = { ...current, manualBatch: batch };
-      continue;
+    if (batch !== null) {
+      const ticksRemaining = batch.ticksRemaining - 1;
+      if (ticksRemaining > 0) {
+        batch = { ...batch, ticksRemaining };
+        current = { ...current, manualBatch: batch };
+      } else {
+        const pendingRecipeId = batch.recipeId;
+        const recipe = content.recipes.find((r) => r.id === pendingRecipeId);
+        if (recipe === undefined) {
+          current = { ...current, manualBatch: null };
+        } else {
+          let inventory = current.inventory;
+          for (const [resourceId, qty] of Object.entries(recipe.outputs)) {
+            inventory = { ...inventory, [resourceId]: (inventory[resourceId] ?? ZERO).add(qty) };
+          }
+          current = { ...current, inventory, manualBatch: null };
+          completedRecipeCounts[recipe.id] = (completedRecipeCounts[recipe.id] ?? 0) + 1;
+          for (const factId of recipe.emitsFactIds ?? []) {
+            current = { ...current, facts: { ...current.facts, [factId]: true } };
+          }
+          current = bumpCounters(current, content, (event) => event.kind === "recipe" && event.recipeId === recipe.id);
+          current = settleFacts(current, content);
+        }
+        batch = null;
+      }
     }
-    const pendingRecipeId = batch.recipeId;
-    const recipe = content.recipes.find((r) => r.id === pendingRecipeId);
-    if (recipe === undefined) {
-      current = { ...current, manualBatch: null };
-      continue;
+    const machineTick = settleMachineTick(current, content);
+    current = machineTick.state;
+    for (const [recipeId, count] of Object.entries(machineTick.completedRecipeCounts)) {
+      completedRecipeCounts[recipeId] = (completedRecipeCounts[recipeId] ?? 0) + count;
     }
-    let inventory = current.inventory;
-    for (const [resourceId, qty] of Object.entries(recipe.outputs)) {
-      inventory = { ...inventory, [resourceId]: (inventory[resourceId] ?? ZERO).add(qty) };
+    for (const [machineId, reason] of Object.entries(machineTick.machineBlockers)) {
+      if (reason !== null && firstBlockers[machineId] === undefined) firstBlockers[machineId] = reason;
     }
-    current = { ...current, inventory, manualBatch: null };
-    completedRecipeCounts[recipe.id] = (completedRecipeCounts[recipe.id] ?? 0) + 1;
-    for (const factId of recipe.emitsFactIds ?? []) {
-      current = { ...current, facts: { ...current.facts, [factId]: true } };
-    }
-    current = bumpCounters(current, content, (event) => event.kind === "recipe" && event.recipeId === recipe.id);
-    current = settleFacts(current, content);
-    batch = null;
   }
   current = {
     ...current,
     cursorMs: capped ? nowMs : state.cursorMs + ticks * TICK_MS,
     remainderMs: capped ? 0 : totalMs % TICK_MS,
   };
+  const machineBlockers: Record<string, BlockReason | null> = {};
+  for (const machineId of Object.keys(state.machines)) {
+    machineBlockers[machineId] = firstBlockers[machineId] ?? null;
+  }
+  const wonDuringReplay = content.goals.some(
+    (goal) => hasProofEvent(goal) && state.facts[goal.id] !== true && current.facts[goal.id] === true,
+  );
   return {
     state: current,
     summary: {
@@ -173,7 +346,8 @@ export function advanceSteam(state: SteamState, nowMs: number, content: SteamCon
       simulatedTicks: ticks,
       inventoryDelta: deltaFor(state, current, content),
       completedRecipeCounts,
-      wonDuringReplay: false,
+      machineBlockers,
+      wonDuringReplay,
     },
   };
 }
@@ -226,7 +400,12 @@ function applyStartRecipe(state: SteamState, recipeId: string, content: SteamCon
   let next = subtractInputs(state, recipe.inputs);
   if (recipe.durationTicks === 0) {
     if (installId !== undefined) {
-      next = { ...next, machines: { ...next.machines, [installId]: { installed: true } } };
+      const installDef = content.machines.find((m) => m.id === installId);
+      const placement = 1 + Math.max(0, ...Object.values(next.machines).map((ms) => ms.placement));
+      next = {
+        ...next,
+        machines: { ...next.machines, [installId]: { ...machineDefaults(installDef), installed: true, placement } },
+      };
       next = bumpCounters(next, content, (event) => event.kind === "install" && event.stationId === installId);
     }
     for (const factId of recipe.emitsFactIds ?? []) {
@@ -239,6 +418,89 @@ function applyStartRecipe(state: SteamState, recipeId: string, content: SteamCon
   return { state: next, blockReason: null, facts: [] };
 }
 
+type MachineCommand = Extract<SteamCommand, { kind: "runMachine" | "stopRepeat" | "toggleMachine" }>;
+
+type MachineGate =
+  | { ok: true; def: MachineDef; ms: SteamMachineState }
+  | { ok: false; transition: Transition };
+
+function machineGate(state: SteamState, machineId: string, content: SteamContent): MachineGate {
+  const def = content.machines.find((m) => m.id === machineId);
+  if (!def) return { ok: false, transition: { state, blockReason: "invalid-command", facts: [] } };
+  const ms = state.machines[def.id];
+  if (!ms?.installed) return { ok: false, transition: { state, blockReason: "locked", facts: [] } };
+  return { ok: true, def, ms };
+}
+
+function applyRunMachine(
+  state: SteamState,
+  command: Extract<MachineCommand, { kind: "runMachine" }>,
+  content: SteamContent,
+): Transition {
+  const gate = machineGate(state, command.machineId, content);
+  if (!gate.ok) return gate.transition;
+  const { def, ms } = gate;
+  if (command.mode === "once" && ms.batchRecipeId !== null) {
+    return { state, blockReason: "busy", facts: [] };
+  }
+  const next: SteamMachineState = { ...ms, enabled: true, runMode: command.mode };
+  return { state: { ...state, machines: { ...state.machines, [def.id]: next } }, blockReason: null, facts: [] };
+}
+
+function applyStopRepeat(
+  state: SteamState,
+  command: Extract<MachineCommand, { kind: "stopRepeat" }>,
+  content: SteamContent,
+): Transition {
+  const gate = machineGate(state, command.machineId, content);
+  if (!gate.ok) return gate.transition;
+  const { def, ms } = gate;
+  const next: SteamMachineState = { ...ms, runMode: "off" };
+  return { state: { ...state, machines: { ...state.machines, [def.id]: next } }, blockReason: null, facts: [] };
+}
+
+function applyToggleMachine(
+  state: SteamState,
+  command: Extract<MachineCommand, { kind: "toggleMachine" }>,
+  content: SteamContent,
+): Transition {
+  const gate = machineGate(state, command.machineId, content);
+  if (!gate.ok) return gate.transition;
+  const { def, ms } = gate;
+  const next: SteamMachineState = { ...ms, enabled: !ms.enabled };
+  return { state: { ...state, machines: { ...state.machines, [def.id]: next } }, blockReason: null, facts: [] };
+}
+
+function applySetFuel(
+  state: SteamState,
+  command: Extract<SteamCommand, { kind: "setFuel" }>,
+  content: SteamContent,
+): Transition {
+  const gate = machineGate(state, command.machineId, content);
+  if (!gate.ok) return gate.transition;
+  const { def, ms } = gate;
+  if (!(def.fuelAlternatives ?? []).some((f) => f.resourceId === command.resourceId)) {
+    return { state, blockReason: "invalid-command", facts: [] };
+  }
+  const next: SteamMachineState = { ...ms, selectedFuel: command.resourceId };
+  return { state: { ...state, machines: { ...state.machines, [def.id]: next } }, blockReason: null, facts: [] };
+}
+
+function applySetReserve(
+  state: SteamState,
+  command: Extract<SteamCommand, { kind: "setReserve" }>,
+  content: SteamContent,
+): Transition {
+  const gate = machineGate(state, command.machineId, content);
+  if (!gate.ok) return gate.transition;
+  const { def, ms } = gate;
+  if (!Number.isInteger(command.amount) || command.amount < 0) {
+    return { state, blockReason: "invalid-command", facts: [] };
+  }
+  const next: SteamMachineState = { ...ms, reserve: command.amount };
+  return { state: { ...state, machines: { ...state.machines, [def.id]: next } }, blockReason: null, facts: [] };
+}
+
 export function applySteamCommand(state: SteamState, command: SteamCommand, content: SteamContent): Transition {
   if (!Number.isInteger(command.nowMs)) {
     return { state, blockReason: "invalid-command", facts: [] };
@@ -249,8 +511,18 @@ export function applySteamCommand(state: SteamState, command: SteamCommand, cont
     applied = { state: settled, blockReason: null, facts: [] };
   } else if (command.kind === "gather") {
     applied = applyGather(settled, command.sourceId, content);
-  } else {
+  } else if (command.kind === "startRecipe") {
     applied = applyStartRecipe(settled, command.recipeId, content);
+  } else if (command.kind === "runMachine") {
+    applied = applyRunMachine(settled, command, content);
+  } else if (command.kind === "stopRepeat") {
+    applied = applyStopRepeat(settled, command, content);
+  } else if (command.kind === "toggleMachine") {
+    applied = applyToggleMachine(settled, command, content);
+  } else if (command.kind === "setFuel") {
+    applied = applySetFuel(settled, command, content);
+  } else {
+    applied = applySetReserve(settled, command, content);
   }
   return { ...applied, facts: newlyFacts(state, applied.state) };
 }

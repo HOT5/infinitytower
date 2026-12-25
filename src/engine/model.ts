@@ -1,5 +1,13 @@
 import type { Decimal } from "../lib/decimal";
-import type { GoalId, RecipeId, SourceId, StationId } from "../content/steam";
+import type {
+  GoalId,
+  MachineId,
+  RecipeId,
+  ResourceId,
+  SourceId,
+  StationId,
+  UtilityId,
+} from "../content/steam";
 
 export interface RngState {
   seed: string;
@@ -47,8 +55,20 @@ export type BlockReason =
   | "insufficient-utility"
   | "invalid-command";
 
+export type SteamRunMode = "off" | "once" | "repeat";
+
 export interface SteamMachineState {
   installed: boolean;
+  enabled: boolean;
+  runMode: SteamRunMode;
+  batchRecipeId: RecipeId | null;
+  batchTicksRemaining: number;
+  batchCounted: boolean;
+  paidBurnTicks: number;
+  selectedFuel: ResourceId | null;
+  reserve: number;
+  priority: number;
+  placement: number;
 }
 
 export interface ManualBatchState {
@@ -56,10 +76,17 @@ export interface ManualBatchState {
   ticksRemaining: number;
 }
 
+export interface SteamProofState {
+  batches: number;
+  ticks: number;
+  output: Record<string, Decimal>;
+}
+
 export interface SteamState {
   inventory: Record<string, Decimal>;
   machines: Record<StationId, SteamMachineState>;
   manualBatch: ManualBatchState | null;
+  proof: SteamProofState;
   facts: Record<string, boolean>;
   counters: Record<string, number>;
   cursorMs: number;
@@ -69,6 +96,11 @@ export interface SteamState {
 export type SteamCommand =
   | { kind: "gather"; sourceId: SourceId; nowMs: number }
   | { kind: "startRecipe"; recipeId: RecipeId; nowMs: number }
+  | { kind: "runMachine"; machineId: MachineId; mode: "once" | "repeat"; nowMs: number }
+  | { kind: "stopRepeat"; machineId: MachineId; nowMs: number }
+  | { kind: "toggleMachine"; machineId: MachineId; nowMs: number }
+  | { kind: "setFuel"; machineId: MachineId; resourceId: ResourceId; nowMs: number }
+  | { kind: "setReserve"; machineId: MachineId; amount: number; nowMs: number }
   | { kind: "tick"; nowMs: number };
 
 export interface Transition {
@@ -82,12 +114,35 @@ export interface ReplaySummary {
   simulatedTicks: number;
   inventoryDelta: Record<string, Decimal>;
   completedRecipeCounts: Record<string, number>;
+  machineBlockers: Record<MachineId, BlockReason | null>;
   wonDuringReplay: boolean;
 }
 
 export interface ReplayResult {
   state: SteamState;
   summary: ReplaySummary;
+}
+
+export interface UtilityReservation {
+  machineId: MachineId;
+  resourceId: ResourceId;
+  amount: Decimal;
+}
+
+export interface UtilityRateView {
+  utilityId: UtilityId;
+  supply: Decimal;
+  request: Decimal;
+  allocated: Decimal;
+  unused: Decimal;
+}
+
+export interface UtilityAllocation {
+  reservations: readonly UtilityReservation[];
+  utilities: readonly UtilityRateView[];
+  grantedMachineIds: readonly MachineId[];
+  blockedMachineIds: readonly MachineId[];
+  machineBlockers: Readonly<Record<MachineId, BlockReason | null>>;
 }
 
 export type {
