@@ -94,11 +94,14 @@ export function App() {
   const coal = state.mine.inventory[content.tuning.tapYield.oreId] ?? content.tuning.starterCoalGrant.qty;
   const coalName = content.oreTypes.find((o) => o.id === content.tuning.tapYield.oreId)?.displayName ?? "Coal";
 
+  if (steamRuntime.cohort === "steam") {
+    return <SteamMvpScreen />;
+  }
+
   return (
     <div className="viewport-backdrop">
       <div className="stage">
         <main className="app-shell">
-          {steamRuntime.cohort !== "steam" && (
           <header className="top-bar">
             <span className="brand-mark" aria-hidden="true">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
@@ -137,9 +140,8 @@ export function App() {
               </span>
             </button>
           </header>
-          )}
-          <div className={steamRuntime.cohort === "steam" ? "screen-area screen-area--steam" : "screen-area"}>
-            {steamRuntime.cohort === "steam" ? <SteamMvpScreen /> : <MineScreen />}
+          <div className="screen-area">
+            <MineScreen />
           </div>
           <div
             className={`settings-overlay${settingsOpen ? " settings-overlay--open" : ""}`}
