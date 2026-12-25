@@ -1,9 +1,20 @@
 import { Decimal, d, ZERO } from "../../lib/decimal";
 import { miningContent, type MiningTuning } from "../../content/mining";
-import type { MiningState, MineState, PowerState, RngState } from "../model";
+import type {
+  ManualBatchState,
+  MiningState,
+  MineState,
+  PowerState,
+  RngState,
+  SteamMachineState,
+  SteamState,
+} from "../model";
 
 export const SAVE_KEY = "infinity-tower/070-save";
 export const CURRENT_SAVE_VERSION = 21;
+export const STEAM_SAVE_KEY = "infinity-tower/steam-save";
+export const STEAM_BACKUP_KEY = "infinity-tower/steam-save-backup";
+export const STEAM_SAVE_VERSION = 22;
 
 export interface SerializedRngState {
   seed: string;
@@ -50,7 +61,7 @@ export interface RawEnvelope {
   state: Record<string, unknown>;
 }
 
-function parseDecimal(value: unknown, field: string): Decimal {
+export function parseDecimal(value: unknown, field: string): Decimal {
   if (typeof value !== "string") throw new Error(`Expected string for ${field}, got ${typeof value}`);
   const result = d(value);
   if (!Number.isFinite(result.mantissa) || !Number.isFinite(result.exponent)) {
@@ -238,4 +249,72 @@ export function validateEnvelope(raw: unknown): { ok: true; value: RawEnvelope }
   if (typeof raw.savedAt !== "number") return { ok: false, error: "Missing/invalid savedAt" };
   if (!isObject(raw.state)) return { ok: false, error: "Missing/invalid state" };
   return { ok: true, value: { version: raw.version, savedAt: raw.savedAt, state: raw.state } };
+}
+
+export interface SerializedSteamLegacyState {
+  enabled: boolean;
+  generatorCount: number;
+  drillCounts: Record<string, number>;
+  labCount: number;
+  science: string;
+  labSharePercent: number;
+  tapOreId: string;
+  researchedIds: string[];
+  rng: SerializedRngState;
+}
+
+export interface SerializedSteamState {
+  inventory: Record<string, string>;
+  machines: Record<string, SteamMachineState>;
+  manualBatch: ManualBatchState | null;
+  proof: { batches: number; ticks: number; output: Record<string, string> };
+  facts: Record<string, boolean>;
+  counters: Record<string, number>;
+  cursorMs: number;
+  remainderMs: number;
+  legacy?: SerializedSteamLegacyState;
+}
+
+export interface SteamSaveEnvelope {
+  version: number;
+  savedAt: number;
+  state: SerializedSteamState;
+}
+
+export function serializeSteam(state: SteamState): SerializedSteamState {
+  const machines: Record<string, SteamMachineState> = {};
+  for (const [machineId, ms] of Object.entries(state.machines)) machines[machineId] = { ...ms };
+  const serialized: SerializedSteamState = {
+    inventory: serializeDecimalMap(state.inventory),
+    machines,
+    manualBatch: state.manualBatch === null ? null : { ...state.manualBatch },
+    proof: {
+      batches: state.proof.batches,
+      ticks: state.proof.ticks,
+      output: serializeDecimalMap(state.proof.output),
+    },
+    facts: { ...state.facts },
+    counters: { ...state.counters },
+    cursorMs: state.cursorMs,
+    remainderMs: state.remainderMs,
+  };
+  const legacy = state.legacy;
+  if (legacy !== undefined) {
+    serialized.legacy = {
+      enabled: legacy.enabled,
+      generatorCount: legacy.generatorCount,
+      drillCounts: { ...legacy.drillCounts },
+      labCount: legacy.labCount,
+      science: legacy.science.toString(),
+      labSharePercent: legacy.labSharePercent,
+      tapOreId: legacy.tapOreId,
+      researchedIds: [...legacy.researchedIds],
+      rng: { ...legacy.rng },
+    };
+  }
+  return serialized;
+}
+
+export function toSteamEnvelope(state: SteamState, nowMs: number): SteamSaveEnvelope {
+  return { version: STEAM_SAVE_VERSION, savedAt: nowMs, state: serializeSteam(state) };
 }

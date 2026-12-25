@@ -16,7 +16,7 @@ export function requirementMet(state: SteamState, req: Requirement): boolean {
     case "installed":
       return state.machines[req.stationId]?.installed === true;
     case "legacy-access":
-      return false;
+      return state.legacy !== undefined;
     case "any":
       return req.terms.some((term) => requirementMet(state, term));
     case "all":

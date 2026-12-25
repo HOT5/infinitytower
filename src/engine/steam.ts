@@ -9,6 +9,7 @@ import type {
   RecipeDef,
   SteamContent,
 } from "../content/steam";
+import { settleLegacyTick } from "./legacy";
 import { PRODUCER_OFFLINE_CAP_MS } from "./power";
 import { allocateUtilities, batchRecipeOf, requirementMet } from "./utility";
 import type {
@@ -154,7 +155,7 @@ function allMachineBlockers(state: SteamState): Record<string, BlockReason | nul
   return blockers;
 }
 
-function zeroSummary(state: SteamState, content: SteamContent, elapsedMs: number): ReplaySummary {
+export function zeroSummary(state: SteamState, content: SteamContent, elapsedMs: number): ReplaySummary {
   return {
     elapsedMs,
     simulatedTicks: 0,
@@ -326,6 +327,7 @@ export function advanceSteam(state: SteamState, nowMs: number, content: SteamCon
     for (const [machineId, reason] of Object.entries(machineTick.machineBlockers)) {
       if (reason !== null && firstBlockers[machineId] === undefined) firstBlockers[machineId] = reason;
     }
+    current = settleLegacyTick(current);
   }
   current = {
     ...current,

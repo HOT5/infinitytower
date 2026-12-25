@@ -1,7 +1,304 @@
-import { CURRENT_SAVE_VERSION } from "./schema";
+import { ZERO, type Decimal } from "../../lib/decimal";
+import { miningContent } from "../../content/mining";
+import { advanceSteam, createInitialSteamState, zeroSummary } from "../steam";
+import type {
+  ManualBatchState,
+  ResumeResult,
+  RngState,
+  SteamLegacyState,
+  SteamMachineState,
+  SteamRunMode,
+  SteamState,
+} from "../model";
+import type { SteamContent } from "../../content/steam";
+import { CURRENT_SAVE_VERSION, STEAM_SAVE_VERSION, parseDecimal } from "./schema";
 import type { RawEnvelope } from "./schema";
 
 export function migrate(envelope: RawEnvelope): RawEnvelope {
   if (envelope.version === CURRENT_SAVE_VERSION) return envelope;
   throw new Error(`Unsupported save version ${envelope.version}; expected ${CURRENT_SAVE_VERSION}`);
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function requireFiniteNumber(value: unknown, field: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`invalid ${field}`);
+  return value;
+}
+
+function requireCount(value: unknown, field: string): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+    throw new Error(`invalid ${field}`);
+  }
+  return value;
+}
+
+function requireBoolean(value: unknown, field: string): boolean {
+  if (typeof value !== "boolean") throw new Error(`invalid ${field}`);
+  return value;
+}
+
+function parseDecimalMap(raw: unknown, field: string): Record<string, Decimal> {
+  if (!isPlainObject(raw)) throw new Error(`invalid ${field}`);
+  const out: Record<string, Decimal> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const qty = parseDecimal(value, `${field}.${key}`);
+    if (qty.lt(ZERO)) throw new Error(`negative balance for "${key}"`);
+    out[key] = qty;
+  }
+  return out;
+}
+
+function parseRng(raw: unknown, where: string): RngState {
+  if (!isPlainObject(raw)) throw new Error(`invalid ${where}.rng`);
+  if (typeof raw.seed !== "string") throw new Error(`invalid ${where}.rng.seed`);
+  return { seed: raw.seed, counter: requireCount(raw.counter, `${where}.rng.counter`) };
+}
+
+function parseDrillCounts(raw: Record<string, unknown>, where: string): Record<string, number> {
+  const knownFleets = new Set(miningContent.drills.map((f) => f.digsOreId));
+  const coalFleet = miningContent.drills[0].digsOreId;
+  const rawCounts = raw.drillCounts;
+  if (rawCounts !== undefined) {
+    if (!isPlainObject(rawCounts)) throw new Error(`invalid ${where}.drillCounts`);
+    const out: Record<string, number> = {};
+    for (const [fleetId, value] of Object.entries(rawCounts)) {
+      const count = requireCount(value, `${where}.drillCounts.${fleetId}`);
+      if (!knownFleets.has(fleetId) && count > 0) {
+        throw new Error(`unsupported equipment mapping: unknown fleet "${fleetId}"`);
+      }
+      out[fleetId] = count;
+    }
+    return out;
+  }
+  if (raw.drillCount !== undefined) {
+    return { [coalFleet]: requireCount(raw.drillCount, `${where}.drillCount`) };
+  }
+  return { [coalFleet]: miningContent.tuning.starterDrills };
+}
+
+function parseResearchIds(raw: unknown, where: string): string[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) throw new Error(`invalid ${where}.researchedIds`);
+  const out: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== "string") throw new Error(`invalid ${where}.researchedIds entry`);
+    out.push(entry);
+  }
+  return out;
+}
+
+interface LegacyFields {
+  generatorCount: number;
+  drillCounts: Record<string, number>;
+  labCount: number;
+  science: Decimal;
+  labSharePercent: number;
+  tapOreId: string;
+  researchedIds: string[];
+}
+
+function parseLegacyFields(raw: Record<string, unknown>, where: string): LegacyFields {
+  const generatorCount = requireCount(raw.generatorCount, `${where}.generatorCount`);
+  const labCount = requireCount(raw.labCount, `${where}.labCount`);
+  const drillCounts = parseDrillCounts(raw, where);
+  const tapOreId =
+    typeof raw.tapOreId === "string" && miningContent.oreTypes.some((o) => o.id === raw.tapOreId)
+      ? raw.tapOreId
+      : miningContent.tuning.tapYield.oreId;
+  const share = raw.labSharePercent;
+  if (typeof share !== "number" || !Number.isFinite(share) || share < 0 || share > 100) {
+    throw new Error(`invalid ${where}.labSharePercent`);
+  }
+  const science = parseDecimal(raw.science, `${where}.science`);
+  if (science.lt(ZERO)) throw new Error(`negative ${where}.science`);
+  const researchedIds = parseResearchIds(raw.researchedIds, where);
+  return { generatorCount, drillCounts, labCount, science, labSharePercent: share, tapOreId, researchedIds };
+}
+
+function seedCatalogResources(inventory: Record<string, Decimal>, content: SteamContent): void {
+  for (const resourceId of content.resources) {
+    if (!(resourceId in inventory)) inventory[resourceId] = ZERO;
+  }
+}
+
+export function migrateV21ToSteam(raw: RawEnvelope, nowMs: number, content: SteamContent): SteamState {
+  if (!isPlainObject(raw)) throw new Error("Envelope is not an object");
+  if (raw.version !== CURRENT_SAVE_VERSION) {
+    throw new Error(`unsupported save version ${String(raw.version)}; expected ${CURRENT_SAVE_VERSION}`);
+  }
+  requireFiniteNumber(raw.savedAt, "savedAt");
+  if (!isPlainObject(raw.state)) throw new Error("invalid state");
+  requireFiniteNumber(raw.state.lastTick, "lastTick");
+  const rng = parseRng(raw.state.rng, "state");
+  if (!isPlainObject(raw.state.mine)) throw new Error("invalid mine");
+  const mine = raw.state.mine;
+  if (!isPlainObject(mine.power)) throw new Error("invalid mine.power");
+  const inventory = parseDecimalMap(mine.inventory, "mine.inventory");
+  seedCatalogResources(inventory, content);
+  const legacy: SteamLegacyState = {
+    enabled: false,
+    ...parseLegacyFields(mine.power, "mine.power"),
+    rng,
+  };
+  const base = createInitialSteamState(nowMs, content);
+  return { ...base, inventory, legacy };
+}
+
+function parseMachineState(machineId: string, raw: unknown, content: SteamContent): SteamMachineState {
+  if (!isPlainObject(raw)) throw new Error(`invalid machine "${machineId}"`);
+  const def = content.machines.find((m) => m.id === machineId);
+  const installed = requireBoolean(raw.installed, `${machineId}.installed`);
+  const enabled = requireBoolean(raw.enabled, `${machineId}.enabled`);
+  if (raw.runMode !== "off" && raw.runMode !== "once" && raw.runMode !== "repeat") {
+    throw new Error(`invalid runMode for machine "${machineId}"`);
+  }
+  let batchRecipeId: string | null = null;
+  if (raw.batchRecipeId !== undefined && raw.batchRecipeId !== null) {
+    if (typeof raw.batchRecipeId !== "string" || !content.recipes.some((r) => r.id === raw.batchRecipeId)) {
+      throw new Error(`unknown active recipe "${String(raw.batchRecipeId)}"`);
+    }
+    batchRecipeId = raw.batchRecipeId;
+  }
+  const batchTicksRemaining = requireCount(raw.batchTicksRemaining, `${machineId}.batchTicksRemaining`);
+  const batchCounted = requireBoolean(raw.batchCounted, `${machineId}.batchCounted`);
+  const paidBurnTicks = requireCount(raw.paidBurnTicks, `${machineId}.paidBurnTicks`);
+  let selectedFuel: string | null = null;
+  if (raw.selectedFuel !== undefined && raw.selectedFuel !== null) {
+    if (
+      typeof raw.selectedFuel !== "string" ||
+      !(def?.fuelAlternatives ?? []).some((f) => f.resourceId === raw.selectedFuel)
+    ) {
+      throw new Error(`unknown fuel "${String(raw.selectedFuel)}" for machine "${machineId}"`);
+    }
+    selectedFuel = raw.selectedFuel;
+  }
+  const reserve = requireCount(raw.reserve, `${machineId}.reserve`);
+  const priority = requireCount(raw.priority, `${machineId}.priority`);
+  const placement = requireCount(raw.placement, `${machineId}.placement`);
+  return {
+    installed,
+    enabled,
+    runMode: raw.runMode as SteamRunMode,
+    batchRecipeId,
+    batchTicksRemaining,
+    batchCounted,
+    paidBurnTicks,
+    selectedFuel,
+    reserve,
+    priority,
+    placement,
+  };
+}
+
+function deserializeSteamState(raw: unknown, content: SteamContent): SteamState {
+  if (!isPlainObject(raw)) throw new Error("invalid steam state");
+  const base = createInitialSteamState(0, content);
+  const inventory = parseDecimalMap(raw.inventory, "inventory");
+  seedCatalogResources(inventory, content);
+
+  const machines: Record<string, SteamMachineState> = { ...base.machines };
+  if (!isPlainObject(raw.machines)) throw new Error("invalid machines");
+  for (const [machineId, value] of Object.entries(raw.machines)) {
+    if (!content.machines.some((m) => m.id === machineId)) {
+      throw new Error(`unknown active machine "${machineId}"`);
+    }
+    machines[machineId] = parseMachineState(machineId, value, content);
+  }
+
+  let manualBatch: ManualBatchState | null = null;
+  if (raw.manualBatch !== undefined && raw.manualBatch !== null) {
+    if (!isPlainObject(raw.manualBatch)) throw new Error("invalid manualBatch");
+    const recipeId = raw.manualBatch.recipeId;
+    if (typeof recipeId !== "string" || !content.recipes.some((r) => r.id === recipeId)) {
+      throw new Error(`unknown active recipe "${String(recipeId)}"`);
+    }
+    const ticksRemaining = requireCount(raw.manualBatch.ticksRemaining, "manualBatch.ticksRemaining");
+    if (ticksRemaining < 1) throw new Error("manualBatch.ticksRemaining must be >= 1");
+    manualBatch = { recipeId, ticksRemaining };
+  }
+
+  if (!isPlainObject(raw.proof)) throw new Error("invalid proof");
+  const batches = requireCount(raw.proof.batches, "proof.batches");
+  const proofTicks = requireCount(raw.proof.ticks, "proof.ticks");
+  const proofOutput = parseDecimalMap(raw.proof.output, "proof.output");
+
+  const facts: Record<string, boolean> = {};
+  if (!isPlainObject(raw.facts)) throw new Error("invalid facts");
+  for (const [goalId, value] of Object.entries(raw.facts)) {
+    if (!content.goals.some((g) => g.id === goalId)) throw new Error(`unknown goal "${goalId}"`);
+    facts[goalId] = requireBoolean(value, `facts.${goalId}`);
+  }
+
+  const counters: Record<string, number> = {};
+  if (!isPlainObject(raw.counters)) throw new Error("invalid counters");
+  for (const [key, value] of Object.entries(raw.counters)) {
+    const sep = key.lastIndexOf("#");
+    const goalId = sep === -1 ? key : key.slice(0, sep);
+    if (!content.goals.some((g) => g.id === goalId)) throw new Error(`unknown goal "${goalId}"`);
+    if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+      throw new Error(`invalid counter "${key}"`);
+    }
+    counters[key] = value;
+  }
+
+  const cursorMs = requireFiniteNumber(raw.cursorMs, "cursorMs");
+  const remainderMs = requireCount(raw.remainderMs, "remainderMs");
+  if (remainderMs >= 1000) throw new Error("remainderMs must be < 1000");
+
+  let legacy: SteamLegacyState | undefined;
+  if (raw.legacy !== undefined && raw.legacy !== null) {
+    if (!isPlainObject(raw.legacy)) throw new Error("invalid legacy record");
+    legacy = {
+      enabled: requireBoolean(raw.legacy.enabled, "legacy.enabled"),
+      ...parseLegacyFields(raw.legacy, "legacy"),
+      rng: parseRng(raw.legacy.rng, "legacy"),
+    };
+  }
+
+  return {
+    ...base,
+    inventory,
+    machines,
+    manualBatch,
+    proof: { batches, ticks: proofTicks, output: proofOutput },
+    facts: { ...base.facts, ...facts },
+    counters,
+    cursorMs,
+    remainderMs,
+    legacy,
+  };
+}
+
+export function resumeSteamSave(raw: unknown, nowMs: number, content: SteamContent): ResumeResult {
+  if (!isPlainObject(raw)) return { ok: false, raw, reason: "Envelope is not an object" };
+  if (typeof raw.version !== "number") return { ok: false, raw, reason: "Missing/invalid version" };
+  if (typeof raw.savedAt !== "number" || !Number.isFinite(raw.savedAt)) {
+    return { ok: false, raw, reason: "Missing/invalid savedAt" };
+  }
+  if (!isPlainObject(raw.state)) return { ok: false, raw, reason: "Missing/invalid state" };
+  if (raw.version === STEAM_SAVE_VERSION) {
+    try {
+      const state = deserializeSteamState(raw.state, content);
+      const replay = advanceSteam(state, nowMs, content);
+      return { ok: true, state: replay.state, summary: replay.summary };
+    } catch (err) {
+      return { ok: false, raw, reason: err instanceof Error ? err.message : String(err) };
+    }
+  }
+  if (raw.version === CURRENT_SAVE_VERSION) {
+    try {
+      const state = migrateV21ToSteam(
+        { version: raw.version, savedAt: raw.savedAt, state: raw.state },
+        nowMs,
+        content,
+      );
+      return { ok: true, state, summary: zeroSummary(state, content, 0) };
+    } catch (err) {
+      return { ok: false, raw, reason: err instanceof Error ? err.message : String(err) };
+    }
+  }
+  return { ok: false, raw, reason: `unsupported save version ${raw.version}` };
 }
