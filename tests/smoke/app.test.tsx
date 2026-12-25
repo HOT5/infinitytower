@@ -42,7 +42,7 @@ describe("App smoke — coal/power shell", () => {
     render(<App />);
     expect(totalInventoryFromStore()).toBe(Number(content.tuning.starterCoalGrant.qty.toString()));
     expect(store.getState().mine.power.generatorCount).toBe(content.tuning.starterGenerators);
-    expect(store.getState().mine.power.drillCount).toBe(content.tuning.starterDrills);
+    expect(store.getState().mine.power.drillCounts[content.drills[0].digsOreId]).toBe(content.tuning.starterDrills);
     expect(store.getState().mine.power.labCount).toBe(content.tuning.starterLabs);
     expect(store.getState().mine.power.science.toString()).toBe("0");
   });

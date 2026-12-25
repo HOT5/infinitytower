@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { content } from "../../content";
 import { store } from "../../state/store";
-import { isGeneratorStarved, staffedGenerators, villageView, type VillageJob } from "../../engine/power";
+import { isGeneratorStarved, staffedGenerators, totalDrillsOwned, villageView, type VillageJob } from "../../engine/power";
 import { drawTripCooldown, frameOffset, stepWalker, wanderPoints, workplaceDoor, type Walker, type WalkerDir, type WalkerJob } from "./walker";
 import { LAYOUT, STAGE_DISPLAY, houseStage } from "./villageLayout";
 
@@ -191,7 +191,7 @@ export function VillageView() {
             const view = villageView(s, content);
             const idle = view.population - view.stokers - view.miners - view.researchers;
             const assigned = job === "stoker" ? view.stokers : job === "miner" ? view.miners : view.researchers;
-            const machines = job === "stoker" ? s.mine.power.generatorCount : job === "miner" ? s.mine.power.drillCount : s.mine.power.labCount;
+            const machines = job === "stoker" ? s.mine.power.generatorCount : job === "miner" ? totalDrillsOwned(s, content) : s.mine.power.labCount;
             store.dispatch({ type: "assign", job, delta: idle > 0 && assigned < machines ? 1 : -1 });
           };
           const sectors: [SectorKey, VillageJob][] = [["mine", "miner"], ["power", "stoker"], ["lab", "researcher"]];

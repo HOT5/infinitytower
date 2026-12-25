@@ -10,6 +10,8 @@ import {
   powerMadePerSec,
   generatorPrice,
   buyGenerator,
+  fleetViews,
+  setTapTarget,
 } from "../../../src/engine/power";
 import { serialize, deserialize } from "../../../src/engine/save/schema";
 import type { MiningState } from "../../../src/engine/model";
@@ -57,6 +59,71 @@ describe("applyTap", () => {
     );
     expect(tapped.rng).toBe(state.rng);
   });
+
+  it("a switched target rises by the flat qty while coal stays unmoved", () => {
+    const ironId = miningContent.drills[1].digsOreId;
+    const coalId = miningContent.drills[0].digsOreId;
+    const switched = setTapTarget(fresh(), miningContent, ironId);
+    const tapped = applyTap(switched, miningContent);
+    expect(tapped.mine.inventory[ironId].toString()).toBe(
+      switched.mine.inventory[ironId].add(miningContent.tuning.tapYield.qty).toString(),
+    );
+    expect(tapped.mine.inventory[coalId].toString()).toBe(
+      switched.mine.inventory[coalId].toString(),
+    );
+    expect(tapped.rng).toBe(switched.rng);
+  });
+
+  it("always succeeds for any target and nothing goes negative", () => {
+    const goldId = miningContent.drills[3].digsOreId;
+    const switched = setTapTarget(fresh(), miningContent, goldId);
+    const tapped = applyTap(switched, miningContent);
+    expect(tapped).not.toBe(switched);
+    for (const value of Object.values(tapped.mine.inventory)) {
+      expect(value.gte(ZERO)).toBe(true);
+    }
+  });
+});
+
+describe("setTapTarget", () => {
+  it("sets a valid authored target and persists it on the power slice", () => {
+    const copperId = miningContent.drills[2].digsOreId;
+    const switched = setTapTarget(fresh(), miningContent, copperId);
+    expect(switched.mine.power.tapOreId).toBe(copperId);
+  });
+
+  it("rejects an unknown ore with the same reference", () => {
+    const state = fresh();
+    expect(setTapTarget(state, miningContent, "unobtainium")).toBe(state);
+  });
+
+  it("no-ops on the same value with the same reference", () => {
+    const state = fresh();
+    expect(setTapTarget(state, miningContent, state.mine.power.tapOreId)).toBe(state);
+  });
+});
+
+describe("fuel-critical invariant", () => {
+  it("coal at 0 stops every fleet with a visible reason; restoring coal resumes all", () => {
+    const ids = miningContent.drills.map((f) => f.digsOreId);
+    let drained = staffAll({
+      ...fresh(),
+      mine: {
+        ...fresh().mine,
+        power: { ...fresh().mine.power, drillCounts: Object.fromEntries(ids.map((id) => [id, 1])), generatorCount: 2 },
+      },
+    }, miningContent);
+    for (let i = 0; i < 10; i++) drained = settleGenerators(drained, miningContent, 1000);
+    expect(isGeneratorStarved(drained, miningContent)).toBe(true);
+    const stoppedViews = fleetViews(drained, miningContent);
+    expect(stoppedViews.map((v) => v.running)).toEqual([0, 0, 0, 0]);
+    expect(stoppedViews.map((v) => v.stopReason)).toEqual(["starved", "starved", "starved", "starved"]);
+    const restored = {
+      ...drained,
+      mine: { ...drained.mine, inventory: { ...drained.mine.inventory, [ids[0]]: d(4) } },
+    };
+    expect(fleetViews(restored, miningContent).map((v) => v.running)).toEqual([1, 1, 1, 1]);
+  });
 });
 
 describe("buyGenerator", () => {
@@ -78,7 +145,14 @@ describe("save round-trip", () => {
   afterEach(() => vi.restoreAllMocks());
   it("serializes and deserializes power slice", () => {
     const state = fresh();
-    expect(deserialize(serialize(state))).toEqual(state);
+    const starter = miningContent.drills[0].digsOreId;
+    const normalized = Object.fromEntries(
+      miningContent.drills.map((f) => [f.digsOreId, f.digsOreId === starter ? miningContent.tuning.starterDrills : 0]),
+    );
+    expect(deserialize(serialize(state))).toEqual({
+      ...state,
+      mine: { ...state.mine, power: { ...state.mine.power, drillCounts: normalized } },
+    });
   });
   it("defaults malformed power slice", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});

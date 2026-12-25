@@ -15,7 +15,8 @@ export function createInitialMiningState(content: MiningContent, nowMs: number):
       inventory,
       power: {
         generatorCount: content.tuning.starterGenerators,
-        drillCount: content.tuning.starterDrills,
+        drillCounts: { [content.drills[0].digsOreId]: content.tuning.starterDrills },
+        tapOreId: content.tuning.tapYield.oreId,
         labCount: content.tuning.starterLabs,
         science: ZERO,
         labSharePercent: content.tuning.defaultLabSharePercent,

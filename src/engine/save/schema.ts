@@ -12,7 +12,9 @@ export interface SerializedRngState {
 
 export interface SerializedPowerState {
   generatorCount: number;
-  drillCount: number;
+  drillCount?: number;
+  drillCounts?: Record<string, number>;
+  tapOreId?: string;
   labCount: number;
   science: string;
   labSharePercent: number;
@@ -93,7 +95,8 @@ function parsePower(raw: unknown, tuning: MiningTuning): PowerState {
     console.warn("save: mine.power missing/malformed; seeding starter power");
     return {
       generatorCount: tuning.starterGenerators,
-      drillCount: tuning.starterDrills,
+      drillCounts: { [miningContent.drills[0].digsOreId]: tuning.starterDrills },
+      tapOreId: tuning.tapYield.oreId,
       labCount: tuning.starterLabs,
       science: ZERO,
       labSharePercent: tuning.defaultLabSharePercent,
@@ -133,9 +136,29 @@ function parsePower(raw: unknown, tuning: MiningTuning): PowerState {
   const stokers = Math.min(count(obj.stokerCount, 0), population);
   const miners = Math.min(count(obj.minerCount, 0), population - stokers);
   const researchers = Math.min(count(obj.researcherCount, 0), population - stokers - miners);
+  const starterOreId = miningContent.drills[0].digsOreId;
+  let drillCounts: Record<string, number>;
+  const rawCounts = obj.drillCounts;
+  if (typeof rawCounts === "object" && rawCounts !== null && !Array.isArray(rawCounts)) {
+    drillCounts = {};
+    const entries = rawCounts as Record<string, unknown>;
+    for (const fleet of miningContent.drills) {
+      drillCounts[fleet.digsOreId] = count(entries[fleet.digsOreId], 0);
+    }
+  } else if (obj.drillCount !== undefined) {
+    drillCounts = { [starterOreId]: count(obj.drillCount, tuning.starterDrills) };
+  } else {
+    console.warn("save: mine.power drill counts absent; seeding starter drills");
+    drillCounts = { [starterOreId]: tuning.starterDrills };
+  }
+  const tapOreId =
+    typeof obj.tapOreId === "string" && miningContent.oreTypes.some((o) => o.id === obj.tapOreId)
+      ? obj.tapOreId
+      : tuning.tapYield.oreId;
   return {
     generatorCount: Math.trunc(obj.generatorCount),
-    drillCount: count(obj.drillCount, tuning.starterDrills),
+    drillCounts,
+    tapOreId,
     labCount: count(obj.labCount, tuning.starterLabs),
     science,
     labSharePercent: Math.min(100, count(obj.labSharePercent, tuning.defaultLabSharePercent)),
@@ -153,7 +176,10 @@ function deserializeMine(raw: unknown): MineState {
   const mine = asObject(raw, "mine");
   const inventory = deserializeDecimalMap(mine.inventory, "mine.inventory");
   for (const ore of miningContent.oreTypes) {
-    if (!(ore.id in inventory)) throw new Error(`Missing oreType "${ore.id}" in mine.inventory`);
+    if (!(ore.id in inventory)) {
+      console.warn(`save: mine.inventory missing oreType "${ore.id}"; seeding 0`);
+      inventory[ore.id] = ZERO;
+    }
   }
   return { inventory, power: parsePower(mine.power, miningContent.tuning) };
 }
@@ -171,7 +197,8 @@ export function serialize(state: MiningState): SerializedState {
       inventory: serializeDecimalMap(state.mine.inventory),
       power: {
         generatorCount: state.mine.power.generatorCount,
-        drillCount: state.mine.power.drillCount,
+        drillCounts: { ...state.mine.power.drillCounts },
+        tapOreId: state.mine.power.tapOreId,
         labCount: state.mine.power.labCount,
         science: state.mine.power.science.toString(),
         labSharePercent: state.mine.power.labSharePercent,

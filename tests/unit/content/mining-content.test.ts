@@ -11,16 +11,22 @@ describe("miningContent", () => {
     expect(validateMiningContent(miningContent)).toEqual([]);
   });
 
-  it("has exactly one ore type: coal", () => {
-    expect(miningContent.oreTypes).toEqual([{ id: "coal", displayName: "Coal" }]);
+  it("ships the four ore channels with coal first", () => {
+    expect(miningContent.oreTypes.map((o) => o.id)).toEqual(["coal", "iron", "copper", "gold"]);
   });
 
-  it("prices every producer in coal", () => {
+  it("prices every producer in coal and authors one fleet per ore", () => {
     expect(miningContent.generators[0].priceOreId).toBe("coal");
     expect(miningContent.generators[0].fuelOreId).toBe("coal");
+    expect(miningContent.labs[0].priceOreId).toBe("coal");
     expect(miningContent.drills[0].priceOreId).toBe("coal");
     expect(miningContent.drills[0].digsOreId).toBe("coal");
-    expect(miningContent.labs[0].priceOreId).toBe("coal");
+    for (const drill of miningContent.drills) {
+      expect(drill.priceOreId).toBe("coal");
+      expect(miningContent.oreTypes.some((o) => o.id === drill.digsOreId)).toBe(true);
+    }
+    const dug = miningContent.drills.map((drill) => drill.digsOreId);
+    expect(new Set(dug).size).toBe(dug.length);
   });
 
   it("starts with one generator and no drills or labs", () => {
@@ -59,6 +65,27 @@ describe("validateMiningContent", () => {
       drills: [{ ...miningContent.drills[0], priceGrowth: 1 }],
     };
     expect(validateMiningContent(bad).join(" ")).toContain("priceGrowth");
+  });
+
+  it("flags a duplicate digsOreId across fleets", () => {
+    const bad: MiningContent = {
+      ...miningContent,
+      drills: [
+        ...miningContent.drills,
+        { ...miningContent.drills[1], id: "iron-drill-2" },
+      ],
+    };
+    expect(validateMiningContent(bad).join(" ")).toContain("duplicate digsOreId");
+  });
+
+  it("names the unknown digsOreId, not the drill id, in the ref problem message", () => {
+    const bad: MiningContent = {
+      ...miningContent,
+      drills: [{ ...miningContent.drills[1], digsOreId: "unobtainium" }, ...miningContent.drills.slice(2)],
+    };
+    const problems = validateMiningContent(bad).join(" ");
+    expect(problems).toContain(`digsOreId "unobtainium" not in oreTypes`);
+    expect(problems).not.toContain(`digsOreId "${miningContent.drills[1].id}"`);
   });
 
   it("flags an unknown research prereq", () => {

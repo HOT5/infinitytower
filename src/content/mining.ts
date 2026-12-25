@@ -98,7 +98,12 @@ export const miningContent: MiningContent = {
     starterLabs: 0,
     defaultLabSharePercent: 0,
   },
-  oreTypes: [{ id: "coal", displayName: "Coal" }],
+  oreTypes: [
+    { id: "coal", displayName: "Coal" },
+    { id: "iron", displayName: "Iron" },
+    { id: "copper", displayName: "Copper" },
+    { id: "gold", displayName: "Gold" },
+  ],
   generators: [
     {
       id: "coal-generator",
@@ -120,6 +125,36 @@ export const miningContent: MiningContent = {
       powerDrawPerSec: d(1),
       digPerSec: d(3),
       basePrice: d(10),
+      priceGrowth: 1.15,
+    },
+    {
+      id: "iron-drill",
+      displayName: "Iron Drill",
+      digsOreId: "iron",
+      priceOreId: "coal",
+      powerDrawPerSec: d(1),
+      digPerSec: d(2),
+      basePrice: d(25),
+      priceGrowth: 1.15,
+    },
+    {
+      id: "copper-drill",
+      displayName: "Copper Drill",
+      digsOreId: "copper",
+      priceOreId: "coal",
+      powerDrawPerSec: d(1),
+      digPerSec: d(2),
+      basePrice: d(40),
+      priceGrowth: 1.15,
+    },
+    {
+      id: "gold-drill",
+      displayName: "Gold Drill",
+      digsOreId: "gold",
+      priceOreId: "coal",
+      powerDrawPerSec: d(1),
+      digPerSec: d(2),
+      basePrice: d(60),
       priceGrowth: 1.15,
     },
   ],
@@ -198,8 +233,11 @@ export function validateMiningContent(content: MiningContent): string[] {
     if (!g.basePrice.gt(0)) problems.push(`generator "${g.id}" basePrice must be > 0`);
     if (!(g.priceGrowth > 1)) problems.push(`generator "${g.id}" priceGrowth must be > 1`);
   }
+  const seenDigsOreIds = new Set<string>();
   for (const drill of content.drills) {
-    if (!oreIds.has(drill.digsOreId)) problems.push(`drill "${drill.id}" digsOreId "${drill.id}" not in oreTypes`);
+    if (!oreIds.has(drill.digsOreId)) problems.push(`drill "${drill.id}" digsOreId "${drill.digsOreId}" not in oreTypes`);
+    if (seenDigsOreIds.has(drill.digsOreId)) problems.push(`drill "${drill.id}" duplicate digsOreId "${drill.digsOreId}" — one fleet per dug ore`);
+    seenDigsOreIds.add(drill.digsOreId);
     if (!oreIds.has(drill.priceOreId)) problems.push(`drill "${drill.id}" priceOreId "${drill.priceOreId}" not in oreTypes`);
     if (!drill.powerDrawPerSec.gt(0)) problems.push(`drill "${drill.id}" powerDrawPerSec must be > 0`);
     if (!drill.digPerSec.gt(0)) problems.push(`drill "${drill.id}" digPerSec must be > 0`);

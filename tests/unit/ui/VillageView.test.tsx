@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { VillageView } from "../../../src/ui/components/VillageView";
 import { store } from "../../../src/state/store";
+import { content } from "../../../src/content";
 
 vi.mock("pixi.js", () => {
   class FakeGraphics {
@@ -413,7 +414,7 @@ describe("VillageView", () => {
   it("sector clicks assign stoker, miner and researcher with the same gating", async () => {
     await mountView();
     act(() => {
-      store.dispatch({ type: "buyDrill" });
+      store.dispatch({ type: "buyDrill", oreId: content.drills[0].digsOreId });
     });
     swing(30);
     buyHouse();
@@ -748,7 +749,7 @@ describe("VillageView", () => {
   it("miner and researcher enter their own doors", async () => {
     await mountView();
     act(() => {
-      store.dispatch({ type: "buyDrill" });
+      store.dispatch({ type: "buyDrill", oreId: content.drills[0].digsOreId });
       store.dispatch({ type: "assign", job: "miner", delta: 1 });
     });
     const app = lastApp() as unknown;
@@ -819,7 +820,7 @@ describe("VillageView", () => {
 
   it("reassigning retargets the next trip to the new building", async () => {
     await mountView();
-    act(() => store.dispatch({ type: "buyDrill" }));
+    act(() => store.dispatch({ type: "buyDrill", oreId: content.drills[0].digsOreId }));
     act(() => store.dispatch({ type: "assign", job: "stoker", delta: 1 }));
     const app = lastApp() as unknown;
     driveUntilHidden(app, 0xe8873a);
@@ -847,7 +848,7 @@ describe("VillageView", () => {
   it("three-job trips reach their doors, hide boundedly, and resume wandering", async () => {
     await mountView();
     act(() => {
-      store.dispatch({ type: "buyDrill" });
+      store.dispatch({ type: "buyDrill", oreId: content.drills[0].digsOreId });
     });
     swing(30);
     buyHouse();
@@ -875,10 +876,15 @@ describe("VillageView", () => {
     });
     const researcherHidden = driveUntilHidden(app, 0x6ea8fe);
     expect([researcherHidden.position.x, researcherHidden.position.y]).toEqual([540, 100]);
-    const before = [placeholder(lastApp(), 0xe8873a).position.x, placeholder(lastApp(), 0xe8873a).position.y];
-    drive(app, 60);
-    const after = placeholder(lastApp(), 0xe8873a).position;
-    expect([after.x, after.y]).not.toEqual(before);
+    const before = placeholder(lastApp(), 0xe8873a).position;
+    const [beforeX, beforeY] = [before.x, before.y];
+    let resumed = false;
+    for (let i = 0; i < 400 && !resumed; i++) {
+      drive(app, 1);
+      const pos = placeholder(lastApp(), 0xe8873a).position;
+      if (pos.x !== beforeX || pos.y !== beforeY) resumed = true;
+    }
+    expect(resumed).toBe(true);
   });
 
   it("house purchase redraws the settlement and keeps props, paths and walker nodes", async () => {

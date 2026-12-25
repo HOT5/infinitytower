@@ -180,7 +180,7 @@ describe("CoalResearchPanel — previews, gating and the buy controls (065 US1)"
       screen.getByRole("button", { name: "Research Steelworks for 40K science" }),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /Buy a generator/i })).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: /Buy a drill/i })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /Buy (Coal|Iron|Copper|Gold) drill/i })).toHaveLength(4);
     expect(screen.getAllByRole("button", { name: /Buy a lab/i })).toHaveLength(1);
     expect(screen.queryAllByRole("button", { name: "Research" })).toHaveLength(0);
   });

@@ -7,7 +7,8 @@ export interface RngState {
 
 export interface PowerState {
   generatorCount: number;
-  drillCount: number;
+  drillCounts: Record<string, number>;
+  tapOreId: string;
   labCount: number;
   science: Decimal;
   labSharePercent: number;

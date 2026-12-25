@@ -3,11 +3,6 @@ import { content } from "../../content";
 import { store } from "../../state/store";
 import { ZERO } from "../../lib/decimal";
 import {
-  drillDigPerSec,
-  drillPrice,
-  drillStopReason,
-  drillsRunning,
-  drillsStopped,
   generatorBurnPerSec,
   generatorPrice,
   isGeneratorStarved,
@@ -16,7 +11,6 @@ import {
   labStopReason,
   labsRunning,
   labsStopped,
-  minerCount,
   powerMadePerSec,
   powerUnusedPerSec,
   powerUsedPerSec,
@@ -61,34 +55,6 @@ export function GeneratorCard() {
       {starved && <span className="machine-card__status machine-card__status--starved" role="status">Starved — tap Mine to get {oreName(gen.fuelOreId)}.</span>}
       <button type="button" className="machine-card__buy" disabled={stock.lt(price)} onClick={() => store.dispatch({ type: "buyGenerator" })} aria-label={`Buy a generator for ${formatInt(price)} ${oreName(gen.priceOreId)}`}>
         Buy Generator — {formatInt(price)} {oreName(gen.priceOreId)}
-      </button>
-    </section>
-  );
-}
-
-export function DrillCard() {
-  const state = useSyncExternalStore(store.subscribe, store.getState);
-  const drill = content.drills[0];
-  if (!drill) return null;
-  const stock = state.mine.inventory[drill.priceOreId] ?? ZERO;
-  const owned = state.mine.power?.drillCount ?? content.tuning.starterDrills;
-  const running = drillsRunning(state, content);
-  const stopped = drillsStopped(state, content);
-  const reason = drillStopReason(state, content);
-  const cost = drillPrice(content, owned);
-  return (
-    <section className="machine-card" aria-label="Drills">
-      <h3 className="machine-card__head">{owned > 0 ? `Drills ×${owned} · ${running} running · ${minerCount(state)} staffed` : `Drills ×${owned} · ${minerCount(state)} staffed`}</h3>
-      <div className="machine-card__kpis">
-        <span className="machine-card__kpi"><span className="eyebrow">Dug/s</span><b>{formatInt(drillDigPerSec(state, content))}</b></span>
-      </div>
-      {stopped > 0 && (
-        <span className={`machine-card__status machine-card__status--${reason === "starved" ? "starved" : reason === "unstaffed" ? "unstaffed" : reason === "diverted" ? "diverted" : "supply"}`} role="status">
-          {reason === "starved" ? `${stopped} stopped — generators starved — no power made.` : reason === "unstaffed" ? `${stopped} stopped — no miner assigned.` : reason === "diverted" ? `${stopped} stopped — power diverted to labs.` : `${stopped} stopped — power supply exhausted.`}
-        </span>
-      )}
-      <button type="button" className="machine-card__buy" disabled={stock.lt(cost)} onClick={() => store.dispatch({ type: "buyDrill" })} aria-label={`Buy a drill for ${formatInt(cost)} ${oreName(drill.priceOreId)}`}>
-        Buy Drill — {formatInt(cost)} {oreName(drill.priceOreId)}
       </button>
     </section>
   );

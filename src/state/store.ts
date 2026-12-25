@@ -8,6 +8,7 @@ import {
   buyHouse,
   buyLab,
   setLabSharePercent,
+  setTapTarget,
   settleProducers,
 } from "../engine/power";
 import type { MiningState } from "../engine/model";
@@ -25,10 +26,11 @@ export type Action =
   | { type: "swing" }
   | { type: "tick"; nowMs: number }
   | { type: "buyGenerator" }
-  | { type: "buyDrill" }
+  | { type: "buyDrill"; oreId: string }
   | { type: "buyLab" }
   | { type: "buyCoalResearch"; itemId: string }
   | { type: "setLabSharePercent"; percent: number }
+  | { type: "setTapTarget"; oreId: string }
   | { type: "assign"; job: "stoker" | "miner" | "researcher"; delta: 1 | -1 }
   | { type: "buyHouse" }
   | { type: "reset" };
@@ -44,13 +46,15 @@ export function reduceAction(state: MiningState, action: Action): MiningState {
     case "buyGenerator":
       return buyGenerator(state, content);
     case "buyDrill":
-      return buyDrill(state, content);
+      return buyDrill(state, content, action.oreId);
     case "buyLab":
       return buyLab(state, content);
     case "buyCoalResearch":
       return buyCoalResearch(state, content, action.itemId);
     case "setLabSharePercent":
       return setLabSharePercent(state, content, action.percent);
+    case "setTapTarget":
+      return setTapTarget(state, content, action.oreId);
     case "assign":
       return assignVillager(state, content, action.job, action.delta);
     case "buyHouse":
