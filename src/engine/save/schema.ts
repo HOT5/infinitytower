@@ -153,7 +153,10 @@ function deserializeMine(raw: unknown): MineState {
   const mine = asObject(raw, "mine");
   const inventory = deserializeDecimalMap(mine.inventory, "mine.inventory");
   for (const ore of miningContent.oreTypes) {
-    if (!(ore.id in inventory)) throw new Error(`Missing oreType "${ore.id}" in mine.inventory`);
+    if (!(ore.id in inventory)) {
+      console.warn(`save: mine.inventory missing oreType "${ore.id}"; seeding 0`);
+      inventory[ore.id] = ZERO;
+    }
   }
   return { inventory, power: parsePower(mine.power, miningContent.tuning) };
 }
