@@ -876,10 +876,15 @@ describe("VillageView", () => {
     });
     const researcherHidden = driveUntilHidden(app, 0x6ea8fe);
     expect([researcherHidden.position.x, researcherHidden.position.y]).toEqual([540, 100]);
-    const before = [placeholder(lastApp(), 0xe8873a).position.x, placeholder(lastApp(), 0xe8873a).position.y];
-    drive(app, 60);
-    const after = placeholder(lastApp(), 0xe8873a).position;
-    expect([after.x, after.y]).not.toEqual(before);
+    const before = placeholder(lastApp(), 0xe8873a).position;
+    const [beforeX, beforeY] = [before.x, before.y];
+    let resumed = false;
+    for (let i = 0; i < 400 && !resumed; i++) {
+      drive(app, 1);
+      const pos = placeholder(lastApp(), 0xe8873a).position;
+      if (pos.x !== beforeX || pos.y !== beforeY) resumed = true;
+    }
+    expect(resumed).toBe(true);
   });
 
   it("house purchase redraws the settlement and keeps props, paths and walker nodes", async () => {

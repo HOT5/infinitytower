@@ -59,7 +59,10 @@ describe("Production overview — fleet readouts + stopped reasons (084 FR-004/F
     const names = Array.from(container.querySelectorAll(".ore-row__name")).map((n) => n.textContent);
     expect(names).toEqual(content.oreTypes.map((o) => o.displayName));
     const stocks = Array.from(container.querySelectorAll(".ore-row .machine-card__kpi b")).map((b) => b.textContent);
-    expect(stocks.filter((_, i) => i % 2 === 0)).toEqual(content.oreTypes.map(() => "0"));
+    const grant = content.tuning.starterCoalGrant;
+    expect(stocks.filter((_, i) => i % 2 === 0)).toEqual(
+      content.oreTypes.map((o) => (o.id === grant.oreId ? grant.qty.toString() : "0")),
+    );
     for (const ore of content.oreTypes) {
       expect(screen.getByRole("button", { name: new RegExp(`Buy ${ore.displayName} drill`, "i") })).toBeInTheDocument();
     }

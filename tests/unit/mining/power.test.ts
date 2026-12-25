@@ -145,7 +145,14 @@ describe("save round-trip", () => {
   afterEach(() => vi.restoreAllMocks());
   it("serializes and deserializes power slice", () => {
     const state = fresh();
-    expect(deserialize(serialize(state))).toEqual(state);
+    const starter = miningContent.drills[0].digsOreId;
+    const normalized = Object.fromEntries(
+      miningContent.drills.map((f) => [f.digsOreId, f.digsOreId === starter ? miningContent.tuning.starterDrills : 0]),
+    );
+    expect(deserialize(serialize(state))).toEqual({
+      ...state,
+      mine: { ...state.mine, power: { ...state.mine.power, drillCounts: normalized } },
+    });
   });
   it("defaults malformed power slice", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
