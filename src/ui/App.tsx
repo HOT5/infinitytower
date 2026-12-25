@@ -98,6 +98,7 @@ export function App() {
     <div className="viewport-backdrop">
       <div className="stage">
         <main className="app-shell">
+          {steamRuntime.cohort !== "steam" && (
           <header className="top-bar">
             <span className="brand-mark" aria-hidden="true">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
@@ -136,7 +137,8 @@ export function App() {
               </span>
             </button>
           </header>
-          <div className="screen-area">
+          )}
+          <div className={steamRuntime.cohort === "steam" ? "screen-area screen-area--steam" : "screen-area"}>
             {steamRuntime.cohort === "steam" ? <SteamMvpScreen /> : <MineScreen />}
           </div>
           <div
