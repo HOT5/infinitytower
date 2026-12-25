@@ -56,6 +56,16 @@
     Check pinned to Principles I–XIII); Feature Ledger (new "Power Era MVP
     (roadmap v2)" rows cite v3.1.0; historical v2.0.0 references left as
     history) ✅
+
+  Sync Impact Report (2026-12-25):
+  - Version: 3.1.0 -> 3.1.1 (PATCH: Principle XII scope clarified — the
+    mandatory skill gates are now named explicitly, not just frontend-design)
+  - Clarified: XII. Frontend-Design Skill Gate — added "Other mandatory skill
+    gates": /game-sfx (sound), /web-game-playtest (playable-build verification),
+    and /pixelorama & /pixelfx (code-drawn pixel art / sprite FX) run before the
+    work they govern. No new principle; the count stays 13 (Principles I–XIII).
+  - Propagated: root CLAUDE.md and AGENTS.md version refs (3.1.0 -> 3.1.1);
+    historical spec Constitution Checks left as history ✅
 -->
 
 <!--
@@ -328,6 +338,13 @@ players read progress. Uncoordinated UI choices accumulate into an inconsistent 
 that is harder to fix than to prevent. The skill gate makes design intent explicit and
 recorded before a single line of component code is written.
 
+**Other mandatory skill gates.** The same gate discipline applies to the media
+and verification skills: `/game-sfx` before adding or changing game sound
+(Web Audio cues), `/web-game-playtest` before declaring a playable build
+verified (real inputs, game state, console errors), and `/pixelorama` /
+`/pixelfx` for pixel-art scenes and sprite FX drawn in code. Like the
+frontend-design gate, these run before the work they govern, not after.
+
 ### XIII. Power Is Allocated, Not Accumulated (NON-NEGOTIABLE)
 The game's main choice is **power allocation**: there is never enough power,
 so the player decides what gets it — production (drills that mine more) or
@@ -457,4 +474,4 @@ constitution wins; resolve by amendment, not by exception-in-code.
 - **Compliance review**: every spec/plan must be checkable against these
   principles; reviewers verify the Constitution Check before implementation.
 
-**Version**: 3.1.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2026-12-23
+**Version**: 3.1.1 | **Ratified**: 2026-06-14 | **Last Amended**: 2026-12-25

@@ -47,7 +47,7 @@ content/ → engine/ → state/ → ui/
 
 **`src/content/mining.ts`** — The single source of truth for all authored game content. Load-time validated.
 
-## Non-Negotiable Invariants (Constitution v3.1.0 — Principles I–XIII)
+## Non-Negotiable Invariants (Constitution v3.1.1 — Principles I–XIII)
 
 1. **Spec-Driven Development** — No feature ships without a spec in `specs/NNN-<name>/spec.md`. Flow: `constitution → spec → plan → tasks → implement`. Bugs fixing code-doesn't-match-spec need no spec update; bugs changing intended behavior do.
 
@@ -87,19 +87,33 @@ after implement → commit + push (mandatory: speckit.git.commit-push)
 
 For any UI/UX or frontend design decision, invoke `/frontend-design` before implementation (Principle XII).
 
+## Skills
+
+Invoke the relevant skill before the work (superpowers rule). Which skill for which work:
+
+- `frontend-design` — MANDATORY gate (Constitution XII) before any visual/interactive change.
+- `ponytail` and `/ponytail-debt` after — minimalism (Constitution X); the hook keeps it active.
+- `speckit-*` — the SDD flow (specify → plan → tasks → implement); name the skill in the task brief.
+- `pixelorama` / `pixelfx` — pixel-art scenes and sprite FX drawn in code (the forest scene is code-drawn from a Pixelorama project).
+- `game-sfx` — procedural Web Audio sound effects (strike / impact / ambient cues) for the game.
+- `web-game-playtest` — verifying a playable build with real inputs (clicks, taps, game state, console errors); use it for in-game checks.
+- `run-gates` — run typecheck / lint / test in order before merge.
+- `pixijs` / `pixijs-sound` — only when the code uses PixiJS; the game is plain Canvas 2D + React today.
+- `orchestration` — coordinator and worker management.
+
 ## Current State
 
 Save schema: **v20** (`CURRENT_SAVE_VERSION` in `src/engine/save/schema.ts`) · Tests: **61 test files** on disk — the suite runs in CI only per owner policy and CI is the counting authority (last recorded CI run: 746 green).
 
 Delivered features: up to **060** — the authoritative history lives in the Feature Ledger (`.specify/memory/roadmap.md`): mining pivot (012), market + automation + backpacks + robots (013–035), 3 tier-grouped shafts, GTNH veins, mining XP (015/025/026/036), furnace smelting (029/031/033), research tree (030), prestige + automation tree (056), durability timing (059), admin panel (060).
 
-Planned: **roadmap v2 "Power Era MVP"** — Feature Ledger rows 061–068 (owner-approved 2026-12-23, Constitution v3.1.0, tracked via Orca Items 62–69 only — no Linear). Row 061 (offline Auto-Sell cap fix) lands on `main`; rows 062–068 (coal & power, drills, labs + power-split slider, research trio, village & era end "Steelworks", saving & offline, web build via GitHub Pages) land on the experimental **`coal-era`** branch — sandbox rules there: coal replaces credits (one currency), no save migration while experimenting, fresh `SAVE_KEY`, cloud save off.
+Planned: **roadmap v2 "Power Era MVP"** — Feature Ledger rows 061–068 (owner-approved 2026-12-23, Constitution v3.1.1, tracked via Orca Items 62–69 only — no Linear). Row 061 (offline Auto-Sell cap fix) lands on `main`; rows 062–068 (coal & power, drills, labs + power-split slider, research trio, village & era end "Steelworks", saving & offline, web build via GitHub Pages) land on the experimental **`coal-era`** branch — sandbox rules there: coal replaces credits (one currency), no save migration while experimenting, fresh `SAVE_KEY`, cloud save off.
 
-No single active spec — features ship strictly sequentially through the SDD flow (Constitution v3.1.0, Development Workflow); `specs/` is the numbered history.
+No single active spec — features ship strictly sequentially through the SDD flow (Constitution v3.1.1, Development Workflow); `specs/` is the numbered history.
 
 ## Key Files for Context
 
-- `.specify/memory/constitution.md` — 13 governing principles (v3.1.0; read before any architectural change)
+- `.specify/memory/constitution.md` — 13 governing principles (v3.1.1; read before any architectural change)
 - `.specify/memory/roadmap.md` — Feature Ledger; current state + decision log; update after every story
 - `src/content/mining.ts` — all authored game content
 - `src/engine/mining/resolver.ts` — the one pure extraction resolver
