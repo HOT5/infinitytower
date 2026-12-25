@@ -4,7 +4,8 @@ import { content } from "../../content";
 import { Decimal, ZERO } from "../../lib/decimal";
 import { store } from "../../state/store";
 import { CoalResearchPanel } from "../components/CoalResearchPanel";
-import { DrillCard, GeneratorCard, LabCard, PowerSplitCard, StarvedBanner } from "../components/PowerPanel";
+import { GeneratorCard, LabCard, PowerSplitCard, StarvedBanner } from "../components/PowerPanel";
+import { ProductionOverview } from "../components/ProductionOverview";
 import { SwingButton, type FloatItem } from "../components/SwingButton";
 import { VillagePanel } from "../components/VillagePanel";
 import { VillageView } from "../components/VillageView";
@@ -33,8 +34,9 @@ export function MineScreen() {
       void seed;
     }
   };
-  const tapOre = content.oreTypes.find((o) => o.id === content.tuning.tapYield.oreId);
-  const tapName = tapOre?.displayName ?? content.tuning.tapYield.oreId;
+  const tapOreId = state.mine.power?.tapOreId ?? content.tuning.tapYield.oreId;
+  const tapName = content.oreTypes.find((o) => o.id === tapOreId)?.displayName ?? tapOreId;
+  const fuelName = content.oreTypes.find((o) => o.id === content.generators[0]?.fuelOreId)?.displayName ?? "";
   const prevInvRef = useRef<Record<string, Decimal>>(state.mine.inventory);
   const floatRef = useRef<{ items: FloatItem[]; key: number }>({ items: [], key: 0 });
   const gained: FloatItem[] = [];
@@ -52,14 +54,28 @@ export function MineScreen() {
       <div className="control-room__col control-room__col--left">
         {showHint && (
           <p className="ops-hint mine-hint">
-            Tap Mine to get {tapName} — each tap: +{formatInt(content.tuning.tapYield.qty)}. Generators burn it to make power.
+            Tap Mine to get {tapName} — each tap: +{formatInt(content.tuning.tapYield.qty)}. Switch the tap target to stockpile other ores; generators burn {fuelName} to make power.
             <button type="button" onClick={dismissHint}>Got it</button>
           </p>
         )}
         <GeneratorCard />
-        <DrillCard />
+        <ProductionOverview />
         <PowerSplitCard />
         <StarvedBanner />
+        <div className="tap-target" role="group" aria-label="Tap target">
+          <span className="eyebrow">Tap target</span>
+          {content.oreTypes.map((ore) => (
+            <button
+              key={ore.id}
+              type="button"
+              className={`tap-target__chip${tapOreId === ore.id ? " tap-target__chip--active" : ""}`}
+              aria-pressed={tapOreId === ore.id}
+              onClick={() => store.dispatch({ type: "setTapTarget", oreId: ore.id })}
+            >
+              {ore.displayName}
+            </button>
+          ))}
+        </div>
         <SwingButton floats={floatRef.current.items} floatKey={floatRef.current.key} onSwing={() => store.dispatch({ type: "swing" })} />
       </div>
       <div className="control-room__centre">

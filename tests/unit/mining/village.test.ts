@@ -5,8 +5,7 @@ import { createInitialMiningState } from "../../../src/engine/state";
 import {
   assignVillager,
   buyHouse,
-  drillStopReason,
-  drillsRunning,
+  fleetViews,
   housePrice,
   labStopReason,
   labsRunning,
@@ -21,6 +20,8 @@ import type { MiningState } from "../../../src/engine/model";
 
 const T0 = 1700000000000;
 const fresh = () => createInitialMiningState(miningContent, T0);
+const COAL = miningContent.drills[0].digsOreId;
+const coalRunning = (state: MiningState) => fleetViews(state, miningContent)[0].running;
 
 function withPower(state: MiningState, patch: Partial<MiningState["mine"]["power"]>): MiningState {
   return { ...state, mine: { ...state.mine, power: { ...state.mine.power, ...patch } } };
@@ -44,10 +45,10 @@ describe("staffing gate", () => {
   });
 
   it("unstaffed drill digs nothing, staffed drill digs", () => {
-    const state = withPower(fresh(), { drillCount: 1, generatorCount: 1 });
-    expect(drillsRunning(state, miningContent)).toBe(0);
+    const state = withPower(fresh(), { drillCounts: { [COAL]: 1 }, generatorCount: 1 });
+    expect(coalRunning(state)).toBe(0);
     const staffed = assignVillager(assignVillager(state, miningContent, "stoker", 1), miningContent, "miner", 1);
-    expect(drillsRunning(staffed, miningContent)).toBe(1);
+    expect(coalRunning(staffed)).toBe(1);
   });
 
   it("unstaffed lab makes no science", () => {
@@ -58,7 +59,7 @@ describe("staffing gate", () => {
   });
 
   it("reports unstaffed stop reasons", () => {
-    expect(drillStopReason(withPower(fresh(), { drillCount: 1, generatorCount: 1 }), miningContent)).toBe("unstaffed");
+    expect(fleetViews(withPower(fresh(), { drillCounts: { [COAL]: 1 }, generatorCount: 1 }), miningContent)[0].stopReason).toBe("unstaffed");
     expect(labStopReason(withPower(fresh(), { labCount: 1, generatorCount: 1, labSharePercent: 100 }), miningContent)).toBe("unstaffed");
   });
 });
@@ -112,22 +113,22 @@ describe("houses and population", () => {
 
   it("full-village split shifts production in opposite directions", () => {
     const base = withPower(fresh(), {
-      generatorCount: 12, drillCount: 4, labCount: 10,
+      generatorCount: 12, drillCounts: { [COAL]: 4 }, labCount: 10,
       population: 26, stokerCount: 12, minerCount: 4, researcherCount: 10, labSharePercent: 50,
     });
-    expect(drillsRunning(base, miningContent)).toBe(4);
+    expect(coalRunning(base)).toBe(4);
     expect(labsRunning(base, miningContent)).toBe(6);
     const shifted = withPower(base, { minerCount: 5, researcherCount: 9 });
-    expect(drillsRunning(shifted, miningContent)).toBe(4);
+    expect(coalRunning(shifted)).toBe(4);
     expect(labsRunning(shifted, miningContent)).toBe(6);
     const small = withPower(fresh(), {
-      generatorCount: 2, drillCount: 1, labCount: 1,
+      generatorCount: 2, drillCounts: { [COAL]: 1 }, labCount: 1,
       population: 3, stokerCount: 2, minerCount: 1, researcherCount: 1, labSharePercent: 50,
     });
     expect(labsRunning(small, miningContent)).toBe(1);
-    expect(drillsRunning(small, miningContent)).toBe(1);
+    expect(coalRunning(small)).toBe(1);
     const moved = withPower(small, { minerCount: 1, researcherCount: 0 });
     expect(labsRunning(moved, miningContent)).toBe(0);
-    expect(drillsRunning(moved, miningContent)).toBe(1);
+    expect(coalRunning(moved)).toBe(1);
   });
 });

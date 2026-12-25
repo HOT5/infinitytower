@@ -90,10 +90,21 @@ export function settleGenerators(
  * no wear, no unlock evaluation.
  */
 export function applyTap(state: MiningState, content: MiningContent): MiningState {
-  const { oreId, qty } = content.tuning.tapYield;
+  const oreId = state.mine.power?.tapOreId ?? content.tuning.tapYield.oreId;
+  const qty = content.tuning.tapYield.qty;
   const inventory = { ...state.mine.inventory };
   inventory[oreId] = (inventory[oreId] ?? ZERO).add(qty);
   return { ...state, mine: { ...state.mine, inventory } };
+}
+
+export function setTapTarget(state: MiningState, content: MiningContent, oreId: string): MiningState {
+  if (!content.oreTypes.some((o) => o.id === oreId)) return state;
+  const current = state.mine.power?.tapOreId ?? content.tuning.tapYield.oreId;
+  if (oreId === current) return state;
+  return {
+    ...state,
+    mine: { ...state.mine, power: { ...powerSlice(state, content), tapOreId: oreId } },
+  };
 }
 
 /**
@@ -169,12 +180,69 @@ export function buyGenerator(state: MiningState, content: MiningContent): Mining
   };
 }
 
-function theDrill(content: MiningContent) {
-  return content.drills[0];
+export interface FleetView {
+  oreId: string;
+  displayName: string;
+  owned: number;
+  running: number;
+  stopped: number;
+  stopReason: "starved" | "unstaffed" | "diverted" | "power-short" | null;
+  digPerSec: Decimal;
+  nextPrice: Decimal;
 }
 
-function drillCount(state: MiningState, content: MiningContent): number {
-  return state.mine.power?.drillCount ?? content.tuning.starterDrills;
+interface FleetAllocation {
+  oreId: string;
+  owned: number;
+  running: number;
+  stopped: number;
+  stopReason: "starved" | "unstaffed" | "diverted" | "power-short" | null;
+  draw: Decimal;
+  digRate: Decimal;
+}
+
+function drillCountRead(state: MiningState, oreId: string): number {
+  return state.mine.power?.drillCounts?.[oreId] ?? 0;
+}
+
+export function totalDrillsOwned(state: MiningState, content: MiningContent): number {
+  let total = 0;
+  for (const fleet of content.drills) total += drillCountRead(state, fleet.digsOreId);
+  return total;
+}
+
+function allocateFleets(state: MiningState, content: MiningContent): FleetAllocation[] {
+  const override = rateOverrideValue("drillDig", state, content);
+  const starved = isGeneratorStarved(state, content);
+  const share = labSharePercent(state, content);
+  let remainingMiners = minerCount(state);
+  let remainingPower = drillPower(state, content);
+  return content.drills.map((fleet, index) => {
+    const owned = drillCountRead(state, fleet.digsOreId);
+    const minersAtTurn = remainingMiners;
+    const cap = Math.min(owned, remainingMiners);
+    const capacity = remainingPower.div(fleet.powerDrawPerSec).floor();
+    const running = capacity.lt(cap) ? capacity.toNumber() : cap;
+    remainingPower = remainingPower.sub(d(running).mul(fleet.powerDrawPerSec));
+    remainingMiners -= running;
+    const stopped = Math.max(0, owned - running);
+    let stopReason: FleetAllocation["stopReason"] = null;
+    if (stopped > 0) {
+      if (starved) stopReason = "starved";
+      else if (minersAtTurn <= 0) stopReason = "unstaffed";
+      else if (share > 0) stopReason = "diverted";
+      else stopReason = "power-short";
+    }
+    return {
+      oreId: fleet.digsOreId,
+      owned,
+      running,
+      stopped,
+      stopReason,
+      draw: fleet.powerDrawPerSec,
+      digRate: index === 0 && override ? override : fleet.digPerSec,
+    };
+  });
 }
 
 export function settleDrills(
@@ -182,54 +250,47 @@ export function settleDrills(
   content: MiningContent,
   elapsedMs: number,
 ): MiningState {
-  const drill = theDrill(content);
-  if (!drill) return state;
   if (elapsedMs <= 0) return state;
-  const running = drillsRunning(state, content);
-  if (running <= 0) return state;
-  const dug = d(running)
-    .mul(rateOverrideValue("drillDig", state, content) ?? drill.digPerSec)
-    .mul(d(elapsedMs))
-    .div(d(1000));
-  const balance = state.mine.inventory[drill.digsOreId] ?? ZERO;
-  return {
-    ...state,
-    mine: {
-      ...state.mine,
-      inventory: { ...state.mine.inventory, [drill.digsOreId]: balance.add(dug) },
-    },
-  };
+  if (!content.drills.some((fleet) => drillCountRead(state, fleet.digsOreId) > 0)) return state;
+  let inventory = state.mine.inventory;
+  let copied = false;
+  let anyRunning = false;
+  for (const row of allocateFleets(state, content)) {
+    if (row.running <= 0) continue;
+    anyRunning = true;
+    const dug = d(row.running).mul(row.digRate).mul(d(elapsedMs)).div(d(1000));
+    if (!copied) {
+      inventory = { ...inventory };
+      copied = true;
+    }
+    inventory[row.oreId] = (inventory[row.oreId] ?? ZERO).add(dug);
+  }
+  if (!anyRunning) return state;
+  return { ...state, mine: { ...state.mine, inventory } };
 }
 
-export function drillsRunning(state: MiningState, content: MiningContent): number {
-  const drill = theDrill(content);
-  if (!drill) return 0;
-  const cap = Math.min(drillCount(state, content), minerCount(state));
-  if (cap <= 0) return 0;
-  const capacity = drillPower(state, content).div(drill.powerDrawPerSec).floor();
-  return capacity.lt(cap) ? capacity.toNumber() : cap;
-}
-
-export function drillsStopped(state: MiningState, content: MiningContent): number {
-  if (!theDrill(content)) return 0;
-  const owned = drillCount(state, content);
-  return Math.max(0, owned - drillsRunning(state, content));
-}
-
-export function drillStopReason(
-  state: MiningState,
-  content: MiningContent,
-): "starved" | "unstaffed" | "diverted" | "supply" | null {
-  if (drillsStopped(state, content) <= 0) return null;
-  if (isGeneratorStarved(state, content)) return "starved";
-  if (minerCount(state) <= 0) return "unstaffed";
-  return labSharePercent(state, content) > 0 ? "diverted" : "supply";
+export function fleetViews(state: MiningState, content: MiningContent): FleetView[] {
+  return allocateFleets(state, content).map((row) => {
+    const fleet = content.drills.find((f) => f.digsOreId === row.oreId);
+    return {
+      oreId: row.oreId,
+      displayName: fleet?.displayName ?? row.oreId,
+      owned: row.owned,
+      running: row.running,
+      stopped: row.stopped,
+      stopReason: row.stopReason,
+      digPerSec: d(row.running).mul(row.digRate),
+      nextPrice: fleetPrice(content, row.oreId, row.owned),
+    };
+  });
 }
 
 export function powerUsedPerSec(state: MiningState, content: MiningContent): Decimal {
-  const drill = theDrill(content);
   const lab = theLab(content);
-  const drillUsed = drill ? d(drillsRunning(state, content)).mul(drill.powerDrawPerSec) : ZERO;
+  const drillUsed = allocateFleets(state, content).reduce(
+    (sum, row) => sum.add(d(row.running).mul(row.draw)),
+    ZERO,
+  );
   const labUsed = lab ? d(labsRunning(state, content)).mul(lab.powerDrawPerSec) : ZERO;
   return drillUsed.add(labUsed);
 }
@@ -238,35 +299,28 @@ export function powerUnusedPerSec(state: MiningState, content: MiningContent): D
   return powerMadePerSec(state, content).sub(powerUsedPerSec(state, content));
 }
 
-export function drillDigPerSec(state: MiningState, content: MiningContent): Decimal {
-  const drill = theDrill(content);
-  if (!drill) return ZERO;
-  return d(drillsRunning(state, content)).mul(
-    rateOverrideValue("drillDig", state, content) ?? drill.digPerSec,
-  );
+export function fleetPrice(content: MiningContent, oreId: string, owned: number): Decimal {
+  const fleet = content.drills.find((f) => f.digsOreId === oreId);
+  if (!fleet) return ZERO;
+  const k = Math.max(0, owned - (oreId === content.drills[0]?.digsOreId ? content.tuning.starterDrills : 0));
+  return fleet.basePrice.mul(d(fleet.priceGrowth).pow(k));
 }
 
-export function drillPrice(content: MiningContent, count: number): Decimal {
-  const drill = theDrill(content);
-  if (!drill) return ZERO;
-  const k = Math.max(0, count - content.tuning.starterDrills);
-  return drill.basePrice.mul(d(drill.priceGrowth).pow(k));
-}
-
-export function buyDrill(state: MiningState, content: MiningContent): MiningState {
-  const drill = theDrill(content);
-  if (!drill) return state;
-  const count = drillCount(state, content);
-  const price = drillPrice(content, count);
-  const balance = state.mine.inventory[drill.priceOreId] ?? ZERO;
+export function buyDrill(state: MiningState, content: MiningContent, oreId: string): MiningState {
+  const fleet = content.drills.find((f) => f.digsOreId === oreId);
+  if (!fleet) return state;
+  const slice = powerSlice(state, content);
+  const owned = slice.drillCounts[oreId] ?? 0;
+  const price = fleetPrice(content, oreId, owned);
+  const balance = state.mine.inventory[fleet.priceOreId] ?? ZERO;
   if (balance.lt(price)) return state;
   const inventory = { ...state.mine.inventory };
-  inventory[drill.priceOreId] = balance.sub(price);
+  inventory[fleet.priceOreId] = balance.sub(price);
   return {
     ...state,
     mine: {
       ...state.mine,
-      power: { ...powerSlice(state, content), drillCount: count + 1 },
+      power: { ...slice, drillCounts: { ...slice.drillCounts, [oreId]: owned + 1 } },
       inventory,
     },
   };
@@ -288,7 +342,8 @@ function powerSlice(state: MiningState, content: MiningContent): Required<PowerS
   const slice = state.mine.power;
   return {
     generatorCount: slice?.generatorCount ?? content.tuning.starterGenerators,
-    drillCount: slice?.drillCount ?? content.tuning.starterDrills,
+    drillCounts: slice?.drillCounts ?? { [content.drills[0].digsOreId]: content.tuning.starterDrills },
+    tapOreId: slice?.tapOreId ?? content.tuning.tapYield.oreId,
     labCount: slice?.labCount ?? content.tuning.starterLabs,
     science: slice?.science ?? ZERO,
     labSharePercent: slice?.labSharePercent ?? content.tuning.defaultLabSharePercent,
@@ -509,7 +564,7 @@ export function assignVillager(
   const slice = powerSlice(state, content);
   const assigned = job === "stoker" ? slice.stokerCount : job === "miner" ? slice.minerCount : slice.researcherCount;
   const totalAssigned = slice.stokerCount + slice.minerCount + slice.researcherCount;
-  const machines = job === "stoker" ? generatorCount(state, content) : job === "miner" ? drillCount(state, content) : labCount(state, content);
+  const machines = job === "stoker" ? generatorCount(state, content) : job === "miner" ? totalDrillsOwned(state, content) : labCount(state, content);
   if (delta === 1 && (assigned >= slice.population - totalAssigned || assigned >= machines)) return state;
   if (delta === -1 && assigned <= 0) return state;
   const field = job === "stoker" ? "stokerCount" : job === "miner" ? "minerCount" : "researcherCount";

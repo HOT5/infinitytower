@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it, beforeEach, vi, afterEach } from "vitest";
 import { d, type Decimal } from "../../../src/lib/decimal";
 import { miningContent } from "../../../src/content/mining";
 import { loadGame } from "../../../src/engine/save/storage";
@@ -12,11 +12,14 @@ import { deserialize, serialize } from "../../../src/engine/save/schema";
 
 const HOUR_MS = 3_600_000;
 const HALF_HOUR_MS = 30 * 60 * 1000;
+const COAL = miningContent.drills[0].digsOreId;
+const IRON = miningContent.drills[1].digsOreId;
 
 interface ProducerSaveOptions {
   coal?: Decimal;
+  iron?: Decimal;
   generatorCount?: number;
-  drillCount?: number;
+  drillCounts?: Record<string, number>;
   labCount?: number;
   labSharePercent?: number;
   science?: Decimal;
@@ -30,11 +33,11 @@ function buildProducerSave(savedAt: number, opts: ProducerSaveOptions = {}): Min
       ...base,
       mine: {
         ...base.mine,
-        inventory: { coal: opts.coal ?? d(0) },
+        inventory: { ...base.mine.inventory, coal: opts.coal ?? d(0), iron: opts.iron ?? d(0) },
         power: {
           ...base.mine.power,
           generatorCount: opts.generatorCount ?? 2,
-          drillCount: opts.drillCount ?? 2,
+          drillCounts: opts.drillCounts ?? { [COAL]: 2 },
           labCount: opts.labCount ?? 2,
           science: opts.science ?? d(0),
           labSharePercent: opts.labSharePercent ?? 50,
@@ -55,7 +58,7 @@ describe("loadGame — integrated round-trip (FR-001)", () => {
       coal: d(4321),
       science: d(1234.5),
       generatorCount: 5,
-      drillCount: 7,
+      drillCounts: { [COAL]: 7 },
       labCount: 3,
       labSharePercent: 40,
       researchedIds: ["better-engine"],
@@ -64,7 +67,7 @@ describe("loadGame — integrated round-trip (FR-001)", () => {
     const loaded = loadGame(miningContent, nowMs);
 
     expect(loaded.mine.power.generatorCount).toBe(5);
-    expect(loaded.mine.power.drillCount).toBe(7);
+    expect(loaded.mine.power.drillCounts[COAL]).toBe(7);
     expect(loaded.mine.power.labCount).toBe(3);
     expect(loaded.mine.power.labSharePercent).toBe(40);
     expect(loaded.mine.power.labSharePercent).not.toBe(
@@ -120,7 +123,7 @@ describe("loadGame — offline producer settlement", () => {
 
   it("exhaustion: generators burn the whole stock and starve; coal exactly 0", () => {
     const savedAt = 1_700_000_000_000;
-    const saved = buildProducerSave(savedAt, { coal: d(10_000), drillCount: 0 });
+    const saved = buildProducerSave(savedAt, { coal: d(10_000), drillCounts: { [COAL]: 0 } });
     localStorage.setItem(SAVE_KEY, JSON.stringify(toEnvelope(saved, savedAt)));
     const loaded = loadGame(miningContent, savedAt + 4 * HOUR_MS);
     expect(loaded.mine.inventory.coal.toString()).toBe("0");
@@ -145,7 +148,7 @@ describe("loadGame — offline producer settlement", () => {
       miningContent.tuning.starterCoalGrant.qty.toString(),
     );
     expect(loaded.mine.power.generatorCount).toBe(miningContent.tuning.starterGenerators);
-    expect(loaded.mine.power.drillCount).toBe(miningContent.tuning.starterDrills);
+    expect(loaded.mine.power.drillCounts[COAL]).toBe(miningContent.tuning.starterDrills);
     expect(loaded.mine.power.labCount).toBe(miningContent.tuning.starterLabs);
     expect(loaded.lastTick).toBe(nowMs);
   });
@@ -204,6 +207,73 @@ describe("loadGame + live tick — the cap is honest end-to-end", () => {
     expect(ticked.mine.inventory.coal.toString()).toBe("175200");
     expect(ticked.mine.power.science.toString()).toBe("28800");
     expect(ticked.lastTick).toBe(t + 10 * HOUR_MS);
+  });
+});
+
+describe("v21 legacy save compatibility (SC-005)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  function legacyRaw(nowMs: number) {
+    const raw = JSON.parse(JSON.stringify(toEnvelope(createInitialMiningState(miningContent, nowMs), nowMs)));
+    raw.state.mine.inventory = { [COAL]: "4321" };
+    raw.state.mine.power.drillCount = 5;
+    delete raw.state.mine.power.drillCounts;
+    delete raw.state.mine.power.tapOreId;
+    return raw;
+  }
+
+  it("a v21-shaped legacy save loads losslessly — scalar maps to the coal fleet, missing keys seed 0", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const nowMs = 1_700_000_000_000;
+    const raw = legacyRaw(nowMs);
+    const loaded = deserialize(raw.state);
+    expect(loaded.mine.power.drillCounts[COAL]).toBe(5);
+    expect(loaded.mine.inventory[COAL].toString()).toBe("4321");
+    for (const oreId of miningContent.drills.slice(1).map((f) => f.digsOreId)) {
+      expect(loaded.mine.inventory[oreId].toString()).toBe("0");
+    }
+    expect(loaded.mine.power.tapOreId).toBe(miningContent.tuning.tapYield.oreId);
+    expect(loaded.rng).toEqual(raw.state.rng);
+    expect(loaded.lastTick).toBe(nowMs);
+  });
+
+  it("round-trips drillCounts and tapOreId through serialize", () => {
+    const nowMs = 1_700_000_000_000;
+    const state = createInitialMiningState(miningContent, nowMs);
+    state.mine.power.drillCounts = Object.fromEntries(miningContent.drills.map((f, i) => [f.digsOreId, i + 1]));
+    state.mine.power.tapOreId = miningContent.drills[2].digsOreId;
+    const restored = deserialize(serialize(state));
+    expect(restored.mine.power.drillCounts).toEqual(state.mine.power.drillCounts);
+    expect(restored.mine.power.tapOreId).toBe(state.mine.power.tapOreId);
+  });
+
+  it("malformed drill counts and tap target degrade with warns, never throw", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const nowMs = 1_700_000_000_000;
+    const raw = JSON.parse(JSON.stringify(toEnvelope(createInitialMiningState(miningContent, nowMs), nowMs)));
+    raw.state.mine.power.drillCounts = "bad";
+    raw.state.mine.power.tapOreId = "unobtainium";
+    const loaded = deserialize(raw.state);
+    expect(loaded.mine.power.drillCounts[COAL]).toBe(miningContent.tuning.starterDrills);
+    expect(loaded.mine.power.tapOreId).toBe(miningContent.tuning.tapYield.oreId);
+  });
+});
+
+describe("offline fleet settlement", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("every fleet settles inside the unchanged 8-hour cap", () => {
+    const savedAt = 1_700_000_000_000;
+    const saved = buildProducerSave(savedAt, {
+      coal: d(60_000),
+      drillCounts: { [COAL]: 2, [IRON]: 1 },
+      labSharePercent: 0,
+    });
+    localStorage.setItem(SAVE_KEY, JSON.stringify(toEnvelope(saved, savedAt)));
+    const loaded = loadGame(miningContent, savedAt + 10 * HOUR_MS);
+    expect(loaded.mine.inventory[COAL].toString()).toBe("175200");
+    expect(loaded.mine.inventory[IRON].toString()).toBe("57600");
+    expect(loaded.mine.power.science.toString()).toBe("0");
   });
 });
 
