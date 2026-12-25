@@ -212,3 +212,81 @@ describe("Steam MVP shell — selector stages", () => {
     expect(document.getElementById("offline")).toHaveAttribute("hidden");
   });
 });
+
+describe("Steam MVP shell — forest scene", () => {
+  const stubSceneRect = (): HTMLCanvasElement => {
+    const canvas = document.getElementById("forest-scene");
+    expect(canvas).not.toBeNull();
+    const el = canvas as HTMLCanvasElement;
+    vi.spyOn(el, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 400,
+      bottom: 250,
+      width: 400,
+      height: 250,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
+    return el;
+  };
+
+  const openForest = (): void => {
+    render(<SteamMvpScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Forest" }));
+  };
+
+  it("shows the cedar scene only on the forest tab", () => {
+    render(<SteamMvpScreen />);
+    expect(document.getElementById("forest-scene")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Forest" }));
+    expect(document.getElementById("forest-scene")).not.toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
+    expect(document.getElementById("forest-scene")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
+    expect(document.getElementById("forest-scene")).toBeNull();
+  });
+
+  it("fells the cedar on a trunk click and grants exactly one wood per click", () => {
+    openForest();
+    const canvas = stubSceneRect();
+    fireEvent.click(canvas, { clientX: 132, clientY: 120 });
+    expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("1");
+    expect(document.getElementById("feedback")?.textContent).toContain("Gather wood accepted.");
+    fireEvent.click(canvas, { clientX: 132, clientY: 65 });
+    expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("2");
+  });
+
+  it("keeps the Gather wood button working beside the scene", () => {
+    openForest();
+    const canvas = stubSceneRect();
+    fireEvent.click(canvas, { clientX: 132, clientY: 120 });
+    fireEvent.click(document.getElementById("gather-forest-wood")!);
+    expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("2");
+  });
+
+  it("ignores clicks away from the tree", () => {
+    openForest();
+    const canvas = stubSceneRect();
+    fireEvent.click(canvas, { clientX: 390, clientY: 240 });
+    expect(store.getSteam().state?.inventory["wood"]?.toString() ?? "0").toBe("0");
+  });
+
+  it("still gathers on a canopy click with reduced motion enabled", () => {
+    vi.spyOn(window, "matchMedia").mockImplementation((query: string) =>
+      ({
+        matches: query.includes("reduced"),
+        media: query,
+        onchange: null,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList,
+    );
+    openForest();
+    const canvas = stubSceneRect();
+    fireEvent.click(canvas, { clientX: 132, clientY: 65 });
+    expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("1");
+  });
+});

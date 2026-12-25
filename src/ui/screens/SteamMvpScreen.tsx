@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
+import { ForestScene } from "../components/ForestScene";
 import { steamContent } from "../../content";
 import { createInitialSteamState } from "../../engine/steam";
 import { ZERO } from "../../lib/decimal";
@@ -957,6 +958,7 @@ export function SteamMvpScreen() {
       ? "An order is active."
       : "";
   const rows = view.actions.filter((a) => a.kind === "row");
+  const forestWoodAction = rows.find((a) => a.id === "gather-forest-wood") ?? null;
   const controls = view.actions.filter((a) => a.kind === "control");
   const overviewActions = overviewViews.flatMap((v) => v.actions);
   const runAction =
@@ -1818,6 +1820,7 @@ export function SteamMvpScreen() {
           <small className="coal">Hand gathering</small>
         </div>
         <p className="muted">Gather wood by hand. Use it for your workbench, stone pick, and charcoal.</p>
+        {tab === "forest" ? <ForestScene action={forestWoodAction} onAction={onActionClick} /> : null}
         <div id="forest-actions">
           {tab === "forest" ? rows.map((action) => renderRow(action, false)) : null}
         </div>

@@ -1177,6 +1177,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .quest .progress small { flex: none; }
 .steam-screen .quest .progress progress { flex: 1; }
 .steam-screen #pin-help:empty, .steam-screen #outpost-feedback:empty { display: none; }
+.steam-screen #forest-scene { display: block; width: 100%; height: auto; margin: 0 0 12px; background: #202529; border: 1px solid var(--border); border-radius: 8px; image-rendering: pixelated; cursor: pointer; touch-action: manipulation; }
 .steam-screen .forest-gather { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-block: 14px; }
 .steam-screen .forest-gather > div:first-child { display: none; }
 .steam-screen .forest-gather > div:nth-child(2) { grid-column: 2; grid-row: 1; }
