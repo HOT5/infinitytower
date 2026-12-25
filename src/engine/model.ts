@@ -82,6 +82,18 @@ export interface SteamProofState {
   output: Record<string, Decimal>;
 }
 
+export interface SteamLegacyState {
+  enabled: boolean;
+  generatorCount: number;
+  drillCounts: Record<string, number>;
+  labCount: number;
+  science: Decimal;
+  labSharePercent: number;
+  tapOreId: string;
+  researchedIds: string[];
+  rng: RngState;
+}
+
 export interface SteamState {
   inventory: Record<string, Decimal>;
   machines: Record<StationId, SteamMachineState>;
@@ -91,6 +103,7 @@ export interface SteamState {
   counters: Record<string, number>;
   cursorMs: number;
   remainderMs: number;
+  legacy?: SteamLegacyState;
 }
 
 export type SteamCommand =
@@ -122,6 +135,10 @@ export interface ReplayResult {
   state: SteamState;
   summary: ReplaySummary;
 }
+
+export type ResumeResult =
+  | { ok: true; state: SteamState; summary: ReplaySummary }
+  | { ok: false; raw: unknown; reason: string };
 
 export interface UtilityReservation {
   machineId: MachineId;

@@ -245,3 +245,42 @@ export function reserveSetup(content: SteamContent = steamContent): SteamState {
   next = reserve.state;
   return next;
 }
+
+export interface LooseV21State {
+  version: number;
+  savedAt: number;
+  state: {
+    rng: { seed: unknown; counter: number };
+    mine: { inventory: Record<string, string>; power: Record<string, unknown> };
+    lastTick: number;
+  };
+}
+
+export function v21SteamFixture(): LooseV21State {
+  return {
+    version: 21,
+    savedAt: 1000,
+    state: {
+      rng: { seed: "v21-fixture", counter: 7 },
+      mine: {
+        inventory: { coal: "9", copper: "7", archiveOre: "2" },
+        power: {
+          generatorCount: 1,
+          drillCounts: { coal: 1, copper: 1 },
+          labCount: 1,
+          science: "5",
+          labSharePercent: 50,
+          tapOreId: "copper",
+          researchedIds: ["better-engine", "steelworks", "archiveResearch"],
+          houseCount: 2,
+          population: 4,
+          stokerCount: 1,
+          minerCount: 2,
+          researcherCount: 1,
+          arrivalAccumulatorMs: 500,
+        },
+      },
+      lastTick: 1000,
+    },
+  };
+}
