@@ -105,6 +105,46 @@ describe("Steam MVP shell — machine states", () => {
   });
 });
 
+describe("Steam MVP shell — overview composition", () => {
+  it("opens on the overview tab with production lanes and gates stages that await tools", () => {
+    render(<SteamMvpScreen />);
+    expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Production overview")).toBeInTheDocument();
+    expect(document.getElementById("overview-phase")?.textContent).toBe("Hand gathering");
+    expect(document.getElementById("gather-forest-wood")).not.toBeNull();
+    expect(document.getElementById("gather-mine-stone")).not.toBeNull();
+    expect(document.getElementById("gather-mine-copper")).toBeNull();
+    expect(document.getElementById("gather-mine-iron")).toBeNull();
+    expect(document.getElementById("recipe-build-workbench")).not.toBeNull();
+    expect(document.getElementById("recipe-build-furnace")).toBeNull();
+    expect(document.getElementById("overview-steam")).toBeNull();
+    expect(document.querySelector('[data-stat="wood"] b')?.textContent).toBe("0");
+    expect(document.querySelector('[data-stat="goals"] b')?.textContent).toBe("0 / 12");
+  });
+
+  it("reveals the steam line and production quick stats once bronze unlocks it", () => {
+    const state = runSteamWalkthrough(steamContent, 87000);
+    seedSteam(state, 87000);
+    render(<SteamMvpScreen />);
+    expect(document.getElementById("overview-phase")?.textContent).toBe("Steam Age");
+    expect(document.getElementById("overview-steam")).not.toBeNull();
+    expect(document.getElementById("overview-steam-rate")?.textContent).toBe("6 supplied · 4 allocated");
+    expect(document.getElementById("gather-spring-water")).not.toBeNull();
+    expect(document.getElementById("recipe-build-processor")).not.toBeNull();
+    expect(document.getElementById("recipe-smelt-copper")).not.toBeNull();
+    expect(document.querySelector('[data-stat="steam"] b')?.textContent).toBe("6 / 4");
+    expect(document.querySelector('[data-stat="proof"] b')?.textContent).toBe("0 / 6");
+  });
+
+  it("tracks the outpost sector to the worksite of the last accepted action", () => {
+    render(<SteamMvpScreen />);
+    fireEvent.click(screen.getByRole("button", { name: "Gather wood" }));
+    expect(screen.getByText("Timber clearing")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
+    expect(screen.getByText("Quarry")).toBeInTheDocument();
+  });
+});
+
 describe("Steam MVP shell — recovery and storage", () => {
   it("offers recovery controls for a corrupt save and starts a clean profile", () => {
     localStorage.setItem(STEAM_SAVE_KEY, "{not json");

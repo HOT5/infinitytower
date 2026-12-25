@@ -32,7 +32,7 @@ describe("Steam MVP smoke — full catalog walkthrough through ordinary UI actio
     expect(screen.getByText("Gather two wood")).toBeInTheDocument();
     expect(screen.getByText("0 / 2")).toBeInTheDocument();
 
-    let tab = "Forest";
+    let tab = "Overview";
     const goTo = (next: string): void => {
       if (next === tab) return;
       fireEvent.click(screen.getByRole("tab", { name: next }));
@@ -142,26 +142,21 @@ describe("Steam MVP smoke — full catalog walkthrough through ordinary UI actio
 });
 
 describe("Steam MVP smoke — layout reflow contracts", () => {
-  it("declares the 70/30 desktop grid and a single-column stack that reflows down to 320px", () => {
+  it("declares the 70/30 desktop grid and a single-column mobile stack with quest-first overview ordering", () => {
     const { container } = render(<SteamMvpScreen />);
     expect(steamStyles).toContain("grid-template-columns: minmax(0, 7fr) minmax(0, 3fr)");
-    expect(steamStyles).toContain("@media (max-width: 960px)");
-    const stacked = steamStyles.slice(steamStyles.indexOf("@media (max-width: 960px)"));
+    expect(steamStyles).toContain("@media (max-width: 959px)");
+    const stacked = steamStyles.slice(steamStyles.indexOf("@media (max-width: 959px)"));
     expect(stacked).toContain("grid-template-columns: minmax(0, 1fr)");
-    const routes = stacked.indexOf('"routes"');
-    const quest = stacked.indexOf('"quest"');
-    const work = stacked.indexOf('"work"');
-    const side = stacked.indexOf('"side"');
-    expect(routes).toBeGreaterThanOrEqual(0);
-    expect(quest).toBeGreaterThan(routes);
-    expect(work).toBeGreaterThan(quest);
-    expect(side).toBeGreaterThan(work);
+    expect(stacked).toContain(".steam-main:not(.steam-main--overview) .steam-quest { order: 0; }");
+    expect(stacked).toContain(".steam-main:not(.steam-main--overview) .steam-work { order: 1; }");
+    expect(stacked).toContain(".steam-outpost { order: 2; }");
 
-    expect(container.querySelectorAll(".steam-grid")).toHaveLength(1);
+    expect(container.querySelectorAll(".steam-screen")).toHaveLength(1);
     expect(container.querySelectorAll(".steam-routes")).toHaveLength(1);
     expect(container.querySelectorAll(".steam-quest")).toHaveLength(1);
     expect(container.querySelectorAll(".steam-work")).toHaveLength(1);
-    expect(container.querySelectorAll(".steam-side")).toHaveLength(1);
+    expect(container.querySelectorAll(".steam-summary")).toHaveLength(1);
     const ids = [...container.querySelectorAll("[id]")].map((el) => el.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
@@ -170,6 +165,7 @@ describe("Steam MVP smoke — layout reflow contracts", () => {
 describe("Steam MVP smoke — keyboard focus routing", () => {
   it("routes keyboard-activated pin and source navigation onto their target controls", () => {
     render(<SteamMvpScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Forest" }));
     const goMine = screen.getByRole("button", { name: "Go to Mine" });
     goMine.focus();
     expect(document.activeElement).toBe(goMine);
