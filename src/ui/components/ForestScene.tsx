@@ -1,5 +1,4 @@
-import { useEffect, useRef } from "react";
-import type { SteamActionView } from "../../state/steam-selectors";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import {
   BACKDROP_TREES,
   HERO,
@@ -31,16 +30,15 @@ interface ForestTree {
   seed: number;
 }
 
-interface ForestSceneProps {
-  action: SteamActionView | null;
-  onAction: (action: SteamActionView) => void;
+export interface ForestSceneHandle {
+  fell: () => void;
 }
 
 const treeSeed = (shape: CedarShape): number => Math.floor(shape.x * 853 + shape.y * 43);
 
 const byDepth = (a: ForestTree, b: ForestTree): number => a.shape.y - b.shape.y;
 
-export function ForestScene({ action, onAction }: ForestSceneProps) {
+export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_props, ref) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const terrainRef = useRef<HTMLCanvasElement | null>(null);
   const layerRef = useRef<HTMLCanvasElement | null>(null);
@@ -54,11 +52,7 @@ export function ForestScene({ action, onAction }: ForestSceneProps) {
   const timeRef = useRef(0);
   const reducedRef = useRef(false);
   const audioRef = useRef<ForestAudio | null>(null);
-  const actionRef = useRef(action);
-  const onActionRef = useRef(onAction);
   const drawRef = useRef<() => void>(() => undefined);
-  actionRef.current = action;
-  onActionRef.current = onAction;
 
   const treeShape = (tree: ForestTree): CedarShape => ({
     ...tree.shape,
@@ -168,26 +162,19 @@ export function ForestScene({ action, onAction }: ForestSceneProps) {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  const handleClick = (): void => {
-    const current = actionRef.current;
-    if (current === null) return;
-    audioRef.current?.unlock();
-    if (current.blocker !== null) {
-      onActionRef.current(current);
-      return;
-    }
-    if (!reducedRef.current) {
+  useImperativeHandle(ref, () => ({
+    fell: () => {
+      audioRef.current?.unlock();
+      if (reducedRef.current) return;
       const standing = treesRef.current.filter((tree) => tree.fall.phase === "ready");
-      if (standing.length > 0) {
-        const tree = standing[Math.floor(Math.random() * standing.length)];
-        if (strikeFall(tree.fall)) {
-          audioRef.current?.play("strike", tree.seed);
-          burst(particlesRef.current, tree.shape.x, tree.shape.y, 3, 0, 20, 47, timeRef.current);
-        }
+      if (standing.length === 0) return;
+      const tree = standing[Math.floor(Math.random() * standing.length)];
+      if (strikeFall(tree.fall)) {
+        audioRef.current?.play("strike", tree.seed);
+        burst(particlesRef.current, tree.shape.x, tree.shape.y, 3, 0, 20, 47, timeRef.current);
       }
-    }
-    onActionRef.current(current);
-  };
+    },
+  }));
 
-  return <canvas id="forest-scene" ref={canvasRef} width={SCENE_W} height={SCENE_H} aria-hidden="true" onClick={handleClick} />;
-}
+  return <canvas id="forest-scene" ref={canvasRef} width={SCENE_W} height={SCENE_H} aria-hidden="true" />;
+});

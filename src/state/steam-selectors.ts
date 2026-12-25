@@ -171,7 +171,7 @@ const RESOURCE_NAMES: Readonly<Record<string, string>> = {
 };
 
 const SOURCE_LABELS: Readonly<Record<string, string>> = {
-  "forest-wood": "Gather wood",
+  "forest-wood": "Cut wood",
   "mine-stone": "Collect loose stone",
   "mine-copper": "Mine copper",
   "mine-tin": "Mine tin",
@@ -245,7 +245,7 @@ function sourceTab(source: SourceDef): SteamTabId {
 }
 
 function sourceVerb(sourceId: string): string {
-  if (sourceId === "forest-wood") return "Gather";
+  if (sourceId === "forest-wood") return "Cut";
   if (sourceId === "mine-stone") return "Collect";
   if (sourceId === "spring-water") return "Draw";
   return "Mine";

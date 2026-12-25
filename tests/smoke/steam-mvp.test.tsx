@@ -49,7 +49,7 @@ describe("Steam MVP smoke — full catalog walkthrough through ordinary UI actio
       });
     };
 
-    for (let i = 0; i < 8; i += 1) click("Gather wood", i * 1000);
+    for (let i = 0; i < 8; i += 1) click("Cut wood", i * 1000);
     expect(stock(steamState(), "wood")).toBe("8");
     expect(screen.getByText("Collect two loose stone")).toBeInTheDocument();
 
@@ -175,9 +175,9 @@ describe("Steam MVP smoke — keyboard focus routing", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "Forest" }));
     vi.setSystemTime(0);
-    fireEvent.click(screen.getByRole("button", { name: "Gather wood" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cut wood" }));
     vi.setSystemTime(1000);
-    fireEvent.click(screen.getByRole("button", { name: "Gather wood" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cut wood" }));
     const pinJump = document.getElementById("pin-jump");
     expect(pinJump).not.toBeNull();
     expect(pinJump?.textContent).toBe("Go to collect loose stone");
