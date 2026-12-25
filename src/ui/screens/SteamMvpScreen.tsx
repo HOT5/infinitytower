@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
-import { ForestScene } from "../components/ForestScene";
+import { ForestScene, type ForestSceneHandle } from "../components/ForestScene";
 import { steamContent } from "../../content";
 import { createInitialSteamState } from "../../engine/steam";
 import { ZERO } from "../../lib/decimal";
@@ -554,7 +554,7 @@ export function SteamMvpScreen() {
       ? "An order is active."
       : "";
   const rows = view.actions.filter((a) => a.kind === "row");
-  const forestWoodAction = rows.find((a) => a.id === "gather-forest-wood") ?? null;
+  const forestSceneRef = useRef<ForestSceneHandle | null>(null);
   const controls = view.actions.filter((a) => a.kind === "control");
   const overviewActions = overviewViews.flatMap((v) => v.actions);
   const runAction =
@@ -608,6 +608,7 @@ export function SteamMvpScreen() {
     }
     if (action.command === null) return;
     const command = action.command;
+    if (action.id === "gather-forest-wood") forestSceneRef.current?.fell();
     store.dispatchSteam({ ...command, nowMs: Date.now() });
     const source = command.kind === "gather" ? steamContent.sources.find((s) => s.id === command.sourceId) : undefined;
     lastActionRef.current =
@@ -1319,8 +1320,8 @@ export function SteamMvpScreen() {
           <h2>Forest</h2>
           <small className="coal">Hand gathering</small>
         </div>
-        <p className="muted">Gather wood by hand. Use it for your workbench, stone pick, and charcoal.</p>
-        {tab === "forest" ? <ForestScene action={forestWoodAction} onAction={onActionClick} /> : null}
+        <p className="muted">Cut wood by hand. Use it for your workbench, stone pick, and charcoal.</p>
+        {tab === "forest" ? <ForestScene ref={forestSceneRef} /> : null}
         <div id="forest-actions">
           {tab === "forest" ? rows.map((action) => renderRow(action, false)) : null}
         </div>

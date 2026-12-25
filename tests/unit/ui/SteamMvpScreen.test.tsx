@@ -158,7 +158,7 @@ describe("Steam MVP shell — recovery and storage", () => {
     expect(within(recovery!).getByRole("button", { name: "Start a new profile" })).toBeInTheDocument();
     fireEvent.click(within(recovery!).getByRole("button", { name: "Start a new profile" }));
     expect(document.getElementById("recovery")).toHaveAttribute("hidden");
-    fireEvent.click(screen.getByRole("button", { name: "Gather wood" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cut wood" }));
     expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("1");
     expect(
       screen.getByText("New profile started. Original data is still available for export."),
@@ -170,7 +170,7 @@ describe("Steam MVP shell — recovery and storage", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("quota exceeded");
     });
-    fireEvent.click(screen.getByRole("button", { name: "Gather wood" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cut wood" }));
     expect(screen.getByText("Browser storage unavailable. Export to save this session.")).toBeInTheDocument();
     expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("1");
   });
@@ -234,24 +234,22 @@ describe("Steam MVP shell — forest scene", () => {
     expect(document.getElementById("forest-scene")).toBeNull();
   });
 
-  it("fells a cedar on a scene click and grants exactly one wood per click", () => {
-    openForest();
-    const canvas = sceneCanvas();
-    fireEvent.click(canvas);
-    expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("1");
-    expect(document.getElementById("feedback")?.textContent).toContain("Gather wood accepted.");
-    fireEvent.click(canvas);
-    expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("2");
-  });
-
-  it("keeps the Gather wood button working beside the scene", () => {
+  it("ignores clicks on the display-only scene canvas", () => {
     openForest();
     fireEvent.click(sceneCanvas());
+    expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("0");
+  });
+
+  it("fells a cedar on a Cut wood press and grants exactly one wood per press", () => {
+    openForest();
+    fireEvent.click(document.getElementById("gather-forest-wood")!);
+    expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("1");
+    expect(document.getElementById("feedback")?.textContent).toContain("Cut wood accepted.");
     fireEvent.click(document.getElementById("gather-forest-wood")!);
     expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("2");
   });
 
-  it("still gathers on a canopy click with reduced motion enabled", () => {
+  it("still cuts on the button with reduced motion enabled", () => {
     vi.spyOn(window, "matchMedia").mockImplementation((query: string) =>
       ({
         matches: query.includes("reduced"),
@@ -263,7 +261,7 @@ describe("Steam MVP shell — forest scene", () => {
       }) as unknown as MediaQueryList,
     );
     openForest();
-    fireEvent.click(sceneCanvas());
+    fireEvent.click(document.getElementById("gather-forest-wood")!);
     expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("1");
   });
 });
