@@ -37,12 +37,14 @@ abandoned mine → industrial mining operation → orbital lift + asteroid claim
 
 ## 2. Current State Snapshot
 
-> The pivot has landed. `012-mining-pivot` shipped the Tier 0 mining MVP and
-> physically removed every combat module from disk (Phase 2 hard reset). The
-> game is now exclusively a mining loop. Saves walk the forward chain
-> v1 → v19 to the current schema (`036-tier-shafts-mining-exp`); v1–v4 collapse to
-> a fresh starter mine, and malformed/unknown saves start fresh with a
-> console warning — `loadGame` never throws to the UI.
+> The game now runs two cohorts: the **coal/mining loop** (`MineScreen`, the
+> post-`012-mining-pivot` design described below) and the **Steam Age MVP**
+> (`085` → `SteamMvpScreen`, steam saves). Saves walk the forward chain to
+> **v21** coal (`SAVE_KEY`) and **v22** steam (`STEAM_SAVE_KEY`); malformed or
+> unknown saves start fresh with a console warning — `loadGame` never throws to
+> the UI. `main` is delivered through Steam Age MVP (085) + the Pixelorama forest
+> scene (113); an experimental `coal-era` branch carries the "Power Era MVP"
+> sandbox (rows 062–067).
 
 **Active design (shipped — `012-mining-pivot`, Constitution v2.0.0)**:
 - Core loop: click pickaxe → swing on a vein → extract ore (bounded yield via
@@ -92,7 +94,9 @@ are **never persisted**; the Mine screen shows a survey stamp + XP bar + one
 level-up toast per gain. XP is feedback-only — it touches no gameplay number
 (SC-006 drift test).
 
-**Test surface**: 61 test files on disk (autoMiner engine / hitExtract stage + durability-timing / resolver / extract stage / economy / migration / vein model / XP curve + accrual + no-drift / backpack / RNG / format / viewport / UI panels / smoke + combat-regex gate); CI is the counting authority — no local test runs per owner policy.
+**Test surface**: 26 test files on disk; CI is the counting authority — no local test runs per owner policy.
+
+**Research KB (Obsidian):** the project draws GregTech-accurate content reference from a combined GTNH + Twist Space Technology + GT: Not Leisure questbook vault at `C:/Users/danii/orca/questbook-vault` (~3.8k quests / 50 chapters) — ore-processing chains, machine recipes and dependency data collected from the modpack repos plus a GTNH 2.9.3 runtime recipe dump. Regeneration tools: `C:/Users/danii/orca/questbook-tools/`. This is reference data for authoring content, distinct from the Feature Ledger (which holds project decisions).
 
 ---
 

@@ -103,11 +103,13 @@ Invoke the relevant skill before the work (superpowers rule). Which skill for wh
 
 ## Current State
 
-Save schema: **v20** (`CURRENT_SAVE_VERSION` in `src/engine/save/schema.ts`) · Tests: **61 test files** on disk — the suite runs in CI only per owner policy and CI is the counting authority (last recorded CI run: 746 green).
+Two playable cohorts: the **coal/mining loop** (`MineScreen` — fresh or pre-Steam profiles) and the **Steam Age MVP** (`SteamMvpScreen` — steam saves). Save schema: **v21** coal (`SAVE_KEY`, `CURRENT_SAVE_VERSION`) + **v22** steam (`STEAM_SAVE_KEY`, `STEAM_SAVE_VERSION`) in `src/engine/save/schema.ts`. Tests: **26 test files** on disk — the suite runs in CI only per owner policy; CI is the counting authority.
 
-Delivered features: up to **060** — the authoritative history lives in the Feature Ledger (`.specify/memory/roadmap.md`): mining pivot (012), market + automation + backpacks + robots (013–035), 3 tier-grouped shafts, GTNH veins, mining XP (015/025/026/036), furnace smelting (029/031/033), research tree (030), prestige + automation tree (056), durability timing (059), admin panel (060).
+Delivered on `main` through the **Steam Age MVP (085)** — T1 catalog · T2 gathering/crafting · T3 steam tick · T4 persistence · T5 UI shell · T6 e2e — plus the **Pixelorama forest scene (113)**, multi-ore mining (084) and the village settlement scene (083). The authoritative history lives in the Feature Ledger (`.specify/memory/roadmap.md`).
 
-Planned: **roadmap v2 "Power Era MVP"** — Feature Ledger rows 061–068 (owner-approved 2026-12-23, Constitution v3.1.1, tracked via Orca Items 62–69 only — no Linear). Row 061 (offline Auto-Sell cap fix) lands on `main`; rows 062–068 (coal & power, drills, labs + power-split slider, research trio, village & era end "Steelworks", saving & offline, web build via GitHub Pages) land on the experimental **`coal-era`** branch — sandbox rules there: coal replaces credits (one currency), no save migration while experimenting, fresh `SAVE_KEY`, cloud save off.
+An experimental **`coal-era`** branch carries the "Power Era MVP" sandbox (Feature Ledger rows 062–067: coal & power, drills, labs + power-split, research trio, village & era end, saving & offline; row 068 web build planned) — diverged from `main`; sandbox rules: coal replaces credits (one currency), no save migration while experimenting, fresh `SAVE_KEY`, cloud save off.
+
+**Research KB (Obsidian):** a combined GTNH + Twist Space Technology + GT: Not Leisure questbook vault at `C:/Users/danii/orca/questbook-vault` (~3.8k quests / 50 chapters) with ore-processing chains, machine-recipe and dependency data — collected from the modpack repos plus a GTNH 2.9.3 server-pack runtime recipe dump. It is the reference source for authoring GregTech-accurate content; regeneration tools live in `C:/Users/danii/orca/questbook-tools/`.
 
 No single active spec — features ship strictly sequentially through the SDD flow (Constitution v3.1.1, Development Workflow); `specs/` is the numbered history.
 
