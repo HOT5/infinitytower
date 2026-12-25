@@ -4,9 +4,9 @@
 
 **Prerequisites**: plan.md, spec.md; the owner package design D1–D8, catalog tables and plan T1–T6.
 
-**Scope of this branch**: **T5** (player-facing selectors and shell) on `HOT5/steam-age-t5-ui-shell`, continuing feature 085 after merged T4. T1–T4 are merged; T6 remains a follow-on phase and is NOT actionable here.
+**Scope of this branch**: **T6** (end-to-end and budget checks) on `HOT5/steam-age-t6-e2e`, the final gate of feature 085 after merged T5. T1–T5 are merged.
 
-**Tests**: INCLUDED — the new `tests/unit/ui/SteamMvpScreen.test.tsx` module. This dispatch runs `npx vitest run tests/unit/ui/SteamMvpScreen.test.tsx tests/smoke/app.test.tsx`; local gates are `typecheck` + `lint`.
+**Tests**: INCLUDED — the new `tests/smoke/steam-mvp.test.tsx` and `tests/unit/steam/budget.test.ts` modules. This dispatch runs the full gate set: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `git diff --check`.
 
 ## Format: `[ID] [P?] Description`
 
@@ -75,9 +75,13 @@
 
 **Checkpoint**: T5 exit check per the owner plan — fresh and migrated profiles reach the Steam surface without rewriting old bytes or duplicating grants; the coal shell, v21 codec and save keys keep their existing behavior; blocked actions never dispatch and route focus to their reason; announcements are polite and event-scoped, never per tick.
 
-## Phase 6+: Follow-on slices (NOT actionable on this branch)
+## Phase 6: T6 · End-to-end and budget checks
 
-T6 end-to-end and budget checks. Ships through the SDD flow on its own branch per the owner package plan.
+**Purpose**: the final gate — the complete catalog walkthrough driven through ordinary UI actions plus the replay budget, over the whole shipped feature. No engine, content or UI changes in this slice.
+
+- [x] T029 Create `tests/smoke/steam-mvp.test.tsx`: drive ordinary UI actions through the complete catalog walkthrough on the fake clock (gather wood/stone, install workbench, craft stone pick, install furnace, charcoal batches, mine copper/tin, smelt, alloy bronze, install boiler + steam processor, draw water, enable boiler, run the first batch, Repeat, offline resume at 117 s, Steam Age complete with the LV preview); the 320px reflow and 70/30 desktop layout contracts against the shipped stylesheet (single-column stack under 960px, area order routes → quest → work → side, one DOM node per control with unique ids); keyboard focus routing on the pinned-goal jump and source navigation; `prefers-reduced-motion` clamps with no inline steam motion.
+- [x] T030 Create `tests/unit/steam/budget.test.ts`: 28,800-tick replay of a mixed legacy/MVP fixture at maximum MVP equipment — five warmed runs with the median under 500 ms and the p95 plus environment logged (no hardware-dependent CI threshold), exactly one store notification per replay with no per-tick notifications, per-tick structural work bounded independently of the legacy instance count (small vs 10,000× machines), and no state change from a UI re-render.
+- [x] T031 Run the full gate set — `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `git diff --check` — all green; update the Feature Ledger. Save version stays 22; v21 codec and `SAVE_KEY` untouched.
 
 ## Dependencies & Execution Order
 
@@ -89,6 +93,7 @@ T6 end-to-end and budget checks. Ships through the SDD flow on its own branch pe
 - T010 → T011/T012 (tick contract types first); T013 after T011/T012; T014 red-first against T013; T015 after T014.
 - T016 → T017–T020 (persistence contract types first); T018 after T016/T017; T019 after T016–T018; T020 after T017/T019; T021 red-first against T016–T020; T022 after T021.
 - T023 → T024 (view-model types first); T025 after T023/T024; T026 after T025; T027 red-first against T023–T026; T028 after T023–T027. The frontend-design gate ran before T023 (handoff-pinned industrial direction; existing token palette).
+- T029/T030 are independent test modules over the merged T1–T5 surface; T031 runs after both.
 
 ## Notes
 
