@@ -32,3 +32,25 @@ export interface MiningState {
   mine: MineState;
   lastTick: number;
 }
+
+export type {
+  AmountMap,
+  FuelAlternative,
+  GoalDef,
+  GoalEvent,
+  GoalId,
+  MachineBehavior,
+  MachineDef,
+  MachineId,
+  RecipeDef,
+  RecipeId,
+  Requirement,
+  ResourceId,
+  SourceDef,
+  SourceId,
+  StationId,
+  SteamContent,
+  UtilityConversion,
+  UtilityId,
+  UtilityRateMap,
+} from "../content/steam";

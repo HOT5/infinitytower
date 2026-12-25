@@ -10,3 +10,5 @@ import { miningContent, type MiningContent } from "./mining";
 
 export const content: MiningContent = miningContent;
 export type { MiningContent } from "./mining";
+export { steamContent } from "./steam";
+export type { SteamContent } from "./steam";
