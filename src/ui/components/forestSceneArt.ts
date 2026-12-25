@@ -298,7 +298,6 @@ const shape = (x: number, y: number, h: number, r: number, ux = 1, uy = 0): Ceda
 };
 
 export const HERO = shape(132, 171, 143, 8, 1, -0.08);
-export const HERO_SEED = Math.floor(HERO.x * 853 + HERO.y * 43);
 
 export const BACKDROP_TREES: readonly CedarShape[] = [
   shape(99, 53, 41, 3),
@@ -314,29 +313,20 @@ export const BACKDROP_TREES: readonly CedarShape[] = [
   shape(365, 236, 59, 4),
 ];
 
-export function hitCedar(px: number, py: number, t: CedarShape): boolean {
-  const base = cedarProject(t, 0, 0, 0);
-  const tip = cedarProject(t, 0, 0, t.h);
-  const dx = tip[0] - base[0];
-  const dy = tip[1] - base[1];
-  const len2 = dx * dx + dy * dy;
-  const f = len2 > 0 ? clamp(((px - base[0]) * dx + (py - base[1]) * dy) / len2, 0, 1) : 0;
-  const trunkDist = Math.hypot(px - (base[0] + dx * f), py - (base[1] + dy * f));
-  if (trunkDist < Math.max(7, t.r * 1.6)) return true;
-  const canopy = cedarProject(t, 0, 0, t.h * 0.72);
-  return Math.hypot(px - canopy[0], py - canopy[1]) < t.h * 0.3;
-}
-
 export interface FallState {
-  phase: "ready" | "fall" | "bounce" | "down";
+  phase: "ready" | "fall" | "bounce" | "down" | "grow";
   angle: number;
   velocity: number;
   age: number;
   creak: number;
+  growth: number;
 }
 
+export const DOWN_REST_SECONDS = 0.8;
+export const GROW_SECONDS = 1.1;
+
 export function createFall(): FallState {
-  return { phase: "ready", angle: 0, velocity: 0, age: 0, creak: 0 };
+  return { phase: "ready", angle: 0, velocity: 0, age: 0, creak: 0, growth: 1 };
 }
 
 export function strikeFall(s: FallState): boolean {
@@ -348,7 +338,7 @@ export function strikeFall(s: FallState): boolean {
   return true;
 }
 
-export function stepFall(s: FallState, dt: number): "creak" | "land" | "reset" | null {
+export function stepFall(s: FallState, dt: number): "creak" | "land" | "regrow" | "reset" | null {
   s.age += dt;
   if (s.phase === "fall") {
     s.velocity += (1.2 + 4.4 * Math.sin(s.angle)) * dt;
@@ -370,13 +360,23 @@ export function stepFall(s: FallState, dt: number): "creak" | "land" | "reset" |
       s.angle = Math.PI / 2;
       s.age = 0;
     }
-  } else if (s.phase === "down" && s.age > 2.2) {
-    s.phase = "ready";
+  } else if (s.phase === "down" && s.age > DOWN_REST_SECONDS) {
+    s.phase = "grow";
     s.angle = 0;
-    s.velocity = 0;
+    s.growth = 0;
     s.age = 0;
-    s.creak = 0;
-    return "reset";
+    return "regrow";
+  } else if (s.phase === "grow") {
+    s.growth = Math.min(1, s.age / GROW_SECONDS);
+    if (s.growth >= 1) {
+      s.phase = "ready";
+      s.angle = 0;
+      s.velocity = 0;
+      s.age = 0;
+      s.creak = 0;
+      s.growth = 1;
+      return "reset";
+    }
   }
   return null;
 }
@@ -524,10 +524,6 @@ export function buildTerrain(g: CanvasRenderingContext2D): void {
     [279, 166],
   ] as const) {
     for (let i = 0; i < 5; i += 1) paint.box(bx + i * 5, by + (i % 2), 3, 2, "#e1c891");
-  }
-  for (const tree of BACKDROP_TREES) {
-    paintCedar(tree, paint, { part: "shadow" });
-    paintCedar(tree, paint);
   }
 }
 

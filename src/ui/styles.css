@@ -1056,16 +1056,9 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .mine:active { transform: scale(0.985); }
 .steam-screen .hint { color: var(--muted); flex: 1; }
 .steam-screen .village { align-self: start; }
-.steam-screen .map { aspect-ratio: 1; position: relative; background: #252e29; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; }
-.steam-screen .map canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
-.steam-screen .map-status { position: absolute; inset: 0; display: grid; place-items: center; padding: 18px; text-align: center; background: #171e1c; }
-.steam-screen .map-status[hidden] { display: none; }
 .steam-screen .village-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 14px 0; gap: 12px; }
 .steam-screen .village-stats b { display: block; margin-top: 3px; font-size: 17px; }
 .steam-screen .village .button { width: 100%; }
-.steam-screen .map-tools { margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
-.steam-screen .map-tools label { cursor: pointer; }
-.steam-screen .map-tools input { accent-color: var(--amber); vertical-align: middle; }
 @media (max-width: 900px) {
   .steam-screen main { grid-template-columns: minmax(0, 1fr) minmax(230px, 32%); }
   .steam-screen .panel { padding: 12px; }
@@ -1081,7 +1074,6 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   .steam-screen .row { grid-template-columns: 1fr 93px 61px 80px; }
   .steam-screen .research { grid-template-columns: 1fr; }
   .steam-screen .upgrade small { min-height: auto; }
-  .steam-screen .map { max-width: 410px; margin: auto; }
   .steam-screen .mine-row { position: sticky; bottom: 0; background: var(--bg); padding-block: 4px; z-index: 1; }
   .steam-screen .village { max-width: none; }
 }
@@ -1162,21 +1154,12 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 }
 .steam-screen header { position: sticky; top: 0; z-index: 5; background: var(--bg); }
 .steam-screen .summary { top: 120px; max-height: calc(100dvh - 132px); scrollbar-width: thin; }
-.steam-screen .outpost { align-self: start; }
-.steam-screen .outpost h2 { margin-bottom: 12px; }
-.steam-screen .outpost .map { margin: 0 auto; }
-.steam-screen .outpost .map-tools label { display: flex; align-items: center; gap: 6px; min-height: 44px; }
-.steam-screen .outpost .map-tools input { margin: 0; }
-.steam-screen .outpost-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 2px 0 8px; }
-.steam-screen .outpost-stats dt { color: var(--muted); font-size: 12px; }
-.steam-screen .outpost-stats dd { margin: 2px 0 0; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.steam-screen .outpost-feedback { font-size: 13px; }
 .steam-screen .quest-links { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .steam-screen .quest-links .jump, .steam-screen .controls > .button, .steam-screen .controls > span > .button, .steam-screen .controls select, .steam-screen .controls input { min-height: 44px; }
 .steam-screen .quest .progress { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
 .steam-screen .quest .progress small { flex: none; }
 .steam-screen .quest .progress progress { flex: 1; }
-.steam-screen #pin-help:empty, .steam-screen #outpost-feedback:empty { display: none; }
+.steam-screen #pin-help:empty { display: none; }
 .steam-screen #forest-scene { display: block; width: 100%; height: auto; margin: 0 0 12px; background: #202529; border: 1px solid var(--border); border-radius: 8px; image-rendering: pixelated; cursor: pointer; touch-action: manipulation; }
 .steam-screen .forest-gather { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-block: 14px; }
 .steam-screen .forest-gather > div:first-child { display: none; }
@@ -1199,16 +1182,14 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   .steam-screen .summary { position: sticky; align-self: start; }
 }
 @media (max-width: 959px) {
-  .steam-screen .outpost { order: 2; }
-  .steam-screen .stock-panel { order: 3; }
-  .steam-screen .goals-panel { order: 4; }
-  .steam-screen .settings { order: 5; }
+  .steam-screen .stock-panel { order: 2; }
+  .steam-screen .goals-panel { order: 3; }
+  .steam-screen .settings { order: 4; }
   .steam-screen .quest { padding-block: 10px; }
   .steam-screen .quest h2 { margin: 0; font-size: 19px; }
   .steam-screen .quest .quest-name { margin: 3px 0 0; font-size: 14px; }
   .steam-screen .quest-links .jump { min-height: 44px; }
   .steam-screen .quest-links:has(#pin-jump[hidden]) { justify-content: flex-end; }
-  .steam-screen .outpost .map { width: 100%; max-width: 410px; }
 }
 @media (max-width: 470px) {
   .steam-screen .forest-gather { gap: 6px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
@@ -1218,7 +1199,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 }
 .steam-screen .forest-gather .button { min-height: 68px; }
 @media (min-width: 960px) {
-  .steam-screen .summary { max-height: none; height: calc(100dvh - 132px); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+  .steam-screen .summary { max-height: none; height: calc(100dvh - 132px); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
   .steam-screen .side-ledger { display: grid; align-content: start; gap: 14px; min-height: 0; overflow: auto; scrollbar-width: thin; }
 }
 @media (max-width: 470px) {

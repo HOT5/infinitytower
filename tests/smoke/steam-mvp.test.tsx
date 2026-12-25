@@ -150,7 +150,6 @@ describe("Steam MVP smoke — layout reflow contracts", () => {
     expect(stacked).toContain("grid-template-columns: minmax(0, 1fr)");
     expect(stacked).toContain(".steam-screen .quest { order: 0; }");
     expect(stacked).toContain(".steam-screen .work { order: 1; }");
-    expect(stacked).toContain(".steam-screen .outpost { order: 2; }");
     expect(stacked).toContain("main:has(#overview:not([hidden])) > .work { order: 0; }");
 
     expect(container.querySelectorAll(".steam-screen")).toHaveLength(1);
