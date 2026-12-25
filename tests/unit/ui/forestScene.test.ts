@@ -12,7 +12,6 @@ import {
   createForestAudio,
   drawParticles,
   drawWater,
-  hitCedar,
   paintCedar,
   riverY,
   seededRng,
@@ -82,11 +81,11 @@ describe("forest scene — cedar painter", () => {
 });
 
 describe("forest scene — terrain, water and glints", () => {
-  it("builds the stream terrain with banks, reeds and baked trees", () => {
+  it("builds the stream terrain with banks, reeds and rocks but no baked trees", () => {
     const { ctx, state } = stubContext();
     buildTerrain(ctx);
     expect(state.rects).toBeGreaterThan(20000);
-    expect(state.fills).toBeGreaterThan(100);
+    expect(state.fills).toBeGreaterThan(40);
   });
 
   it("animates the stream and its glints every frame", () => {
@@ -107,24 +106,29 @@ describe("forest scene — terrain, water and glints", () => {
 });
 
 describe("forest scene — cedar fall simulation", () => {
-  it("runs one full fall: creaks, lands, bounces, rests, then regrows", () => {
+  it("runs one full fall: creaks, lands, bounces, rests, regrows in place, then stands ready", () => {
     const fall = createFall();
     expect(strikeFall(fall)).toBe(true);
     expect(strikeFall(fall)).toBe(false);
     const events: string[] = [];
     let maxAngle = 0;
+    let sawGrow = false;
     for (let i = 0; i < 900 && fall.phase !== "ready"; i += 1) {
       const event = stepFall(fall, 1 / 60);
       if (event !== null) events.push(event);
       maxAngle = Math.max(maxAngle, fall.angle);
+      if (fall.phase === "grow") sawGrow = true;
       expect(fall.angle).toBeLessThanOrEqual(Math.PI / 2 + 1e-9);
     }
     expect(events.filter((e) => e === "creak")).toHaveLength(3);
     expect(events.filter((e) => e === "land")).toHaveLength(1);
+    expect(events).toContain("regrow");
+    expect(sawGrow).toBe(true);
     expect(events).toContain("reset");
     expect(maxAngle).toBeCloseTo(Math.PI / 2, 3);
     expect(fall.phase).toBe("ready");
     expect(fall.angle).toBe(0);
+    expect(fall.growth).toBe(1);
   });
 
   it("projects the falling crown around the cut base", () => {
@@ -132,26 +136,6 @@ describe("forest scene — cedar fall simulation", () => {
     const felled = cedarProject({ ...HERO, angle: Math.PI / 2 }, 0, 0, HERO.h);
     expect(standing[1]).toBeCloseTo(HERO.y - HERO.h - 3, 6);
     expect(felled[0]).toBeGreaterThan(HERO.x + HERO.h * 0.9);
-  });
-});
-
-describe("forest scene — trunk and canopy hit test", () => {
-  it("hits the trunk and the canopy of the standing hero", () => {
-    expect(hitCedar(132, 120, HERO)).toBe(true);
-    expect(hitCedar(132, 65, HERO)).toBe(true);
-    expect(hitCedar(167, 65, HERO)).toBe(true);
-  });
-
-  it("misses water, sky and far corners", () => {
-    expect(hitCedar(390, 240, HERO)).toBe(false);
-    expect(hitCedar(10, 10, HERO)).toBe(false);
-    expect(hitCedar(Math.round(riverY(200)), 200, HERO)).toBe(false);
-  });
-
-  it("follows the felled tree", () => {
-    const felled = { ...HERO, angle: Math.PI / 2, state: "cut" as const };
-    expect(hitCedar(132 + HERO.h * 0.7, HERO.y, felled)).toBe(true);
-    expect(hitCedar(132, 65, felled)).toBe(false);
   });
 });
 

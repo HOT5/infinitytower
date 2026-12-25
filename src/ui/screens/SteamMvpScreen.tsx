@@ -81,8 +81,6 @@ const REASON_TEXT: Readonly<Record<string, string>> = {
   "invalid-command": "Unavailable.",
 };
 
-type SceneEffect = { tab: SteamTabId; at: number };
-
 interface QuickEntry {
   key: string;
   label: string;
@@ -101,399 +99,6 @@ function useNarrowLayout(): boolean {
     () => (typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 959px)").matches : false),
     () => false,
   );
-}
-
-const TILE = 12;
-
-const SECTOR_POSITIONS: Readonly<Record<SteamTabId, readonly [number, number]>> = {
-  forest: [24, 38],
-  mine: [42, 29],
-  workshop: [102, 101],
-  power: [102, 29],
-  tower: [150, 30],
-};
-
-const SECTOR_NAMES: Readonly<Record<SteamTabId, string>> = {
-  forest: "Timber clearing",
-  mine: "Quarry",
-  workshop: "Workshop",
-  power: "Boiler yard",
-  tower: "Processor line",
-};
-
-const TREE_POINTS: readonly (readonly [number, number, boolean])[] = [
-  [7, 24, false],
-  [61, 18, false],
-  [66, 38, false],
-  [113, 14, false],
-  [169, 17, true],
-  [183, 32, false],
-  [10, 75, true],
-  [8, 109, false],
-  [179, 79, false],
-  [180, 111, true],
-  [9, 159, false],
-  [181, 164, false],
-  [157, 185, false],
-  [22, 177, true],
-];
-
-const ROAD_CELLS: ReadonlySet<number> = (() => {
-  const cells = new Set<number>();
-  const road = (x: number, y: number): void => {
-    cells.add(y * 16 + x);
-  };
-  for (let x = 2; x <= 13; x += 1) {
-    road(x, 5);
-    road(x, 10);
-    road(x, 13);
-  }
-  for (let y = 5; y <= 13; y += 1) {
-    road(2, y);
-    road(8, y);
-    road(13, y);
-  }
-  for (let y = 3; y <= 5; y += 1) {
-    road(3, y);
-    road(8, y);
-    road(12, y);
-  }
-  for (const [x, y] of [
-    [7, 8],
-    [6, 8],
-    [8, 8],
-    [9, 8],
-    [10, 8],
-    [7, 7],
-    [9, 7],
-    [7, 9],
-    [9, 9],
-  ] as const) {
-    road(x, y);
-  }
-  return cells;
-})();
-
-const sceneRandom = (x: number, y: number): number => ((x * 32531 + y * 214743 + x * y * 89) % 1619) / 1619;
-
-const hasRoad = (x: number, y: number): boolean => x >= 0 && x < 16 && y >= 0 && y < 16 && ROAD_CELLS.has(y * 16 + x);
-
-function px(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string): void {
-  ctx.fillStyle = color;
-  ctx.fillRect(Math.round(x), Math.round(y), w, h);
-}
-
-function fillPoly(ctx: CanvasRenderingContext2D, color: string, ...coords: number[]): void {
-  ctx.beginPath();
-  ctx.moveTo(coords[0], coords[1]);
-  for (let i = 2; i < coords.length; i += 2) ctx.lineTo(coords[i], coords[i + 1]);
-  ctx.closePath();
-  ctx.fillStyle = color;
-  ctx.fill();
-}
-
-function drawTrail(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, vertical = false): void {
-  px(ctx, x, y, w, h, "#7f7150");
-  if (vertical) px(ctx, x + 1, y, w - 2, h, "#b19b73");
-  else px(ctx, x, y + 1, w, h - 2, "#b19b73");
-}
-
-function drawTree(ctx: CanvasRenderingContext2D, x: number, y: number, warm: boolean): void {
-  px(ctx, x - 5, y + 7, 15, 4, "#314234");
-  px(ctx, x - 1, y + 1, 3, 9, "#674b37");
-  px(ctx, x - 1, y + 2, 1, 6, "#a77a4f");
-  if (warm) {
-    fillPoly(ctx, "#6f503a", x - 11, y - 3, x - 9, y - 10, x - 3, y - 14, x + 4, y - 15, x + 11, y - 9, x + 13, y - 1, x + 8, y + 5, x - 6, y + 5);
-    fillPoly(ctx, "#a56b3d", x - 10, y - 4, x - 8, y - 10, x - 3, y - 13, x + 4, y - 14, x + 10, y - 8, x + 9, y - 2, x + 4, y + 2, x - 6, y + 1);
-    fillPoly(ctx, "#c78945", x - 8, y - 7, x - 5, y - 12, x + 1, y - 14, x + 6, y - 11, x + 7, y - 7, x + 2, y - 5, x - 1, y - 2, x - 7, y - 3);
-    px(ctx, x - 4, y - 10, 4, 2, "#e1ad5f");
-    px(ctx, x + 4, y - 8, 3, 2, "#d39b55");
-    px(ctx, x + 6, y + 7, 2, 1, "#a47446");
-  } else {
-    for (const [top, half] of [
-      [-11, 9],
-      [-15, 7],
-      [-19, 5],
-    ] as const) {
-      fillPoly(ctx, "#273b35", x, y + top, x - half, y + top + 12, x - 2, y + top + 11, x + 1, y + top + 13, x + half, y + top + 11);
-      fillPoly(ctx, "#496950", x, y + top, x - half + 2, y + top + 10, x, y + top + 9, x + 3, y + top + 10);
-      fillPoly(ctx, "#64825c", x, y + top + 1, x - 3, y + top + 8, x, y + top + 7);
-    }
-  }
-}
-
-function drawFence(ctx: CanvasRenderingContext2D, x: number, y: number, sections: number): void {
-  px(ctx, x, y + 3, sections * 6 + 2, 2, "#344234");
-  px(ctx, x, y, sections * 6 + 1, 2, "#826445");
-  px(ctx, x, y, sections * 6 + 1, 1, "#ad8b59");
-  for (let i = 0; i <= sections; i += 1) {
-    px(ctx, x + i * 6, y - 2, 2, 6, "#5b4938");
-    px(ctx, x + i * 6, y - 2, 2, 1, "#bf9d65");
-  }
-}
-
-type BuildingType = "mine" | "power" | "lab" | "foundation" | "camp";
-
-function drawBuilding(ctx: CanvasRenderingContext2D, type: BuildingType, x: number, y: number, lit = false): void {
-  const b = (X: number, Y: number, W: number, H: number, c: string): void => px(ctx, x + X, y + Y, W, H, c);
-  const p = (c: string, ...coords: number[]): void => fillPoly(ctx, c, ...coords.map((v, i) => v + (i % 2 === 1 ? y : x)));
-  if (type === "mine") {
-    p("#2b3542", -19, 9, -14, -8, -7, -13, 7, -14, 16, -7, 19, 10);
-    p("#536175", -15, -4, -7, -13, 7, -14, 11, -8, 2, -4, -5, -6);
-    b(-11, -5, 22, 15, "#866043");
-    b(-8, -3, 16, 13, "#161d27");
-    b(-11, -5, 22, 2, "#c38d51");
-    b(-7, 1, 2, 3, "#ffc666");
-    b(5, 1, 2, 3, "#ffc666");
-    for (let i = 10; i < 23; i += 4) b(-5, i, 10, 2, "#765139");
-    b(-4, 10, 1, 13, "#a5a9a2");
-    b(3, 10, 1, 13, "#a5a9a2");
-  } else if (type === "power") {
-    b(-17, 9, 37, 4, "#323a45");
-    b(-15, -6, 25, 16, "#232a36");
-    b(-14, -4, 23, 12, "#58616c");
-    p("#75849a", -16, -5, -11, -13, 5, -13, 10, -5);
-    p("#a0a9b5", -15, -5, -11, -13, -6, -13, -10, -5);
-    b(-16, -5, 27, 2, "#303a4d");
-    b(-11, -1, 12, 10, "#292d35");
-    b(-9, 0, 8, 7, "#704940");
-    b(-8, 1, 6, 5, lit ? "#ff9b47" : "#3e3639");
-    b(-6, 3, 3, 3, lit ? "#ffd577" : "#574240");
-    b(8, -18, 6, 26, "#69473c");
-    b(8, -17, 2, 25, "#a16b52");
-    b(7, -20, 8, 3, "#b8846b");
-    b(8, -12, 6, 1, "#563c39");
-    b(8, -7, 6, 1, "#563c39");
-    b(15, 0, 5, 9, "#354152");
-    b(15, 0, 4, 2, "#7c93a4");
-    b(15, 4, 2, 4, "#596c7f");
-    b(4, 3, 3, 4, "#d7aa69");
-    b(-13, 10, 31, 1, "#74808a");
-  } else if (type === "lab") {
-    b(-15, 8, 30, 4, "#303e44");
-    b(-13, -3, 26, 12, "#415765");
-    b(-11, -2, 22, 10, "#667d8c");
-    p("#486b87", -14, -3, -9, -11, -2, -15, 6, -14, 11, -10, 14, -3);
-    p("#8eb6d0", -12, -4, -8, -10, -2, -14, 3, -13, 0, -4);
-    p("#648fab", 1, -4, 4, -13, 8, -11, 12, -4);
-    b(-14, -4, 28, 2, "#344e64");
-    b(-9, 1, 5, 4, "#2e4657");
-    b(-8, 2, 3, 2, lit ? "#b3efed" : "#699daa");
-    b(5, 1, 5, 4, "#2e4657");
-    b(6, 2, 3, 2, lit ? "#b3efed" : "#699daa");
-    b(-2, 1, 5, 8, "#2b424d");
-    b(-1, 3, 3, 5, "#4e7685");
-    b(-3, 9, 7, 1, "#869599");
-    b(9, -15, 1, 8, "#8e9ba8");
-    b(8, -16, 3, 1, "#b5d5de");
-  } else if (type === "foundation") {
-    b(-14, -6, 28, 15, "#343c39");
-    b(-13, -7, 26, 14, "#5d655b");
-    for (let i = 0; i < 4; i += 1) b(-10 + i * 6, -5, 4, 10, "#6d7566");
-    b(-12, 5, 24, 1, "#909482");
-    b(-3, 8, 7, 1, "#8b7e67");
-    b(-10, 1, 7, 5, "#7a593f");
-    b(-10, 1, 7, 1, "#c18a57");
-    b(-7, 1, 1, 5, "#c18a57");
-    b(4, -4, 6, 6, "#7a593f");
-    b(4, -4, 6, 1, "#c18a57");
-    b(5, -3, 1, 4, "#a7784d");
-    b(-15, -8, 3, 7, "#543f32");
-    b(-15, -8, 3, 2, "#e1ac55");
-    b(12, 1, 3, 7, "#543f32");
-    b(12, 1, 3, 2, "#e1ac55");
-    b(-10, -8, 8, 2, "#a9834c");
-    b(-9, -8, 2, 2, "#3b3730");
-    b(-5, -8, 2, 2, "#3b3730");
-  } else {
-    b(-16, -1, 7, 4, "#5d4434");
-    b(-16, -2, 7, 2, "#aa8054");
-    b(9, -1, 7, 4, "#5d4434");
-    b(9, -2, 7, 2, "#aa8054");
-    b(-6, 6, 12, 3, "#5d4434");
-    b(-6, 5, 12, 2, "#aa8054");
-    b(-5, -1, 11, 4, "#494741");
-    b(-4, 1, 9, 1, "#a49a85");
-    b(-5, -1, 10, 3, "#5a5345");
-    p("#e38b3b", -4, 0, -2, -4, 0, -3, 2, -8, 4, 0);
-    b(0, -2, 2, 2, "#ffcb64");
-  }
-}
-
-function buildTerrain(terrainCtx: CanvasRenderingContext2D, gridCtx: CanvasRenderingContext2D): void {
-  for (let y = 0; y < 16; y += 1) {
-    for (let x = 0; x < 16; x += 1) {
-      const X = x * TILE;
-      const Y = y * TILE;
-      const r = sceneRandom(x, y);
-      const edge = x < 2 || x > 13 || y === 0 || y === 15;
-      const grasses = edge ? ["#374a3b", "#3a4d3e", "#3d5040"] : ["#526046", "#556349", "#576649"];
-      px(terrainCtx, X, Y, TILE, TILE, grasses[Math.floor(r * grasses.length)]);
-      if (r > 0.27) {
-        px(terrainCtx, X + 3, Y + 7, 1, 2, "#6d7954");
-        px(terrainCtx, X + 4, Y + 8, 2, 1, "#6d7954");
-        if (r > 0.63) px(terrainCtx, X + 9, Y + 3, 1, 1, "#929265");
-        if (edge && r > 0.74) {
-          px(terrainCtx, X + 7, Y + 8, 2, 2, "#b49350");
-          px(terrainCtx, X + 8, Y + 8, 1, 1, "#dbad65");
-        }
-      }
-      px(gridCtx, X, Y, 12, 1, "#161c281a");
-      px(gridCtx, X, Y, 1, 12, "#161c281a");
-    }
-  }
-  for (let y = 0; y < 16; y += 1) {
-    for (let x = 0; x < 16; x += 1) {
-      if (!hasRoad(x, y)) continue;
-      const X = x * TILE;
-      const Y = y * TILE;
-      const r = sceneRandom(x, y);
-      if (hasRoad(x - 1, y)) drawTrail(terrainCtx, X, Y + 2, 7, 8);
-      if (hasRoad(x + 1, y)) drawTrail(terrainCtx, X + 5, Y + 2, 7, 8);
-      if (hasRoad(x, y - 1)) drawTrail(terrainCtx, X + 2, Y, 8, 7, true);
-      if (hasRoad(x, y + 1)) drawTrail(terrainCtx, X + 2, Y + 5, 8, 7, true);
-      px(terrainCtx, X + 2, Y + 2, 8, 8, "#b19b73");
-      if (r > 0.33) px(terrainCtx, X + 3 + Math.floor(r * 3), Y + 5, 2, 1, "#c7ae83");
-      if (r > 0.71) px(terrainCtx, X + 4, Y + 8, 1, 1, "#8f7a58");
-    }
-  }
-  for (const [x, y, warm] of TREE_POINTS) drawTree(terrainCtx, x, y, warm);
-  drawFence(terrainCtx, 2, 48, 3);
-  drawFence(terrainCtx, 171, 51, 3);
-  drawFence(terrainCtx, 5, 134, 3);
-  drawFence(terrainCtx, 166, 135, 3);
-  drawFence(terrainCtx, 33, 187, 6);
-  drawFence(terrainCtx, 108, 187, 6);
-  fillPoly(terrainCtx, "#716c5c", 82, 94, 91, 89, 109, 89, 121, 96, 121, 108, 113, 113, 91, 113, 81, 106);
-  fillPoly(terrainCtx, "#8b8068", 83, 94, 92, 90, 110, 90, 120, 96, 120, 105, 110, 110, 92, 110, 83, 105);
-  for (const [x, y, w] of [
-    [85, 97, 5],
-    [91, 92, 8],
-    [110, 94, 6],
-    [113, 101, 5],
-    [87, 105, 6],
-    [100, 107, 9],
-    [104, 96, 5],
-  ] as const) {
-    px(terrainCtx, x, y, w, 1, "#aa9a7c");
-    px(terrainCtx, x + w - 1, y + 1, 1, 2, "#6b6456");
-  }
-}
-
-interface OutpostMapProps {
-  scene: SteamTabId;
-  running: boolean;
-  grid: boolean;
-  pick: boolean;
-  workbenchInstalled: boolean;
-  furnaceInstalled: boolean;
-  manualActive: boolean;
-  boilerInstalled: boolean;
-  processorInstalled: boolean;
-  effectRef: { current: SceneEffect | null };
-}
-
-function OutpostMap(props: OutpostMapProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const layersRef = useRef<{ terrain: HTMLCanvasElement; grid: HTMLCanvasElement } | null>(null);
-  const propsRef = useRef(props);
-  propsRef.current = props;
-  const fingerprintRef = useRef("");
-  const reducedRef = useRef(false);
-  const drawRef = useRef<(stamp: number) => void>(() => undefined);
-
-  drawRef.current = (stamp: number): void => {
-    const canvas = canvasRef.current;
-    const layers = layersRef.current;
-    if (canvas === null || layers === null) return;
-    const ctx = canvas.getContext("2d");
-    if (ctx === null) return;
-    const current = propsRef.current;
-    const effect = current.effectRef.current;
-    const age = effect !== null && effect.tab === current.scene ? stamp - effect.at : 800;
-    const progress = Math.min(1, Math.max(0, age / 600));
-    const frame = current.running && !reducedRef.current ? Math.floor(stamp / 140) % 12 : 0;
-    const fingerprint = [
-      current.scene,
-      Math.round(progress * 24),
-      frame,
-      current.running,
-      current.pick,
-      current.workbenchInstalled,
-      current.furnaceInstalled,
-      current.manualActive,
-      current.boilerInstalled,
-      current.processorInstalled,
-      current.grid,
-    ].join("|");
-    if (fingerprintRef.current === fingerprint) return;
-    fingerprintRef.current = fingerprint;
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(layers.terrain, 0, 0);
-    if (current.grid) ctx.drawImage(layers.grid, 0, 0);
-    const [sx, sy] = SECTOR_POSITIONS[current.scene];
-    const targetY = current.scene === "forest" ? sy : sy + 22;
-    fillPoly(ctx, "#ffb84544", sx, targetY - 5, sx + 9, targetY, sx, targetY + 5, sx - 9, targetY);
-    px(ctx, sx - 3, targetY, 6, 1, "#ffcc7b");
-    drawBuilding(ctx, "mine", 42, 29, current.pick);
-    drawBuilding(ctx, current.boilerInstalled ? "power" : "foundation", 102, 29, current.running);
-    drawBuilding(ctx, current.processorInstalled ? "lab" : "foundation", 150, 30, current.running);
-    drawBuilding(ctx, "camp", 102, 101);
-    if (current.workbenchInstalled) drawBuilding(ctx, "foundation", 54, 144);
-    if (current.furnaceInstalled) drawBuilding(ctx, "power", 133, 144, current.manualActive);
-    if (current.running) {
-      for (let i = 0; i < 4; i += 1) {
-        const lift = (frame + i * 4) % 18;
-        px(ctx, 113 + lift * 0.35, 8 - lift * 0.55, 2 + lift * 0.12, 2, "#d4ddd690");
-      }
-      px(ctx, 121 + frame * 2, 64, 3, 2, "#ffca73");
-    }
-    const treeHit = effect !== null && effect.tab === current.scene && progress < 1;
-    if (treeHit) px(ctx, 17, 17, 5, 4, "#9f7753");
-    ctx.save();
-    ctx.translate(19, 22);
-    if (treeHit) ctx.rotate(reducedRef.current ? 1.12 : Math.min(1, progress * 2.7) ** 2 * 1.25);
-    drawTree(ctx, 0, -6, true);
-    ctx.restore();
-    if (progress < 1 && !reducedRef.current) {
-      const color = current.scene === "power" ? "#9de2ed" : "#ffba6f";
-      for (let i = 0; i < 6; i += 1) {
-        px(ctx, sx + (i - 2) * progress * 6, targetY - 14 * progress + i * progress + 12 * progress * progress, 2, 2, color);
-      }
-    }
-  };
-
-  useEffect(() => {
-    reducedRef.current =
-      typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)").matches : false;
-    const terrain = document.createElement("canvas");
-    terrain.width = 192;
-    terrain.height = 192;
-    const grid = document.createElement("canvas");
-    grid.width = 192;
-    grid.height = 192;
-    const terrainCtx = terrain.getContext("2d");
-    const gridCtx = grid.getContext("2d");
-    if (terrainCtx !== null && gridCtx !== null) {
-      buildTerrain(terrainCtx, gridCtx);
-      layersRef.current = { terrain, grid };
-    }
-  }, []);
-
-  useEffect(() => {
-    let raf = 0;
-    const loop = (stamp: number): void => {
-      const current = propsRef.current;
-      const effect = current.effectRef.current;
-      const active = (effect !== null && stamp - effect.at < 750) || current.running;
-      if (!document.hidden && active) drawRef.current(stamp);
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, []);
-
-  return <canvas id="outpost-map" ref={canvasRef} width={192} height={192} aria-hidden="true" />;
 }
 
 function describeBlocker(
@@ -611,7 +216,6 @@ export function SteamMvpScreen() {
   const [pin, setPin] = useState<string>("q-wood");
   const [announcement, setAnnouncement] = useState("");
   const [offlineDismissed, setOfflineDismissed] = useState(false);
-  const [gridOn, setGridOn] = useState(false);
   const [quickChanges, setQuickChanges] = useState<Readonly<Record<string, string>>>({});
   const pendingFocusRef = useRef<string | null>(null);
   const tabRefs = useRef(new Map<ScreenTab, HTMLButtonElement | null>());
@@ -620,8 +224,6 @@ export function SteamMvpScreen() {
   const prevCountersRef = useRef<Record<string, number> | null>(null);
   const prevPinRef = useRef<string | null>(null);
   const prevBlockerSigRef = useRef<string | null>(null);
-  const overviewSceneRef = useRef<SteamTabId>("forest");
-  const sceneEffectRef = useRef<SceneEffect | null>(null);
   const prevQuickRef = useRef<Record<string, string> | null>(null);
   const lastActionRef = useRef<string | null>(null);
   const pinClickRef = useRef(false);
@@ -817,7 +419,6 @@ export function SteamMvpScreen() {
   const utilityRow = view.utilityRows.length > 0 ? view.utilityRows[0] : null;
   const running = utilityRow !== null && utilityRow.allocated.gt(ZERO);
   const supplyText = utilityRow !== null ? utilityRow.supply.toString() : "0";
-  const requestText = utilityRow !== null ? utilityRow.request.toString() : "0";
   const allocatedText = utilityRow !== null ? utilityRow.allocated.toString() : "0";
   const woodText = (state.inventory["wood"] ?? ZERO).toString();
   const ingotText = (state.inventory["copper-ingot"] ?? ZERO).toString();
@@ -883,11 +484,6 @@ export function SteamMvpScreen() {
       return;
     }
     document.getElementById(target.controlId)?.focus();
-  };
-
-  const noteScene = (scene: SteamTabId): void => {
-    overviewSceneRef.current = scene;
-    sceneEffectRef.current = { tab: tab === "overview" ? scene : tab, at: performance.now() };
   };
 
   const boiler = view.machineViews["steam-boiler"];
@@ -1002,25 +598,6 @@ export function SteamMvpScreen() {
       ? "Awaiting Steam"
       : "No active demand";
 
-  const outpostProblem = processor.runMode !== "off" ? processorBlock : null;
-  const outpostStatus = view.proof.won
-    ? "Steam Age complete"
-    : running
-      ? "Steam running"
-      : processor.runMode !== "off"
-        ? "Steam waiting"
-        : pick
-          ? "Stone pick ready"
-          : "Hand gathering";
-  const outpostFeedback =
-    outpostProblem !== null
-      ? describeBlocker(outpostProblem, { machineId: "steam-processor", view })
-      : running && utilityRow !== null
-        ? `${allocatedText} Steam allocated · ${utilityRow.unused.toString()} unused`
-        : "";
-  const outpostJump = outpostProblem?.jump ?? null;
-  const sceneTab: SteamTabId = tab === "overview" ? overviewSceneRef.current : tab;
-
   const summary = view.offlineSummary;
   const offlineHidden = !(summary !== null && !offlineDismissed);
 
@@ -1031,18 +608,6 @@ export function SteamMvpScreen() {
     }
     if (action.command === null) return;
     const command = action.command;
-    if (command.kind === "gather") {
-      const source = steamContent.sources.find((s) => s.id === command.sourceId);
-      noteScene(source !== undefined ? (source.tab.toLowerCase() as SteamTabId) : "forest");
-    } else if (command.kind === "startRecipe") {
-      noteScene(
-        command.recipeId === "build-boiler" ? "power" : command.recipeId === "build-processor" ? "tower" : "workshop",
-      );
-    } else if (command.kind === "toggleMachine") {
-      noteScene(command.machineId === "steam-boiler" ? "power" : "tower");
-    } else {
-      noteScene("tower");
-    }
     store.dispatchSteam({ ...command, nowMs: Date.now() });
     const source = command.kind === "gather" ? steamContent.sources.find((s) => s.id === command.sourceId) : undefined;
     lastActionRef.current =
@@ -1131,7 +696,6 @@ export function SteamMvpScreen() {
   };
 
   const handleFuelChange = (event: ChangeEvent<HTMLSelectElement>): void => {
-    noteScene("power");
     store.dispatchSteam({
       kind: "setFuel",
       machineId: "steam-boiler",
@@ -1148,7 +712,6 @@ export function SteamMvpScreen() {
       setAnnouncement("Enter a nonnegative whole number.");
       return;
     }
-    noteScene("power");
     store.dispatchSteam({ kind: "setReserve", machineId: "steam-boiler", amount, nowMs: Date.now() });
     lastActionRef.current = null;
     setAnnouncement("Controls updated.");
@@ -1562,69 +1125,6 @@ export function SteamMvpScreen() {
     </section>
   );
 
-  const outpostPanel = (
-    <section className="panel outpost" id="outpost" aria-labelledby="outpost-title">
-      <div className="heading">
-        <h2 id="outpost-title">Outpost</h2>
-        <small className="coal" id="outpost-mode">
-          ● {outpostStatus}
-        </small>
-      </div>
-      <div className="map">
-        <OutpostMap
-          scene={sceneTab}
-          running={running}
-          grid={gridOn}
-          pick={pick}
-          workbenchInstalled={workbenchInstalled}
-          furnaceInstalled={furnaceInstalled}
-          manualActive={manual !== null}
-          boilerInstalled={boilerInstalled}
-          processorInstalled={processor.installed}
-          effectRef={sceneEffectRef}
-        />
-      </div>
-      <div className="map-tools">
-        <small id="outpost-caption">{SECTOR_NAMES[sceneTab]}</small>
-        <label>
-          <input id="outpost-grid" type="checkbox" checked={gridOn} onChange={(event) => setGridOn(event.target.checked)} /> Grid
-        </label>
-      </div>
-      <dl className="outpost-stats">
-        <div>
-          <dt>Water</dt>
-          <dd id="outpost-water">{waterText}</dd>
-        </div>
-        <div>
-          <dt>
-            Steam/s <span className="muted">supply / demand</span>
-          </dt>
-          <dd id="outpost-steam">
-            {supplyText} / {requestText}
-          </dd>
-        </div>
-        <div>
-          <dt>Copper ingots</dt>
-          <dd id="outpost-ingots">{ingotText}</dd>
-        </div>
-      </dl>
-      <p id="outpost-feedback" className="muted">
-        {outpostFeedback || null}
-      </p>
-      <button
-        className="jump"
-        id="outpost-jump"
-        data-jump={outpostJump?.controlId}
-        hidden={outpostJump === null}
-        onClick={() => {
-          if (outpostJump !== null) jumpTo(outpostJump);
-        }}
-      >
-        {outpostJump !== null ? "Resolve shortage" : null}
-      </button>
-    </section>
-  );
-
   const stockPanel = (
     <section className="panel stock-panel" data-requirements="M02 M04">
       <details id="stock-details" ref={stockDetailsRef}>
@@ -1980,20 +1480,16 @@ export function SteamMvpScreen() {
         {narrow ? (
           tab === "overview" ? (
             <>
-              <aside className="summary" aria-label="Live outpost, quest and stock" />
               {workDiv}
               {questPanel}
-              {outpostPanel}
               {stockPanel}
               {goalsPanel}
               {settingsPanel}
             </>
           ) : (
             <>
-              <aside className="summary" aria-label="Live outpost, quest and stock" />
               {questPanel}
               {workDiv}
-              {outpostPanel}
               {stockPanel}
               {goalsPanel}
               {settingsPanel}
@@ -2001,8 +1497,7 @@ export function SteamMvpScreen() {
           )
         ) : (
           <>
-            <aside className="summary" aria-label="Live outpost, quest and stock">
-              {outpostPanel}
+            <aside className="summary" aria-label="Quest and stock">
               <div className="side-ledger">
                 {questPanel}
                 {stockPanel}
