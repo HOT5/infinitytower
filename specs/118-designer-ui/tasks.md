@@ -123,8 +123,8 @@ description: "Task list for feature 118 — Designer UI Mockup (Steam Shell Repr
 
 ### Implementation for User Story 4
 
-- [ ] T020 [US4] Add the ≤470px compact rules in `src/ui/styles.css`: tab buttons stack icon over label at compact type sizes, wallet/rows compact, no horizontal overflow (FR-019); confirm the ≤959px single-column order (work first → scene column → goals surfaces after) still holds from the T008/T012 order rules.
-- [ ] T021 [US4] Add the ≤365px minimal-bar rules in `src/ui/styles.css`: brand, wallet and Settings fit without wrapping or clipping (FR-019); KEEP the existing ≥44px touch-target rules (styles.css `:1158`, `:1177-1179`) and verify every navigation + gameplay action is operable at 390px viewport width (FR-020; research R9).
+- [X] T020 [US4] Add the ≤470px compact rules in `src/ui/styles.css`: tab buttons stack icon over label at compact type sizes, wallet/rows compact, no horizontal overflow (FR-019); confirm the ≤959px single-column order (work first → scene column → goals surfaces after) still holds from the T008/T012 order rules.
+- [X] T021 [US4] Add the ≤365px minimal-bar rules in `src/ui/styles.css`: brand, wallet and Settings fit without wrapping or clipping (FR-019); KEEP the existing ≥44px touch-target rules (styles.css `:1158`, `:1177-1179`) and verify every navigation + gameplay action is operable at 390px viewport width (FR-020; research R9).
 
 **Checkpoint**: quickstart V3 at 390px — the early loop completes with identical engine outcomes and unchanged announcements; no overflow at 365px.
 

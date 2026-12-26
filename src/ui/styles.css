@@ -1130,12 +1130,10 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 @media (max-width: 470px) {
   .steam-screen .action-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px; }
   .steam-screen .action-row > div:last-child { grid-column: 1/-1; }
-  .steam-screen .routes button { font-size: 12px; }
   .steam-screen .row .button { min-height: 44px; }
   .steam-screen .bar { height: 60px; }
   .steam-screen .wallet .token { gap: 3px; }
   .steam-screen .wallet .token b { font-size: 15px; }
-  .steam-screen .brand { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .steam-screen *, .steam-screen *::before, .steam-screen *::after { scroll-behavior: auto !important; transition: none !important; }
@@ -1213,7 +1211,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   .steam-screen .routes button { font-size: 12px; }
 }
 @media (max-width: 470px) {
-  .steam-screen .routes button { font-size: 11px; }
+  .steam-screen .routes button { font-size: 10px; }
   .steam-screen .production-head, .steam-screen #inventory .action-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.85fr); gap: 5px; }
   .steam-screen #inventory .action-row > div:last-child { grid-column: auto; }
   .steam-screen #inventory .action-row .button { font-size: 11px; padding-inline: 3px; }
@@ -1260,4 +1258,26 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 }
 @media (max-width: 470px) {
   .steam-screen .action-row .button .tool-stamp { display: none; }
+}
+@media (max-width: 688px) {
+  .steam-screen main { padding-inline: 12px; }
+  .steam-screen .bar { padding-inline: 12px; gap: 7px; }
+  .steam-screen .era, .steam-screen .wallet small { display: none; }
+}
+@media (max-width: 470px) {
+  .steam-screen .routes { gap: 3px; padding-block: 4px; }
+  .steam-screen .routes button { flex-direction: column; gap: 1px; line-height: 1.15; padding-block: 3px; }
+  .steam-screen .pixel-row-name { gap: 4px; }
+  .steam-screen .pixel-row-name > .pixel-icon { width: 20px; height: 20px; }
+  .steam-screen .pixel-row-name b { overflow-wrap: normal; }
+  .steam-screen #forest .forest-gather { column-gap: 12px; }
+  .steam-screen #forest .forest-gather > div:nth-child(2) { padding-left: 0; }
+  .steam-screen .settings-toggle { padding-inline: 6px; font-size: 11px; }
+  .steam-screen .brand { font-size: 15px; }
+  .steam-screen .wallet { gap: 4px; }
+}
+@media (max-width: 365px) {
+  .steam-screen .bar { gap: 4px; }
+  .steam-screen .wallet .pixel-icon { width: 12px; height: 12px; }
+  .steam-screen .settings-toggle { padding-inline: 4px; font-size: 10px; }
 }
