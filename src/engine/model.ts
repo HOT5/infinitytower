@@ -53,7 +53,9 @@ export type BlockReason =
   | "no-fuel"
   | "fuel-reserved"
   | "insufficient-utility"
-  | "invalid-command";
+  | "invalid-command"
+  | "tool-gap"
+  | "exhausted";
 
 export type SteamRunMode = "off" | "once" | "repeat";
 
@@ -120,6 +122,36 @@ export interface Transition {
   state: SteamState;
   blockReason: BlockReason | null;
   facts: GoalId[];
+}
+
+export interface VeinCell {
+  mixId: string;
+  layerIndex: number;
+  remainders: [Decimal, Decimal, Decimal, Decimal];
+  discoveredProgress: number;
+  identified: boolean;
+}
+
+export interface VeinState {
+  version: number;
+  rng: RngState;
+  cells: VeinCell[];
+  stock: Record<string, Decimal>;
+  pickaxesOwned: number[];
+  characterCell: number;
+}
+
+export type VeinCommand =
+  | { kind: "gather"; sourceId: string }
+  | { kind: "discover" }
+  | { kind: "mineBlock" }
+  | { kind: "mineVein"; cellIndex: number }
+  | { kind: "smelt"; oreId: string }
+  | { kind: "craftPickaxe"; tier: number };
+
+export interface VeinTransition {
+  state: VeinState;
+  blockReason: BlockReason | null;
 }
 
 export interface ReplaySummary {

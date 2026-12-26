@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
-import { App } from "../../../src/ui/App";
+import { MineScreen } from "../../../src/ui/screens/MineScreen";
 import { store } from "../../../src/state/store";
 import { content } from "../../../src/content";
 
@@ -55,7 +55,7 @@ describe("Production overview — fleet readouts + stopped reasons (084 FR-004/F
   });
 
   it("every ore channel renders from frame one with stock and rate, empty channels read 0", () => {
-    const { container } = render(<App />);
+    const { container } = render(<MineScreen />);
     const names = Array.from(container.querySelectorAll(".ore-row__name")).map((n) => n.textContent);
     expect(names).toEqual(content.oreTypes.map((o) => o.displayName));
     const stocks = Array.from(container.querySelectorAll(".ore-row .machine-card__kpi b")).map((b) => b.textContent);
@@ -69,7 +69,7 @@ describe("Production overview — fleet readouts + stopped reasons (084 FR-004/F
   });
 
   it("3 coal drills + 1 fueled generator: the coal row states the power-short reason, readouts show the split", () => {
-    const { container } = render(<App />);
+    const { container } = render(<MineScreen />);
     fundAndBuyDrills(3);
     const strip = container as unknown as HTMLElement;
     expect(strip.textContent).toContain("×3 · 2 running");
@@ -84,7 +84,7 @@ describe("Production overview — fleet readouts + stopped reasons (084 FR-004/F
   });
 
   it("starved generators: the coal fleet stops with the starved reason in its own row, nothing runs", () => {
-    const { container } = render(<App />);
+    const { container } = render(<MineScreen />);
     fundAndBuyDrills(3);
     act(() => {
       store.dispatch({ type: "buyLab" });
@@ -106,7 +106,7 @@ describe("Production overview — fleet readouts + stopped reasons (084 FR-004/F
   });
 
   it("0 drills: no stopped copy anywhere; each fleet's buy control is enabled AT its price and disabled below it", () => {
-    const { container } = render(<App />);
+    const { container } = render(<MineScreen />);
     seedStaff(2, 1, 0, 0);
     const strip = container as unknown as HTMLElement;
     expect(strip.querySelector(".machine-card__status")).toBeNull();
@@ -126,7 +126,7 @@ describe("Production overview — fleet readouts + stopped reasons (084 FR-004/F
   });
 
   it("no selling control, market surface, or price-trend display exists anywhere (SC-003)", () => {
-    const { container } = render(<App />);
+    const { container } = render(<MineScreen />);
     fundAndBuyDrills(1);
     const text = (container as unknown as HTMLElement).textContent ?? "";
     expect(text).not.toMatch(/sell/i);
@@ -152,7 +152,7 @@ describe("PowerPanel — labs + the power-split slider (064 FR-003/FR-004/FR-006
   const slider = () => screen.getByRole("slider", { name: "Lab power share" });
 
   it("fresh strip: the slider sits at the default 0% and Unused/s renders the honest remainder", () => {
-    const { container } = render(<App />);
+    const { container } = render(<MineScreen />);
     seedStaff(2, 1, 0, 0);
     const strip = container as unknown as HTMLElement;
     expect(slider()).toHaveValue("0");
@@ -164,7 +164,7 @@ describe("PowerPanel — labs + the power-split slider (064 FR-003/FR-004/FR-006
   });
 
   it("moving the slider flips whole machines: counts, reasons and rates change immediately", () => {
-    const { container } = render(<App />);
+    const { container } = render(<MineScreen />);
     act(() => {
       swingCoal(100);
       store.dispatch({ type: "buyDrill", oreId: drill.digsOreId });
@@ -196,7 +196,7 @@ describe("PowerPanel — labs + the power-split slider (064 FR-003/FR-004/FR-006
   });
 
   it("science accumulates into its own cell while the lab runs; coal keeps funding the generator", () => {
-    const { container } = render(<App />);
+    const { container } = render(<MineScreen />);
     act(() => {
       swingCoal(100);
       store.dispatch({ type: "buyDrill", oreId: drill.digsOreId });
@@ -215,7 +215,7 @@ describe("PowerPanel — labs + the power-split slider (064 FR-003/FR-004/FR-006
   });
 
   it("the lab buy control is disabled below price, enabled AT it, and its name collides with neither buy label", () => {
-    render(<App />);
+    render(<MineScreen />);
     const labEl = screen.getByRole("button", { name: /Buy a lab/i });
     expect(labEl).not.toBe(screen.getByRole("button", { name: /Buy a generator/i }));
     expect(labEl).not.toBe(screen.getByRole("button", { name: /Buy Coal drill/i }));

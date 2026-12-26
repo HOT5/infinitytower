@@ -1,5 +1,6 @@
 import { Decimal, d, ZERO } from "../../lib/decimal";
 import { miningContent, type MiningTuning } from "../../content/mining";
+import { VEIN_LAYER_COUNT, type VeinContent } from "../../content/veins";
 import type {
   ManualBatchState,
   MiningState,
@@ -8,6 +9,8 @@ import type {
   RngState,
   SteamMachineState,
   SteamState,
+  VeinCell,
+  VeinState,
 } from "../model";
 
 export const SAVE_KEY = "infinity-tower/070-save";
@@ -15,6 +18,8 @@ export const CURRENT_SAVE_VERSION = 21;
 export const STEAM_SAVE_KEY = "infinity-tower/steam-save";
 export const STEAM_BACKUP_KEY = "infinity-tower/steam-save-backup";
 export const STEAM_SAVE_VERSION = 22;
+export const VEIN_SAVE_KEY = "infinity-tower/vein-save";
+export const VEIN_SAVE_VERSION = 1;
 
 export interface SerializedRngState {
   seed: string;
@@ -317,4 +322,107 @@ export function serializeSteam(state: SteamState): SerializedSteamState {
 
 export function toSteamEnvelope(state: SteamState, nowMs: number): SteamSaveEnvelope {
   return { version: STEAM_SAVE_VERSION, savedAt: nowMs, state: serializeSteam(state) };
+}
+
+export interface SerializedVeinCell {
+  mixId: string;
+  layerIndex: number;
+  remainders: [string, string, string, string];
+  discoveredProgress: number;
+  identified: boolean;
+}
+
+export interface SerializedVeinState {
+  rng: SerializedRngState;
+  cells: SerializedVeinCell[];
+  stock: Record<string, string>;
+  pickaxesOwned: number[];
+  characterCell: number;
+}
+
+export interface VeinSaveEnvelope {
+  version: number;
+  savedAt: number;
+  state: SerializedVeinState;
+}
+
+export function serializeVein(state: VeinState): SerializedVeinState {
+  return {
+    rng: { ...state.rng },
+    cells: state.cells.map((cell) => ({
+      mixId: cell.mixId,
+      layerIndex: cell.layerIndex,
+      remainders: [
+        cell.remainders[0].toString(),
+        cell.remainders[1].toString(),
+        cell.remainders[2].toString(),
+        cell.remainders[3].toString(),
+      ],
+      discoveredProgress: cell.discoveredProgress,
+      identified: cell.identified,
+    })),
+    stock: serializeDecimalMap(state.stock),
+    pickaxesOwned: [...state.pickaxesOwned],
+    characterCell: state.characterCell,
+  };
+}
+
+export function toVeinEnvelope(state: VeinState, nowMs: number): VeinSaveEnvelope {
+  return { version: VEIN_SAVE_VERSION, savedAt: nowMs, state: serializeVein(state) };
+}
+
+function requireInteger(value: unknown, field: string, min: number, max: number): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`invalid ${field}`);
+  }
+  return value;
+}
+
+function deserializeVeinCell(raw: unknown, index: number, content: VeinContent, mixIds: Set<string>): VeinCell {
+  const where = `cells[${index}]`;
+  const cell = asObject(raw, where);
+  const mixId = asString(cell.mixId, `${where}.mixId`);
+  if (!mixIds.has(mixId)) throw new Error(`unknown mix "${mixId}"`);
+  const layerIndex = requireInteger(cell.layerIndex, `${where}.layerIndex`, 0, VEIN_LAYER_COUNT - 1);
+  if (!Array.isArray(cell.remainders) || cell.remainders.length !== VEIN_LAYER_COUNT) {
+    throw new Error(`invalid ${where}.remainders`);
+  }
+  const remainders = cell.remainders.map((value, layer) => {
+    const qty = parseDecimal(value, `${where}.remainders[${layer}]`);
+    if (qty.lt(ZERO)) throw new Error(`negative remainder for ${where}.remainders[${layer}]`);
+    return qty;
+  }) as [Decimal, Decimal, Decimal, Decimal];
+  const discoveredProgress = requireInteger(
+    cell.discoveredProgress,
+    `${where}.discoveredProgress`,
+    0,
+    content.tuning.identificationThreshold,
+  );
+  if (typeof cell.identified !== "boolean") throw new Error(`invalid ${where}.identified`);
+  return { mixId, layerIndex, remainders, discoveredProgress, identified: cell.identified };
+}
+
+export function deserializeVein(raw: unknown, content: VeinContent): VeinState {
+  const envelope = asObject(raw, "vein envelope");
+  if (asInt(envelope.version, "version") !== VEIN_SAVE_VERSION) {
+    throw new Error(`unsupported vein save version ${String(envelope.version)}`);
+  }
+  const state = asObject(envelope.state, "state");
+  const rng = deserializeRng(state.rng);
+  if (!Array.isArray(state.cells)) throw new Error("invalid cells");
+  if (state.cells.length !== content.tuning.gridCells) {
+    throw new Error(`invalid cells length ${state.cells.length}`);
+  }
+  const mixIds = new Set(content.mixes.map((mix) => mix.id));
+  const cells = state.cells.map((rawCell, index) => deserializeVeinCell(rawCell, index, content, mixIds));
+  const stock = deserializeDecimalMap(state.stock, "stock");
+  for (const [key, qty] of Object.entries(stock)) {
+    if (qty.lt(ZERO)) throw new Error(`negative balance for "${key}"`);
+  }
+  if (!Array.isArray(state.pickaxesOwned)) throw new Error("invalid pickaxesOwned");
+  const pickaxesOwned = state.pickaxesOwned.map((value, index) =>
+    requireInteger(value, `pickaxesOwned[${index}]`, 1, content.pickaxes.length),
+  );
+  const characterCell = requireInteger(state.characterCell, "characterCell", 0, content.tuning.gridCells - 1);
+  return { version: VEIN_SAVE_VERSION, rng, cells, stock, pickaxesOwned, characterCell };
 }
