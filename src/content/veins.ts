@@ -12,6 +12,7 @@ export interface VeinMixDef {
   displayName: string;
   weight: number;
   density: number;
+  size: number;
   roles: VeinRoleSet;
 }
 
@@ -46,7 +47,6 @@ export interface VeinTuning {
   gridCells: number;
   gridCols: number;
   guaranteedPerMix: number;
-  blocksPerLayerBase: number;
 }
 
 export interface VeinContent {
@@ -72,27 +72,27 @@ const NO_REQUIREMENT: Readonly<Record<string, never>> = {};
 
 export const veinContent: VeinContent = {
   mixes: [
-    { id: "Coal", displayName: "Coal", weight: 80, density: 5, roles: { primary: "coal", secondary: "coal", inBetween: "coal", sporadic: "lignite" } },
-    { id: "LigniteCoal", displayName: "Lignite Coal", weight: 160, density: 7, roles: { primary: "lignite", secondary: "lignite", inBetween: "lignite", sporadic: "coal" } },
-    { id: "Magnetite", displayName: "Magnetite", weight: 160, density: 2, roles: { primary: "magnetite", secondary: "magnetite", inBetween: "iron", sporadic: "vanadiummagnetite" } },
-    { id: "Gold", displayName: "Gold", weight: 160, density: 2, roles: { primary: "magnetite", secondary: "magnetite", inBetween: "vanadiummagnetite", sporadic: "gold" } },
-    { id: "Iron", displayName: "Iron", weight: 120, density: 3, roles: { primary: "brownlimonite", secondary: "yellowlimonite", inBetween: "bandediron", sporadic: "malachite" } },
-    { id: "Cassiterite", displayName: "Cassiterite", weight: 50, density: 4, roles: { primary: "tin", secondary: "tin", inBetween: "cassiterite", sporadic: "tin" } },
-    { id: "Copper", displayName: "Copper", weight: 80, density: 3, roles: { primary: "chalcopyrite", secondary: "iron", inBetween: "pyrite", sporadic: "copper" } },
-    { id: "Salts", displayName: "Salts", weight: 50, density: 2, roles: { primary: "rocksalt", secondary: "salt", inBetween: "lepidolite", sporadic: "spodumene" } },
-    { id: "Redstone", displayName: "Redstone", weight: 60, density: 2, roles: { primary: "redstone", secondary: "redstone", inBetween: "ruby", sporadic: "cinnabar" } },
-    { id: "Soapstone", displayName: "Soapstone", weight: 40, density: 2, roles: { primary: "soapstone", secondary: "talc", inBetween: "glauconite", sporadic: "pentlandite" } },
-    { id: "Diamond", displayName: "Diamond", weight: 40, density: 1, roles: { primary: "graphite", secondary: "graphite", inBetween: "diamond", sporadic: "coal" } },
-    { id: "Apatite", displayName: "Apatite", weight: 60, density: 2, roles: { primary: "apatite", secondary: "apatite", inBetween: "tricalciumphosphate", sporadic: "pyrochlore" } },
-    { id: "Lapis", displayName: "Lapis", weight: 40, density: 4, roles: { primary: "lazurite", secondary: "sodalite", inBetween: "lapis", sporadic: "calcite" } },
-    { id: "Manganese", displayName: "Manganese", weight: 20, density: 2, roles: { primary: "grossular", secondary: "spessartine", inBetween: "pyrolusite", sporadic: "tantalite" } },
-    { id: "OilSand", displayName: "Oil Sand", weight: 40, density: 5, roles: { primary: "oilsands", secondary: "oilsands", inBetween: "oilsands", sporadic: "oilsands" } },
-    { id: "CopperTin", displayName: "Copper Tin", weight: 80, density: 3, roles: { primary: "chalcopyrite", secondary: "vermiculite", inBetween: "cassiterite", sporadic: "alunite" } },
-    { id: "MineralSand", displayName: "Mineral Sand", weight: 80, density: 3, roles: { primary: "basalticmineralsand", secondary: "graniticmineralsand", inBetween: "fullersearth", sporadic: "gypsum" } },
-    { id: "GarnetTin", displayName: "Garnet Tin", weight: 80, density: 3, roles: { primary: "cassiteritesand", secondary: "garnetsand", inBetween: "asbestos", sporadic: "diatomite" } },
-    { id: "KaoliniteZeolite", displayName: "Kaolinite Zeolite", weight: 60, density: 4, roles: { primary: "kaolinite", secondary: "zeolite", inBetween: "fullersearth", sporadic: "glauconitesand" } },
-    { id: "Mica", displayName: "Mica", weight: 20, density: 2, roles: { primary: "kyanite", secondary: "mica", inBetween: "cassiterite", sporadic: "pollucite" } },
-    { id: "Dolomite", displayName: "Dolomite", weight: 40, density: 4, roles: { primary: "dolomite", secondary: "wollastonite", inBetween: "trona", sporadic: "andradite" } },
+    { id: "Coal", displayName: "Coal", weight: 80, density: 5, size: 32, roles: { primary: "coal", secondary: "coal", inBetween: "coal", sporadic: "lignite" } },
+    { id: "LigniteCoal", displayName: "Lignite Coal", weight: 160, density: 7, size: 32, roles: { primary: "lignite", secondary: "lignite", inBetween: "lignite", sporadic: "coal" } },
+    { id: "Magnetite", displayName: "Magnetite", weight: 160, density: 2, size: 32, roles: { primary: "magnetite", secondary: "magnetite", inBetween: "iron", sporadic: "vanadiummagnetite" } },
+    { id: "Gold", displayName: "Gold", weight: 160, density: 2, size: 32, roles: { primary: "magnetite", secondary: "magnetite", inBetween: "vanadiummagnetite", sporadic: "gold" } },
+    { id: "Iron", displayName: "Iron", weight: 120, density: 3, size: 24, roles: { primary: "brownlimonite", secondary: "yellowlimonite", inBetween: "bandediron", sporadic: "malachite" } },
+    { id: "Cassiterite", displayName: "Cassiterite", weight: 50, density: 4, size: 24, roles: { primary: "tin", secondary: "tin", inBetween: "cassiterite", sporadic: "tin" } },
+    { id: "Copper", displayName: "Copper", weight: 80, density: 3, size: 24, roles: { primary: "chalcopyrite", secondary: "iron", inBetween: "pyrite", sporadic: "copper" } },
+    { id: "Salts", displayName: "Salts", weight: 50, density: 2, size: 24, roles: { primary: "rocksalt", secondary: "salt", inBetween: "lepidolite", sporadic: "spodumene" } },
+    { id: "Redstone", displayName: "Redstone", weight: 60, density: 2, size: 24, roles: { primary: "redstone", secondary: "redstone", inBetween: "ruby", sporadic: "cinnabar" } },
+    { id: "Soapstone", displayName: "Soapstone", weight: 40, density: 2, size: 16, roles: { primary: "soapstone", secondary: "talc", inBetween: "glauconite", sporadic: "pentlandite" } },
+    { id: "Diamond", displayName: "Diamond", weight: 40, density: 1, size: 16, roles: { primary: "graphite", secondary: "graphite", inBetween: "diamond", sporadic: "coal" } },
+    { id: "Apatite", displayName: "Apatite", weight: 60, density: 2, size: 16, roles: { primary: "apatite", secondary: "apatite", inBetween: "tricalciumphosphate", sporadic: "pyrochlore" } },
+    { id: "Lapis", displayName: "Lapis", weight: 40, density: 4, size: 16, roles: { primary: "lazurite", secondary: "sodalite", inBetween: "lapis", sporadic: "calcite" } },
+    { id: "Manganese", displayName: "Manganese", weight: 20, density: 2, size: 16, roles: { primary: "grossular", secondary: "spessartine", inBetween: "pyrolusite", sporadic: "tantalite" } },
+    { id: "OilSand", displayName: "Oil Sand", weight: 40, density: 5, size: 16, roles: { primary: "oilsands", secondary: "oilsands", inBetween: "oilsands", sporadic: "oilsands" } },
+    { id: "CopperTin", displayName: "Copper Tin", weight: 80, density: 3, size: 24, roles: { primary: "chalcopyrite", secondary: "vermiculite", inBetween: "cassiterite", sporadic: "alunite" } },
+    { id: "MineralSand", displayName: "Mineral Sand", weight: 80, density: 3, size: 24, roles: { primary: "basalticmineralsand", secondary: "graniticmineralsand", inBetween: "fullersearth", sporadic: "gypsum" } },
+    { id: "GarnetTin", displayName: "Garnet Tin", weight: 80, density: 3, size: 24, roles: { primary: "cassiteritesand", secondary: "garnetsand", inBetween: "asbestos", sporadic: "diatomite" } },
+    { id: "KaoliniteZeolite", displayName: "Kaolinite Zeolite", weight: 60, density: 4, size: 16, roles: { primary: "kaolinite", secondary: "zeolite", inBetween: "fullersearth", sporadic: "glauconitesand" } },
+    { id: "Mica", displayName: "Mica", weight: 20, density: 2, size: 16, roles: { primary: "kyanite", secondary: "mica", inBetween: "cassiterite", sporadic: "pollucite" } },
+    { id: "Dolomite", displayName: "Dolomite", weight: 40, density: 4, size: 24, roles: { primary: "dolomite", secondary: "wollastonite", inBetween: "trona", sporadic: "andradite" } },
   ],
   materials: [
     { id: "lignite", displayName: "Lignite Coal", level: 0 },
@@ -175,9 +175,12 @@ export const veinContent: VeinContent = {
     gridCells: 120,
     gridCols: 15,
     guaranteedPerMix: 2,
-    blocksPerLayerBase: 3,
   },
 };
+
+export function layerBlockBudget(mix: VeinMixDef): number {
+  return Math.ceil(mix.size / 8) + mix.density;
+}
 
 export function validateVeinContent(content: VeinContent): string[] {
   const problems: string[] = [];
@@ -191,6 +194,12 @@ export function validateVeinContent(content: VeinContent): string[] {
     seenMixIds.add(mix.id);
     if (!(mix.weight > 0)) problems.push(`mix "${mix.id}" weight must be > 0`);
     if (!(mix.density > 0)) problems.push(`mix "${mix.id}" density must be > 0`);
+    if (!Number.isInteger(mix.size) || mix.size <= 0) {
+      problems.push(`mix "${mix.id}" size must be a positive integer`);
+    }
+    if (layerBlockBudget(mix) < 3) {
+      problems.push(`mix "${mix.id}" per-layer budget ${layerBlockBudget(mix)} < 3`);
+    }
     for (const key of Object.keys(mix.roles) as (keyof VeinRoleSet)[]) {
       if (!materialIds.has(mix.roles[key])) {
         problems.push(`mix "${mix.id}" role ${key} material "${mix.roles[key]}" not in materials`);
@@ -247,23 +256,8 @@ export function validateVeinContent(content: VeinContent): string[] {
     if (!materialIds.has(exempt)) problems.push(`direct-use exemption "${exempt}" not in materials`);
   }
 
-  if (content.mixes.length * content.tuning.guaranteedPerMix > content.tuning.gridCells) {
-    problems.push("initial-field guarantee infeasible: mixes x guaranteedPerMix exceeds gridCells");
-  }
-
-  for (const mix of content.mixes) {
-    const roleLevels = Object.values(mix.roles).map((id) => levelOf.get(id));
-    const known = roleLevels.filter((level): level is number => level !== undefined);
-    if (known.length !== roleLevels.length) continue;
-    const band = Math.max(1, ...known);
-    let budget = 0;
-    VEIN_LAYER_ROLE_KEYS.forEach((roleKeys) => {
-      const minable = roleKeys.some((key) => (levelOf.get(mix.roles[key]) ?? 5) <= band);
-      if (minable) budget += content.tuning.blocksPerLayerBase + mix.density;
-    });
-    if (budget < content.tuning.identificationThreshold) {
-      problems.push(`mix "${mix.id}" minable-block budget ${budget} < ${content.tuning.identificationThreshold} at its lowest reachable tier band`);
-    }
+  if (Math.floor(content.tuning.gridCells / content.mixes.length) < content.tuning.guaranteedPerMix) {
+    problems.push("lattice share infeasible: floor(gridCells / mixes.length) < guaranteedPerMix");
   }
   return problems;
 }

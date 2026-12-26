@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { d } from "../../../src/lib/decimal";
 import {
+  layerBlockBudget,
   veinContent,
   validateVeinContent,
   type VeinContent,
@@ -94,6 +95,54 @@ const CONTRACT_MATERIAL_LEVELS: readonly [string, number][] = [
   ["diamond", 4],
 ];
 
+const CONTRACT_SIZES: readonly [string, number][] = [
+  ["Coal", 32],
+  ["LigniteCoal", 32],
+  ["Magnetite", 32],
+  ["Gold", 32],
+  ["Iron", 24],
+  ["Cassiterite", 24],
+  ["Copper", 24],
+  ["Salts", 24],
+  ["Redstone", 24],
+  ["Soapstone", 16],
+  ["Diamond", 16],
+  ["Apatite", 16],
+  ["Lapis", 16],
+  ["Manganese", 16],
+  ["OilSand", 16],
+  ["CopperTin", 24],
+  ["MineralSand", 24],
+  ["GarnetTin", 24],
+  ["KaoliniteZeolite", 16],
+  ["Mica", 16],
+  ["Dolomite", 24],
+];
+
+const CONTRACT_TOTALS: readonly [string, number][] = [
+  ["LigniteCoal", 44],
+  ["Coal", 36],
+  ["Cassiterite", 28],
+  ["OilSand", 28],
+  ["Dolomite", 28],
+  ["Magnetite", 24],
+  ["Gold", 24],
+  ["Iron", 24],
+  ["Copper", 24],
+  ["CopperTin", 24],
+  ["MineralSand", 24],
+  ["GarnetTin", 24],
+  ["KaoliniteZeolite", 24],
+  ["Lapis", 24],
+  ["Salts", 20],
+  ["Redstone", 20],
+  ["Apatite", 16],
+  ["Manganese", 16],
+  ["Soapstone", 16],
+  ["Mica", 16],
+  ["Diamond", 12],
+];
+
 function joined(content: VeinContent): string {
   return validateVeinContent(content).join(" | ");
 }
@@ -139,13 +188,48 @@ describe("vein content catalog — contract exactness (quickstart Scenario 1)", 
       { ingotId: "ironIngot", sources: ["magnetite", "brownlimonite", "yellowlimonite", "bandediron", "graniticmineralsand", "basalticmineralsand"] },
     ]);
     expect(veinContent.directUseExempt).toEqual(["coal", "lignite"]);
-    expect(veinContent.tuning).toMatchObject({
+    expect(veinContent.tuning).toEqual({
       identificationThreshold: 10,
       gridCells: 120,
       gridCols: 15,
       guaranteedPerMix: 2,
-      blocksPerLayerBase: 3,
     });
+  });
+});
+
+describe("vein fill — GTNH size authoring and the layerBlockBudget formula (quickstart Scenario 1)", () => {
+  it("every mix authors its GTNH size verbatim from the vault table", () => {
+    for (const [id, size] of CONTRACT_SIZES) {
+      const mix = veinContent.mixes.find((entry) => entry.id === id);
+      expect(mix, `mix ${id} present`).toBeDefined();
+      expect(mix!.size, `mix ${id} size`).toBe(size);
+    }
+  });
+
+  it("layerBlockBudget equals ceil(size / 8) + density for every mix", () => {
+    for (const mix of veinContent.mixes) {
+      expect(layerBlockBudget(mix), `mix ${mix.id}`).toBe(Math.ceil(mix.size / 8) + mix.density);
+    }
+  });
+
+  it("vein totals run 12 (Diamond) to 44 (Lignite Coal) in GTNH order, every total >= 12", () => {
+    for (const [id, total] of CONTRACT_TOTALS) {
+      const mix = veinContent.mixes.find((entry) => entry.id === id)!;
+      expect(layerBlockBudget(mix) * 4, `mix ${id} total`).toBe(total);
+      expect(layerBlockBudget(mix) * 4, `mix ${id} safety margin`).toBeGreaterThanOrEqual(12);
+    }
+    expect(layerBlockBudget(veinContent.mixes.find((m) => m.id === "LigniteCoal")!)).toBe(11);
+    expect(layerBlockBudget(veinContent.mixes.find((m) => m.id === "Diamond")!)).toBe(3);
+  });
+
+  it("totals are monotone in both GTNH parameters", () => {
+    for (const a of veinContent.mixes) {
+      for (const b of veinContent.mixes) {
+        if (a.size >= b.size && a.density >= b.density) {
+          expect(layerBlockBudget(a), `${a.id} >= ${b.id}`).toBeGreaterThanOrEqual(layerBlockBudget(b));
+        }
+      }
+    }
   });
 });
 
@@ -227,15 +311,26 @@ describe("validateVeinContent — contract §7 rules reject mutations with named
     );
   });
 
-  it("rule 6 rejects an infeasible initial-field guarantee in constant time", () => {
-    expect(
-      joined({ ...veinContent, tuning: { ...veinContent.tuning, gridCells: 41 } }),
-    ).toContain("initial-field guarantee infeasible");
+  it("rejects a mutated non-positive or non-integer size", () => {
+    const coal: VeinMixDef = veinContent.mixes[0];
+    expect(joined({ ...veinContent, mixes: [{ ...coal, size: 0 }, ...veinContent.mixes.slice(1)] })).toContain(
+      `mix "${coal.id}" size must be a positive integer`,
+    );
+    expect(joined({ ...veinContent, mixes: [{ ...coal, size: 2.5 }, ...veinContent.mixes.slice(1)] })).toContain(
+      `mix "${coal.id}" size must be a positive integer`,
+    );
   });
 
-  it("rule 7 rejects a mix whose minable-block budget falls below the identification threshold", () => {
+  it("rejects a per-layer budget below 3", () => {
+    const coal: VeinMixDef = veinContent.mixes[0];
     expect(
-      joined({ ...veinContent, tuning: { ...veinContent.tuning, blocksPerLayerBase: 1 } }),
-    ).toContain('mix "Diamond" minable-block budget');
+      joined({ ...veinContent, mixes: [{ ...coal, size: 8, density: 1 }, ...veinContent.mixes.slice(1)] }),
+    ).toContain(`mix "${coal.id}" per-layer budget 2 < 3`);
+  });
+
+  it("rejects an infeasible lattice share", () => {
+    expect(
+      joined({ ...veinContent, tuning: { ...veinContent.tuning, gridCells: 41 } }),
+    ).toContain("lattice share infeasible");
   });
 });

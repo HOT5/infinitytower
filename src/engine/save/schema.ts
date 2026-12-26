@@ -19,7 +19,7 @@ export const STEAM_SAVE_KEY = "infinity-tower/steam-save";
 export const STEAM_BACKUP_KEY = "infinity-tower/steam-save-backup";
 export const STEAM_SAVE_VERSION = 22;
 export const VEIN_SAVE_KEY = "infinity-tower/vein-save";
-export const VEIN_SAVE_VERSION = 1;
+export const VEIN_SAVE_VERSION = 2;
 
 export interface SerializedRngState {
   seed: string;
@@ -378,7 +378,7 @@ function requireInteger(value: unknown, field: string, min: number, max: number)
   return value;
 }
 
-function deserializeVeinCell(raw: unknown, index: number, content: VeinContent, mixIds: Set<string>): VeinCell {
+export function deserializeVeinCell(raw: unknown, index: number, content: VeinContent, mixIds: Set<string>): VeinCell {
   const where = `cells[${index}]`;
   const cell = asObject(raw, where);
   const mixId = asString(cell.mixId, `${where}.mixId`);
