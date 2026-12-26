@@ -47,7 +47,7 @@ describe("Steam MVP shell — focus and tab routing", () => {
     expect(document.activeElement?.id).toBe("tab-mine");
     expect(
       screen.getByText(
-        "Walk the rock field to find veins and break blocks to identify them. Discovered veins can be mined from anywhere.",
+        "Walk the rock field to find veins and break blocks to identify them. Prospected veins can be mined from anywhere.",
       ),
     ).toBeInTheDocument();
   });

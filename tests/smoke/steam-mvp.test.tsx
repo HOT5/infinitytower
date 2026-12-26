@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 describe("Steam MVP smoke — one-sitting mining loop through ordinary UI actions (SC-001)", () => {
-  it("gathers flint and wood, crafts the flint pickaxe, discovers and identifies a vein, extracts from the row, and persists through reload", () => {
+  it("gathers flint and wood, crafts the flint pickaxe, prospects and identifies a vein, extracts from the row, and persists through reload", () => {
     render(<SteamMvpScreen />);
     expect(document.querySelector(".steam-screen")).not.toBeNull();
     const goTo = (next: string): void => {
@@ -53,7 +53,7 @@ describe("Steam MVP smoke — one-sitting mining loop through ordinary UI action
     expect(store.getVein().state.stock["flint"]?.toString()).toBe("0");
 
     goTo("Mine");
-    expect(document.getElementById("vein-counter")?.textContent).toBe("discovered veins: 0 of max (120)");
+    expect(document.getElementById("vein-counter")?.textContent).toBe("prospected veins: 0 of max (120)");
     fireEvent.click(document.getElementById("discover-vein")!);
     let rounds = 0;
     const identifiedCount = (): number =>
@@ -69,7 +69,7 @@ describe("Steam MVP smoke — one-sitting mining loop through ordinary UI action
       rounds += 1;
     }
     expect(identifiedCount(), `identified after ${rounds} rounds`).toBe(1);
-    expect(document.getElementById("vein-counter")?.textContent).toBe("discovered veins: 1 of max (120)");
+    expect(document.getElementById("vein-counter")?.textContent).toBe("prospected veins: 1 of max (120)");
 
     const rowIndex = store.getVein().state.cells.findIndex((cell) => cell.identified);
     const rowButton = document.getElementById(`mine-vein-${rowIndex}`);
@@ -84,7 +84,7 @@ describe("Steam MVP smoke — one-sitting mining loop through ordinary UI action
     expect(store.getVein().state.pickaxesOwned).toEqual([1]);
     expect(store.getVein().state.cells[rowIndex].identified).toBe(true);
     expect(veinStockTotal()).toBe(before + 1);
-    expect(document.getElementById("vein-counter")?.textContent).toBe("discovered veins: 1 of max (120)");
+    expect(document.getElementById("vein-counter")?.textContent).toBe("prospected veins: 1 of max (120)");
   });
 });
 

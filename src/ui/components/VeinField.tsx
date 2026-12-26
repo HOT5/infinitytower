@@ -126,7 +126,7 @@ export function VeinField({ cells, characterCell }: { cells: readonly VeinCell[]
       height={CANVAS_H}
       className="vein-field"
       role="img"
-      aria-label={`Vein field, ${cells.filter((cell) => cell.identified).length} of ${cells.length} cells discovered`}
+      aria-label={`Vein field, ${cells.filter((cell) => cell.identified).length} of ${cells.length} cells prospected`}
     />
   );
 }
