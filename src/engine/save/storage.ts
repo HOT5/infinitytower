@@ -6,7 +6,7 @@ import type { MiningContent } from "../../content/mining";
 import type { SteamContent } from "../../content/steam";
 import type { VeinContent } from "../../content/veins";
 import { settleProducers } from "../power";
-import { carriedStockFromLegacy, migrate, resumeSteamSave } from "./migrate";
+import { carriedStockFromLegacy, migrate, migrateVeinV1ToV2, resumeSteamSave } from "./migrate";
 import {
   SAVE_KEY,
   STEAM_BACKUP_KEY,
@@ -186,6 +186,10 @@ export function startSteamAutosave(
   };
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function freshVeinState(nowMs: number, content: VeinContent): VeinState {
   const fresh = createInitialVeinState(nowMs, content);
   let coalRaw: string | null = null;
@@ -211,7 +215,11 @@ export function loadVeinGame(nowMs: number, content: VeinContent): VeinState {
   }
   if (raw === null) return freshVeinState(nowMs, content);
   try {
-    return deserializeVein(JSON.parse(raw), content);
+    const parsed: unknown = JSON.parse(raw);
+    if (isPlainObject(parsed) && parsed.version === 1) {
+      return migrateVeinV1ToV2(parsed, content);
+    }
+    return deserializeVein(parsed, content);
   } catch (err) {
     console.warn("[vein-save] invalid save, starting fresh:", err);
     return freshVeinState(nowMs, content);

@@ -1,6 +1,6 @@
 import { ZERO, d, type Decimal } from "../lib/decimal";
-import { VEIN_LAYER_COUNT, VEIN_LAYER_ROLE_KEYS, type VeinContent, type VeinMixDef } from "../content/veins";
-import { createRng, nextRng, rollInt, type RollResult } from "./rng";
+import { VEIN_LAYER_COUNT, VEIN_LAYER_ROLE_KEYS, layerBlockBudget, type VeinContent, type VeinMixDef } from "../content/veins";
+import { createRng, nextRng, type RollResult } from "./rng";
 import { VEIN_SAVE_VERSION } from "./save/schema";
 import type { RngState, VeinCell, VeinCommand, VeinState, VeinTransition } from "./model";
 
@@ -23,7 +23,7 @@ function levelOf(content: VeinContent, materialId: string): number {
 
 function freshCell(mixId: string, content: VeinContent): VeinCell {
   const mix = mixOf(content, mixId);
-  const budget = d(content.tuning.blocksPerLayerBase + mix.density);
+  const budget = d(layerBlockBudget(mix));
   return {
     mixId,
     layerIndex: 0,
@@ -48,36 +48,19 @@ export function weightedPick<T>(rng: RngState, entries: readonly WeightedEntry<T
   return { value: last.value, rng: roll.rng };
 }
 
-export function generateVeinField(rng: RngState, content: VeinContent): RollResult<VeinCell[]> {
-  const { tuning } = content;
-  const entries: string[] = [];
-  for (const mix of content.mixes) {
-    for (let i = 0; i < tuning.guaranteedPerMix; i += 1) entries.push(mix.id);
+export function generateVeinField(content: VeinContent): VeinCell[] {
+  const cells: VeinCell[] = [];
+  for (let i = 0; i < content.tuning.gridCells; i += 1) {
+    cells.push(freshCell(content.mixes[i % content.mixes.length].id, content));
   }
-  let current = rng;
-  const lotteryEntries: WeightedEntry<string>[] = content.mixes.map((mix) => ({ weight: mix.weight, value: mix.id }));
-  const lotteryCount = tuning.gridCells - entries.length;
-  for (let i = 0; i < lotteryCount; i += 1) {
-    const pick = weightedPick(current, lotteryEntries);
-    entries.push(pick.value);
-    current = pick.rng;
-  }
-  for (let i = entries.length - 1; i > 0; i -= 1) {
-    const swap = rollInt(current, 0, i);
-    const held = entries[i];
-    entries[i] = entries[swap.value];
-    entries[swap.value] = held;
-    current = swap.rng;
-  }
-  return { value: entries.map((mixId) => freshCell(mixId, content)), rng: current };
+  return cells;
 }
 
 export function createInitialVeinState(nowMs: number, content: VeinContent): VeinState {
-  const field = generateVeinField(createRng(`vein-${nowMs}`), content);
   return {
     version: VEIN_SAVE_VERSION,
-    rng: field.rng,
-    cells: field.value,
+    rng: createRng(`vein-${nowMs}`),
+    cells: generateVeinField(content),
     stock: {},
     pickaxesOwned: [],
     characterCell: 0,
@@ -123,11 +106,14 @@ export function nextUnknownCell(
   cells: readonly VeinCell[],
   equipped: number,
   content: VeinContent,
+  skipIndex: number,
 ): number | null {
   for (let i = 0; i < cells.length; i += 1) {
+    if (i === skipIndex) continue;
     const cell = cells[i];
     if (cell.identified) continue;
     if (!cellMinable(cell, equipped, content)) continue;
+    if (levelOf(content, mixOf(content, cell.mixId).roles.primary) > equipped) continue;
     return i;
   }
   return null;
@@ -221,9 +207,8 @@ export function applyVeinCommand(
       return { state: { ...state, stock }, blockReason: null };
     }
     case "discover": {
-      const target = nextUnknownCell(state.cells, equippedLevel(state), content);
+      const target = nextUnknownCell(state.cells, equippedLevel(state), content, state.characterCell);
       if (target === null) return { state, blockReason: "exhausted" };
-      if (target === state.characterCell) return { state, blockReason: null };
       return { state: { ...state, characterCell: target }, blockReason: null };
     }
     case "mineBlock":

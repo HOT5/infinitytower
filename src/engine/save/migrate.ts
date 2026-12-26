@@ -2,6 +2,7 @@ import { ZERO, type Decimal } from "../../lib/decimal";
 import { miningContent } from "../../content/mining";
 import type { VeinContent } from "../../content/veins";
 import { advanceSteam, createInitialSteamState, zeroSummary } from "../steam";
+import { generateVeinField } from "../vein";
 import type {
   ManualBatchState,
   ResumeResult,
@@ -10,9 +11,10 @@ import type {
   SteamMachineState,
   SteamRunMode,
   SteamState,
+  VeinState,
 } from "../model";
 import type { SteamContent } from "../../content/steam";
-import { CURRENT_SAVE_VERSION, STEAM_SAVE_VERSION, parseDecimal } from "./schema";
+import { CURRENT_SAVE_VERSION, STEAM_SAVE_VERSION, deserializeVeinCell, parseDecimal } from "./schema";
 import type { RawEnvelope } from "./schema";
 
 export function migrate(envelope: RawEnvelope): RawEnvelope {
@@ -362,4 +364,20 @@ export function carriedStockFromLegacy(coalRaw: unknown, steamRaw: unknown, cont
   carryInto(stock, coalInventory, COAL_CARRY_IDS, known);
   carryInto(stock, steamInventory, STEAM_CARRY_IDS, known);
   return stock;
+}
+
+export function migrateVeinV1ToV2(raw: unknown, content: VeinContent): VeinState {
+  if (!isPlainObject(raw)) throw new Error("vein envelope is not an object");
+  if (!isPlainObject(raw.state)) throw new Error("invalid vein state");
+  const state = raw.state;
+  const rng = parseRng(state.rng, "vein");
+  if (!Array.isArray(state.cells) || state.cells.length !== content.tuning.gridCells) {
+    throw new Error("invalid vein cells");
+  }
+  const mixIds = new Set(content.mixes.map((mix) => mix.id));
+  state.cells.forEach((cell, index) => deserializeVeinCell(cell, index, content, mixIds));
+  const stock = parseDecimalMap(state.stock, "stock");
+  if (!Array.isArray(state.pickaxesOwned)) throw new Error("invalid pickaxesOwned");
+  const pickaxesOwned = state.pickaxesOwned.map((value, index) => requireCount(value, `pickaxesOwned[${index}]`));
+  return { version: 2, rng, cells: generateVeinField(content), stock, pickaxesOwned, characterCell: 0 };
 }
