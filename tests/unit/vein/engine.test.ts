@@ -1,0 +1,222 @@
+import { describe, expect, it } from "vitest";
+import { d } from "../../../src/lib/decimal";
+import { veinContent } from "../../../src/content/veins";
+import {
+  cellMinable,
+  createInitialVeinState,
+  drawLayerMaterial,
+  equippedLevel,
+  generateVeinField,
+  layerDrawEntries,
+  nextUnknownCell,
+  respawnVein,
+} from "../../../src/engine/vein";
+import { createRng } from "../../../src/engine/rng";
+import type { RngState } from "../../../src/engine/model";
+import type { VeinCell } from "../../../src/engine/model";
+
+function mkCell(mixId: string, overrides: Partial<VeinCell> = {}): VeinCell {
+  const mix = veinContent.mixes.find((entry) => entry.id === mixId);
+  if (mix === undefined) throw new Error(`unknown mix ${mixId}`);
+  const budget = d(veinContent.tuning.blocksPerLayerBase + mix.density);
+  return {
+    mixId,
+    layerIndex: 0,
+    remainders: [budget, budget, budget, budget],
+    discoveredProgress: 0,
+    identified: false,
+    ...overrides,
+  };
+}
+
+function fieldMixCounts(cells: readonly VeinCell[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const mix of veinContent.mixes) counts.set(mix.id, 0);
+  for (const cell of cells) counts.set(cell.mixId, (counts.get(cell.mixId) ?? 0) + 1);
+  return counts;
+}
+
+describe("vein field generation — SC-002 across 100 seeds", () => {
+  it("every field holds exactly 120 cells and at least 2 instances of each of the 21 mixes", () => {
+    for (let seed = 0; seed < 100; seed += 1) {
+      const field = generateVeinField(createRng(`field-seed-${seed}`), veinContent);
+      expect(field.value).toHaveLength(veinContent.tuning.gridCells);
+      const counts = fieldMixCounts(field.value);
+      for (const mix of veinContent.mixes) {
+        expect(counts.get(mix.id) ?? 0, `seed ${seed} mix ${mix.id}`).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
+
+  it("identical seeds produce identical fields and identical rng cursors", () => {
+    const first = generateVeinField(createRng("dup-seed"), veinContent);
+    const second = generateVeinField(createRng("dup-seed"), veinContent);
+    expect(second.value.map((cell) => cell.mixId)).toEqual(first.value.map((cell) => cell.mixId));
+    expect(second.rng).toEqual(first.rng);
+  });
+
+  it("a fresh initial state starts bare-handed with no stock and a full field", () => {
+    const state = createInitialVeinState(1234, veinContent);
+    expect(state.version).toBe(1);
+    expect(state.pickaxesOwned).toEqual([]);
+    expect(equippedLevel(state)).toBe(0);
+    expect(state.stock).toEqual({});
+    expect(state.characterCell).toBe(0);
+    expect(state.cells).toHaveLength(120);
+  });
+});
+
+describe("layer draw entries — contract §3 role weights and the collapse rule", () => {
+  it("Coal layer 1 draws coal at weight 1 and lignite at 1/7", () => {
+    expect(layerDrawEntries(veinContent, "Coal", 0)).toEqual([
+      { weight: 1, value: "coal" },
+      { weight: 1 / 7, value: "lignite" },
+    ]);
+  });
+
+  it("cassiterite's repeated tin collapses to a single weight-1 entry per layer", () => {
+    expect(layerDrawEntries(veinContent, "Cassiterite", 0)).toEqual([{ weight: 1, value: "tin" }]);
+    expect(layerDrawEntries(veinContent, "Cassiterite", 2)).toEqual([
+      { weight: 1, value: "cassiterite" },
+      { weight: 1, value: "tin" },
+    ]);
+    expect(layerDrawEntries(veinContent, "Cassiterite", 3)).toEqual([{ weight: 1, value: "tin" }]);
+  });
+
+  it("OilSand's identical roles collapse to one entry; Redstone keeps its 1/7 sporadic", () => {
+    expect(layerDrawEntries(veinContent, "OilSand", 1)).toEqual([{ weight: 1, value: "oilsands" }]);
+    expect(layerDrawEntries(veinContent, "Redstone", 1)).toEqual([
+      { weight: 1, value: "ruby" },
+      { weight: 1, value: "redstone" },
+      { weight: 1 / 7, value: "cinnabar" },
+    ]);
+  });
+
+  it("a sporadic-only material keeps 1/7 and a shared material never double-counts", () => {
+    const lapis = layerDrawEntries(veinContent, "Lapis", 0);
+    expect(lapis).toContainEqual({ weight: 1 / 7, value: "calcite" });
+    expect(lapis).toContainEqual({ weight: 1, value: "lazurite" });
+    expect(lapis).toHaveLength(new Set(lapis.map((entry) => entry.value)).size);
+  });
+
+  it("draws respect the 1/7 sporadic rarity within loose statistical bounds", () => {
+    let rng: RngState = createRng("sporadic-draws");
+    let cinnabar = 0;
+    const draws = 2000;
+    for (let i = 0; i < draws; i += 1) {
+      const draw = drawLayerMaterial(veinContent, "Redstone", 0, rng);
+      if (draw.value === "cinnabar") cinnabar += 1;
+      rng = draw.rng;
+    }
+    const fraction = cinnabar / draws;
+    expect(fraction).toBeGreaterThan(0.04);
+    expect(fraction).toBeLessThan(0.26);
+  });
+
+  it("identical seeds produce an identical yield sequence", () => {
+    const sequence = (seed: string): string[] => {
+      let rng: RngState = createRng(seed);
+      const out: string[] = [];
+      for (let i = 0; i < 300; i += 1) {
+        const draw = drawLayerMaterial(veinContent, "Copper", i % 4, rng);
+        out.push(draw.value);
+        rng = draw.rng;
+      }
+      return out;
+    };
+    expect(sequence("yield-seed")).toEqual(sequence("yield-seed"));
+    expect(sequence("yield-seed-a")).not.toEqual(sequence("yield-seed-b"));
+  });
+});
+
+describe("respawn — the persistent min-2 guarantee (quickstart Scenario 3)", () => {
+  it("a floor-protected mix's last instance respawns as the same mix, fresh and unknown", () => {
+    const fillerMixes = veinContent.mixes.filter((mix) => mix.id !== "Coal").map((mix) => mix.id);
+    const cells: VeinCell[] = [];
+    for (let i = 0; i < 118; i += 1) cells.push(mkCell(fillerMixes[i % fillerMixes.length]));
+    cells.push(mkCell("Coal"), mkCell("Coal"));
+    const respawn = respawnVein(cells, 118, createRng("respawn-seed"), veinContent);
+    expect(respawn.value.mixId).toBe("Coal");
+    expect(respawn.value.layerIndex).toBe(0);
+    expect(respawn.value.discoveredProgress).toBe(0);
+    expect(respawn.value.identified).toBe(false);
+    const budget = d(veinContent.tuning.blocksPerLayerBase + 5);
+    expect(respawn.value.remainders.map((qty) => qty.toString())).toEqual([
+      budget.toString(),
+      budget.toString(),
+      budget.toString(),
+      budget.toString(),
+    ]);
+  });
+
+  it("mining out both floor instances keeps the same mix alive forever", () => {
+    const fillerMixes = veinContent.mixes.filter((mix) => mix.id !== "Magnetite").map((mix) => mix.id);
+    let cells: VeinCell[] = [];
+    for (let i = 0; i < 118; i += 1) cells.push(mkCell(fillerMixes[i % fillerMixes.length]));
+    cells.push(mkCell("Magnetite"), mkCell("Magnetite"));
+    let rng: RngState = createRng("floor-chain");
+    for (const index of [118, 119]) {
+      const respawn = respawnVein(cells, index, rng, veinContent);
+      expect(respawn.value.mixId).toBe("Magnetite");
+      cells = cells.map((cell, i) => (i === index ? respawn.value : cell));
+      rng = respawn.rng;
+    }
+    const counts = fieldMixCounts(cells);
+    expect(counts.get("Magnetite")).toBe(2);
+  });
+
+  it("a mix above the guarantee respawns through the weight lottery and the world stays alive", () => {
+    for (let seed = 0; seed < 20; seed += 1) {
+      const cells: VeinCell[] = [];
+      for (const mix of veinContent.mixes) {
+        cells.push(mkCell(mix.id), mkCell(mix.id));
+      }
+      cells.push(mkCell("LigniteCoal"));
+      for (let i = cells.length; i < 120; i += 1) cells.push(mkCell("Coal"));
+      const respawn = respawnVein(cells, 0, createRng(`lottery-${seed}`), veinContent);
+      expect(veinContent.mixes.some((mix) => mix.id === respawn.value.mixId)).toBe(true);
+      const updated = cells.map((cell, i) => (i === 0 ? respawn.value : cell));
+      const counts = fieldMixCounts(updated);
+      for (const mix of veinContent.mixes) {
+        expect(counts.get(mix.id) ?? 0, `seed ${seed} mix ${mix.id}`).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
+});
+
+describe("nextUnknownCell — row-major staircase targeting (worker decision 3)", () => {
+  it("scans from the top-left and returns the first unknown cell", () => {
+    const field = generateVeinField(createRng("scan-seed"), veinContent);
+    const identified = field.value.map((cell, i) => (i < 5 ? { ...cell, identified: true } : cell));
+    expect(nextUnknownCell(identified, 0, 1, veinContent)).toBe(5);
+  });
+
+  it("skips the character's own unknown cell only when it is fully tier-blocked", () => {
+    const blockedField = generateVeinField(createRng("scan-seed"), veinContent);
+    const cells = blockedField.value.map((cell, i) =>
+      i === 0 ? mkCell("Cassiterite") : { ...cell, identified: i < 3 },
+    );
+    expect(nextUnknownCell(cells, 0, 1, veinContent)).toBe(3);
+    expect(nextUnknownCell(cells, 0, 3, veinContent)).toBe(0);
+  });
+
+  it("bare hands skip the standing cell but still walk to another unknown cell", () => {
+    const field = generateVeinField(createRng("scan-seed"), veinContent);
+    expect(nextUnknownCell(field.value, 0, 0, veinContent)).toBe(1);
+  });
+
+  it("returns null when every cell is identified", () => {
+    const field = generateVeinField(createRng("scan-seed"), veinContent);
+    const allIdentified = field.value.map((cell) => ({ ...cell, identified: true }));
+    expect(nextUnknownCell(allIdentified, 0, 3, veinContent)).toBeNull();
+  });
+
+  it("cellMinable gates by current-layer material levels and bare hands", () => {
+    const magnetite = mkCell("Magnetite");
+    expect(cellMinable(magnetite, 0, veinContent)).toBe(false);
+    expect(cellMinable(magnetite, 1, veinContent)).toBe(false);
+    expect(cellMinable(magnetite, 2, veinContent)).toBe(true);
+    const coal = mkCell("Coal");
+    expect(cellMinable(coal, 1, veinContent)).toBe(true);
+  });
+});

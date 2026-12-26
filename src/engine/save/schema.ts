@@ -8,6 +8,7 @@ import type {
   RngState,
   SteamMachineState,
   SteamState,
+  VeinState,
 } from "../model";
 
 export const SAVE_KEY = "infinity-tower/070-save";
@@ -15,6 +16,8 @@ export const CURRENT_SAVE_VERSION = 21;
 export const STEAM_SAVE_KEY = "infinity-tower/steam-save";
 export const STEAM_BACKUP_KEY = "infinity-tower/steam-save-backup";
 export const STEAM_SAVE_VERSION = 22;
+export const VEIN_SAVE_KEY = "infinity-tower/vein-save";
+export const VEIN_SAVE_VERSION = 1;
 
 export interface SerializedRngState {
   seed: string;
@@ -317,4 +320,51 @@ export function serializeSteam(state: SteamState): SerializedSteamState {
 
 export function toSteamEnvelope(state: SteamState, nowMs: number): SteamSaveEnvelope {
   return { version: STEAM_SAVE_VERSION, savedAt: nowMs, state: serializeSteam(state) };
+}
+
+export interface SerializedVeinCell {
+  mixId: string;
+  layerIndex: number;
+  remainders: [string, string, string, string];
+  discoveredProgress: number;
+  identified: boolean;
+}
+
+export interface SerializedVeinState {
+  rng: SerializedRngState;
+  cells: SerializedVeinCell[];
+  stock: Record<string, string>;
+  pickaxesOwned: number[];
+  characterCell: number;
+}
+
+export interface VeinSaveEnvelope {
+  version: number;
+  savedAt: number;
+  state: SerializedVeinState;
+}
+
+export function serializeVein(state: VeinState): SerializedVeinState {
+  return {
+    rng: { ...state.rng },
+    cells: state.cells.map((cell) => ({
+      mixId: cell.mixId,
+      layerIndex: cell.layerIndex,
+      remainders: [
+        cell.remainders[0].toString(),
+        cell.remainders[1].toString(),
+        cell.remainders[2].toString(),
+        cell.remainders[3].toString(),
+      ],
+      discoveredProgress: cell.discoveredProgress,
+      identified: cell.identified,
+    })),
+    stock: serializeDecimalMap(state.stock),
+    pickaxesOwned: [...state.pickaxesOwned],
+    characterCell: state.characterCell,
+  };
+}
+
+export function toVeinEnvelope(state: VeinState, nowMs: number): VeinSaveEnvelope {
+  return { version: VEIN_SAVE_VERSION, savedAt: nowMs, state: serializeVein(state) };
 }
