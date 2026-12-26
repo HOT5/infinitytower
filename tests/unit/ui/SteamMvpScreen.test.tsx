@@ -293,7 +293,7 @@ describe("Steam MVP shell — mine prospect lock and identification readout", ()
     const prospect = document.getElementById("discover-vein")!;
     expect(prospect).toHaveAttribute("aria-disabled", "false");
     expect(document.getElementById("discover-vein-reason")?.textContent).toBe("");
-    expect(document.getElementById("identifying-progress")).toBeNull();
+    expect(document.getElementById("identifying-progress")?.textContent).toBe("Identifying: 0/10 blocks");
     fireEvent.click(prospect);
     expect(document.getElementById("identifying-progress")?.textContent).toBe("Identifying: 0/10 blocks");
   });
