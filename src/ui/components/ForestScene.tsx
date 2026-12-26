@@ -5,6 +5,7 @@ import {
   RIVERBANK_DURATION,
   RIVERBANK_STILL,
   paintClayPatch,
+  paintDirtPatch,
   paintRiverbankImpact,
   paintRiverbankTool,
   type RiverbankAction,
@@ -145,6 +146,7 @@ export const ForestScene = forwardRef<ForestSceneHandle, ForestSceneProps>(funct
     );
     ctx.translate(SCENE_LEFT, SCENE_TOP);
     paintClayPatch(paint);
+    paintDirtPatch(paint);
     rebakeLayer();
     ctx.drawImage(layer, 0, 0);
     for (const tree of treesRef.current.filter((t) => t.fall.phase !== "ready").sort(byDepth)) {

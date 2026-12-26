@@ -14,7 +14,7 @@ const { outputFiles } = buildSync({
       } from "../src/ui/components/forestSceneArt.ts";
       export {
         RIVERBANK, RIVERBANK_ACTIONS, RIVERBANK_DURATION, RIVERBANK_STILL,
-        paintClayPatch, paintRiverbankImpact, paintRiverbankTool,
+        paintClayPatch, paintDirtPatch, paintRiverbankImpact, paintRiverbankTool,
       } from "../src/ui/components/forestRiverbankArt.ts";
     `,
   },

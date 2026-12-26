@@ -1006,7 +1006,7 @@ export function SteamMvpScreen() {
           onActionClick(action);
           const gain = (store.getSteam().state?.inventory[resource] ?? ZERO).sub(before);
           if (!gain.gt(ZERO)) return false;
-          const verb = resource === "clay" ? "Dug" : "Collected";
+          const verb = resource === "clay" || resource === "dirt" ? "Dug" : "Collected";
           setAnnouncement(`${verb} ${gain.toString()} ${resource}.`);
           return true;
         }}
@@ -1566,7 +1566,7 @@ export function SteamMvpScreen() {
         </div>
         <p className="muted">Cut wood and gather flint by hand. Both feed your mining stockpile.</p>
         <p className="muted">
-          Dig clay with the shovel and collect gravel from the opposite bank. <span id="forest-water-requirement">Use the river bucket to collect water after alloying bronze.</span>
+          Dig dirt on the dry ground at the far left. Dig clay at the left bank and collect gravel at the right bank. <span id="forest-water-requirement">Use the river bucket to collect water after alloying bronze.</span>
         </p>
         <div id="forest-actions">
           {tab === "forest" ? forestVeinRows.map(renderVeinRow) : null}

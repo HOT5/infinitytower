@@ -116,6 +116,7 @@ describe("steamContent", () => {
       "forest-wood",
       "forest-clay",
       "forest-gravel",
+      "forest-dirt",
       "mine-stone",
       "mine-copper",
       "mine-tin",
