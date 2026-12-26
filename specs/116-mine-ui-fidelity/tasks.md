@@ -29,7 +29,7 @@ description: "Task list for feature 116 — Mine UI Fidelity"
 
 **Purpose**: Workspace sanity before any work.
 
-- [ ] T001 Verify branch `HOT5/116-mine-ui-fidelity` (tip should be 3395899, the plan commit) and `npm install` if `node_modules` is missing; abort and report if the tip differs
+- [X] T001 Verify branch `HOT5/116-mine-ui-fidelity` (tip should be 3395899, the plan commit) and `npm install` if `node_modules` is missing; abort and report if the tip differs
 
 ---
 
@@ -37,8 +37,8 @@ description: "Task list for feature 116 — Mine UI Fidelity"
 
 **Purpose**: Skill gates that MUST be cleared before any UI code is written. ⚠️ **No story implementation task below may start until both pass.**
 
-- [ ] T002 Run the `/frontend-design` gate (Constitution XII) and record its decision: this feature reproduces the frozen designer contract — Forest display treatment for the Mine field, designer's exact sprite art; no new visual direction is invented (plan "Skill gates at implement time" #1)
-- [ ] T003 Run the `/pixelorama` gate (Constitution XII) for the code-drawn pixel art reproduced from `mine-veins.pxo`'s designer logic (plan "Skill gates at implement time" #2)
+- [X] T002 Run the `/frontend-design` gate (Constitution XII) and record its decision: this feature reproduces the frozen designer contract — Forest display treatment for the Mine field, designer's exact sprite art; no new visual direction is invented (plan "Skill gates at implement time" #1)
+- [X] T003 Run the `/pixelorama` gate (Constitution XII) for the code-drawn pixel art reproduced from `mine-veins.pxo`'s designer logic (plan "Skill gates at implement time" #2)
 
 **Checkpoint**: Gates cleared — story phases may begin (US1 and US2 in parallel; US3 after US2).
 
@@ -52,8 +52,8 @@ description: "Task list for feature 116 — Mine UI Fidelity"
 
 ### Implementation for User Story 1
 
-- [ ] T004 [P] [US1] Replace the `.steam-screen .vein-field` rule in `src/ui/styles.css` (line ~1269) with exactly the `.steam-screen #forest-scene` declarations per `contracts/display-contract.md` §1: `display:block; width:100%; height:auto; margin:0 0 12px; background:#202529; border:1px solid var(--border); border-radius:8px; image-rendering:pixelated` — the frozen forest rule itself stays untouched (research D9)
-- [ ] T005 [P] [US1] Move the `{tab === "mine" ? <VeinField .../> : null}` line in `src/ui/screens/SteamMvpScreen.tsx` (line ~1595, after the controls block) to directly after the Mine intro `<p className="muted">` (line ~1569) and before `<p id="vein-counter">` (line ~1572) — the slot the Forest scene occupies; no other markup change; `#vein-counter`, controls, and `#vein-list` keep 115 markup and logic (FR-009, contract §1)
+- [X] T004 [P] [US1] Replace the `.steam-screen .vein-field` rule in `src/ui/styles.css` (line ~1269) with exactly the `.steam-screen #forest-scene` declarations per `contracts/display-contract.md` §1: `display:block; width:100%; height:auto; margin:0 0 12px; background:#202529; border:1px solid var(--border); border-radius:8px; image-rendering:pixelated` — the frozen forest rule itself stays untouched (research D9)
+- [X] T005 [P] [US1] Move the `{tab === "mine" ? <VeinField .../> : null}` line in `src/ui/screens/SteamMvpScreen.tsx` (line ~1595, after the controls block) to directly after the Mine intro `<p className="muted">` (line ~1569) and before `<p id="vein-counter">` (line ~1572) — the slot the Forest scene occupies; no other markup change; `#vein-counter`, controls, and `#vein-list` keep 115 markup and logic (FR-009, contract §1)
 
 **Checkpoint**: US1 fully functional and independently verifiable (SC-001) — this is the MVP increment.
 

@@ -1569,6 +1569,7 @@ export function SteamMvpScreen() {
         <p className="muted">
           Walk the rock field to find veins and break blocks to identify them. Discovered veins can be mined from anywhere.
         </p>
+        {tab === "mine" ? <VeinField cells={veinState.cells} characterCell={veinState.characterCell} /> : null}
         <p id="vein-counter">
           discovered veins: {identifiedCount} of max ({veinContent.tuning.gridCells})
         </p>
@@ -1592,7 +1593,6 @@ export function SteamMvpScreen() {
             {equippedTier <= 0 ? "Bare hands move no rock. Craft a pickaxe in the Workshop." : null}
           </small>
         </div>
-        {tab === "mine" ? <VeinField cells={veinState.cells} characterCell={veinState.characterCell} /> : null}
         <div id="vein-list">
           {tab === "mine" ? discoveredVeinRows.map(renderVeinRow) : null}
         </div>
