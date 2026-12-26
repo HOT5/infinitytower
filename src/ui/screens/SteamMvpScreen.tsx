@@ -1011,6 +1011,10 @@ export function SteamMvpScreen() {
     );
 
   const handleDiscover = (): void => {
+    if (equippedTier <= 0) {
+      setAnnouncement("Craft a pickaxe first in the Workshop.");
+      return;
+    }
     if (fieldExhausted) {
       setAnnouncement("Every cell is already prospected.");
       return;
@@ -1584,13 +1588,17 @@ export function SteamMvpScreen() {
             className="button primary"
             id="discover-vein"
             aria-describedby="discover-vein-reason"
-            aria-disabled={fieldExhausted}
+            aria-disabled={equippedTier <= 0 || fieldExhausted}
             onClick={handleDiscover}
           >
             Prospect a new vein
           </button>
           <small id="discover-vein-reason" className="reason">
-            {fieldExhausted ? "Every cell is already prospected." : null}
+            {equippedTier <= 0
+              ? "Craft a pickaxe first in the Workshop."
+              : fieldExhausted
+                ? "Every cell is already prospected."
+                : null}
           </small>
           <button className="button" id="mine-block" aria-describedby="mine-block-reason" onClick={handleMineBlock}>
             Mine block
