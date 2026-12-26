@@ -1,6 +1,43 @@
 export const SCENE_W = 400;
 export const SCENE_H = 250;
 
+export const SQUARE = 500;
+
+export function paintExtended(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  left: number,
+  top: number,
+  paint: () => void,
+): void {
+  for (let row = -1; row < Math.ceil((SQUARE - top) / height); row += 1) {
+    for (let col = -1; col < Math.ceil((SQUARE - left) / width); col += 1) {
+      const flipX = Math.abs(col) % 2;
+      const flipY = Math.abs(row) % 2;
+      ctx.save();
+      ctx.translate(left + (col + flipX) * width, top + (row + flipY) * height);
+      ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+      ctx.beginPath();
+      ctx.rect(0, 0, width, height);
+      ctx.clip();
+      paint();
+      ctx.restore();
+    }
+  }
+}
+
+export function extendBackdrop(source: HTMLCanvasElement, left: number, top: number): HTMLCanvasElement {
+  const extended = document.createElement("canvas");
+  extended.width = SQUARE;
+  extended.height = SQUARE;
+  const ctx = extended.getContext("2d");
+  if (ctx === null) return extended;
+  ctx.imageSmoothingEnabled = false;
+  paintExtended(ctx, source.width, source.height, left, top, () => ctx.drawImage(source, 0, 0));
+  return extended;
+}
+
 export const BARK = ["#302a25", "#63503a", "#997554", "#c49765"] as const;
 export const CEDAR_GREEN = ["#112926", "#1d3d34", "#2f6350", "#528c60", "#84ad68", "#c1cc7d"] as const;
 export const GROUND = ["#293f35", "#38583e", "#466a47", "#5e804a", "#80a35a"] as const;
