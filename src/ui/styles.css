@@ -1146,7 +1146,8 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .quest .progress progress { flex: 1; }
 .steam-screen #pin-help:empty { display: none; }
 .steam-screen .scene-caption { margin: 0; font-size: 13px; color: var(--green); text-align: right; }
-.steam-screen .scene-surface canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.steam-screen .scene-surface { aspect-ratio: 1 / 1; }
+.steam-screen .scene-surface canvas { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 .steam-screen #forest-scene { background: #202529; border: 1px solid var(--border); border-radius: 0; }
 .steam-screen .forest-gather { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-block: 14px; }
 .steam-screen .forest-gather > div:first-child { display: none; }
