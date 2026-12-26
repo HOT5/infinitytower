@@ -45,9 +45,9 @@ description: "Task list for feature 119 — Mine Discoverability"
 
 ### Implementation for User Story 1
 
-- [ ] T003 [US1] Delete `buildCoinGrid` (lines 331–343) and `DECOR_TONE` (line 163) from `src/ui/components/veinFieldArt.ts`; `drawCoin`, `COIN_HOST_TONES`, `HOST_OUTLINE`, `VEIN_PATH`, `mixTone`, `oreCellArt`, `GRID`, `CELL` all STAY (research R2 — identified-cell art + VeinField layout still consume them)
-- [ ] T004 [US1] Drop the `buildCoinGrid` import (line 3) and its bake call (line 72) in `src/ui/components/VeinField.tsx` so the backdrop bake is `buildBackdrop` only (contracts/mine-ui.md §5); `drawScene` (lines 22–49) and the walk animation stay untouched. After T003+T004 `npm run typecheck` must be green (`noUnusedLocals` catches any leftover)
-- [ ] T005 [P] [US1] Delete the `buildCoinGrid` import (line 2) and the "decorates the whole field with the uniform coin grid" golden (lines 93–115) plus the now-unused `CELL`/`GRID` imports from `tests/unit/vein-field-art.test.ts`; the `shadeOf` goldens (lines 43–48, incl. the `#c59967` designer value) STAY — they test the surviving primitive with hardcoded hexes (research R8)
+- [X] T003 [US1] Delete `buildCoinGrid` (lines 331–343) and `DECOR_TONE` (line 163) from `src/ui/components/veinFieldArt.ts`; `drawCoin`, `COIN_HOST_TONES`, `HOST_OUTLINE`, `VEIN_PATH`, `mixTone`, `oreCellArt`, `GRID`, `CELL` all STAY (research R2 — identified-cell art + VeinField layout still consume them)
+- [X] T004 [US1] Drop the `buildCoinGrid` import (line 3) and its bake call (line 72) in `src/ui/components/VeinField.tsx` so the backdrop bake is `buildBackdrop` only (contracts/mine-ui.md §5); `drawScene` (lines 22–49) and the walk animation stay untouched. After T003+T004 `npm run typecheck` must be green (`noUnusedLocals` catches any leftover)
+- [X] T005 [P] [US1] Delete the `buildCoinGrid` import (line 2) and the "decorates the whole field with the uniform coin grid" golden (lines 93–115) plus the now-unused `CELL`/`GRID` imports from `tests/unit/vein-field-art.test.ts`; the `shadeOf` goldens (lines 43–48, incl. the `#c59967` designer value) STAY — they test the surviving primitive with hardcoded hexes (research R8)
 
 **Checkpoint**: typecheck green; the 120-cell field renders plain slate with art only on identified cells.
 
@@ -61,7 +61,7 @@ description: "Task list for feature 119 — Mine Discoverability"
 
 ### Implementation for User Story 2
 
-- [ ] T006 [US2] Add one `<p id="identifying-progress">` between `#vein-counter` and `#mine-controls` inside the `#mine` panel in `src/ui/screens/SteamMvpScreen.tsx`: text `` `Identifying: ${targetCell.discoveredProgress}/${veinContent.tuning.identificationThreshold} blocks` `` where `targetCell` is `veinState.cells[veinState.characterCell]` — X reads data-model.md `VeinCell.discoveredProgress` (persisted 0–10) and the denominator reads data-model.md `VeinContent.tuning.identificationThreshold` (content-read, never hardcoded); visible iff `equippedTier > 0 && !targetCell.identified` (hidden bare-handed, hidden when identified; shown at 0/10 right after a walk; stalled cells show persisted progress — contracts/mine-ui.md §2); reuse `.muted`/`small` styling, no new CSS rule
+- [X] T006 [US2] Add one `<p id="identifying-progress">` between `#vein-counter` and `#mine-controls` inside the `#mine` panel in `src/ui/screens/SteamMvpScreen.tsx`: text `` `Identifying: ${targetCell.discoveredProgress}/${veinContent.tuning.identificationThreshold} blocks` `` where `targetCell` is `veinState.cells[veinState.characterCell]` — X reads data-model.md `VeinCell.discoveredProgress` (persisted 0–10) and the denominator reads data-model.md `VeinContent.tuning.identificationThreshold` (content-read, never hardcoded); visible iff `equippedTier > 0 && !targetCell.identified` (hidden bare-handed, hidden when identified; shown at 0/10 right after a walk; stalled cells show persisted progress — contracts/mine-ui.md §2); reuse `.muted`/`small` styling, no new CSS rule
 
 **Checkpoint**: readout tracks the target cell through the mining loop from real engine state; no UI-local counter.
 

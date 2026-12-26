@@ -981,6 +981,7 @@ export function SteamMvpScreen() {
   const equippedPick = veinContent.pickaxes.find((entry) => entry.tier === equippedTier);
   const identifiedCount = veinState.cells.filter((cell) => cell.identified).length;
   const fieldExhausted = identifiedCount >= veinContent.tuning.gridCells;
+  const targetCell = veinState.cells[veinState.characterCell];
 
   const captionText = view.proof.won
     ? "Steam Age complete"
@@ -1573,6 +1574,11 @@ export function SteamMvpScreen() {
         <p id="vein-counter">
           discovered veins: {identifiedCount} of max ({veinContent.tuning.gridCells})
         </p>
+        {equippedTier > 0 && !targetCell.identified ? (
+          <p id="identifying-progress" className="muted">
+            Identifying: {targetCell.discoveredProgress}/{veinContent.tuning.identificationThreshold} blocks
+          </p>
+        ) : null}
         <div className="controls" id="mine-controls">
           <button
             className="button primary"
