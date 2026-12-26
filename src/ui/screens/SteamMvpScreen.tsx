@@ -1430,7 +1430,7 @@ export function SteamMvpScreen() {
         {stockPanel}
         <section className="panel">
           <div className="heading inventory-heading">
-            <h2>Production overview</h2>
+            <h2>Inventory</h2>
             <small id="inventory-phase">{phaseText}</small>
           </div>
           <div className="production-head" aria-hidden="true">

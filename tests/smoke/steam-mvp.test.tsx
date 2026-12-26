@@ -89,15 +89,17 @@ describe("Steam MVP smoke — one-sitting mining loop through ordinary UI action
 });
 
 describe("Steam MVP smoke — layout reflow contracts", () => {
-  it("declares the 70/30 desktop grid and a single-column mobile stack with work-first overview ordering", () => {
+  it("declares the 65/35 desktop grid and a single-column mobile stack with work-first DOM ordering", () => {
     const { container } = render(<SteamMvpScreen />);
-    expect(steamStyles).toContain("grid-template-columns: minmax(0, 7fr) minmax(0, 3fr)");
+    expect(steamStyles).toContain("grid-template-columns: minmax(0, 65fr) minmax(0, 35fr)");
     expect(steamStyles).toContain("@media (max-width: 959px)");
     const stacked = steamStyles.slice(steamStyles.indexOf("@media (max-width: 959px)"));
     expect(stacked).toContain("grid-template-columns: minmax(0, 1fr)");
-    expect(stacked).toContain(".steam-screen .quest { order: 0; }");
-    expect(stacked).toContain(".steam-screen .work { order: 1; }");
-    expect(stacked).toContain("main:has(#overview:not([hidden])) > .work { order: 0; }");
+    expect(stacked).toContain(".steam-screen .summary { display: contents; }");
+    expect(stacked).toContain(".steam-screen .side-ledger { display: contents; }");
+    const main = container.querySelector("main");
+    expect(main?.children[0]?.className).toContain("work");
+    expect(main?.children[1]?.classList.contains("summary")).toBe(true);
 
     expect(container.querySelectorAll(".steam-screen")).toHaveLength(1);
     expect(container.querySelectorAll(".routes")).toHaveLength(1);

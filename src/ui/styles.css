@@ -1041,7 +1041,6 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .machine { display: flex; align-items: center; gap: 10px; }
 .steam-screen .machine b, .steam-screen .machine small { display: block; }
 .steam-screen .machine b { font-size: 16px; }
-.steam-screen .glyph { width: 36px; height: 36px; flex: none; display: grid; place-items: center; background: var(--tile); border: 1px solid var(--border); border-radius: 8px; font-size: 17px; }
 .steam-screen .staff { display: flex; align-items: center; gap: 6px; }
 .steam-screen .staff output { min-width: 32px; text-align: center; }
 .steam-screen .button { --forge-image: var(--forge-secondary); position: relative; isolation: isolate; min-height: 44px; background: transparent; color: #fff0d6; border: 0; border-radius: 0; box-shadow: none; font-weight: 700; font-size: 13px; line-height: 1.15; padding: 6px 9px 10px; overflow: visible; }
