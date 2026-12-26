@@ -23,7 +23,7 @@ description: "Task list for feature 119 — Mine Discoverability"
 
 **Purpose**: No new project structure — branch `HOT5/119-mine-discoverability` already exists (do NOT create a new branch); four source files + four test files are the whole footprint.
 
-- [ ] T001 Verify dependencies installed (run `npm install` only if missing; npm never pnpm) and branch tip is the plan commit on `HOT5/119-mine-discoverability`
+- [X] T001 Verify dependencies installed (run `npm install` only if missing; npm never pnpm) and branch tip is the plan commit on `HOT5/119-mine-discoverability`
 
 ---
 
@@ -31,7 +31,7 @@ description: "Task list for feature 119 — Mine Discoverability"
 
 **Purpose**: Constitution XII gate (FR-013) — this feature changes the visual/interactive surface, so the design gate MUST clear before ANY visual/interactive code.
 
-- [ ] T002 Run the `/frontend-design` gate covering the three visual surfaces per contracts/mine-ui.md §2–§3: (a) the `#identifying-progress` readout placement under `#vein-counter` reusing `.muted`/`small` idioms (no new CSS rule expected), (b) the locked `#discover-vein` presentation reusing the existing `aria-disabled` + `.reason` small pattern, (c) the renamed prospect copy. Record the gate decision; no source edit before it clears.
+- [X] T002 Run the `/frontend-design` gate covering the three visual surfaces per contracts/mine-ui.md §2–§3: (a) the `#identifying-progress` readout placement under `#vein-counter` reusing `.muted`/`small` idioms (no new CSS rule expected), (b) the locked `#discover-vein` presentation reusing the existing `aria-disabled` + `.reason` small pattern, (c) the renamed prospect copy. Record the gate decision; no source edit before it clears.
 
 **⚠️ CRITICAL**: No user story work begins until T002 completes.
 

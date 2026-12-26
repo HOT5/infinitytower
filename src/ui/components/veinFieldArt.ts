@@ -160,7 +160,6 @@ const VEIN_PATH: Path = [
 ];
 
 const COIN_HOST_TONES = ["#68777b", "#56646c"];
-const DECOR_TONE = "#c59967";
 const LIT_SPECKLES = ["#596268", "#646e73", "#758184"];
 const LAMP: readonly [number, number] = [348, 84];
 
@@ -326,20 +325,6 @@ function drawCoin(ctx: CanvasRenderingContext2D, x: number, y: number, tone: str
 
 export function oreCellArt(ctx: CanvasRenderingContext2D, x: number, y: number, mixId: string, index: number): void {
   drawCoin(ctx, x, y, mixTone(mixId), index);
-}
-
-export function buildCoinGrid(ctx: CanvasRenderingContext2D): void {
-  for (let row = 0; row < GRID.height; row += 1) {
-    for (let col = 0; col < GRID.width; col += 1) {
-      drawCoin(
-        ctx,
-        (GRID.left + col) * CELL,
-        (GRID.top + row) * CELL,
-        DECOR_TONE,
-        row * GRID.width + col,
-      );
-    }
-  }
 }
 
 export function drawPickaxe(ctx: CanvasRenderingContext2D, x: number, y: number): void {

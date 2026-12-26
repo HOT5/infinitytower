@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { VeinCell } from "../../engine/model";
-import { buildBackdrop, buildCoinGrid, oreCellArt, drawPickaxe, CELL, GRID, CANVAS_W, CANVAS_H, FOCUS_COLOR } from "./veinFieldArt";
+import { buildBackdrop, oreCellArt, drawPickaxe, CELL, GRID, CANVAS_W, CANVAS_H, FOCUS_COLOR } from "./veinFieldArt";
 
 const COLS = GRID.width;
 const GRID_X = GRID.left * CELL;
@@ -69,7 +69,6 @@ export function VeinField({ cells, characterCell }: { cells: readonly VeinCell[]
       const bctx = baked.getContext("2d");
       if (bctx !== null) {
         buildBackdrop(bctx);
-        buildCoinGrid(bctx);
         backdropRef.current = baked;
       }
     }
