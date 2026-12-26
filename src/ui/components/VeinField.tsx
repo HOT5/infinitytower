@@ -1,10 +1,13 @@
 import { useEffect, useRef } from "react";
 import type { VeinCell } from "../../engine/model";
 import { buildBackdrop, oreCellArt, drawPickaxe, CELL, GRID, CANVAS_W, CANVAS_H, FOCUS_COLOR } from "./veinFieldArt";
+import { extendBackdrop, SQUARE } from "./forestSceneArt";
 
 const COLS = GRID.width;
 const GRID_X = GRID.left * CELL;
 const GRID_Y = GRID.top * CELL;
+const SCENE_LEFT = 2 * CELL;
+const SCENE_TOP = 5 * CELL;
 
 function cellOrigin(index: number): { x: number; y: number } {
   return { x: GRID_X + (index % COLS) * CELL, y: GRID_Y + Math.floor(index / COLS) * CELL };
@@ -26,6 +29,8 @@ function drawScene(
   marker: { x: number; y: number; cellIndex: number },
 ): void {
   if (backdrop !== null) ctx.drawImage(backdrop, 0, 0);
+  ctx.save();
+  ctx.translate(SCENE_LEFT, SCENE_TOP);
   for (let index = 0; index < cells.length; index += 1) {
     const cell = cells[index];
     if (cell.identified) {
@@ -46,6 +51,7 @@ function drawScene(
   ctx.lineWidth = 1;
   ctx.strokeRect(active.x + 0.5, active.y + 0.5, CELL - 1, CELL - 1);
   drawCharacter(ctx, Math.round(marker.x), Math.round(marker.y));
+  ctx.restore();
 }
 
 export function VeinField({ cells, characterCell }: { cells: readonly VeinCell[]; characterCell: number }) {
@@ -69,7 +75,7 @@ export function VeinField({ cells, characterCell }: { cells: readonly VeinCell[]
       const bctx = baked.getContext("2d");
       if (bctx !== null) {
         buildBackdrop(bctx);
-        backdropRef.current = baked;
+        backdropRef.current = extendBackdrop(baked, SCENE_LEFT, SCENE_TOP);
       }
     }
     return backdropRef.current;
@@ -122,8 +128,8 @@ export function VeinField({ cells, characterCell }: { cells: readonly VeinCell[]
   return (
     <canvas
       ref={canvasRef}
-      width={CANVAS_W}
-      height={CANVAS_H}
+      width={SQUARE}
+      height={SQUARE}
       className="vein-field"
       role="img"
       aria-label={`Vein field, ${cells.filter((cell) => cell.identified).length} of ${cells.length} cells prospected`}

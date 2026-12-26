@@ -4,6 +4,7 @@ import {
   HERO,
   SCENE_H,
   SCENE_W,
+  SQUARE,
   burst,
   buildGlints,
   buildTerrain,
@@ -13,6 +14,7 @@ import {
   drawParticles,
   drawWater,
   paintCedar,
+  paintExtended,
   riverY,
   seededRng,
   stepFall,
@@ -176,5 +178,72 @@ describe("forest scene — canvas geometry", () => {
   it("matches the Pixelorama sample frame", () => {
     expect(SCENE_W).toBe(400);
     expect(SCENE_H).toBe(250);
+  });
+});
+
+describe("forest scene — square tiling geometry", () => {
+  interface TilePlacement {
+    x: number;
+    y: number;
+    sx: number;
+    sy: number;
+  }
+
+  function tilingContext(): { ctx: CanvasRenderingContext2D; tiles: TilePlacement[]; mark: () => void } {
+    const tiles: TilePlacement[] = [];
+    const stack: { x: number; y: number; sx: number; sy: number }[] = [];
+    let current = { x: 0, y: 0, sx: 1, sy: 1 };
+    const mark = (): void => {
+      tiles.push({ x: current.x, y: current.y, sx: current.sx, sy: current.sy });
+    };
+    const ctx = {
+      save(): void {
+        stack.push({ ...current });
+      },
+      restore(): void {
+        const previous = stack.pop();
+        if (previous !== undefined) current = previous;
+      },
+      translate(x: number, y: number): void {
+        current = { ...current, x: current.x + x, y: current.y + y };
+      },
+      scale(x: number, y: number): void {
+        current = { ...current, sx: current.sx * x, sy: current.sy * y };
+      },
+      beginPath(): void {},
+      rect(): void {},
+      clip(): void {},
+    };
+    return { ctx: ctx as unknown as CanvasRenderingContext2D, tiles, mark };
+  }
+
+  const OFFSETS = [
+    [36, 116],
+    [50, 125],
+  ] as const;
+
+  it("places the col=0 row=0 tile unflipped exactly at the authored offset", () => {
+    for (const [left, top] of OFFSETS) {
+      const { ctx, tiles, mark } = tilingContext();
+      paintExtended(ctx, SCENE_W, SCENE_H, left, top, mark);
+      const anchored = tiles.filter((tile) => tile.x === left && tile.y === top && tile.sx === 1 && tile.sy === 1);
+      expect(anchored).toHaveLength(1);
+    }
+  });
+
+  it("covers the full square for both authored offsets", () => {
+    for (const [left, top] of OFFSETS) {
+      const { ctx, tiles, mark } = tilingContext();
+      paintExtended(ctx, SCENE_W, SCENE_H, left, top, mark);
+      expect(tiles).toHaveLength(9);
+      const xSpans = tiles.map((tile) => (tile.sx < 0 ? [tile.x - SCENE_W, tile.x] : [tile.x, tile.x + SCENE_W]));
+      const ySpans = tiles.map((tile) => (tile.sy < 0 ? [tile.y - SCENE_H, tile.y] : [tile.y, tile.y + SCENE_H]));
+      for (let x = 0; x <= SQUARE; x += 1) {
+        expect(xSpans.some(([lo, hi]) => x >= lo && x <= hi)).toBe(true);
+      }
+      for (let y = 0; y <= SQUARE; y += 1) {
+        expect(ySpans.some(([lo, hi]) => y >= lo && y <= hi)).toBe(true);
+      }
+    }
   });
 });

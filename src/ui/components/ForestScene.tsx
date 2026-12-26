@@ -4,6 +4,7 @@ import {
   HERO,
   SCENE_H,
   SCENE_W,
+  SQUARE,
   burst,
   buildGlints,
   buildTerrain,
@@ -12,8 +13,10 @@ import {
   createForestAudio,
   drawParticles,
   drawWater,
+  extendBackdrop,
   makePaint,
   paintCedar,
+  paintExtended,
   stepFall,
   stepParticles,
   strikeFall,
@@ -36,6 +39,8 @@ export interface ForestSceneHandle {
 
 const CROP_X = 68;
 const CROP_W = 250;
+const SCENE_LEFT = 36;
+const SCENE_TOP = 116;
 
 const treeSeed = (shape: CedarShape): number => Math.floor(shape.x * 853 + shape.y * 43);
 
@@ -89,6 +94,7 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
     if (ctx === null) return;
     const paint = makePaint(ctx);
     ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(terrain, 0, 0);
     ctx.save();
     const shake = shakeRef.current;
     if (shake > 0 && !reducedRef.current) {
@@ -97,9 +103,11 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
         Math.round(Math.cos(timeRef.current * 81) * shake * 0.55),
       );
     }
-    ctx.translate(-CROP_X, 0);
     ctx.drawImage(terrain, 0, 0);
-    drawWater(ctx, timeRef.current, glintsRef.current);
+    paintExtended(ctx, SCENE_W, SCENE_H, SCENE_LEFT, SCENE_TOP, () =>
+      drawWater(ctx, timeRef.current, glintsRef.current),
+    );
+    ctx.translate(SCENE_LEFT, SCENE_TOP);
     rebakeLayer();
     ctx.drawImage(layer, 0, 0);
     for (const tree of treesRef.current.filter((t) => t.fall.phase !== "ready").sort(byDepth)) {
@@ -120,7 +128,7 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
     const terrainCtx = terrain.getContext("2d");
     if (terrainCtx !== null) {
       buildTerrain(terrainCtx);
-      terrainRef.current = terrain;
+      terrainRef.current = extendBackdrop(terrain, SCENE_LEFT, SCENE_TOP);
     }
     const layer = document.createElement("canvas");
     layer.width = SCENE_W;
@@ -182,5 +190,5 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
     },
   }));
 
-  return <canvas id="forest-scene" ref={canvasRef} width={CROP_W} height={SCENE_H} aria-hidden="true" />;
+  return <canvas id="forest-scene" ref={canvasRef} width={SQUARE} height={SQUARE} aria-hidden="true" />;
 });
