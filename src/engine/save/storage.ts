@@ -1,17 +1,22 @@
 import { createInitialMiningState } from "../state";
 import { createInitialSteamState, zeroSummary } from "../steam";
-import type { MiningState, ResumeResult, SteamState } from "../model";
+import { createInitialVeinState } from "../vein";
+import type { MiningState, ResumeResult, SteamState, VeinState } from "../model";
 import type { MiningContent } from "../../content/mining";
 import type { SteamContent } from "../../content/steam";
+import type { VeinContent } from "../../content/veins";
 import { settleProducers } from "../power";
-import { migrate, resumeSteamSave } from "./migrate";
+import { carriedStockFromLegacy, migrate, resumeSteamSave } from "./migrate";
 import {
   SAVE_KEY,
   STEAM_BACKUP_KEY,
   STEAM_SAVE_KEY,
+  VEIN_SAVE_KEY,
   deserialize,
+  deserializeVein,
   toEnvelope,
   toSteamEnvelope,
+  toVeinEnvelope,
   validateEnvelope,
 } from "./schema";
 
@@ -172,6 +177,68 @@ export function startSteamAutosave(
     if (document.visibilityState === "hidden") saveSteamGame(getState(), Date.now());
   };
   const onPageHide = () => saveSteamGame(getState(), Date.now());
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  window.addEventListener("pagehide", onPageHide);
+  return () => {
+    window.clearInterval(intervalId);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    window.removeEventListener("pagehide", onPageHide);
+  };
+}
+
+function freshVeinState(nowMs: number, content: VeinContent): VeinState {
+  const fresh = createInitialVeinState(nowMs, content);
+  let coalRaw: string | null = null;
+  let steamRaw: string | null = null;
+  try {
+    coalRaw = localStorage.getItem(SAVE_KEY);
+    steamRaw = localStorage.getItem(STEAM_SAVE_KEY);
+  } catch (err) {
+    console.warn("[vein-save] legacy read failed, carrying nothing:", err);
+    return fresh;
+  }
+  const carried = carriedStockFromLegacy(coalRaw, steamRaw, content);
+  return Object.keys(carried).length === 0 ? fresh : { ...fresh, stock: carried };
+}
+
+export function loadVeinGame(nowMs: number, content: VeinContent): VeinState {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(VEIN_SAVE_KEY);
+  } catch (err) {
+    console.warn("[vein-save] read failed, starting fresh:", err);
+    return freshVeinState(nowMs, content);
+  }
+  if (raw === null) return freshVeinState(nowMs, content);
+  try {
+    return deserializeVein(JSON.parse(raw), content);
+  } catch (err) {
+    console.warn("[vein-save] invalid save, starting fresh:", err);
+    return freshVeinState(nowMs, content);
+  }
+}
+
+export function saveVeinGame(state: VeinState, nowMs: number): boolean {
+  try {
+    localStorage.setItem(VEIN_SAVE_KEY, JSON.stringify(toVeinEnvelope(state, nowMs)));
+    return true;
+  } catch (err) {
+    console.warn("[vein-save] write failed:", err);
+    return false;
+  }
+}
+
+export function startVeinAutosave(
+  getState: () => VeinState,
+  intervalMs: number = DEFAULT_AUTOSAVE_MS,
+): () => void {
+  const intervalId = window.setInterval(() => {
+    saveVeinGame(getState(), Date.now());
+  }, intervalMs);
+  const onVisibilityChange = () => {
+    if (document.visibilityState === "hidden") saveVeinGame(getState(), Date.now());
+  };
+  const onPageHide = () => saveVeinGame(getState(), Date.now());
   document.addEventListener("visibilitychange", onVisibilityChange);
   window.addEventListener("pagehide", onPageHide);
   return () => {

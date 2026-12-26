@@ -1,4 +1,4 @@
-import { content, steamContent } from "../content";
+import { content, steamContent, veinContent } from "../content";
 import {
   applyTap,
   assignVillager,
@@ -11,9 +11,10 @@ import {
   setTapTarget,
   settleProducers,
 } from "../engine/power";
-import type { MiningState, ReplaySummary, SteamCommand, SteamState } from "../engine/model";
+import type { MiningState, ReplaySummary, SteamCommand, SteamState, VeinCommand, VeinState } from "../engine/model";
 import { createInitialMiningState } from "../engine/state";
 import { createInitialSteamState, applySteamCommand } from "../engine/steam";
+import { applyVeinCommand } from "../engine/vein";
 import { batchRecipeOf } from "../engine/utility";
 import {
   exportSave as exportSaveString,
@@ -22,12 +23,15 @@ import {
   importSteamSave,
   loadGame,
   loadSteamGame,
+  loadVeinGame,
   resetGame,
   saveGame,
   saveSteamGame,
+  saveVeinGame,
   startAutosave,
+  startVeinAutosave,
 } from "../engine/save/storage";
-import { SAVE_KEY, STEAM_SAVE_KEY } from "../engine/save/schema";
+import { SAVE_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../engine/save/schema";
 import { ZERO } from "../lib/decimal";
 import type { SteamOfflineSummaryView, SteamRecoveryView } from "./steam-selectors";
 
@@ -153,6 +157,21 @@ function initSteamRuntime(nowMs: number): SteamRuntime {
   };
 }
 
+export interface VeinRuntime {
+  state: VeinState;
+  storageProblem: string | null;
+}
+
+function initVeinRuntime(nowMs: number): VeinRuntime {
+  let storageOk = true;
+  try {
+    localStorage.getItem(VEIN_SAVE_KEY);
+  } catch {
+    storageOk = false;
+  }
+  return { state: loadVeinGame(nowMs, veinContent), storageProblem: storageOk ? null : STORAGE_PROBLEM };
+}
+
 export interface Store {
   getState(): MiningState;
   subscribe(listener: () => void): () => void;
@@ -167,6 +186,9 @@ export interface Store {
   importSteam(text: string): { ok: true } | { ok: false; reason: string };
   startNewSteamProfile(): void;
   reinitSteam(nowMs?: number): void;
+  getVein(): VeinRuntime;
+  dispatchVein(command: VeinCommand): void;
+  reinitVein(nowMs?: number): void;
 }
 
 export function createStore(): Store {
@@ -247,6 +269,24 @@ export function createStore(): Store {
     steamRuntime = initSteamRuntime(nowMs);
     emit();
   };
+  let veinRuntime = initVeinRuntime(Date.now());
+  const dispatchVein = (command: VeinCommand): void => {
+    const transition = applyVeinCommand(veinRuntime.state, command, veinContent);
+    if (transition.state === veinRuntime.state) {
+      emit();
+      return;
+    }
+    veinRuntime = { ...veinRuntime, state: transition.state };
+    if (veinRuntime.storageProblem === null) {
+      const saved = saveVeinGame(transition.state, Date.now());
+      if (!saved) veinRuntime = { ...veinRuntime, storageProblem: STORAGE_PROBLEM };
+    }
+    emit();
+  };
+  const reinitVein = (nowMs: number = Date.now()): void => {
+    veinRuntime = initVeinRuntime(nowMs);
+    emit();
+  };
   return {
     getState: () => state,
     subscribe: (listener) => {
@@ -262,8 +302,10 @@ export function createStore(): Store {
     },
     start: () => {
       const stopAutosave = startAutosave(() => state);
+      const stopVeinAutosave = startVeinAutosave(() => veinRuntime.state);
       return () => {
         stopAutosave();
+        stopVeinAutosave();
         saveGame(state, Date.now());
       };
     },
@@ -274,6 +316,9 @@ export function createStore(): Store {
     importSteam,
     startNewSteamProfile,
     reinitSteam,
+    getVein: () => veinRuntime,
+    dispatchVein,
+    reinitVein,
   };
 }
 

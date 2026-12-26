@@ -2,7 +2,7 @@ import { d, type Decimal } from "../lib/decimal";
 import { VEIN_LAYER_ROLE_KEYS, type VeinContent, type VeinMixDef } from "../content/veins";
 import { createRng, nextRng, rollInt, type RollResult } from "./rng";
 import { VEIN_SAVE_VERSION } from "./save/schema";
-import type { RngState, VeinCell, VeinState } from "./model";
+import type { RngState, VeinCell, VeinCommand, VeinState, VeinTransition } from "./model";
 
 export interface WeightedEntry<T> {
   weight: number;
@@ -159,4 +159,24 @@ export function stockAdd(stock: Record<string, Decimal>, id: string, qty: Decima
 
 export function stockRemove(stock: Record<string, Decimal>, id: string, qty: Decimal): Record<string, Decimal> {
   return { ...stock, [id]: (stock[id] ?? d(0)).sub(qty) };
+}
+
+export function applyVeinCommand(
+  state: VeinState,
+  command: VeinCommand,
+  content: VeinContent,
+): VeinTransition {
+  switch (command.kind) {
+    case "gather": {
+      const source = content.gatherSources.find((entry) => entry.id === command.sourceId);
+      if (source === undefined) return { state, blockReason: "invalid-command" };
+      let stock = state.stock;
+      for (const [id, qty] of Object.entries(source.gain)) {
+        stock = stockAdd(stock, id, qty);
+      }
+      return { state: { ...state, stock }, blockReason: null };
+    }
+    default:
+      return { state, blockReason: "invalid-command" };
+  }
 }

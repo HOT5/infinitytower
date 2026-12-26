@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { d } from "../../../src/lib/decimal";
 import { veinContent } from "../../../src/content/veins";
 import {
+  applyVeinCommand,
   cellMinable,
   createInitialVeinState,
   drawLayerMaterial,
@@ -218,5 +219,33 @@ describe("nextUnknownCell — row-major staircase targeting (worker decision 3)"
     expect(cellMinable(magnetite, 2, veinContent)).toBe(true);
     const coal = mkCell("Coal");
     expect(cellMinable(coal, 1, veinContent)).toBe(true);
+  });
+});
+describe("applyVeinCommand — gather (US1)", () => {
+  it("a fresh profile gathers flint and wood with no gate, amounts exact", () => {
+    const state = createInitialVeinState(1, veinContent);
+    const flint = applyVeinCommand(state, { kind: "gather", sourceId: "forest-flint" }, veinContent);
+    expect(flint.blockReason).toBeNull();
+    expect(flint.state.stock["flint"]?.toString()).toBe("1");
+    expect(flint.state.stock["wood"]).toBeUndefined();
+    const wood = applyVeinCommand(flint.state, { kind: "gather", sourceId: "forest-wood" }, veinContent);
+    expect(wood.blockReason).toBeNull();
+    expect(wood.state.stock["wood"]?.toString()).toBe("1");
+    expect(wood.state.stock["flint"]?.toString()).toBe("1");
+  });
+
+  it("gathering never consumes rng or touches cells or pickaxes", () => {
+    const state = createInitialVeinState(1, veinContent);
+    const gathered = applyVeinCommand(state, { kind: "gather", sourceId: "forest-flint" }, veinContent);
+    expect(gathered.state.rng).toEqual(state.rng);
+    expect(gathered.state.cells).toBe(state.cells);
+    expect(gathered.state.pickaxesOwned).toEqual(state.pickaxesOwned);
+  });
+
+  it("an unknown source id is denied with the same state reference", () => {
+    const state = createInitialVeinState(1, veinContent);
+    const denied = applyVeinCommand(state, { kind: "gather", sourceId: "quarry" }, veinContent);
+    expect(denied.blockReason).toBe("invalid-command");
+    expect(denied.state).toBe(state);
   });
 });
