@@ -176,6 +176,34 @@ export function applyVeinCommand(
       }
       return { state: { ...state, stock }, blockReason: null };
     }
+    case "smelt": {
+      const recipe = content.smeltRecipes.find((entry) => entry.sources.includes(command.oreId));
+      if (recipe === undefined) return { state, blockReason: "invalid-command" };
+      const have = state.stock[command.oreId] ?? d(0);
+      if (have.lt(d(1))) return { state, blockReason: "missing-input" };
+      let stock = stockRemove(state.stock, command.oreId, d(1));
+      stock = stockAdd(stock, recipe.ingotId, d(1));
+      return { state: { ...state, stock }, blockReason: null };
+    }
+    case "craftPickaxe": {
+      const def = content.pickaxes.find((entry) => entry.tier === command.tier);
+      if (def === undefined) return { state, blockReason: "invalid-command" };
+      if (state.pickaxesOwned.includes(def.tier)) return { state, blockReason: "already-installed" };
+      if (def.prerequisiteTier !== null && !state.pickaxesOwned.includes(def.prerequisiteTier)) {
+        return { state, blockReason: "locked" };
+      }
+      let stock = state.stock;
+      for (const [id, qty] of Object.entries(def.inputs)) {
+        if ((stock[id] ?? d(0)).lt(qty)) return { state, blockReason: "missing-input" };
+      }
+      for (const [id, qty] of Object.entries(def.inputs)) {
+        stock = stockRemove(stock, id, qty);
+      }
+      return {
+        state: { ...state, stock, pickaxesOwned: [...state.pickaxesOwned, def.tier] },
+        blockReason: null,
+      };
+    }
     default:
       return { state, blockReason: "invalid-command" };
   }

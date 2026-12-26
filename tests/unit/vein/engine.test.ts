@@ -249,3 +249,96 @@ describe("applyVeinCommand — gather (US1)", () => {
     expect(denied.state).toBe(state);
   });
 });
+
+function withStock(state: ReturnType<typeof createInitialVeinState>, entries: Record<string, string>) {
+  const stock = { ...state.stock };
+  for (const [id, qty] of Object.entries(entries)) stock[id] = d(qty);
+  return { ...state, stock };
+}
+
+describe("applyVeinCommand — smelt (US2)", () => {
+  it("smelts 1 ore into 1 ingot from every contract source", () => {
+    for (const recipe of veinContent.smeltRecipes) {
+      for (const oreId of recipe.sources) {
+        const state = withStock(createInitialVeinState(1, veinContent), { [oreId]: "3" });
+        const result = applyVeinCommand(state, { kind: "smelt", oreId }, veinContent);
+        expect(result.blockReason, `${oreId}`).toBeNull();
+        expect(result.state.stock[oreId]?.toString()).toBe("2");
+        expect(result.state.stock[recipe.ingotId]?.toString()).toBe("1");
+      }
+    }
+  });
+
+  it("denies non-source and exempt ores without consuming anything", () => {
+    const state = withStock(createInitialVeinState(1, veinContent), { lignite: "5", coal: "5", tin: "5", copper: "1" });
+    for (const oreId of ["lignite", "coal", "tin", "rocksalt"]) {
+      const denied = applyVeinCommand(state, { kind: "smelt", oreId }, veinContent);
+      expect(denied.blockReason, oreId).toBe("invalid-command");
+      expect(denied.state).toBe(state);
+    }
+  });
+
+  it("denies smelting without ore and consumes nothing", () => {
+    const state = createInitialVeinState(1, veinContent);
+    const denied = applyVeinCommand(state, { kind: "smelt", oreId: "copper" }, veinContent);
+    expect(denied.blockReason).toBe("missing-input");
+    expect(denied.state).toBe(state);
+  });
+});
+
+describe("applyVeinCommand — craftPickaxe (US2)", () => {
+  it("runs the tier 1 to 3 ladder from smelted inputs and keeps owned tiers permanent", () => {
+    const state = withStock(createInitialVeinState(1, veinContent), {
+      flint: "5",
+      wood: "6",
+      copperIngot: "5",
+      ironIngot: "8",
+    });
+    const first = applyVeinCommand(state, { kind: "craftPickaxe", tier: 1 }, veinContent);
+    expect(first.blockReason).toBeNull();
+    expect(first.state.pickaxesOwned).toEqual([1]);
+    expect(first.state.stock["flint"]?.toString()).toBe("0");
+    expect(first.state.stock["wood"]?.toString()).toBe("4");
+    expect(equippedLevel(first.state)).toBe(1);
+
+    const second = applyVeinCommand(first.state, { kind: "craftPickaxe", tier: 2 }, veinContent);
+    expect(second.blockReason).toBeNull();
+    expect(second.state.pickaxesOwned).toEqual([1, 2]);
+    expect(second.state.stock["copperIngot"]?.toString()).toBe("0");
+    expect(equippedLevel(second.state)).toBe(2);
+
+    const third = applyVeinCommand(second.state, { kind: "craftPickaxe", tier: 3 }, veinContent);
+    expect(third.blockReason).toBeNull();
+    expect(third.state.pickaxesOwned).toEqual([1, 2, 3]);
+    expect(third.state.stock["ironIngot"]?.toString()).toBe("0");
+    expect(equippedLevel(third.state)).toBe(3);
+
+    const recraft = applyVeinCommand(third.state, { kind: "craftPickaxe", tier: 1 }, veinContent);
+    expect(recraft.blockReason).toBe("already-installed");
+    expect(recraft.state).toBe(third.state);
+  });
+
+  it("denies the tier skip: iron sources alone do not unlock tier 3 without tier 1", () => {
+    const state = withStock(createInitialVeinState(1, veinContent), { ironIngot: "8", wood: "2", copperIngot: "5" });
+    const skipped = applyVeinCommand(state, { kind: "craftPickaxe", tier: 3 }, veinContent);
+    expect(skipped.blockReason).toBe("locked");
+    expect(skipped.state).toBe(state);
+    const tier2First = applyVeinCommand(state, { kind: "craftPickaxe", tier: 2 }, veinContent);
+    expect(tier2First.blockReason).toBe("locked");
+  });
+
+  it("denies missing inputs without consuming anything", () => {
+    const state = withStock(createInitialVeinState(1, veinContent), { flint: "4", wood: "2" });
+    const denied = applyVeinCommand(state, { kind: "craftPickaxe", tier: 1 }, veinContent);
+    expect(denied.blockReason).toBe("missing-input");
+    expect(denied.state).toBe(state);
+    expect(denied.state.stock["flint"]?.toString()).toBe("4");
+  });
+
+  it("denies unknown tiers defensively", () => {
+    const state = createInitialVeinState(1, veinContent);
+    const denied = applyVeinCommand(state, { kind: "craftPickaxe", tier: 4 }, veinContent);
+    expect(denied.blockReason).toBe("invalid-command");
+    expect(denied.state).toBe(state);
+  });
+});

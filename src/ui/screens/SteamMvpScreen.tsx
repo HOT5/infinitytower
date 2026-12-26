@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type Change
 import { ForestScene, type ForestSceneHandle } from "../components/ForestScene";
 import { steamContent, veinContent } from "../../content";
 import { createInitialSteamState } from "../../engine/steam";
-import { ZERO } from "../../lib/decimal";
+import { ZERO, d } from "../../lib/decimal";
 import { store } from "../../state/store";
 import {
   selectSteamView,
@@ -209,8 +209,35 @@ const dataCommandOf = (command: SteamActionView["command"]): string => {
   }
 };
 
+interface VeinRow {
+  id: string;
+  noun: string;
+  detail: string;
+  inputsText: string;
+  outputsText: string;
+  verb: string;
+  complete?: boolean;
+  completeLabel?: string | null;
+  reason?: string;
+  primary?: boolean;
+  onClick: () => void;
+}
+
+const INGOT_LABELS: Readonly<Record<string, string>> = {
+  copperIngot: "Copper ingot",
+  ironIngot: "Iron ingot",
+};
+
+const STOCK_LABELS: Readonly<Record<string, string>> = {
+  flint: "Flint",
+  wood: "Wood",
+  copperIngot: "Copper ingot",
+  ironIngot: "Iron ingot",
+};
+
 export function SteamMvpScreen() {
   const runtime = useSyncExternalStore(store.subscribe, store.getSteam);
+  const veinRuntime = useSyncExternalStore(store.subscribe, store.getVein);
   const narrow = useNarrowLayout();
   const [tab, setTab] = useState<ScreenTab>("overview");
   const [pin, setPin] = useState<string>("q-wood");
@@ -415,7 +442,6 @@ export function SteamMvpScreen() {
   const pick = state.facts["q-pick"] === true;
   const bronze = state.facts["q-bronze"] === true;
   const furnaceInstalled = state.machines["furnace"]?.installed === true;
-  const workbenchInstalled = state.machines["workbench"]?.installed === true;
   const utilityRow = view.utilityRows.length > 0 ? view.utilityRows[0] : null;
   const running = utilityRow !== null && utilityRow.allocated.gt(ZERO);
   const supplyText = utilityRow !== null ? utilityRow.supply.toString() : "0";
@@ -807,37 +833,137 @@ export function SteamMvpScreen() {
     setAnnouncement(`${label} accepted.`);
   };
 
-  const renderVeinGatherRow = (
-    rowId: string,
-    sourceId: string,
-    noun: string,
-    detail: string,
-    verb: string,
-    primary: boolean,
-  ) => (
-    <div className="row action-row forest-gather" data-state="ready" key={rowId}>
-      <div>
-        <b>{noun}</b>
-        <small>{detail}</small>
+  const renderVeinRow = (row: VeinRow) => {
+    const complete = row.complete === true;
+    const reasonText = !complete && (row.reason ?? "") !== "" ? (row.reason ?? "") : "";
+    return (
+      <div
+        className={`row action-row${row.primary === true ? " forest-gather" : ""}`}
+        data-state={complete ? "complete" : "ready"}
+        key={row.id}
+      >
+        <div>
+          <b>{row.noun}</b>
+          <small>{row.detail}</small>
+        </div>
+        <div>
+          <small>{row.inputsText}</small>
+          <small>{row.outputsText}</small>
+        </div>
+        <div>
+          <button
+            className={row.primary === true ? "button primary" : "button"}
+            id={row.id}
+            aria-describedby={`${row.id}-reason`}
+            aria-disabled={reasonText !== "" || complete}
+            aria-label={complete ? `${row.verb} — complete` : row.verb}
+            onClick={row.onClick}
+          >
+            {complete && row.completeLabel != null ? row.completeLabel : row.verb}
+          </button>
+          <small id={`${row.id}-reason`} className="reason">
+            {reasonText || null}
+          </small>
+        </div>
       </div>
-      <div>
-        <small>by hand</small>
-        <small>+1 {noun}</small>
-      </div>
-      <div>
-        <button
-          className={primary ? "button primary" : "button"}
-          id={rowId}
-          aria-describedby={`${rowId}-reason`}
-          aria-label={verb}
-          onClick={() => onVeinGather(sourceId, verb)}
-        >
-          {verb}
-        </button>
-        <small id={`${rowId}-reason`} className="reason" />
-      </div>
-    </div>
-  );
+    );
+  };
+
+  const forestVeinRows: VeinRow[] = [
+    {
+      id: "vein-gather-wood",
+      noun: "Wood",
+      detail: "Trees at the forest edge",
+      inputsText: "by hand",
+      outputsText: "+1 Wood",
+      verb: "Cut wood",
+      primary: true,
+      onClick: () => onVeinGather("forest-wood", "Cut wood"),
+    },
+    {
+      id: "vein-gather-flint",
+      noun: "Flint",
+      detail: "Loose stones along the path",
+      inputsText: "by hand",
+      outputsText: "+1 Flint",
+      verb: "Gather flint",
+      onClick: () => onVeinGather("forest-flint", "Gather flint"),
+    },
+  ];
+
+  const workshopVeinRows: VeinRow[] = [];
+  for (const recipe of veinContent.smeltRecipes) {
+    const ingotLabel = INGOT_LABELS[recipe.ingotId] ?? recipe.ingotId;
+    for (const oreId of recipe.sources) {
+      const material = veinContent.materials.find((entry) => entry.id === oreId);
+      const materialName = material?.displayName ?? oreId;
+      const enough = (veinRuntime.state.stock[oreId] ?? ZERO).gte(d(1));
+      const needText = `Need 1 ${materialName}.`;
+      workshopVeinRows.push({
+        id: `smelt-${oreId}`,
+        noun: materialName,
+        detail: `Smelts to ${ingotLabel.toLowerCase()}`,
+        inputsText: `1 ${materialName}`,
+        outputsText: `+1 ${ingotLabel}`,
+        verb: "Smelt",
+        reason: enough ? "" : needText,
+        onClick: () => {
+          if (!enough) {
+            setAnnouncement(needText);
+            return;
+          }
+          store.dispatchVein({ kind: "smelt", oreId });
+          setAnnouncement(`${materialName} smelted into ${ingotLabel.toLowerCase()}.`);
+        },
+      });
+    }
+  }
+  for (const def of veinContent.pickaxes) {
+    const owned = veinRuntime.state.pickaxesOwned.includes(def.tier);
+    const prereqDef =
+      def.prerequisiteTier !== null
+        ? veinContent.pickaxes.find((entry) => entry.tier === def.prerequisiteTier)
+        : undefined;
+    const prereqOwned = def.prerequisiteTier === null || veinRuntime.state.pickaxesOwned.includes(def.prerequisiteTier);
+    const missing: string[] = [];
+    for (const [id, qty] of Object.entries(def.inputs)) {
+      if ((veinRuntime.state.stock[id] ?? ZERO).lt(qty)) {
+        missing.push(`${qty.toString()} ${STOCK_LABELS[id] ?? id}`);
+      }
+    }
+    const missingText = `Needs ${missing.join(" and ")}.`;
+    const prereqText = `Craft the ${prereqDef?.name ?? "previous pickaxe"} first.`;
+    const reason = owned ? "" : !prereqOwned ? prereqText : missing.length > 0 ? missingText : "";
+    workshopVeinRows.push({
+      id: `craft-pickaxe-${def.tier}`,
+      noun: def.name,
+      detail: "Equips automatically when owned",
+      inputsText: Object.entries(def.inputs)
+        .map(([id, qty]) => `${qty.toString()} ${STOCK_LABELS[id] ?? id}`)
+        .join(" · "),
+      outputsText: owned ? "Owned" : `Mines level ${def.level} materials`,
+      verb: "Craft",
+      complete: owned,
+      completeLabel: "Crafted",
+      reason,
+      onClick: () => {
+        if (owned) {
+          setAnnouncement(`${def.name} is already crafted.`);
+          return;
+        }
+        if (!prereqOwned) {
+          setAnnouncement(prereqText);
+          return;
+        }
+        if (missing.length > 0) {
+          setAnnouncement(missingText);
+          return;
+        }
+        store.dispatchVein({ kind: "craftPickaxe", tier: def.tier });
+        setAnnouncement(`${def.name} crafted.`);
+      },
+    });
+  }
 
   const flintPick = veinContent.pickaxes[0];
   const flintPickText = `A flint pickaxe needs ${flintPick.inputs["flint"]?.toString()} flint and ${flintPick.inputs["wood"]?.toString()} wood.`;
@@ -1364,12 +1490,7 @@ export function SteamMvpScreen() {
         <p className="muted">Cut wood and gather flint by hand. Both feed your mining stockpile.</p>
         {tab === "forest" ? <ForestScene ref={forestSceneRef} /> : null}
         <div id="forest-actions">
-          {tab === "forest"
-            ? [
-                renderVeinGatherRow("vein-gather-wood", "forest-wood", "Wood", "Trees at the forest edge", "Cut wood", true),
-                renderVeinGatherRow("vein-gather-flint", "forest-flint", "Flint", "Loose stones along the path", "Gather flint", false),
-              ]
-            : null}
+          {tab === "forest" ? forestVeinRows.map(renderVeinRow) : null}
         </div>
         <div className="forest-route">
           <span>
@@ -1401,24 +1522,9 @@ export function SteamMvpScreen() {
         <div className="heading">
           <h2>Workshop</h2>
         </div>
-        <p className="muted">Smelt copper and tin in a furnace, then alloy bronze for Steam equipment.</p>
-        <dl className="kv" id="equipment">
-          <div>
-            <dt>Workbench</dt>
-            <dd>{workbenchInstalled ? "Installed" : "Unbuilt"}</dd>
-          </div>
-          <div>
-            <dt>Stone pick</dt>
-            <dd>{pick ? "Permanent" : "Uncrafted"}</dd>
-          </div>
-          <div>
-            <dt>Furnace</dt>
-            <dd>{furnaceInstalled ? "Installed" : "Unbuilt"}</dd>
-          </div>
-        </dl>
-        {!inOverview ? manualCurrentBlock : null}
+        <p className="muted">Smelt ores into ingots, then craft a better pickaxe. This Workshop is your furnace and bench.</p>
         <div id="workshop-actions">
-          {tab === "workshop" ? rows.map((action) => renderRow(action, false)) : null}
+          {tab === "workshop" ? workshopVeinRows.map(renderVeinRow) : null}
         </div>
       </section>
       <section className="panel" id="power" role="tabpanel" aria-labelledby="tab-power" hidden={tab !== "power"} data-requirements="M03 M04 M08">
