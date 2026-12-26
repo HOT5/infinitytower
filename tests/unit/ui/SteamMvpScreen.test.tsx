@@ -20,6 +20,7 @@ beforeEach(() => {
   vi.setSystemTime(0);
   localStorage.clear();
   store.reinitSteam(0);
+  store.reinitVein(0);
 });
 
 afterEach(() => {
@@ -30,7 +31,6 @@ afterEach(() => {
 describe("Steam MVP shell — focus and tab routing", () => {
   it("announces the blocker in place and keeps the reason attached to a disabled gather", () => {
     render(<SteamMvpScreen />);
-    fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
     const gather = screen.getByRole("button", { name: "Mine copper" });
     expect(gather).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(gather);
@@ -45,22 +45,10 @@ describe("Steam MVP shell — focus and tab routing", () => {
     expect(mineTab).toHaveAttribute("aria-selected", "true");
     expect(document.activeElement?.id).toBe("tab-mine");
     expect(
-      screen.getByText("Collect loose stone. A permanent stone pick opens copper, tin, and coal. Bronze opens iron."),
+      screen.getByText(
+        "Walk the rock field to find veins and break blocks to identify them. Discovered veins can be mined from anywhere.",
+      ),
     ).toBeInTheDocument();
-  });
-
-  it("explains an unavailable ore and jumps to its unlock recipe", () => {
-    render(<SteamMvpScreen />);
-    fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
-    fireEvent.click(screen.getByRole("button", { name: "Mine copper" }));
-    const jump = document.getElementById("gather-mine-copper")?.closest(".row")?.querySelector("button.jump");
-    expect(jump).not.toBeNull();
-    expect(jump).not.toHaveAttribute("hidden");
-    fireEvent.click(jump!);
-    expect(
-      screen.getByText("Smelt copper and tin in a furnace, then alloy bronze for Steam equipment."),
-    ).toBeInTheDocument();
-    expect(document.activeElement?.id).toBe("recipe-craft-stone-pick");
   });
 });
 
@@ -79,7 +67,6 @@ describe("Steam MVP shell — machine states", () => {
     state.manualBatch = { recipeId: "make-charcoal", ticksRemaining: 2 };
     seedSteam(state, 24000);
     render(<SteamMvpScreen />);
-    fireEvent.click(screen.getByRole("tab", { name: "Workshop" }));
     expect(document.getElementById("recipe-smelt-copper-reason")?.textContent).toBe("Furnace busy, 2 s remaining.");
     expect(screen.getByText("Make charcoal · 2 s remaining")).toBeInTheDocument();
   });
@@ -237,16 +224,16 @@ describe("Steam MVP shell — forest scene", () => {
   it("ignores clicks on the display-only scene canvas", () => {
     openForest();
     fireEvent.click(sceneCanvas());
-    expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("0");
+    expect(store.getVein().state.stock["wood"]?.toString()).toBe("0");
   });
 
   it("fells a cedar on a Cut wood press and grants exactly one wood per press", () => {
     openForest();
-    fireEvent.click(document.getElementById("gather-forest-wood")!);
-    expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("1");
+    fireEvent.click(document.getElementById("vein-gather-wood")!);
+    expect(store.getVein().state.stock["wood"]?.toString()).toBe("1");
     expect(document.getElementById("feedback")?.textContent).toContain("Cut wood accepted.");
-    fireEvent.click(document.getElementById("gather-forest-wood")!);
-    expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("2");
+    fireEvent.click(document.getElementById("vein-gather-wood")!);
+    expect(store.getVein().state.stock["wood"]?.toString()).toBe("2");
   });
 
   it("still cuts on the button with reduced motion enabled", () => {
@@ -261,7 +248,7 @@ describe("Steam MVP shell — forest scene", () => {
       }) as unknown as MediaQueryList,
     );
     openForest();
-    fireEvent.click(document.getElementById("gather-forest-wood")!);
-    expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("1");
+    fireEvent.click(document.getElementById("vein-gather-wood")!);
+    expect(store.getVein().state.stock["wood"]?.toString()).toBe("1");
   });
 });

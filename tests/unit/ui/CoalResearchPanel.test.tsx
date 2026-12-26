@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
-import { App } from "../../../src/ui/App";
+import { MineScreen } from "../../../src/ui/screens/MineScreen";
 import { store } from "../../../src/state/store";
 import { content } from "../../../src/content";
 import { PRODUCER_OFFLINE_CAP_MS } from "../../../src/engine/power";
@@ -72,7 +72,7 @@ describe("CoalResearchPanel — previews, gating and the buy controls (065 US1)"
   });
 
   it("fresh render: all three previews are readable at science 0 and every buy control is disabled", () => {
-    const { container } = render(<App />);
+    const { container } = render(<MineScreen />);
     const panel = panelOf(container);
     expect(panel.textContent).toContain("Better engine");
     expect(panel.textContent).toContain("Each generator makes 3 power.");
@@ -93,7 +93,7 @@ describe("CoalResearchPanel — previews, gating and the buy controls (065 US1)"
   });
 
   it("buying Better engine flips the row to researched, deducts exactly 200 and lifts Made/s", () => {
-    const { container } = render(<App />);
+    const { container } = render(<MineScreen />);
     seedStaff(3, 1, 0, 1);
     const strip = container as unknown as HTMLElement;
     expect(statValue(strip, "Made/s")).toBe("2");
@@ -112,7 +112,7 @@ describe("CoalResearchPanel — previews, gating and the buy controls (065 US1)"
   });
 
   it("the bit row reads its preview while gated by cost and flips to researched at exactly 2 000", () => {
-    const { container } = render(<App />);
+    const { container } = render(<MineScreen />);
     const panel = panelOf(container);
     seedScience(1999);
     expect(store.getState().mine.power.science.toString()).toBe("1999");
@@ -132,7 +132,7 @@ describe("CoalResearchPanel — previews, gating and the buy controls (065 US1)"
   });
 
   it("the era goal names its missing prereqs while gated, flips to the achieved marker at 40 000 and rides the save", () => {
-    const { container } = render(<App />);
+    const { container } = render(<MineScreen />);
     const panel = panelOf(container);
     expect(panel.textContent).toContain("Requires Better engine + Better drill bit");
     expect(panel.querySelector(".research-sequence__card--era")?.textContent).not.toContain("Coal era complete");
@@ -169,7 +169,7 @@ describe("CoalResearchPanel — previews, gating and the buy controls (065 US1)"
   });
 
   it("the research buy names collide with neither the strip buy labels nor the nav pill", () => {
-    render(<App />);
+    render(<MineScreen />);
     expect(
       screen.getByRole("button", { name: "Research Better engine for 200 science" }),
     ).toBeInTheDocument();

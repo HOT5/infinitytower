@@ -3,13 +3,15 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import steamStyles from "../../src/ui/styles.css?raw";
 import { store } from "../../src/state/store";
 import { SteamMvpScreen } from "../../src/ui/screens/SteamMvpScreen";
-import type { SteamState } from "../../src/engine/model";
-import { stock } from "../unit/steam/fixtures";
+import { veinContent } from "../../src/content/veins";
+import { cellMinable } from "../../src/engine/vein";
 
-function steamState(): SteamState {
-  const current = store.getSteam().state;
-  if (current === null) throw new Error("steam state missing after mount");
-  return current;
+function veinStockTotal(): number {
+  let total = 0;
+  for (const qty of Object.values(store.getVein().state.stock)) {
+    total += Number(qty.toString());
+  }
+  return total;
 }
 
 beforeEach(() => {
@@ -17,6 +19,7 @@ beforeEach(() => {
   vi.setSystemTime(0);
   localStorage.clear();
   store.reinitSteam(0);
+  store.reinitVein(0);
 });
 
 afterEach(() => {
@@ -24,120 +27,64 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Steam MVP smoke — full catalog walkthrough through ordinary UI actions", () => {
-  it("mounts the store, gathers, alloys first bronze, runs the first steam batch, repeats, resumes offline and shows Steam Age complete", () => {
-    const { container } = render(<SteamMvpScreen />);
-    expect(steamState().cursorMs).toBe(0);
-    expect(stock(steamState(), "wood")).toBe("0");
-    expect(screen.getByText("Gather two wood")).toBeInTheDocument();
-    expect(screen.getByText("0 / 2")).toBeInTheDocument();
-
-    let tab = "Overview";
+describe("Steam MVP smoke — one-sitting mining loop through ordinary UI actions (SC-001)", () => {
+  it("gathers flint and wood, crafts the flint pickaxe, discovers and identifies a vein, extracts from the row, and persists through reload", () => {
+    render(<SteamMvpScreen />);
+    expect(document.querySelector(".steam-screen")).not.toBeNull();
     const goTo = (next: string): void => {
-      if (next === tab) return;
       fireEvent.click(screen.getByRole("tab", { name: next }));
-      tab = next;
-    };
-    const click = (name: string, nowMs: number): void => {
-      vi.setSystemTime(nowMs);
-      fireEvent.click(screen.getByRole("button", { name }));
-    };
-    const advanceTo = (nowMs: number): void => {
-      vi.setSystemTime(nowMs);
-      act(() => {
-        store.dispatchSteam({ kind: "tick", nowMs });
-      });
     };
 
-    for (let i = 0; i < 8; i += 1) click("Cut wood", i * 1000);
-    expect(stock(steamState(), "wood")).toBe("8");
-    expect(screen.getByText("Collect two loose stone")).toBeInTheDocument();
-
-    goTo("Mine");
-    for (let i = 0; i < 14; i += 1) click("Collect loose stone", 8000 + i * 1000);
-    expect(stock(steamState(), "stone")).toBe("14");
+    goTo("Forest");
+    for (let i = 0; i < 5; i += 1) {
+      fireEvent.click(document.getElementById("vein-gather-flint")!);
+    }
+    for (let i = 0; i < 2; i += 1) {
+      fireEvent.click(document.getElementById("vein-gather-wood")!);
+    }
+    expect(store.getVein().state.stock["flint"]?.toString()).toBe("5");
+    expect(store.getVein().state.stock["wood"]?.toString()).toBe("2");
 
     goTo("Workshop");
-    click("Build workbench", 22000);
-    click("Craft stone pick", 23000);
-    click("Build furnace", 24000);
-    click("Make charcoal", 25000);
-    advanceTo(28000);
-    click("Make charcoal", 28000);
-    advanceTo(31000);
-    click("Make charcoal", 31000);
-    advanceTo(34000);
-    click("Make charcoal", 34000);
-    expect(stock(steamState(), "wood")).toBe("0");
+    expect(document.getElementById("craft-pickaxe-1")).not.toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(document.getElementById("craft-pickaxe-1")!);
+    expect(store.getVein().state.pickaxesOwned).toEqual([1]);
+    expect(document.getElementById("craft-pickaxe-1")?.textContent).toBe("Crafted");
+    expect(store.getVein().state.stock["flint"]?.toString()).toBe("0");
 
     goTo("Mine");
-    for (let i = 0; i < 10; i += 1) click("Mine copper", 41000 + i * 1000);
-    click("Mine tin", 51000);
-    expect(stock(steamState(), "copper")).toBe("10");
-    expect(stock(steamState(), "tin")).toBe("1");
+    expect(document.getElementById("vein-counter")?.textContent).toBe("discovered veins: 0 of max (120)");
+    fireEvent.click(document.getElementById("discover-vein")!);
+    let rounds = 0;
+    const identifiedCount = (): number =>
+      store.getVein().state.cells.filter((cell) => cell.identified).length;
+    while (identifiedCount() === 0 && rounds < 200) {
+      const current = store.getVein().state;
+      const cell = current.cells[current.characterCell];
+      if (!cellMinable(cell, 1, veinContent)) {
+        fireEvent.click(document.getElementById("discover-vein")!);
+      } else {
+        fireEvent.click(document.getElementById("mine-block")!);
+      }
+      rounds += 1;
+    }
+    expect(identifiedCount(), `identified after ${rounds} rounds`).toBe(1);
+    expect(document.getElementById("vein-counter")?.textContent).toBe("discovered veins: 1 of max (120)");
 
-    goTo("Workshop");
-    click("Smelt copper", 52000);
-    advanceTo(56000);
-    click("Smelt copper", 56000);
-    advanceTo(60000);
-    click("Smelt copper", 60000);
-    advanceTo(64000);
-    click("Smelt tin", 64000);
-    advanceTo(68000);
-    expect(stock(steamState(), "copper-ingot")).toBe("3");
-    expect(stock(steamState(), "tin-ingot")).toBe("1");
-    click("Alloy bronze", 68000);
-
-    advanceTo(73000);
-    expect(stock(steamState(), "bronze-ingot")).toBe("4");
-    expect(screen.getByText("Alloy bronze · 1/1")).toBeInTheDocument();
-
-    goTo("Power");
-    vi.setSystemTime(73000);
-    fireEvent.click(document.getElementById("recipe-build-boiler")!);
-    expect(stock(steamState(), "bronze-ingot")).toBe("2");
-    expect(stock(steamState(), "stone")).toBe("2");
-
-    goTo("Tower");
-    vi.setSystemTime(74000);
-    fireEvent.click(document.getElementById("recipe-build-processor")!);
-    expect(stock(steamState(), "bronze-ingot")).toBe("0");
-    expect(stock(steamState(), "stone")).toBe("0");
-
-    goTo("Power");
-    for (let i = 0; i < 7; i += 1) click("Draw water", 75000 + i * 1000);
-    expect(stock(steamState(), "water")).toBe("35");
-
-    click("Enable boiler", 82000);
-    goTo("Tower");
-    click("Run one batch", 82000);
-
-    advanceTo(87000);
-    expect(stock(steamState(), "copper-ingot")).toBe("2");
-    expect(stock(steamState(), "copper")).toBe("6");
-    expect(stock(steamState(), "water")).toBe("30");
-    expect(stock(steamState(), "charcoal")).toBe("3");
-    expect(screen.getByText("Finish a Steam batch · 1/1")).toBeInTheDocument();
-
-    click("Repeat batches", 87000);
-    expect(steamState().machines["steam-processor"].runMode).toBe("repeat");
+    const rowIndex = store.getVein().state.cells.findIndex((cell) => cell.identified);
+    const rowButton = document.getElementById(`mine-vein-${rowIndex}`);
+    expect(rowButton).not.toBeNull();
+    const before = veinStockTotal();
+    fireEvent.click(rowButton!);
+    expect(veinStockTotal()).toBe(before + 1);
 
     act(() => {
-      store.reinitSteam(117000);
+      store.reinitVein(0);
     });
-    expect(
-      screen.getByText("30 s simulated, 6 repeat batches, +12 copper ingots, Steam Age complete."),
-    ).toBeInTheDocument();
-    expect(stock(steamState(), "copper-ingot")).toBe("14");
-    expect(stock(steamState(), "copper")).toBe("0");
-    expect(stock(steamState(), "water")).toBe("0");
-    expect(stock(steamState(), "charcoal")).toBe("0");
-
-    const victory = document.getElementById("victory");
-    expect(victory?.textContent).toContain("Steam Age complete");
-    expect(victory?.textContent).toContain("Future LV machines will turn Steam into electrical power.");
-    expect(container.querySelector(".quest-name")?.textContent).toBe("Steam Age complete");
+    expect(store.getVein().state.pickaxesOwned).toEqual([1]);
+    expect(store.getVein().state.cells[rowIndex].identified).toBe(true);
+    expect(veinStockTotal()).toBe(before + 1);
+    expect(document.getElementById("vein-counter")?.textContent).toBe("discovered veins: 1 of max (120)");
   });
 });
 
@@ -163,29 +110,15 @@ describe("Steam MVP smoke — layout reflow contracts", () => {
 });
 
 describe("Steam MVP smoke — keyboard focus routing", () => {
-  it("routes keyboard-activated pin and source navigation onto their target controls", () => {
+  it("routes keyboard-activated Forest navigation onto the flint pickaxe row in the Workshop", () => {
     render(<SteamMvpScreen />);
     fireEvent.click(screen.getByRole("tab", { name: "Forest" }));
-    const goMine = screen.getByRole("button", { name: "Go to Mine" });
-    goMine.focus();
-    expect(document.activeElement).toBe(goMine);
-    fireEvent.click(goMine);
-    expect(screen.getByRole("tab", { name: "Mine" })).toHaveAttribute("aria-selected", "true");
-    expect(document.activeElement?.id).toBe("gather-mine-stone");
-
-    fireEvent.click(screen.getByRole("tab", { name: "Forest" }));
-    vi.setSystemTime(0);
-    fireEvent.click(screen.getByRole("button", { name: "Cut wood" }));
-    vi.setSystemTime(1000);
-    fireEvent.click(screen.getByRole("button", { name: "Cut wood" }));
-    const pinJump = document.getElementById("pin-jump");
-    expect(pinJump).not.toBeNull();
-    expect(pinJump?.textContent).toBe("Go to collect loose stone");
-    pinJump?.focus();
-    expect(document.activeElement).toBe(pinJump);
-    fireEvent.click(pinJump!);
-    expect(screen.getByRole("tab", { name: "Mine" })).toHaveAttribute("aria-selected", "true");
-    expect(document.activeElement?.id).toBe("gather-mine-stone");
+    const goWorkshop = screen.getByRole("button", { name: "Go to Workshop" });
+    goWorkshop.focus();
+    expect(document.activeElement).toBe(goWorkshop);
+    fireEvent.click(goWorkshop);
+    expect(screen.getByRole("tab", { name: "Workshop" })).toHaveAttribute("aria-selected", "true");
+    expect(document.activeElement?.id).toBe("craft-pickaxe-1");
   });
 });
 
