@@ -1,5 +1,5 @@
-import { d, type Decimal } from "../lib/decimal";
-import { VEIN_LAYER_ROLE_KEYS, type VeinContent, type VeinMixDef } from "../content/veins";
+import { ZERO, d, type Decimal } from "../lib/decimal";
+import { VEIN_LAYER_COUNT, VEIN_LAYER_ROLE_KEYS, type VeinContent, type VeinMixDef } from "../content/veins";
 import { createRng, nextRng, rollInt, type RollResult } from "./rng";
 import { VEIN_SAVE_VERSION } from "./save/schema";
 import type { RngState, VeinCell, VeinCommand, VeinState, VeinTransition } from "./model";
@@ -161,6 +161,51 @@ export function stockRemove(stock: Record<string, Decimal>, id: string, qty: Dec
   return { ...stock, [id]: (stock[id] ?? d(0)).sub(qty) };
 }
 
+function breakBlock(
+  state: VeinState,
+  cellIndex: number,
+  content: VeinContent,
+  withProgress: boolean,
+): VeinTransition {
+  const cell = state.cells[cellIndex];
+  const draw = drawLayerMaterial(content, cell.mixId, cell.layerIndex, state.rng);
+  const rng = draw.rng;
+  const equipped = equippedLevel(state);
+  if (equipped <= 0 || levelOf(content, draw.value) > equipped) {
+    return { state: { ...state, rng }, blockReason: "tool-gap" };
+  }
+  const stock = stockAdd(state.stock, draw.value, d(1));
+  const remainders = [...cell.remainders] as [Decimal, Decimal, Decimal, Decimal];
+  remainders[cell.layerIndex] = remainders[cell.layerIndex].sub(d(1));
+  const discoveredProgress =
+    withProgress && !cell.identified
+      ? Math.min(cell.discoveredProgress + 1, content.tuning.identificationThreshold)
+      : cell.discoveredProgress;
+  const cells = [...state.cells];
+  if (remainders[cell.layerIndex].gt(ZERO)) {
+    cells[cellIndex] = {
+      ...cell,
+      remainders,
+      discoveredProgress,
+      identified: discoveredProgress >= content.tuning.identificationThreshold,
+    };
+    return { state: { ...state, rng, cells, stock }, blockReason: null };
+  }
+  if (cell.layerIndex < VEIN_LAYER_COUNT - 1) {
+    cells[cellIndex] = {
+      ...cell,
+      remainders,
+      layerIndex: cell.layerIndex + 1,
+      discoveredProgress,
+      identified: discoveredProgress >= content.tuning.identificationThreshold,
+    };
+    return { state: { ...state, rng, cells, stock }, blockReason: null };
+  }
+  const respawn = respawnVein(state.cells, cellIndex, rng, content);
+  cells[cellIndex] = respawn.value;
+  return { state: { ...state, rng: respawn.rng, cells, stock }, blockReason: null };
+}
+
 export function applyVeinCommand(
   state: VeinState,
   command: VeinCommand,
@@ -175,6 +220,22 @@ export function applyVeinCommand(
         stock = stockAdd(stock, id, qty);
       }
       return { state: { ...state, stock }, blockReason: null };
+    }
+    case "discover": {
+      const target = nextUnknownCell(state.cells, state.characterCell, equippedLevel(state), content);
+      if (target === null) return { state, blockReason: "exhausted" };
+      if (target === state.characterCell) return { state, blockReason: null };
+      return { state: { ...state, characterCell: target }, blockReason: null };
+    }
+    case "mineBlock":
+      return breakBlock(state, state.characterCell, content, true);
+    case "mineVein": {
+      const index = command.cellIndex;
+      if (!Number.isInteger(index) || index < 0 || index >= state.cells.length) {
+        return { state, blockReason: "invalid-command" };
+      }
+      if (!state.cells[index].identified) return { state, blockReason: "invalid-command" };
+      return breakBlock(state, index, content, false);
     }
     case "smelt": {
       const recipe = content.smeltRecipes.find((entry) => entry.sources.includes(command.oreId));

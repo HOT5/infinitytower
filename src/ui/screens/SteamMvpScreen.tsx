@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
 import { ForestScene, type ForestSceneHandle } from "../components/ForestScene";
+import { VeinField } from "../components/VeinField";
+import { cellMinable, equippedLevel } from "../../engine/vein";
 import { steamContent, veinContent } from "../../content";
 import { createInitialSteamState } from "../../engine/steam";
 import { ZERO, d } from "../../lib/decimal";
@@ -446,8 +448,10 @@ export function SteamMvpScreen() {
   const running = utilityRow !== null && utilityRow.allocated.gt(ZERO);
   const supplyText = utilityRow !== null ? utilityRow.supply.toString() : "0";
   const allocatedText = utilityRow !== null ? utilityRow.allocated.toString() : "0";
-  const woodText = (state.inventory["wood"] ?? ZERO).toString();
-  const ingotText = (state.inventory["copper-ingot"] ?? ZERO).toString();
+  const woodText = (veinRuntime.state.stock["wood"] ?? ZERO).toString();
+  const flintText = (veinRuntime.state.stock["flint"] ?? ZERO).toString();
+  const copperIngotText = (veinRuntime.state.stock["copperIngot"] ?? ZERO).toString();
+  const ironIngotText = (veinRuntime.state.stock["ironIngot"] ?? ZERO).toString();
   const waterText = (state.inventory["water"] ?? ZERO).toString();
 
   const awaitingIds = new Set<string>();
@@ -961,6 +965,57 @@ export function SteamMvpScreen() {
         }
         store.dispatchVein({ kind: "craftPickaxe", tier: def.tier });
         setAnnouncement(`${def.name} crafted.`);
+      },
+    });
+  }
+
+  const veinState = veinRuntime.state;
+  const equippedTier = equippedLevel(veinState);
+  const equippedPick = veinContent.pickaxes.find((entry) => entry.tier === equippedTier);
+  const identifiedCount = veinState.cells.filter((cell) => cell.identified).length;
+  const fieldExhausted = identifiedCount >= veinContent.tuning.gridCells;
+
+  const handleDiscover = (): void => {
+    if (fieldExhausted) {
+      setAnnouncement("Every cell is already discovered.");
+      return;
+    }
+    store.dispatchVein({ kind: "discover" });
+    setAnnouncement("You walk toward an unknown cell.");
+  };
+
+  const handleMineBlock = (): void => {
+    if (equippedTier <= 0) {
+      setAnnouncement("Bare hands move no rock.");
+      return;
+    }
+    store.dispatchVein({ kind: "mineBlock" });
+    setAnnouncement("You break a block.");
+  };
+
+  const discoveredVeinRows: VeinRow[] = [];
+  for (let index = 0; index < veinState.cells.length; index += 1) {
+    const cell = veinState.cells[index];
+    if (!cell.identified) continue;
+    const mix = veinContent.mixes.find((entry) => entry.id === cell.mixId);
+    const mixName = mix?.displayName ?? cell.mixId;
+    const minable = cellMinable(cell, equippedTier, veinContent);
+    const remainText = (cell.remainders[cell.layerIndex] ?? ZERO).toString();
+    discoveredVeinRows.push({
+      id: `mine-vein-${index}`,
+      noun: `${mixName} vein`,
+      detail: `Layer ${cell.layerIndex + 1}, ${remainText} blocks left`,
+      inputsText: "your pickaxe",
+      outputsText: "+1 ore",
+      verb: "Mine",
+      reason: minable ? "" : "Too hard for your pickaxe.",
+      onClick: () => {
+        if (!minable) {
+          setAnnouncement("Too hard for your pickaxe.");
+          return;
+        }
+        store.dispatchVein({ kind: "mineVein", cellIndex: index });
+        setAnnouncement(`You mine the ${mixName} vein.`);
       },
     });
   }
@@ -1509,13 +1564,37 @@ export function SteamMvpScreen() {
       <section className="panel" id="mine" role="tabpanel" aria-labelledby="tab-mine" hidden={tab !== "mine"} data-requirements="M01 M03 M08">
         <div className="heading">
           <h2>Mine</h2>
-          <small id="tool-state">{pick ? "Stone pick · permanent" : "Bare hands"}</small>
+          <small id="tool-state">{equippedPick !== undefined ? `${equippedPick.name} · equipped` : "Bare hands"}</small>
         </div>
         <p className="muted">
-          Collect loose stone. A permanent stone pick opens copper, tin, and coal. Bronze opens iron.
+          Walk the rock field to find veins and break blocks to identify them. Discovered veins can be mined from anywhere.
         </p>
-        <div id="mine-actions">
-          {tab === "mine" ? rows.map((action) => renderRow(action, false)) : null}
+        <p id="vein-counter">
+          discovered veins: {identifiedCount} of max ({veinContent.tuning.gridCells})
+        </p>
+        <div className="controls" id="mine-controls">
+          <button
+            className="button primary"
+            id="discover-vein"
+            aria-describedby="discover-vein-reason"
+            aria-disabled={fieldExhausted}
+            onClick={handleDiscover}
+          >
+            Discover a new vein
+          </button>
+          <small id="discover-vein-reason" className="reason">
+            {fieldExhausted ? "Every cell is already discovered." : null}
+          </small>
+          <button className="button" id="mine-block" aria-describedby="mine-block-reason" onClick={handleMineBlock}>
+            Mine block
+          </button>
+          <small id="mine-block-reason" className="reason">
+            {equippedTier <= 0 ? "Bare hands move no rock. Craft a pickaxe in the Workshop." : null}
+          </small>
+        </div>
+        {tab === "mine" ? <VeinField cells={veinState.cells} characterCell={veinState.characterCell} /> : null}
+        <div id="vein-list">
+          {tab === "mine" ? discoveredVeinRows.map(renderVeinRow) : null}
         </div>
       </section>
       <section className="panel" id="workshop" role="tabpanel" aria-labelledby="tab-workshop" hidden={tab !== "workshop"} data-requirements="M01 M02 M03">
@@ -1578,17 +1657,24 @@ export function SteamMvpScreen() {
               </b>
             </span>
             <span className="token energy">
-              <i aria-hidden="true">ϟ</i>
-              <small>Steam</small>
-              <b id="bar-steam" aria-label={`Steam per second ${supplyText}`}>
-                {supplyText}
+              <i aria-hidden="true">◇</i>
+              <small>Flint</small>
+              <b id="bar-flint" aria-label={`Flint ${flintText}`}>
+                {flintText}
               </b>
             </span>
             <span className="token science">
-              <i aria-hidden="true">◇</i>
-              <small>Copper ingot</small>
-              <b id="bar-ingot" aria-label={`Copper ingots ${ingotText}`}>
-                {ingotText}
+              <i aria-hidden="true">⬢</i>
+              <small>Cu ingot</small>
+              <b id="bar-copper-ingot" aria-label={`Copper ingots ${copperIngotText}`}>
+                {copperIngotText}
+              </b>
+            </span>
+            <span className="token science">
+              <i aria-hidden="true">⬡</i>
+              <small>Fe ingot</small>
+              <b id="bar-iron-ingot" aria-label={`Iron ingots ${ironIngotText}`}>
+                {ironIngotText}
               </b>
             </span>
           </div>

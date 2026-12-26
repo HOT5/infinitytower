@@ -1266,4 +1266,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen #overview .action-row .jump[hidden] { display: none; }
 @media (max-width: 470px) {
   .steam-screen #overview .action-row small { font-size: 11px; }
-}
+}.steam-screen .vein-field { display: block; margin: 12px 0; border: 1px solid var(--border); image-rendering: pixelated; }
+.steam-screen #mine-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.steam-screen #mine-controls .reason { flex-basis: 100%; }
+.steam-screen #vein-counter { margin: 6px 0; font-weight: 600; }
