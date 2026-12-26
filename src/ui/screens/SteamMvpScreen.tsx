@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
 import { ForestScene, type ForestSceneHandle } from "../components/ForestScene";
+import { OutpostMap } from "../components/OutpostMap";
 import { VeinField } from "../components/VeinField";
 import { cellMinable, equippedLevel } from "../../engine/vein";
 import { steamContent, veinContent } from "../../content";
@@ -89,19 +90,6 @@ interface QuickEntry {
   label: string;
   value: string;
   unit: string;
-}
-
-function useNarrowLayout(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      if (typeof window.matchMedia !== "function") return () => undefined;
-      const mql = window.matchMedia("(max-width: 959px)");
-      mql.addEventListener("change", onChange);
-      return () => mql.removeEventListener("change", onChange);
-    },
-    () => (typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 959px)").matches : false),
-    () => false,
-  );
 }
 
 function describeBlocker(
@@ -241,7 +229,6 @@ const STOCK_LABELS: Readonly<Record<string, string>> = {
 export function SteamMvpScreen() {
   const runtime = useSyncExternalStore(store.subscribe, store.getSteam);
   const veinRuntime = useSyncExternalStore(store.subscribe, store.getVein);
-  const narrow = useNarrowLayout();
   const [tab, setTab] = useState<ScreenTab>("forest");
   const [pin, setPin] = useState<string>("q-wood");
   const [announcement, setAnnouncement] = useState("");
@@ -1026,6 +1013,33 @@ export function SteamMvpScreen() {
   const identifiedCount = veinState.cells.filter((cell) => cell.identified).length;
   const fieldExhausted = identifiedCount >= veinContent.tuning.gridCells;
 
+  const captionText = view.proof.won
+    ? "Steam Age complete"
+    : running
+      ? "Steam running"
+      : utilityRow !== null && utilityRow.request.gt(ZERO)
+        ? "Steam waiting"
+        : equippedPick !== undefined
+          ? `${equippedPick.name} ready`
+          : "Hand gathering";
+
+  const sceneSurface =
+    tab === "forest" ? (
+      <ForestScene ref={forestSceneRef} />
+    ) : tab === "mine" ? (
+      <VeinField cells={veinState.cells} characterCell={veinState.characterCell} />
+    ) : (
+      <OutpostMap
+        installed={{
+          workbench: state.machines["workbench"]?.installed === true,
+          furnace: furnaceInstalled,
+          boiler: boilerInstalled,
+          processor: processor.installed,
+        }}
+        steamRunning={running}
+      />
+    );
+
   const handleDiscover = (): void => {
     if (fieldExhausted) {
       setAnnouncement("Every cell is already discovered.");
@@ -1574,7 +1588,6 @@ export function SteamMvpScreen() {
           <small className="coal">Hand gathering</small>
         </div>
         <p className="muted">Cut wood and gather flint by hand. Both feed your mining stockpile.</p>
-        {tab === "forest" ? <ForestScene ref={forestSceneRef} /> : null}
         <div id="forest-actions">
           {tab === "forest" ? forestVeinRows.map(renderVeinRow) : null}
         </div>
@@ -1600,7 +1613,6 @@ export function SteamMvpScreen() {
         <p className="muted">
           Walk the rock field to find veins and break blocks to identify them. Discovered veins can be mined from anywhere.
         </p>
-        {tab === "mine" ? <VeinField cells={veinState.cells} characterCell={veinState.characterCell} /> : null}
         <p id="vein-counter">
           discovered veins: {identifiedCount} of max ({veinContent.tuning.gridCells})
         </p>
@@ -1787,31 +1799,18 @@ export function SteamMvpScreen() {
         </nav>
       </header>
       <main data-requirements="M01 M02 M03 M04 M05 M06 M07 M08 M09 M10">
-        {narrow ? (
-          tab === "inventory" ? (
-            <>
-              {workDiv}
-              {questPanel}
-              {goalsPanel}
-            </>
-          ) : (
-            <>
-              {questPanel}
-              {workDiv}
-              {goalsPanel}
-            </>
-          )
-        ) : (
-          <>
-            <aside className="summary" aria-label="Quest and goals">
-              <div className="side-ledger">
-                {questPanel}
-                {goalsPanel}
-              </div>
-            </aside>
-            {workDiv}
-          </>
-        )}
+        {workDiv}
+        <aside className="summary" aria-label="Scene and goals">
+          <div className="side-ledger">
+            <p className="scene-caption">
+              <span aria-hidden="true">● </span>
+              {captionText}
+            </p>
+            <div className="scene-surface">{sceneSurface}</div>
+            {questPanel}
+            {goalsPanel}
+          </div>
+        </aside>
       </main>
     </div>
   );
