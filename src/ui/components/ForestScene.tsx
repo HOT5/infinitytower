@@ -34,6 +34,9 @@ export interface ForestSceneHandle {
   fell: () => void;
 }
 
+const CROP_X = 68;
+const CROP_W = 250;
+
 const treeSeed = (shape: CedarShape): number => Math.floor(shape.x * 853 + shape.y * 43);
 
 const byDepth = (a: ForestTree, b: ForestTree): number => a.shape.y - b.shape.y;
@@ -94,6 +97,7 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
         Math.round(Math.cos(timeRef.current * 81) * shake * 0.55),
       );
     }
+    ctx.translate(-CROP_X, 0);
     ctx.drawImage(terrain, 0, 0);
     drawWater(ctx, timeRef.current, glintsRef.current);
     rebakeLayer();
@@ -166,7 +170,9 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
     fell: () => {
       audioRef.current?.unlock();
       if (reducedRef.current) return;
-      const standing = treesRef.current.filter((tree) => tree.fall.phase === "ready");
+      const standing = treesRef.current.filter(
+        (tree) => tree.fall.phase === "ready" && tree.shape.x >= CROP_X && tree.shape.x <= CROP_X + CROP_W,
+      );
       if (standing.length === 0) return;
       const tree = standing[Math.floor(Math.random() * standing.length)];
       if (strikeFall(tree.fall)) {
@@ -176,5 +182,5 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
     },
   }));
 
-  return <canvas id="forest-scene" ref={canvasRef} width={SCENE_W} height={SCENE_H} aria-hidden="true" />;
+  return <canvas id="forest-scene" ref={canvasRef} width={CROP_W} height={SCENE_H} aria-hidden="true" />;
 });

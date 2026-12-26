@@ -31,11 +31,12 @@ afterEach(() => {
 describe("Steam MVP shell — focus and tab routing", () => {
   it("announces the blocker in place and keeps the reason attached to a disabled gather", () => {
     render(<SteamMvpScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
     const gather = screen.getByRole("button", { name: "Mine copper" });
     expect(gather).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(gather);
-    expect(document.getElementById("feedback")?.textContent).toBe("Requires Craft a stone pick.");
-    expect(document.getElementById("gather-mine-copper-reason")?.textContent).toBe("Requires Craft a stone pick.");
+    expect(document.getElementById("feedback")?.textContent).toBe("Needs a stone pick.");
+    expect(document.getElementById("gather-mine-copper-reason")?.textContent).toBe("Needs a stone pick.");
   });
 
   it("routes tabs with arrow keys and moves focus to the new tab", () => {
@@ -67,6 +68,7 @@ describe("Steam MVP shell — machine states", () => {
     state.manualBatch = { recipeId: "make-charcoal", ticksRemaining: 2 };
     seedSteam(state, 24000);
     render(<SteamMvpScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
     expect(document.getElementById("recipe-smelt-copper-reason")?.textContent).toBe("Furnace busy, 2 s remaining.");
     expect(screen.getByText("Make charcoal · 2 s remaining")).toBeInTheDocument();
   });
@@ -95,35 +97,37 @@ describe("Steam MVP shell — machine states", () => {
   });
 });
 
-describe("Steam MVP shell — overview composition", () => {
-  it("opens on the overview tab with production lanes and gates stages that await tools", () => {
+describe("Steam MVP shell — inventory composition", () => {
+  it("opens on the Forest tab with the six-tab rail and gates stages that await tools in the Inventory ledger", () => {
     render(<SteamMvpScreen />);
-    expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("Production overview")).toBeInTheDocument();
-    expect(document.getElementById("overview-phase")?.textContent).toBe("Hand gathering");
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Forest",
+      "Mine",
+      "Workshop",
+      "Power",
+      "Tower",
+      "Inventory",
+    ]);
+    expect(screen.getByRole("tab", { name: "Forest" })).toHaveAttribute("aria-selected", "true");
+    expect(document.getElementById("settings-toggle")).not.toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
     expect(document.getElementById("gather-forest-wood")).not.toBeNull();
     expect(document.getElementById("gather-mine-stone")).not.toBeNull();
     expect(document.getElementById("gather-mine-copper")?.closest(".row")).toHaveClass("awaiting-stage");
     expect(document.getElementById("gather-mine-iron")?.closest(".row")).toHaveClass("awaiting-stage");
     expect(document.getElementById("recipe-build-workbench")).not.toBeNull();
     expect(document.getElementById("recipe-build-furnace")?.closest(".row")).toHaveClass("awaiting-stage");
-    expect(document.getElementById("overview-steam")).toHaveAttribute("hidden");
-    expect(document.querySelector('[data-stat="wood"] b')?.textContent).toBe("0");
-    expect(document.querySelector('[data-stat="goals"] b')?.textContent).toBe("0 / 12");
   });
 
-  it("reveals the steam line and production quick stats once bronze unlocks it", () => {
+  it("reveals the steam line rows in the Inventory ledger once bronze unlocks them", () => {
     const state = runSteamWalkthrough(steamContent, 87000);
     seedSteam(state, 87000);
     render(<SteamMvpScreen />);
-    expect(document.getElementById("overview-phase")?.textContent).toBe("Steam Age");
-    expect(document.getElementById("overview-steam")).not.toBeNull();
-    expect(document.getElementById("overview-steam-rate")?.textContent).toBe("6 supplied · 4 allocated");
+    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
     expect(document.getElementById("gather-spring-water")).not.toBeNull();
     expect(document.getElementById("recipe-build-processor")).not.toBeNull();
     expect(document.getElementById("recipe-smelt-copper")).not.toBeNull();
-    expect(document.querySelector('[data-stat="steam"] b')?.textContent).toBe("6 / 4");
-    expect(document.querySelector('[data-stat="proof"] b')?.textContent).toBe("0 / 6");
+    expect(document.getElementById("gather-mine-copper")?.closest(".row")).not.toHaveClass("awaiting-stage");
   });
 
   it("drops the outpost panel from the shell", () => {
@@ -145,6 +149,7 @@ describe("Steam MVP shell — recovery and storage", () => {
     expect(within(recovery!).getByRole("button", { name: "Start a new profile" })).toBeInTheDocument();
     fireEvent.click(within(recovery!).getByRole("button", { name: "Start a new profile" }));
     expect(document.getElementById("recovery")).toHaveAttribute("hidden");
+    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
     fireEvent.click(screen.getByRole("button", { name: "Cut wood" }));
     expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("1");
     expect(
@@ -157,6 +162,7 @@ describe("Steam MVP shell — recovery and storage", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("quota exceeded");
     });
+    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
     fireEvent.click(screen.getByRole("button", { name: "Cut wood" }));
     expect(screen.getByText("Browser storage unavailable. Export to save this session.")).toBeInTheDocument();
     expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("1");
@@ -210,15 +216,15 @@ describe("Steam MVP shell — forest scene", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Forest" }));
   };
 
-  it("shows the cedar scene only on the forest tab", () => {
+  it("shows the cedar scene by default and swaps the scene column per tab", () => {
     render(<SteamMvpScreen />);
-    expect(document.getElementById("forest-scene")).toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: "Forest" }));
     expect(document.getElementById("forest-scene")).not.toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
     expect(document.getElementById("forest-scene")).toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
+    expect(document.querySelector("canvas.vein-field")).not.toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
     expect(document.getElementById("forest-scene")).toBeNull();
+    expect(document.querySelector('canvas[width="192"]')).not.toBeNull();
   });
 
   it("ignores clicks on the display-only scene canvas", () => {
