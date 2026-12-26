@@ -144,7 +144,7 @@ description: "Task list for feature 117 — Vein Loop Tuning"
 - [X] T017 Run local gates in order: `npm run typecheck`, then `npm run lint` (owner policy: do NOT run the test suite locally; npm only).
 - [X] T018 Run `/ponytail-debt` and resolve all `ponytail:` comments introduced (none expected — plan Constitution Check row X: deletion and data, no new modules; no `ponytail:` markers authored).
 - [X] T019 [P] Update the Feature Ledger (`.specify/memory/roadmap.md`): the 117 row + decision-log entries (fill formula `ceil(size/8) + density`, lattice `i % 21`, always-move discover, primary-role reachability, save v1→v2); record the follow-up UI spec items (exhausted/tier-0 and tool-gap announcement text, optional X/10 progress readout — FR-009; that spec MUST run the `/frontend-design` gate).
-- [ ] T020 Commit + push to `origin/HOT5/117-vein-loop-tuning` — verify with `git show --stat` that only intended files landed (PS 5.1 git-wrapper gotcha); the mandatory `speckit.git.commit-push` hook fires after implement (extensions.yml, forced).
+- [X] T020 Commit + push to `origin/HOT5/117-vein-loop-tuning` — verify with `git show --stat` that only intended files landed (PS 5.1 git-wrapper gotcha); the mandatory `speckit.git.commit-push` hook fires after implement (extensions.yml, forced).
 
 ---
 
