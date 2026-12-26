@@ -102,6 +102,7 @@ export const steamContent: SteamContent = {
     "coal",
     "water",
     "clay",
+    "gravel",
     "charcoal",
     "copper-ingot",
     "tin-ingot",
@@ -112,6 +113,7 @@ export const steamContent: SteamContent = {
   sources: [
     { id: "forest-wood", tab: "Forest", gain: { wood: d(1) }, requirement: EMPTY },
     { id: "forest-clay", tab: "Forest", gain: { clay: d(1) }, requirement: EMPTY },
+    { id: "forest-gravel", tab: "Forest", gain: { gravel: d(1) }, requirement: EMPTY },
     { id: "mine-stone", tab: "Mine", gain: { stone: d(1) }, requirement: EMPTY },
     {
       id: "mine-copper",

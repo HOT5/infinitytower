@@ -115,6 +115,7 @@ describe("steamContent", () => {
     expect(steamContent.sources.map((s) => s.id)).toEqual([
       "forest-wood",
       "forest-clay",
+      "forest-gravel",
       "mine-stone",
       "mine-copper",
       "mine-tin",

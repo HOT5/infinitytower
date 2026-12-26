@@ -3,10 +3,11 @@ import { BARK, riverY, type PaintKit } from "./forestSceneArt";
 export const RIVERBANK = {
   water: { label: "Collect water", x: Math.round(riverY(126) - 13), y: 126 },
   clay: { label: "Dig clay", x: Math.round(riverY(219) - 58), y: 219 },
+  gravel: { label: "Collect gravel", x: Math.round(riverY(219) + 60), y: 219 },
 } as const;
 
 export type RiverbankAction = keyof typeof RIVERBANK;
-export const RIVERBANK_ACTIONS = ["water", "clay"] as const;
+export const RIVERBANK_ACTIONS = ["water", "clay", "gravel"] as const;
 export const RIVERBANK_DURATION = 0.6;
 export const RIVERBANK_STILL = 0.35;
 
@@ -36,6 +37,17 @@ export function paintRiverbankTool(paint: PaintKit, action: RiverbankAction, ela
     paint.box(x - 8, top + 5, 17, 3, elapsed !== null && elapsed >= 0.22 ? "#8dc3af" : BARK[3]);
     return;
   }
+  if (action === "gravel") {
+    const lift = elapsed === null ? 0 : Math.round(14 * Math.sin(Math.PI * elapsed / RIVERBANK_DURATION));
+    paint.oval(x, y + 3, 17, 7, "#556058");
+    for (const [dx, dy, size] of [[-13, 1, 5], [-8, -4, 6], [-4, 4, 5], [2, -2, 7], [8, 3, 5], [13, -2, 4]]) {
+      const base = y + dy - (dx === 2 ? lift : 0);
+      paint.poly([[x + dx - 3, base + 2], [x + dx - 2, base - 2], [x + dx + 2, base - 3],
+        [x + dx + size - 2, base + 1], [x + dx + 2, base + 3]], "#303e47");
+      paint.box(x + dx - 1, base - 2, Math.max(2, size - 3), 2, "#a3ac81");
+    }
+    return;
+  }
   const cut = elapsed === null ? 0 : Math.round(10 * Math.max(0, 1 - Math.abs(elapsed - 0.24) / 0.24));
   const bladeY = y - 9 + cut;
   paint.segment([x - 11, bladeY - 19], [x + 2, bladeY - 2], 3, BARK[2]);
@@ -45,7 +57,7 @@ export function paintRiverbankTool(paint: PaintKit, action: RiverbankAction, ela
 }
 
 export function paintRiverbankImpact(paint: PaintKit, action: RiverbankAction, elapsed: number): void {
-  if (elapsed < 0.2) return;
+  if (elapsed < 0.2 || action === "gravel") return;
   const { x, y } = RIVERBANK[action];
   const t = elapsed - 0.2;
   if (action === "water") {

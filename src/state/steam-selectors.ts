@@ -163,6 +163,7 @@ const RESOURCE_NAMES: Readonly<Record<string, string>> = {
   coal: "Coal",
   water: "Water",
   clay: "Clay",
+  gravel: "Gravel",
   charcoal: "Charcoal",
   "copper-ingot": "Copper ingot",
   "tin-ingot": "Tin ingot",
@@ -174,6 +175,7 @@ const RESOURCE_NAMES: Readonly<Record<string, string>> = {
 const SOURCE_LABELS: Readonly<Record<string, string>> = {
   "forest-wood": "Cut wood",
   "forest-clay": "Dig clay",
+  "forest-gravel": "Collect gravel",
   "mine-stone": "Collect loose stone",
   "mine-copper": "Mine copper",
   "mine-tin": "Mine tin",
