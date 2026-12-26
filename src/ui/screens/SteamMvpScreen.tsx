@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
 import { ForestScene, type ForestSceneHandle } from "../components/ForestScene";
 import { OutpostMap } from "../components/OutpostMap";
+import { PixelIcon } from "../components/PixelIcon";
 import { VeinField } from "../components/VeinField";
 import { cellMinable, equippedLevel } from "../../engine/vein";
 import { steamContent, veinContent } from "../../content";
@@ -84,13 +85,6 @@ const REASON_TEXT: Readonly<Record<string, string>> = {
   "insufficient-utility": "Insufficient Steam.",
   "invalid-command": "Unavailable.",
 };
-
-interface QuickEntry {
-  key: string;
-  label: string;
-  value: string;
-  unit: string;
-}
 
 function describeBlocker(
   blocker: SteamBlockerView,
@@ -233,7 +227,6 @@ export function SteamMvpScreen() {
   const [pin, setPin] = useState<string>("q-wood");
   const [announcement, setAnnouncement] = useState("");
   const [offlineDismissed, setOfflineDismissed] = useState(false);
-  const [quickChanges, setQuickChanges] = useState<Readonly<Record<string, string>>>({});
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [resetArmed, setResetArmed] = useState(false);
   const pendingFocusRef = useRef<string | null>(null);
@@ -243,7 +236,6 @@ export function SteamMvpScreen() {
   const prevCountersRef = useRef<Record<string, number> | null>(null);
   const prevPinRef = useRef<string | null>(null);
   const prevBlockerSigRef = useRef<string | null>(null);
-  const prevQuickRef = useRef<Record<string, string> | null>(null);
   const lastActionRef = useRef<string | null>(null);
   const pinClickRef = useRef(false);
 
@@ -367,88 +359,6 @@ export function SteamMvpScreen() {
       document.removeEventListener("pointerdown", onPointerDown);
     };
   }, [settingsOpen]);
-
-  const quickEntries = useMemo<readonly QuickEntry[]>(() => {
-    const utilityRow = view.utilityRows.length > 0 ? view.utilityRows[0] : null;
-    const isRunning = utilityRow !== null && utilityRow.allocated.gt(ZERO);
-    const isBronze = state.facts["q-bronze"] === true;
-    const isPick = state.facts["q-pick"] === true;
-    const boilerDef = steamContent.machines.find((m) => m.id === "steam-boiler");
-    const fuelAlternatives = boilerDef?.fuelAlternatives ?? [];
-    const boilerView = view.machineViews["steam-boiler"];
-    const fuel = boilerView !== undefined ? (boilerView.selectedFuel ?? fuelAlternatives[0]?.resourceId ?? "") : "";
-    const water = (state.inventory["water"] ?? ZERO).toString();
-    const wood = (state.inventory["wood"] ?? ZERO).toString();
-    const ingots = (state.inventory["copper-ingot"] ?? ZERO).toString();
-    const supply = utilityRow !== null ? utilityRow.supply.toString() : "0";
-    const request = utilityRow !== null ? utilityRow.request.toString() : "0";
-    const completed = steamContent.goals.filter((goal) => state.facts[goal.id] === true).length;
-    if (isBronze) {
-      return [
-        {
-          key: "copper",
-          label: "Copper ore",
-          value: (state.inventory["copper"] ?? ZERO).toString(),
-          unit: isRunning ? "−0.2/s" : "per batch",
-        },
-        {
-          key: fuel,
-          label: steamResourceName(fuel),
-          value: (state.inventory[fuel] ?? ZERO).toString(),
-          unit: isRunning ? "−0.1/s" : "selected fuel",
-        },
-        { key: "water", label: "Water", value: water, unit: isRunning ? "−1/s" : "boiler" },
-        { key: "copper-ingot", label: "Copper ingots", value: ingots, unit: isRunning ? "+0.4/s" : "output" },
-        { key: "steam", label: "Steam", value: `${supply} / ${request}`, unit: "supply / demand" },
-        {
-          key: "proof",
-          label: "Steam proof",
-          value: `${view.proof.batches} / ${view.proof.batchesTarget}`,
-          unit: `${view.proof.ticks} / ${view.proof.ticksTarget} s`,
-        },
-      ];
-    }
-    return [
-      { key: "wood", label: "Wood", value: wood, unit: "+1 / gather" },
-      { key: "stone", label: "Loose stone", value: (state.inventory["stone"] ?? ZERO).toString(), unit: "+1 / gather" },
-      {
-        key: "bench",
-        label: "Workbench",
-        value: state.machines["workbench"]?.installed === true ? "Built" : "—",
-        unit: "2 wood",
-      },
-      { key: "pick", label: "Stone pick", value: isPick ? "Crafted" : "—", unit: "2 wood · 2 stone" },
-      {
-        key: "copper",
-        label: "Copper ore",
-        value: (state.inventory["copper"] ?? ZERO).toString(),
-        unit: isPick ? "+1 / mine" : "Requires pick",
-      },
-      { key: "goals", label: "Quests", value: `${completed} / ${steamContent.goals.length}`, unit: "completed" },
-    ];
-  }, [state, view]);
-
-  useEffect(() => {
-    const prev = prevQuickRef.current;
-    const next: Record<string, string> = {};
-    for (const entry of quickEntries) next[entry.key] = entry.value;
-    prevQuickRef.current = next;
-    if (prev === null) return;
-    const lastAction = lastActionRef.current;
-    setQuickChanges((old) => {
-      let changed = false;
-      const nextFlags: Record<string, string> = {};
-      for (const entry of quickEntries) {
-        let attr: string | undefined;
-        if (prev[entry.key] !== undefined && prev[entry.key] !== entry.value) attr = "true";
-        else if (lastAction !== null && lastAction !== entry.key) attr = "false";
-        else attr = old[entry.key];
-        if (attr !== old[entry.key]) changed = true;
-        if (attr !== undefined) nextFlags[entry.key] = attr;
-      }
-      return changed ? nextFlags : old;
-    });
-  }, [quickEntries]);
 
   const selectTab = (id: ScreenTab, moveFocus: boolean): void => {
     setTab(id);
@@ -803,6 +713,48 @@ export function SteamMvpScreen() {
     return recipe.stationId === "workbench" ? "Workbench" : "Furnace";
   };
 
+  const rowIconName = (action: SteamActionView): string => {
+    const command = action.command;
+    if (command !== null && command.kind === "gather") {
+      const source = steamContent.sources.find((s) => s.id === command.sourceId);
+      const gain = source !== undefined ? Object.keys(source.gain)[0] : undefined;
+      return gain ?? "pick";
+    }
+    if (command !== null && command.kind === "startRecipe") {
+      const recipe = steamContent.recipes.find((r) => r.id === command.recipeId);
+      if (recipe !== undefined) {
+        const out = Object.keys(recipe.outputs)[0];
+        if (out !== undefined) return out;
+        if (recipe.installsStationId !== undefined) return recipe.installsStationId;
+      }
+    }
+    return "pick";
+  };
+
+  const rowStampName = (action: SteamActionView): string => {
+    const command = action.command;
+    if (command === null) return "pick";
+    if (command.kind === "startRecipe") return "bench";
+    if (command.kind === "gather") {
+      if (command.sourceId === "forest-wood") return "forest";
+      if (command.sourceId === "spring-water") return "water";
+    }
+    return "pick";
+  };
+
+  const veinRowIconName = (id: string): string => {
+    if (id === "vein-gather-wood") return "wood";
+    if (id.startsWith("vein-gather-")) return "flint";
+    if (id.startsWith("smelt-")) return "ingot";
+    return "ore";
+  };
+
+  const veinRowStampName = (id: string): string => {
+    if (id === "vein-gather-wood") return "forest";
+    if (id.startsWith("smelt-")) return "bench";
+    return "pick";
+  };
+
   const renderRow = (action: SteamActionView, inInventory: boolean) => {
     const blocked = action.blocker !== null;
     const complete = action.state === "complete";
@@ -824,9 +776,12 @@ export function SteamMvpScreen() {
       .join(" ");
     return (
       <div className={rowClasses} data-state={action.state} key={action.id}>
-        <div>
-          <b>{rowNoun(action)}</b>
-          <small>{rowDetail(action)}</small>
+        <div className="pixel-row-name">
+          <PixelIcon name={rowIconName(action)} />
+          <div>
+            <b>{rowNoun(action)}</b>
+            <small>{rowDetail(action)}</small>
+          </div>
         </div>
         <div>
           <small>{action.inputsText}</small>
@@ -849,7 +804,8 @@ export function SteamMvpScreen() {
             aria-label={complete ? `${action.label} — complete` : action.label}
             onClick={() => onActionClick(action)}
           >
-            {complete && action.completeLabel !== null ? action.completeLabel : action.verb}
+            <PixelIcon name={rowStampName(action)} className="tool-stamp" />
+            <span>{complete && action.completeLabel !== null ? action.completeLabel : action.verb}</span>
           </button>
           <small id={`${action.id}-reason`} className="reason">
             {reasonText || null}
@@ -884,9 +840,12 @@ export function SteamMvpScreen() {
         data-state={complete ? "complete" : "ready"}
         key={row.id}
       >
-        <div>
-          <b>{row.noun}</b>
-          <small>{row.detail}</small>
+        <div className="pixel-row-name">
+          <PixelIcon name={veinRowIconName(row.id)} />
+          <div>
+            <b>{row.noun}</b>
+            <small>{row.detail}</small>
+          </div>
         </div>
         <div>
           <small>{row.inputsText}</small>
@@ -901,7 +860,8 @@ export function SteamMvpScreen() {
             aria-label={complete ? `${row.verb} — complete` : row.verb}
             onClick={row.onClick}
           >
-            {complete && row.completeLabel != null ? row.completeLabel : row.verb}
+            <PixelIcon name={veinRowStampName(row.id)} className="tool-stamp" />
+            <span>{complete && row.completeLabel != null ? row.completeLabel : row.verb}</span>
           </button>
           <small id={`${row.id}-reason`} className="reason">
             {reasonText || null}
@@ -1370,7 +1330,10 @@ export function SteamMvpScreen() {
   const questPanel = (
     <section className="panel quest" aria-labelledby="quest-title" data-requirements="M01 M03 M05 M06">
       <div className="heading">
-        <h2 id="quest-title">Quest Book</h2>
+        <h2 id="quest-title">
+          <PixelIcon name="quest" />
+          Quest Book
+        </h2>
         <small className="coal" id="quest-total">
           {view.goals.filter((g) => g.complete).length} / {view.goalCount} complete
         </small>
@@ -1463,17 +1426,6 @@ export function SteamMvpScreen() {
 
   const workDiv = (
     <div className="work stack">
-      <section id="quick-stock" className="panel quick-stock" aria-label="Live stock and milestones">
-        <div id="quick-stats">
-          {quickEntries.map((entry) => (
-            <div className="quick-stat" data-stat={entry.key} data-change={quickChanges[entry.key]} key={entry.key}>
-              <small>{entry.label}</small>
-              <b>{entry.value}</b>
-              <small>{entry.unit}</small>
-            </div>
-          ))}
-        </div>
-      </section>
       <section className="stack" id="inventory" role="tabpanel" aria-labelledby="tab-inventory" hidden={!inInventory}>
         {stockPanel}
         <section className="panel">
@@ -1685,7 +1637,7 @@ export function SteamMvpScreen() {
       <header>
         <div className="bar">
           <span className="mark" aria-hidden="true">
-            ⚒
+            <PixelIcon name="pick" />
           </span>
           <h1 className="brand">Infinity Miner</h1>
           <span className="era" id="era">
@@ -1693,28 +1645,36 @@ export function SteamMvpScreen() {
           </span>
           <div className="wallet">
             <span className="token coal">
-              <i aria-hidden="true">◆</i>
+              <i aria-hidden="true">
+                <PixelIcon name="wood" />
+              </i>
               <small>Wood</small>
               <b id="bar-wood" aria-label={`Wood ${woodText}`}>
                 {woodText}
               </b>
             </span>
             <span className="token energy">
-              <i aria-hidden="true">◇</i>
+              <i aria-hidden="true">
+                <PixelIcon name="stone" />
+              </i>
               <small>Flint</small>
               <b id="bar-flint" aria-label={`Flint ${flintText}`}>
                 {flintText}
               </b>
             </span>
             <span className="token science">
-              <i aria-hidden="true">⬢</i>
+              <i aria-hidden="true">
+                <PixelIcon name="ingot" />
+              </i>
               <small>Cu ingot</small>
               <b id="bar-copper-ingot" aria-label={`Copper ingots ${copperIngotText}`}>
                 {copperIngotText}
               </b>
             </span>
             <span className="token science">
-              <i aria-hidden="true">⬡</i>
+              <i aria-hidden="true">
+                <PixelIcon name="ingot" />
+              </i>
               <small>Fe ingot</small>
               <b id="bar-iron-ingot" aria-label={`Iron ingots ${ironIngotText}`}>
                 {ironIngotText}
@@ -1793,6 +1753,7 @@ export function SteamMvpScreen() {
               }}
               onClick={() => selectTab(t.id, false)}
             >
+              <PixelIcon name={t.id} />
               {t.label}
             </button>
           ))}

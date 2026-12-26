@@ -1007,21 +1007,22 @@ body:has(.steam-screen) { margin: 0; background: #13191c; color: #efe8d8; font: 
 html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen button, .steam-screen input { font: inherit; }
 .steam-screen button { cursor: pointer; color: inherit; }
-.steam-screen button:focus-visible, .steam-screen input:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.steam-screen button:focus-visible, .steam-screen input:focus-visible { outline: 2px solid #ffe2aa; outline-offset: 3px; }
+.steam-screen .routes button:focus-visible, .steam-screen .jump:focus-visible, .steam-screen .controls select:focus-visible, .steam-screen .controls input:focus-visible { outline: 2px solid #f6d69d; outline-offset: 3px; }
 .steam-screen button:disabled { cursor: default; color: #8590a4; background: #1f2530; border-color: var(--border); }
 .steam-screen header { border-bottom: 1px solid var(--border); }
 .steam-screen .bar, .steam-screen main { max-width: 1320px; margin: auto; padding-inline: 24px; }
-.steam-screen .bar { height: 64px; display: flex; align-items: center; gap: 14px; }
-.steam-screen .mark { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: var(--tile); border: 1px solid var(--border); color: var(--amber); font-size: 22px; }
+.steam-screen .bar { height: 64px; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid #29363b; }
+.steam-screen .mark { width: 32px; height: 32px; display: grid; place-items: center; background: #243138; border: 1px solid #647983; border-radius: 0; box-shadow: inset 0 -3px #162024; clip-path: polygon(0 3px, 3px 3px, 3px 0, calc(100% - 3px) 0, calc(100% - 3px) 3px, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 3px), 0 calc(100% - 3px)); }
 .steam-screen .brand, .steam-screen .mine strong, .steam-screen h2 { font-family: Excalifont, sans-serif; font-weight: 400; }
-.steam-screen .brand { font-size: 21px; white-space: nowrap; }
+.steam-screen .brand { font-size: 21px; white-space: nowrap; color: #f2dfbe; }
 .steam-screen .era { font-size: 12px; border-left: 1px solid var(--border); padding-left: 14px; color: var(--amber); }
 .steam-screen .wallet { margin-left: auto; display: flex; gap: 26px; }
 .steam-screen .token { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .steam-screen .token b { font-size: 19px; }
 .steam-screen .token i { font-style: normal; }
 .steam-screen .settings-chip { position: relative; }
-.steam-screen .settings-popover { position: absolute; right: 0; top: calc(100% + 6px); width: min(270px, 100vw - 24px); padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.8); z-index: 8; display: grid; gap: 8px; }
+.steam-screen .settings-popover { position: absolute; right: 0; top: calc(100% + 6px); width: min(270px, 100vw - 24px); padding: 12px; background: var(--panel); border: 1px solid var(--border); z-index: 8; display: grid; gap: 8px; }
 .steam-screen .coal { color: var(--green); }
 .steam-screen .energy { color: var(--amber); }
 .steam-screen .science { color: var(--blue); }
@@ -1029,8 +1030,9 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen small { font-size: 12px; }
 .steam-screen main { display: grid; grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); gap: 14px; padding-block: 18px; }
 .steam-screen .stack { display: grid; gap: 14px; align-content: start; min-width: 0; }
-.steam-screen .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 11px; padding: 18px; min-width: 0; }
-.steam-screen .heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.steam-screen .panel { background: var(--panel); border: 1px solid #657476; border-radius: 0; box-shadow: inset 0 1px #81918b, inset 0 -3px #10191c; padding: 18px; min-width: 0; }
+.steam-screen .panel h2 { color: #f1ddba; }
+.steam-screen .heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .steam-screen h2 { font-size: 23px; margin: 0 0 12px; }
 .steam-screen .heading small { padding-bottom: 10px; }
 .steam-screen .row { display: grid; grid-template-columns: minmax(138px, 1.35fr) minmax(104px, 1fr) minmax(90px, 1fr) minmax(108px, 0.8fr); gap: 10px; align-items: center; min-height: 70px; border-top: 1px solid var(--border); }
@@ -1042,8 +1044,14 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .glyph { width: 36px; height: 36px; flex: none; display: grid; place-items: center; background: var(--tile); border: 1px solid var(--border); border-radius: 8px; font-size: 17px; }
 .steam-screen .staff { display: flex; align-items: center; gap: 6px; }
 .steam-screen .staff output { min-width: 32px; text-align: center; }
-.steam-screen .button { background: #30291f; border: 1px solid #675036; color: var(--amber); min-height: 36px; border-radius: 7px; padding: 6px 10px; font-weight: 600; }
-.steam-screen .button:not(:disabled):hover { background: #443624; }
+.steam-screen .button { --forge-image: var(--forge-secondary); position: relative; isolation: isolate; min-height: 44px; background: transparent; color: #fff0d6; border: 0; border-radius: 0; box-shadow: none; font-weight: 700; font-size: 13px; line-height: 1.15; padding: 6px 9px 10px; overflow: visible; }
+.steam-screen .button::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: -1; border-image: var(--forge-image) 8 18 8 18 fill / 12px 25px / 0 stretch; image-rendering: pixelated; }
+.steam-screen .button.primary { --forge-image: var(--forge-primary); color: #241b15; }
+.steam-screen .button.primary:hover { --forge-image: var(--forge-hover); }
+.steam-screen .button:not([aria-disabled="true"]):not(:disabled):active { padding-top: 10px; padding-bottom: 6px; }
+.steam-screen .button:not([aria-disabled="true"]):not(:disabled):active::after { inset: 3px 0 0; }
+.steam-screen .button.primary:not([aria-disabled="true"]):not(:disabled):active { --forge-image: var(--forge-pressed); }
+.steam-screen .button.primary:not([aria-disabled="true"]):not(:disabled):active::after { inset: 0; }
 .steam-screen .step { min-height: 29px; width: 28px; padding: 0; }
 .steam-screen .power-split { border-top: 1px solid var(--border); padding-top: 16px; display: flex; align-items: center; gap: 16px; }
 .steam-screen .power-split input { width: min(42%, 270px); accent-color: var(--amber); }
@@ -1067,19 +1075,18 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen p { margin: 0 0 10px; }
 .steam-screen p:last-child { margin-bottom: 0; }
 .steam-screen main { align-items: start; }
-.steam-screen .routes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 0 24px; max-width: 1320px; margin: auto; }
-.steam-screen .routes button { min-height: 44px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 600; padding: 5px 2px; }
-.steam-screen .routes [aria-selected="true"] { color: var(--amber); border-bottom-color: var(--amber); background: #ffb8450a; }
+.steam-screen .routes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 6px 24px 5px; max-width: 1320px; margin: auto; }
+.steam-screen .routes button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 0; background: var(--forge-secondary) center/100% 100% no-repeat; image-rendering: pixelated; box-shadow: none; color: #c1cdca; font-weight: 600; padding: 5px 2px; }
+.steam-screen .routes [aria-selected="true"] { color: #ffe8bc; background: var(--forge-selected) center/100% 100% no-repeat; box-shadow: none; border: 0; }
+.steam-screen .routes button:hover { filter: brightness(1.12); }
 .steam-screen .summary, .steam-screen .work { min-width: 0; }
 .steam-screen .summary { display: grid; gap: 14px; align-content: start; }
 .steam-screen .quest .heading { align-items: baseline; }
 .steam-screen .quest h2 { margin-bottom: 7px; }
 .steam-screen .quest-name { display: block; font-size: 16px; margin-bottom: 4px; }
-.steam-screen .jump { border: 0; background: none; color: var(--blue); text-decoration: underline; padding: 4px 0; text-align: left; overflow-wrap: anywhere; min-height: 28px; }
-.steam-screen .button[aria-disabled="true"] { background: #1f2530; border-color: var(--border); color: var(--muted); cursor: help; }
-.steam-screen .button[aria-disabled="true"]:hover { border-color: var(--blue); }
-.steam-screen .button.primary { background: linear-gradient(110deg, #ffbf45, #f3943c); color: #17131a; border: 0; }
-.steam-screen .button.primary[aria-disabled="true"] { background: #1f2530; border: 1px solid var(--border); color: var(--muted); }
+.steam-screen .jump { border: 0; background: none; color: #bbd6dd; text-decoration: underline; padding: 4px 0; text-align: left; overflow-wrap: anywhere; min-height: 28px; }
+.steam-screen .button[aria-disabled="true"] { --forge-image: var(--forge-locked); color: #b1bfca; cursor: help; }
+.steam-screen .button:disabled { --forge-image: var(--forge-complete); color: #aab8a0; cursor: default; }
 .steam-screen .action-row { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.88fr); padding: 10px 0; align-items: center; }
 .steam-screen .action-row b, .steam-screen .action-row small, .steam-screen .action-row .button { display: block; }
 .steam-screen .action-row .button { width: 100%; margin-bottom: 4px; line-height: 1.25; }
@@ -1089,7 +1096,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .stack-section { display: grid; gap: 14px; }
 .steam-screen .panel .stack-section + .stack-section { margin-top: 14px; }
 .steam-screen .kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
-.steam-screen .kv div { padding: 8px; background: var(--tile); border: 1px solid var(--border); border-radius: 8px; }
+.steam-screen .kv div { padding: 8px; background: var(--tile); border: 1px solid var(--border); border-radius: 0; }
 .steam-screen .kv dt { color: var(--muted); font-size: 12px; }
 .steam-screen .kv dd { margin: 3px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .steam-screen summary { cursor: pointer; font-size: 15px; font-weight: 700; min-height: 30px; }
@@ -1100,11 +1107,11 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .notice { border-left: 3px solid var(--amber); padding-left: 12px; }
 .steam-screen .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .steam-screen .controls label { display: grid; gap: 3px; }
-.steam-screen .controls select, .steam-screen .controls input { max-width: 100%; font: inherit; padding: 5px 8px; background: var(--tile); color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
+.steam-screen .controls select, .steam-screen .controls input { max-width: 100%; font: inherit; padding: 5px 8px; background: #202b31; color: var(--text); border: 1px solid #6a7c7b; border-radius: 0; }
 .steam-screen .controls input[type="number"] { width: 116px; }
 .steam-screen .controls .button, .steam-screen .routes button { touch-action: manipulation; }
 .steam-screen .progress { display: grid; gap: 3px; margin: 8px 0; }
-.steam-screen .progress progress { width: 100%; accent-color: var(--amber); }
+.steam-screen .progress progress { width: 100%; }
 .steam-screen .actions-feedback { min-height: 18px; color: var(--blue); font-size: 12px; }
 .steam-screen #manual-current, .steam-screen #boiler-status, .steam-screen #processor-status { scroll-margin: 12px; }
 .steam-screen .fallback { color: var(--muted); }
@@ -1143,7 +1150,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen #pin-help:empty { display: none; }
 .steam-screen .scene-caption { margin: 0; font-size: 13px; color: var(--green); }
 .steam-screen .scene-surface canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
-.steam-screen #forest-scene { background: #202529; border: 1px solid var(--border); border-radius: 8px; }
+.steam-screen #forest-scene { background: #202529; border: 1px solid var(--border); border-radius: 0; }
 .steam-screen .forest-gather { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-block: 14px; }
 .steam-screen .forest-gather > div:first-child { display: none; }
 .steam-screen .forest-gather > div:nth-child(2) { grid-column: 2; grid-row: 1; }
@@ -1155,7 +1162,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .forest-route button { flex: none; min-height: 44px; }
 .steam-screen .ledger li > div { text-align: right; font-variant-numeric: tabular-nums; }
 .steam-screen .ledger li > div small { display: block; }
-.steam-screen .shortage { margin: 10px 0 2px; padding: 8px 10px; background: #30291f; border-left: 3px solid var(--amber); color: var(--text); }
+.steam-screen .shortage { margin: 10px 0 2px; padding: 8px 10px; background: #3b3028; border-left: 3px solid #d3a46b; color: var(--text); }
 .steam-screen #boiler-status, .steam-screen #processor-status { margin-top: 10px; }
 .steam-screen #boiler-jump, .steam-screen #boiler-fuel-jump, .steam-screen #processor-jump, .steam-screen .action-row .jump { min-height: 44px; }
 .steam-screen .controls { align-items: flex-start; }
@@ -1186,19 +1193,10 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   .steam-screen .forest-gather .button { min-height: 56px; }
 }
 .steam-screen .brand { margin: 0; }
-.steam-screen .routes { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.steam-screen .quick-stock { padding: 10px 12px; position: sticky; top: 110px; z-index: 3; }
-.steam-screen #quick-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
-.steam-screen .quick-stat { padding: 5px 7px; border-left: 2px solid var(--border); min-width: 0; }
-.steam-screen .quick-stat b, .steam-screen .quick-stat small { display: block; font-variant-numeric: tabular-nums; }
-.steam-screen .quick-stat b { font-size: 19px; line-height: 1.15; }
-.steam-screen .quick-stat[data-change="true"] { border-color: var(--amber); background: #ffb84515; }
-.steam-screen .quick-stat[data-change="true"] b { color: var(--amber); }
-.steam-screen .quick-stat small { line-height: 1.2; }
 .steam-screen .inventory-heading h2 { margin-bottom: 10px; }
 .steam-screen .production-head, .steam-screen .action-row { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1.24fr) minmax(0, 0.82fr); }
-.steam-screen .production-head { display: grid; gap: 12px; padding: 4px 0 8px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; }
-.steam-screen .lane-label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 10px 0 5px; border-top: 1px solid var(--border); margin-top: 5px; }
+.steam-screen .production-head { display: grid; gap: 12px; padding: 4px 0 7px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; border-bottom: 1px solid #506064; }
+.steam-screen .lane-label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 10px 0 5px; border-top: 1px solid #59635f; margin-top: 5px; color: #dcc5a1; }
 .steam-screen #inventory .action-row { min-height: 62px; padding: 7px 0; }
 .steam-screen #inventory .forest-gather > div { display: block; grid-column: auto; grid-row: auto; }
 .steam-screen #inventory .forest-gather > div:nth-child(2) > small:first-child { display: block; }
@@ -1212,14 +1210,10 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen #inventory .shortage { margin-block: 5px; }
 .steam-screen #inventory .progress { margin-block: 6px; }
 @media (max-width: 959px) {
-  .steam-screen .quick-stock { position: static; }
   .steam-screen .routes button { font-size: 12px; }
 }
 @media (max-width: 470px) {
   .steam-screen .routes button { font-size: 11px; }
-  .steam-screen #quick-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .steam-screen .quick-stat b { font-size: 16px; }
-  .steam-screen .quick-stock { padding: 8px; }
   .steam-screen .production-head, .steam-screen #inventory .action-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.85fr); gap: 5px; }
   .steam-screen #inventory .action-row > div:last-child { grid-column: auto; }
   .steam-screen #inventory .action-row .button { font-size: 11px; padding-inline: 3px; }
@@ -1230,9 +1224,6 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 }
 .steam-screen .awaiting-stage { display: none !important; }
 @media (max-width: 470px) {
-  .steam-screen .quick-stock:has([data-stat="wood"]) [data-stat="bench"],
-  .steam-screen .quick-stock:has([data-stat="wood"]) [data-stat="pick"],
-  .steam-screen .quick-stock:has([data-stat="wood"]) [data-stat="copper"] { display: none; }
   .steam-screen #inventory .action-row .jump { min-height: 22px; padding-block: 2px; }
   .steam-screen #inventory .action-row:has([data-item="build-workbench"]) .jump,
   .steam-screen #inventory .action-row:has([data-item="craft-stone-pick"]) .jump { display: none; }
@@ -1242,7 +1233,31 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen #inventory .action-row .jump[hidden] { display: none; }
 @media (max-width: 470px) {
   .steam-screen #inventory .action-row small { font-size: 11px; }
-}.steam-screen .vein-field { background: #202529; border: 1px solid var(--border); border-radius: 8px; }
+}.steam-screen .vein-field { background: #202529; border: 1px solid var(--border); border-radius: 0; }
 .steam-screen #mine-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
 .steam-screen #mine-controls .reason { flex-basis: 100%; }
 .steam-screen #vein-counter { margin: 6px 0; font-weight: 600; }
+.steam-screen .pixel-icon { display: inline-block; flex: none; vertical-align: middle; image-rendering: pixelated; }
+.steam-screen .routes button .pixel-icon, .steam-screen .mark .pixel-icon, .steam-screen .token .pixel-icon { width: 20px; height: 20px; }
+.steam-screen .pixel-row-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.steam-screen .pixel-row-name > div { min-width: 0; }
+.steam-screen .pixel-row-name > .pixel-icon { width: 26px; height: 26px; }
+.steam-screen #quest-title .pixel-icon { margin-right: 5px; width: 19px; height: 19px; }
+.steam-screen #inventory .pixel-row-name small { display: none; }
+.steam-screen #inventory .action-row { border-color: #374348; }
+.steam-screen #inventory .action-row:first-child { border-top: 0; }
+.steam-screen #inventory .forest-gather > div { grid-column: auto; grid-row: auto; }
+.steam-screen #inventory .forest-gather > div:first-child { display: flex; }
+.steam-screen #inventory .forest-gather > div:nth-child(2) > small:first-child { display: block; }
+.steam-screen .progress progress { height: 9px; appearance: none; border: 0; border-radius: 0; background: #131d21; outline: 1px solid #5b6b6d; }
+.steam-screen .progress progress::-webkit-progress-bar { background: #131d21; }
+.steam-screen .progress progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, #dcad68 0 7px, #9c7549 7px 8px); }
+.steam-screen .progress progress::-moz-progress-bar { background: #d9af78; }
+@media (min-width: 471px) {
+  .steam-screen .action-row .button .tool-stamp { position: absolute; left: 19px; top: 8px; width: 20px; height: 20px; }
+  .steam-screen .action-row .button:active .tool-stamp { top: 12px; }
+  .steam-screen .action-row .button[aria-disabled="true"] .tool-stamp { opacity: 0.55; }
+}
+@media (max-width: 470px) {
+  .steam-screen .action-row .button .tool-stamp { display: none; }
+}
