@@ -45,8 +45,8 @@ Hand-crafted GT pickaxe level = the head material's mining level (base quality 0
 | Level | Materials in the 21-mix Overworld universe |
 |---|---|
 | 0 | Lignite, Pyrochlore |
-| 1 | Coal, Chalcopyrite, Pyrite, Copper, BrownLimonite, YellowLimonite, Malachite, RockSalt, Salt, Cinnabar, Soapstone, Apatite, Lazurite, Sodalite, Lapis, Calcite, Oilsands, BasalticMineralSand, GraniticMineralSand, Gypsum, CassiteriteSand, GarnetSand, Asbestos, Diatomite, Mica, Trona, Dolomite |
-| 2 | Magnetite, Iron, VanadiumMagnetite, Gold, BandedIron, Lepidolite, Spodumene, Ruby, Talc, Glauconite, Pentlandite, Graphite, TricalciumPhosphate, Grossular, Spessartine, Pyrolusite, Vermiculite, Alunite, FullersEarth, Kaolinite, Zeolite, GlauconiteSand, Kyanite, Pollucite, Wollastonite, Andradite |
+| 1 | Coal, Chalcopyrite, Pyrite, Copper, BrownLimonite, Malachite, RockSalt, Salt, Cinnabar, Soapstone, Apatite, Lazurite, Sodalite, Lapis, Calcite, Grossular, Oilsands, BasalticMineralSand, GraniticMineralSand, Gypsum, CassiteriteSand, GarnetSand, Asbestos, Diatomite, Mica, Trona, Dolomite, Andradite |
+| 2 | Magnetite, Iron, VanadiumMagnetite, Gold, YellowLimonite, BandedIron, Lepidolite, Spodumene, Ruby, Talc, Glauconite, Pentlandite, Graphite, TricalciumPhosphate, Spessartine, Pyrolusite, Vermiculite, Alunite, FullersEarth, Kaolinite, Zeolite, GlauconiteSand, Kyanite, Pollucite, Wollastonite |
 | 3 | Tin, Cassiterite, Tantalite |
 | 4 | Redstone, Diamond |
 
@@ -71,8 +71,8 @@ Owner scope: MVP = tiers 1–3 (Flint → Copper → Iron pickaxes); tiers 4–9
 Level-gated progression inside the 21-mix universe:
 
 - **No tool / bare hands**: GTNH level-0 rule means nothing ore-worthy is minable without a pickaxe (proposed: mining requires an equipped pickaxe; the first is the Flint pick).
-- **Flint pick (level 1)**: unlocks every level-≤1 material — Coal, LigniteCoal (Lignite), Copper (Chalcopyrite/Pyrite/Copper), Lapis, Salts (RockSalt/Salt), Soapstone, Apatite, OilSand, MineralSand, GarnetTin, Mica (Mica role), Dolomite (Dolomite/Trona), Iron-mix limonites, plus the level-≤1 roles inside Redstone (Cinnabar) and Diamond (Coal) mixes.
-- **Copper pick (level 2)**: unlocks Magnetite/Gold mixes (all level 2), Iron mix BandedIron, Soapstone gems, Apatite TricalciumPhosphate, CopperTin (Vermiculite/Alunite), KaoliniteZeolite, Mica (Kyanite/Pollucite), Manganese (Grossular/Spessartine/Pyrolusite), Salts (Lepidolite/Spodumene), Redstone (Ruby), Diamond (Graphite), Dolomite (Wollastonite/Andradite), Copper mix Iron role.
+- **Flint pick (level 1)**: unlocks every level-≤1 material (28 of the 60) — Coal, LigniteCoal (Lignite), Copper (Chalcopyrite/Pyrite/Copper), Lapis, Salts (RockSalt/Salt), Soapstone, Apatite, OilSand, MineralSand, GarnetTin, Mica (Mica role), Dolomite (Dolomite/Trona/Andradite), Manganese (Grossular), Iron-mix BrownLimonite/Malachite (YellowLimonite is level 2), plus the level-≤1 roles inside Redstone (Cinnabar) and Diamond (Coal) mixes.
+- **Copper pick (level 2)**: unlocks Magnetite/Gold mixes (all level 2), Iron mix YellowLimonite/BandedIron, Soapstone gems (Talc/Glauconite/Pentlandite), Apatite TricalciumPhosphate, CopperTin (Vermiculite/Alunite), KaoliniteZeolite, Mica (Kyanite/Pollucite), Manganese (Spessartine/Pyrolusite), Salts (Lepidolite/Spodumene), Redstone (Ruby), Diamond (Graphite), Dolomite (Wollastonite), Copper mix Iron role.
 - **Iron pick (level 3)**: unlocks the Cassiterite mix (Tin), CopperTin/Mica Cassiterite role, Manganese Tantalite — the whole level-≤3 universe.
 - **Level-4 materials (Redstone, Diamond primaries)** are unreachable until tier 4 (Bronze) — out of MVP scope; their mixes still offer level-≤3 roles (Cinnabar, Coal, Graphite, Ruby).
 
