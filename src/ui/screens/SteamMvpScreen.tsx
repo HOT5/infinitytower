@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
 import { ForestScene, type ForestSceneHandle } from "../components/ForestScene";
-import { steamContent } from "../../content";
+import { steamContent, veinContent } from "../../content";
 import { createInitialSteamState } from "../../engine/steam";
 import { ZERO } from "../../lib/decimal";
 import { store } from "../../state/store";
@@ -801,6 +801,47 @@ export function SteamMvpScreen() {
     );
   };
 
+  const onVeinGather = (sourceId: string, label: string): void => {
+    if (sourceId === "forest-wood") forestSceneRef.current?.fell();
+    store.dispatchVein({ kind: "gather", sourceId });
+    setAnnouncement(`${label} accepted.`);
+  };
+
+  const renderVeinGatherRow = (
+    rowId: string,
+    sourceId: string,
+    noun: string,
+    detail: string,
+    verb: string,
+    primary: boolean,
+  ) => (
+    <div className="row action-row forest-gather" data-state="ready" key={rowId}>
+      <div>
+        <b>{noun}</b>
+        <small>{detail}</small>
+      </div>
+      <div>
+        <small>by hand</small>
+        <small>+1 {noun}</small>
+      </div>
+      <div>
+        <button
+          className={primary ? "button primary" : "button"}
+          id={rowId}
+          aria-describedby={`${rowId}-reason`}
+          aria-label={verb}
+          onClick={() => onVeinGather(sourceId, verb)}
+        >
+          {verb}
+        </button>
+        <small id={`${rowId}-reason`} className="reason" />
+      </div>
+    </div>
+  );
+
+  const flintPick = veinContent.pickaxes[0];
+  const flintPickText = `A flint pickaxe needs ${flintPick.inputs["flint"]?.toString()} flint and ${flintPick.inputs["wood"]?.toString()} wood.`;
+
   const manualCurrentBlock = (
     <div className="progress" id="manual-current" tabIndex={-1}>
       <small id="manual-text">{manualText}</small>
@@ -1320,22 +1361,27 @@ export function SteamMvpScreen() {
           <h2>Forest</h2>
           <small className="coal">Hand gathering</small>
         </div>
-        <p className="muted">Cut wood by hand. Use it for your workbench, stone pick, and charcoal.</p>
+        <p className="muted">Cut wood and gather flint by hand. Both feed your mining stockpile.</p>
         {tab === "forest" ? <ForestScene ref={forestSceneRef} /> : null}
         <div id="forest-actions">
-          {tab === "forest" ? rows.map((action) => renderRow(action, false)) : null}
+          {tab === "forest"
+            ? [
+                renderVeinGatherRow("vein-gather-wood", "forest-wood", "Wood", "Trees at the forest edge", "Cut wood", true),
+                renderVeinGatherRow("vein-gather-flint", "forest-flint", "Flint", "Loose stones along the path", "Gather flint", false),
+              ]
+            : null}
         </div>
         <div className="forest-route">
           <span>
-            <strong>Next at the workbench</strong>
-            <small>2 wood builds the bench. The stone pick needs 2 more wood and 2 loose stone.</small>
+            <strong>Next in the Workshop</strong>
+            <small>{flintPickText} Then walk the Mine to discover veins.</small>
           </span>
           <button
             className="button"
-            data-jump="gather-mine-stone"
-            onClick={() => jumpTo({ tab: "mine", controlId: "gather-mine-stone" })}
+            data-jump="craft-pickaxe-1"
+            onClick={() => jumpTo({ tab: "workshop", controlId: "craft-pickaxe-1" })}
           >
-            Go to Mine
+            Go to Workshop
           </button>
         </div>
       </section>
