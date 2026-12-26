@@ -46,7 +46,7 @@ description: "Task list for feature 118 — Designer UI Mockup (Steam Shell Repr
 **Purpose**: workspace readiness. No new dependencies (plan Technical Context — ponytail rung 4: plain Canvas 2D + React, nothing here needs one).
 
 - [ ] T001 Verify branch `HOT5/118-designer-ui` is checked out at tip 8b861f1 (the plan commit); abort and report to the coordinator if the tip differs. Run `npm install` if `node_modules` is missing (npm only, never pnpm). Confirm `npm run typecheck` is green on the untouched tree before any edit.
-- [ ] T002 Invoke the `/frontend-design` gate (Constitution XII — mandatory before ANY visual code) and record the design-token transcription notes from the read-only mockup (palette hexes, plate/icon geometry, breakpoints) that T003+ consume.
+- [X] T002 Invoke the `/frontend-design` gate (Constitution XII — mandatory before ANY visual code) and record the design-token transcription notes from the read-only mockup (palette hexes, plate/icon geometry, breakpoints) that T003+ consume.
 
 ---
 
@@ -54,8 +54,8 @@ description: "Task list for feature 118 — Designer UI Mockup (Steam Shell Repr
 
 **Purpose**: shared `styles.css` foundations every story renders against — design tokens and the 65/35 grid. Both tasks edit `src/ui/styles.css`, so they run sequentially.
 
-- [ ] T003 Replace the `.steam-screen` palette custom-property block (`src/ui/styles.css:992-1004`) with the design's dark teal token set per data-model.md § Chrome assets — `--bg:#13191c` `--panel:#1b2227` `--tile:#242e33` `--border:#414e54` `--text:#efe8d8` `--muted:#aebbc1` `--amber:#e5b472` `--green:#a4bc87` `--blue:#b5d5df`, forge wood `#ae784b`, brass `#dcad68` (FR-011; research R5).
-- [ ] T004 Change the `.steam-screen main` desktop grid from `7fr/3fr` to `minmax(0,65fr) minmax(0,35fr)` — work left, scene column right (FR-004; contracts/ui-shell.md §6); retire the stale pre-115 900/688 breakpoint blocks (`src/ui/styles.css:1062-1079`); re-check `html:has(.steam-screen) scroll-padding-top` (line 1006) against the new header height once the Settings chip lands (research R9).
+- [X] T003 Replace the `.steam-screen` palette custom-property block (`src/ui/styles.css:992-1004`) with the design's dark teal token set per data-model.md § Chrome assets — `--bg:#13191c` `--panel:#1b2227` `--tile:#242e33` `--border:#414e54` `--text:#efe8d8` `--muted:#aebbc1` `--amber:#e5b472` `--green:#a4bc87` `--blue:#b5d5df`, forge wood `#ae784b`, brass `#dcad68` (FR-011; research R5).
+- [X] T004 Change the `.steam-screen main` desktop grid from `7fr/3fr` to `minmax(0,65fr) minmax(0,35fr)` — work left, scene column right (FR-004; contracts/ui-shell.md §6); retire the stale pre-115 900/688 breakpoint blocks (`src/ui/styles.css:1062-1079`); re-check `html:has(.steam-screen) scroll-padding-top` (line 1006) against the new header height once the Settings chip lands (research R9).
 
 **Checkpoint**: tokens + grid land with zero JSX edits; `npm run typecheck` + `npm run lint` green; no engine/content/save file touched.
 

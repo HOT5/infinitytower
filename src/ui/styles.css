@@ -991,18 +991,19 @@ body {
 
 .steam-screen {
   color-scheme: dark;
-  --bg: #10131a;
-  --panel: #181c25;
-  --tile: #1e242f;
-  --border: #2c3443;
-  --text: #f2eee6;
-  --muted: #a3afc3;
-  --amber: #ffb845;
-  --green: #73d4a0;
-  --blue: #8ebeff;
-  --accent-line: #675036;
+  --bg: #13191c;
+  --panel: #1b2227;
+  --tile: #242e33;
+  --border: #414e54;
+  --text: #efe8d8;
+  --muted: #aebbc1;
+  --amber: #e5b472;
+  --green: #a4bc87;
+  --blue: #b5d5df;
+  --wood: #ae784b;
+  --brass: #dcad68;
 }
-body:has(.steam-screen) { margin: 0; background: #10131a; color: #f2eee6; font: 500 14px "Space Grotesk", system-ui, sans-serif; line-height: 1.45; overflow-wrap: break-word; display: block; overflow: auto; }
+body:has(.steam-screen) { margin: 0; background: #13191c; color: #efe8d8; font: 500 14px "Space Grotesk", system-ui, sans-serif; line-height: 1.45; overflow-wrap: break-word; display: block; overflow: auto; }
 html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen button, .steam-screen input { font: inherit; }
 .steam-screen button { cursor: pointer; color: inherit; }
@@ -1024,7 +1025,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .science { color: var(--blue); }
 .steam-screen small, .steam-screen .muted { color: var(--muted); }
 .steam-screen small { font-size: 12px; }
-.steam-screen main { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); gap: 14px; padding-block: 18px; }
+.steam-screen main { display: grid; grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); gap: 14px; padding-block: 18px; }
 .steam-screen .stack { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .steam-screen .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 11px; padding: 18px; min-width: 0; }
 .steam-screen .heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1059,24 +1060,6 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .village-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 14px 0; gap: 12px; }
 .steam-screen .village-stats b { display: block; margin-top: 3px; font-size: 17px; }
 .steam-screen .village .button { width: 100%; }
-@media (max-width: 900px) {
-  .steam-screen main { grid-template-columns: minmax(0, 1fr) minmax(230px, 32%); }
-  .steam-screen .panel { padding: 12px; }
-  .steam-screen .row { grid-template-columns: 1.2fr 95px 66px 85px; gap: 4px; }
-  .steam-screen .glyph { display: none; }
-  .steam-screen .button { font-size: 12px; padding-inline: 4px; }
-}
-@media (max-width: 688px) {
-  .steam-screen main { grid-template-columns: 1fr; padding-inline: 12px; }
-  .steam-screen .bar { padding: 0 12px; gap: 7px; }
-  .steam-screen .era, .steam-screen .wallet small { display: none; }
-  .steam-screen .wallet { gap: 10px; }
-  .steam-screen .row { grid-template-columns: 1fr 93px 61px 80px; }
-  .steam-screen .research { grid-template-columns: 1fr; }
-  .steam-screen .upgrade small { min-height: auto; }
-  .steam-screen .mine-row { position: sticky; bottom: 0; background: var(--bg); padding-block: 4px; z-index: 1; }
-  .steam-screen .village { max-width: none; }
-}
 .steam-screen [hidden] { display: none !important; }
 .steam-screen h3 { margin: 0 0 8px; font-size: 15px; }
 .steam-screen p { margin: 0 0 10px; }
@@ -1124,7 +1107,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen #manual-current, .steam-screen #boiler-status, .steam-screen #processor-status { scroll-margin: 12px; }
 .steam-screen .fallback { color: var(--muted); }
 @media (min-width: 960px) {
-  .steam-screen main { grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); }
+  .steam-screen main { grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); }
   .steam-screen .work { grid-column: 1; grid-row: 1; }
   .steam-screen .summary { grid-column: 2; grid-row: 1; position: sticky; top: 10px; max-height: calc(100dvh - 20px); overflow: auto; }
 }
