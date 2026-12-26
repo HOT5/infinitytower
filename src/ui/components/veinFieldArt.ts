@@ -55,6 +55,7 @@ export const GRID = catalog.layout.scene.variants["120"];
 export const FOCUS_COLOR = catalog.screen.cellFocus;
 
 const MISSING_TONE = catalog.fallback.missingMixRoleTone;
+const PICKAXE_COLORS = catalog.screen.pickaxeColors;
 
 type Pt = readonly number[];
 type Path = readonly Pt[];
@@ -218,6 +219,34 @@ const CHARCOAL = "#393a39";
 const HOST_TONES = ["#66655f", "#596267", "#6b6057", "#616659"];
 const LIT_SPECKLES = ["#596268", "#646e73", "#758184"];
 const LAMP: readonly [number, number] = [348, 84];
+
+const PICKAXE: { silhouette: Path; handle: Path; head: Path } = {
+  silhouette: [
+    [8, 17],
+    [8, 15],
+    [13, 10],
+    [11, 8],
+    [12, 6],
+    [15, 6],
+    [19, 9],
+    [20, 12],
+    [18, 13],
+    [15, 11],
+    [10, 18],
+    [8, 18],
+  ],
+  handle: [
+    [9, 16],
+    [14, 10],
+  ],
+  head: [
+    [12, 7],
+    [14, 7],
+    [16, 8],
+    [18, 10],
+    [19, 12],
+  ],
+};
 
 export function box(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string): void {
   ctx.fillStyle = color;
@@ -536,25 +565,49 @@ function isSplitStone(mix: MixSprite): boolean {
   return mix.roles.primary.id.toLowerCase() === "chalcopyrite";
 }
 
-const spriteCache = new Map<string, HTMLCanvasElement>();
+interface SpritePair {
+  idle: HTMLCanvasElement;
+  mined: HTMLCanvasElement;
+}
 
-export function mixSpriteFor(mixId: string): HTMLCanvasElement {
+const spriteCache = new Map<string, SpritePair>();
+
+export function drawPickaxe(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  polygon(ctx, PICKAXE.silhouette, PICKAXE_COLORS[0]);
+  line(ctx, PICKAXE.handle, PICKAXE_COLORS[1]);
+  line(ctx, PICKAXE.head, PICKAXE_COLORS[2]);
+  box(ctx, 16, 8, 1, 1, PICKAXE_COLORS[3]);
+  ctx.restore();
+}
+
+export function mixSpriteFor(mixId: string): SpritePair {
   const key = "mix:" + mixId;
-  let sprite = spriteCache.get(key);
-  if (sprite === undefined) {
-    sprite = document.createElement("canvas");
-    sprite.width = CELL;
-    sprite.height = CELL;
-    const ctx = sprite.getContext("2d");
+  let pair = spriteCache.get(key);
+  if (pair === undefined) {
+    const idle = document.createElement("canvas");
+    idle.width = CELL;
+    idle.height = CELL;
+    const ictx = idle.getContext("2d");
     const mix = mixById.get(mixId.toLowerCase());
-    if (ctx !== null && mix !== undefined) {
+    if (ictx !== null && mix !== undefined) {
       if (isSplitStone(mix)) {
-        splitStonePaint(ctx);
+        splitStonePaint(ictx);
       } else {
-        mixArt(ctx, mix);
+        mixArt(ictx, mix);
       }
     }
-    spriteCache.set(key, sprite);
+    const mined = document.createElement("canvas");
+    mined.width = CELL;
+    mined.height = CELL;
+    const mctx = mined.getContext("2d");
+    if (mctx !== null) {
+      mctx.drawImage(idle, 0, 0);
+      drawPickaxe(mctx, 0, 0);
+    }
+    pair = { idle, mined };
+    spriteCache.set(key, pair);
   }
-  return sprite;
+  return pair;
 }

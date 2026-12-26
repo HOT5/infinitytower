@@ -1,6 +1,15 @@
 import { useEffect, useRef } from "react";
 import type { VeinCell } from "../../engine/model";
-import { buildBackdrop, mixSpriteFor, CELL, GRID, CANVAS_W, CANVAS_H } from "./veinFieldArt";
+import {
+  buildBackdrop,
+  mixSpriteFor,
+  drawPickaxe,
+  CELL,
+  GRID,
+  CANVAS_W,
+  CANVAS_H,
+  FOCUS_COLOR,
+} from "./veinFieldArt";
 
 const COLS = GRID.width;
 const GRID_X = GRID.left * CELL;
@@ -30,9 +39,20 @@ function drawScene(
     const cell = cells[index];
     if (cell.identified) {
       const { x, y } = cellOrigin(index);
-      ctx.drawImage(mixSpriteFor(cell.mixId), x, y);
+      ctx.drawImage(mixSpriteFor(cell.mixId).idle, x, y);
     }
   }
+  const activeIndex = cells.length > 0 ? Math.min(marker.cellIndex, cells.length - 1) : 0;
+  const active = cellOrigin(activeIndex);
+  const activeCell = cells[activeIndex];
+  if (activeCell !== undefined && activeCell.identified) {
+    ctx.drawImage(mixSpriteFor(activeCell.mixId).mined, active.x, active.y);
+  } else {
+    drawPickaxe(ctx, active.x, active.y);
+  }
+  ctx.strokeStyle = FOCUS_COLOR;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(active.x + 0.5, active.y + 0.5, CELL - 1, CELL - 1);
   drawCharacter(ctx, Math.round(marker.x), Math.round(marker.y));
 }
 

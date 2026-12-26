@@ -95,9 +95,9 @@ description: "Task list for feature 116 — Mine UI Fidelity"
 
 ### Implementation for User Story 3
 
-- [ ] T014 [US3] Port `drawPickaxe(ctx, x, y)` into `veinFieldArt.ts`: the designer's exact 25×25 silhouette polygon, handle/head polylines, and glint box (geometry from the `PICKAXE` constant, T007) with colors from JSON `screen.pickaxeColors` `#17222C #EDB879 #EFFBFF #FFFFFF` (FR-007)
-- [ ] T015 [US3] Extend the `mixSpriteFor` cache in `veinFieldArt.ts` to `{ idle, mined }` entries per data-model "Sprite cache entry": `mined` = `idle` composited with the pickaxe at (0,0), mirroring the designer's `spriteFor`; idle state carries zero pickaxe residue (FR-008)
-- [ ] T016 [US3] Extend `drawScene` in `src/ui/components/VeinField.tsx`: active cell draws the `mined` composite (or bare pickaxe over backdrop when the active cell is undiscovered — no ore sprite, FR-006 holds) → focus ring `strokeRect(x + 0.5, y + 0.5, 24, 24)` with `strokeStyle` = JSON `screen.cellFocus` (`#FFE3A2`), default 1px width — replacing the 115 approximation ring (`strokeRect(x+1, y+1, 23, 23)`, lineWidth 2) → frozen `drawCharacter` last (research D8, contract §3 draw order); full-redraw-per-frame semantics keep idle restoration residue-free (FR-008)
+- [X] T014 [US3] Port `drawPickaxe(ctx, x, y)` into `veinFieldArt.ts`: the designer's exact 25×25 silhouette polygon, handle/head polylines, and glint box (geometry from the `PICKAXE` constant, T007) with colors from JSON `screen.pickaxeColors` `#17222C #EDB879 #EFFBFF #FFFFFF` (FR-007)
+- [X] T015 [US3] Extend the `mixSpriteFor` cache in `veinFieldArt.ts` to `{ idle, mined }` entries per data-model "Sprite cache entry": `mined` = `idle` composited with the pickaxe at (0,0), mirroring the designer's `spriteFor`; idle state carries zero pickaxe residue (FR-008)
+- [X] T016 [US3] Extend `drawScene` in `src/ui/components/VeinField.tsx`: active cell draws the `mined` composite (or bare pickaxe over backdrop when the active cell is undiscovered — no ore sprite, FR-006 holds) → focus ring `strokeRect(x + 0.5, y + 0.5, 24, 24)` with `strokeStyle` = JSON `screen.cellFocus` (`#FFE3A2`), default 1px width — replacing the 115 approximation ring (`strokeRect(x+1, y+1, 23, 23)`, lineWidth 2) → frozen `drawCharacter` last (research D8, contract §3 draw order); full-redraw-per-frame semantics keep idle restoration residue-free (FR-008)
 
 **Checkpoint**: All stories functional — the complete designer state machine over exact art.
 
