@@ -20,9 +20,13 @@ import {
   stepFall,
   stepParticles,
   strikeFall,
+  treeSeed,
+  FALL_DIRS,
+  fallDir,
   type PaintKit,
   type Particle,
 } from "../../../src/ui/components/forestSceneArt";
+import { treeShape } from "../../../src/ui/components/ForestScene";
 
 function stubKit(): { kit: PaintKit; calls: string[] } {
   const calls: string[] = [];
@@ -195,6 +199,52 @@ describe("forest scene — particles and audio", () => {
       audio.play("land", 119949);
       audio.dispose();
     }).not.toThrow();
+  });
+});
+
+describe("forest scene — fall directions and roster density", () => {
+  it("assigns each tree a stable fall direction drawn from its authored placement", () => {
+    for (const tree of [HERO, ...BACKDROP_TREES]) {
+      const before: [number, number] = [tree.ux, tree.uy];
+      const first = fallDir(tree);
+      const again = fallDir({ ...tree });
+      expect(first).toEqual(again);
+      expect(first).toEqual(FALL_DIRS[treeSeed(tree) % 3]);
+      expect([tree.ux, tree.uy]).toEqual(before);
+    }
+  });
+
+  it("covers all three fall directions among the harvestable band trees", () => {
+    const band = [HERO, ...BACKDROP_TREES].filter((tree) => tree.x >= 68 && tree.x <= 318);
+    const seen = new Set(band.map((tree) => fallDir(tree).join(",")));
+    expect(band.length).toBeGreaterThanOrEqual(8);
+    expect(seen.size).toBe(FALL_DIRS.length);
+  });
+
+  it("holds the standing pose on the shape's own vector and the falling poses on the assigned direction", () => {
+    for (const tree of [HERO, ...BACKDROP_TREES]) {
+      for (const phase of ["ready", "grow"] as const) {
+        const fall = createFall();
+        fall.phase = phase;
+        const drawn = treeShape({ shape: tree, fall, seed: treeSeed(tree) });
+        expect(drawn.ux).toBe(tree.ux);
+        expect(drawn.uy).toBe(tree.uy);
+      }
+      for (const phase of ["fall", "bounce", "down"] as const) {
+        const fall = createFall();
+        fall.phase = phase;
+        const drawn = treeShape({ shape: tree, fall, seed: treeSeed(tree) });
+        const [ux, uy] = fallDir(tree);
+        expect(drawn.ux).toBe(ux);
+        expect(drawn.uy).toBe(uy);
+      }
+    }
+  });
+
+  it("grows the roster to at least 24 trees with at least 8 standing in the harvest band", () => {
+    const roster = [HERO, ...BACKDROP_TREES];
+    expect(roster.length).toBeGreaterThanOrEqual(24);
+    expect(roster.filter((tree) => tree.x >= 68 && tree.x <= 318).length).toBeGreaterThanOrEqual(8);
   });
 });
 
