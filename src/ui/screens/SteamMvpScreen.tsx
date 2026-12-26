@@ -4,6 +4,7 @@ import { VeinField } from "../components/VeinField";
 import { cellMinable, equippedLevel } from "../../engine/vein";
 import { steamContent, veinContent } from "../../content";
 import { createInitialSteamState } from "../../engine/steam";
+import { VEIN_SAVE_KEY } from "../../engine/save/schema";
 import { ZERO, d } from "../../lib/decimal";
 import { store } from "../../state/store";
 import {
@@ -22,15 +23,15 @@ import {
   type SteamViewModel,
 } from "../../state/steam-selectors";
 
-type ScreenTab = SteamTabId | "overview";
+type ScreenTab = SteamTabId | "inventory";
 
 const SCREEN_TABS: readonly { id: ScreenTab; label: string }[] = [
-  { id: "overview", label: "Overview" },
   { id: "forest", label: "Forest" },
   { id: "mine", label: "Mine" },
   { id: "workshop", label: "Workshop" },
   { id: "power", label: "Power" },
   { id: "tower", label: "Tower" },
+  { id: "inventory", label: "Inventory" },
 ];
 
 const SOURCE_TABS: readonly SteamTabId[] = ["forest", "mine", "workshop", "power", "tower"];
@@ -241,14 +242,16 @@ export function SteamMvpScreen() {
   const runtime = useSyncExternalStore(store.subscribe, store.getSteam);
   const veinRuntime = useSyncExternalStore(store.subscribe, store.getVein);
   const narrow = useNarrowLayout();
-  const [tab, setTab] = useState<ScreenTab>("overview");
+  const [tab, setTab] = useState<ScreenTab>("forest");
   const [pin, setPin] = useState<string>("q-wood");
   const [announcement, setAnnouncement] = useState("");
   const [offlineDismissed, setOfflineDismissed] = useState(false);
   const [quickChanges, setQuickChanges] = useState<Readonly<Record<string, string>>>({});
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [resetArmed, setResetArmed] = useState(false);
   const pendingFocusRef = useRef<string | null>(null);
   const tabRefs = useRef(new Map<ScreenTab, HTMLButtonElement | null>());
-  const stockDetailsRef = useRef<HTMLDetailsElement | null>(null);
+  const settingsChipRef = useRef<HTMLButtonElement | null>(null);
   const prevFactsRef = useRef<Record<string, boolean> | null>(null);
   const prevCountersRef = useRef<Record<string, number> | null>(null);
   const prevPinRef = useRef<string | null>(null);
@@ -271,7 +274,7 @@ export function SteamMvpScreen() {
     return () => cancelAnimationFrame(raf);
   }, [hasState]);
 
-  const baseTab: SteamTabId = tab === "overview" ? "workshop" : tab;
+  const baseTab: SteamTabId = tab === "inventory" ? "workshop" : tab;
 
   const view = useMemo(
     () => ({
@@ -282,7 +285,7 @@ export function SteamMvpScreen() {
     [state, runtime, baseTab, pin],
   );
 
-  const overviewViews = useMemo(
+  const allTabViews = useMemo(
     () => SOURCE_TABS.map((sourceTab) => selectSteamView(state, steamContent, sourceTab, pin)),
     [state, pin],
   );
@@ -353,6 +356,30 @@ export function SteamMvpScreen() {
     el.focus();
     el.scrollIntoView?.({ block: "nearest" });
   });
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const chip = settingsChipRef.current;
+    const close = (): void => {
+      setSettingsOpen(false);
+      setResetArmed(false);
+      chip?.focus();
+    };
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") close();
+    };
+    const onPointerDown = (event: PointerEvent): void => {
+      const target = event.target;
+      if (chip !== null && target instanceof Node && chip.contains(target)) return;
+      close();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [settingsOpen]);
 
   const quickEntries = useMemo<readonly QuickEntry[]>(() => {
     const utilityRow = view.utilityRows.length > 0 ? view.utilityRows[0] : null;
@@ -460,21 +487,21 @@ export function SteamMvpScreen() {
   }
   if (!bronze && state.legacy === undefined) awaitingIds.add("gather-mine-iron");
 
-  const overviewAction = (id: string): SteamActionView | undefined => {
-    for (const overviewView of overviewViews) {
-      const action = overviewView.actions.find((a) => a.id === id);
+  const allTabAction = (id: string): SteamActionView | undefined => {
+    for (const allTabView of allTabViews) {
+      const action = allTabView.actions.find((a) => a.id === id);
       if (action !== undefined) return action;
     }
     return undefined;
   };
 
-  const gatherRows = OVERVIEW_GATHER_IDS.map((id) => overviewAction(id)).filter(
+  const gatherRows = OVERVIEW_GATHER_IDS.map((id) => allTabAction(id)).filter(
     (a): a is SteamActionView => a !== undefined,
   );
-  const workshopRows = OVERVIEW_WORKSHOP_IDS.map((id) => overviewAction(id)).filter(
+  const workshopRows = OVERVIEW_WORKSHOP_IDS.map((id) => allTabAction(id)).filter(
     (a): a is SteamActionView => a !== undefined,
   );
-  const processingRows = OVERVIEW_PROCESSING_IDS.map((id) => overviewAction(id)).filter(
+  const processingRows = OVERVIEW_PROCESSING_IDS.map((id) => allTabAction(id)).filter(
     (a): a is SteamActionView => a !== undefined,
   );
 
@@ -489,7 +516,7 @@ export function SteamMvpScreen() {
   };
 
   const rowPanelNow = (id: string): { panel: string; hidden: boolean } => {
-    if (tab === "overview") {
+    if (tab === "inventory") {
       if (POWER_TOWER_ROW_IDS.has(id)) return { panel: "steam", hidden: !bronze };
       if (PROCESSING_ROW_IDS.has(id)) return { panel: "main", hidden: !furnaceInstalled };
       if (OVERVIEW_GATHER_IDS.includes(id) || OVERVIEW_WORKSHOP_IDS.includes(id)) {
@@ -586,29 +613,29 @@ export function SteamMvpScreen() {
   const rows = view.actions.filter((a) => a.kind === "row");
   const forestSceneRef = useRef<ForestSceneHandle | null>(null);
   const controls = view.actions.filter((a) => a.kind === "control");
-  const overviewActions = overviewViews.flatMap((v) => v.actions);
+  const allTabActions = allTabViews.flatMap((v) => v.actions);
   const runAction =
     controls.find((a) => a.id === "run-steam-processor") ??
-    overviewActions.find((a) => a.id === "run-steam-processor");
+    allTabActions.find((a) => a.id === "run-steam-processor");
   const repeatAction =
     controls.find((a) => a.id === "repeat-steam-processor") ??
-    overviewActions.find((a) => a.id === "repeat-steam-processor");
+    allTabActions.find((a) => a.id === "repeat-steam-processor");
   const toggleProcessorAction =
     controls.find((a) => a.id === "toggle-steam-processor") ??
-    overviewActions.find((a) => a.id === "toggle-steam-processor");
+    allTabActions.find((a) => a.id === "toggle-steam-processor");
   const stopAction =
     controls.find((a) => a.id === "stop-repeat-steam-processor") ??
-    overviewActions.find((a) => a.id === "stop-repeat-steam-processor");
+    allTabActions.find((a) => a.id === "stop-repeat-steam-processor");
   const toggleBoilerAction =
     controls.find((a) => a.id === "toggle-steam-boiler") ??
-    overviewActions.find((a) => a.id === "toggle-steam-boiler");
+    allTabActions.find((a) => a.id === "toggle-steam-boiler");
 
   const pinnedGoal = view.pinnedGoal;
   const pinWon = pinnedGoal !== null && pinnedGoal.isProof && pinnedGoal.complete;
   const pinJumpTarget: SteamJumpTarget | null = pinWon
     ? { tab: "tower", controlId: "run-steam-processor" }
     : (pinnedGoal?.jump ?? null);
-  const pinJumpHidden = (tab === "forest" || tab === "overview") && pin === "q-wood";
+  const pinJumpHidden = (tab === "forest" || tab === "inventory") && pin === "q-wood";
   const pinJumpText = pinWon
     ? "Inspect Tower"
     : pinJumpTarget !== null
@@ -672,10 +699,14 @@ export function SteamMvpScreen() {
   };
 
   const handleStockJump = (): void => {
-    const el = stockDetailsRef.current;
-    if (el === null) return;
-    el.open = true;
-    el.querySelector("summary")?.focus();
+    if (tab === "inventory") {
+      const el = document.getElementById("stock");
+      el?.focus();
+      el?.scrollIntoView?.({ block: "nearest" });
+      return;
+    }
+    pendingFocusRef.current = "stock";
+    setTab("inventory");
   };
 
   const handleGoalClick = (goal: SteamGoalView): void => {
@@ -712,7 +743,27 @@ export function SteamMvpScreen() {
 
   const handleNewProfile = (): void => {
     store.startNewSteamProfile();
-    document.getElementById("tab-overview")?.focus();
+    document.getElementById("tab-forest")?.focus();
+  };
+
+  const handleResetProgress = (): void => {
+    if (!resetArmed) {
+      setResetArmed(true);
+      return;
+    }
+    setResetArmed(false);
+    setSettingsOpen(false);
+    let storageOk = true;
+    try {
+      localStorage.removeItem(VEIN_SAVE_KEY);
+    } catch {
+      storageOk = false;
+    }
+    store.reinitVein();
+    store.startNewSteamProfile();
+    setTab("forest");
+    document.getElementById("tab-forest")?.focus();
+    setAnnouncement(storageOk ? "Progress reset." : "Storage unavailable — reset applies to this session only.");
   };
 
   const handleOfflineDismiss = (): void => {
@@ -765,7 +816,7 @@ export function SteamMvpScreen() {
     return recipe.stationId === "workbench" ? "Workbench" : "Furnace";
   };
 
-  const renderRow = (action: SteamActionView, inOverview: boolean) => {
+  const renderRow = (action: SteamActionView, inInventory: boolean) => {
     const blocked = action.blocker !== null;
     const complete = action.state === "complete";
     const reasonText =
@@ -775,12 +826,12 @@ export function SteamMvpScreen() {
     const target = action.blocker?.jump ?? null;
     const showJump = target !== null && !jumpNearby(action.id, target);
     const isWoodGather = action.id === "gather-forest-wood";
-    const hideHeld = inOverview && (action.id === "gather-forest-wood" || action.id === "gather-mine-stone");
+    const hideHeld = inInventory && (action.id === "gather-forest-wood" || action.id === "gather-mine-stone");
     const rowClasses = [
       "row",
       "action-row",
       isWoodGather ? "forest-gather" : "",
-      inOverview && awaitingIds.has(action.id) ? "awaiting-stage" : "",
+      inInventory && awaitingIds.has(action.id) ? "awaiting-stage" : "",
     ]
       .filter((part) => part !== "")
       .join(" ");
@@ -1294,13 +1345,13 @@ export function SteamMvpScreen() {
   );
 
   const powerRowList = ["gather-spring-water", "recipe-build-boiler"]
-    .map((id) => overviewAction(id))
+    .map((id) => allTabAction(id))
     .filter((a): a is SteamActionView => a !== undefined);
   const towerRowList = ["recipe-build-processor"]
-    .map((id) => overviewAction(id))
+    .map((id) => allTabAction(id))
     .filter((a): a is SteamActionView => a !== undefined);
 
-  const inOverview = tab === "overview";
+  const inInventory = tab === "inventory";
 
   const questPanel = (
     <section className="panel quest" aria-labelledby="quest-title" data-requirements="M01 M03 M05 M06">
@@ -1349,24 +1400,24 @@ export function SteamMvpScreen() {
   );
 
   const stockPanel = (
-    <section className="panel stock-panel" data-requirements="M02 M04">
-      <details id="stock-details" ref={stockDetailsRef}>
-        <summary>Stockpile</summary>
-        <small>Every resource · available, reserved and net rate</small>
-        <ul className="ledger" id="ledger">
-          {view.stockRows.map((row) => (
-            <li key={row.resourceId}>
-              <span>{row.name}</span>
-              <div>
-                <b>{row.available}</b>
-                {(row.reserved !== "" || row.net !== "") && (
-                  <small>{[row.reserved, row.net].filter((part) => part !== "").join(" · ")}</small>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </details>
+    <section className="panel stock-panel" id="stock" tabIndex={-1} data-requirements="M02 M04">
+      <div className="heading">
+        <h2>Stockpile</h2>
+      </div>
+      <small>Every resource · available, reserved and net rate</small>
+      <ul className="ledger" id="ledger">
+        {view.stockRows.map((row) => (
+          <li key={row.resourceId}>
+            <span>{row.name}</span>
+            <div>
+              <b>{row.available}</b>
+              {(row.reserved !== "" || row.net !== "") && (
+                <small>{[row.reserved, row.net].filter((part) => part !== "").join(" · ")}</small>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 
@@ -1396,27 +1447,6 @@ export function SteamMvpScreen() {
     </section>
   );
 
-  const settingsPanel = (
-    <section className="panel settings" data-requirements="M07 M08">
-      <details>
-        <summary>Save settings</summary>
-        <div className="controls">
-          <button className="button" id="export-save" onClick={handleExport}>
-            Export save
-          </button>
-          <button className="button" id="original-option" hidden={runtime.originalRaw === null} onClick={handleExportOriginal}>
-            Export original data
-          </button>
-          <label htmlFor="import-save">Import save</label>
-          <input id="import-save" type="file" accept=".json,application/json" onChange={handleImportFile} />
-        </div>
-        <p className="fallback" id="storage-status">
-          {runtime.storageProblem || null}
-        </p>
-      </details>
-    </section>
-  );
-
   const workDiv = (
     <div className="work stack">
       <section id="quick-stock" className="panel quick-stock" aria-label="Live stock and milestones">
@@ -1430,50 +1460,51 @@ export function SteamMvpScreen() {
           ))}
         </div>
       </section>
-      <section className="stack" id="overview" role="tabpanel" aria-labelledby="tab-overview" hidden={!inOverview}>
+      <section className="stack" id="inventory" role="tabpanel" aria-labelledby="tab-inventory" hidden={!inInventory}>
+        {stockPanel}
         <section className="panel">
-          <div className="heading overview-heading">
+          <div className="heading inventory-heading">
             <h2>Production overview</h2>
-            <small id="overview-phase">{phaseText}</small>
+            <small id="inventory-phase">{phaseText}</small>
           </div>
           <div className="production-head" aria-hidden="true">
             <span>Item</span>
             <span>Output / cost</span>
             <span>Action</span>
           </div>
-          <div id="overview-gather">
-            {inOverview ? gatherRows.map((action) => renderRow(action, true)) : null}
+          <div id="inventory-gather">
+            {inInventory ? gatherRows.map((action) => renderRow(action, true)) : null}
           </div>
           <div className="lane-label">
             <strong>Workshop</strong>
-            <small id="overview-manual">{manualLaneText || null}</small>
+            <small id="inventory-manual">{manualLaneText || null}</small>
           </div>
-          <div id="overview-workshop">
-            {inOverview ? workshopRows.map((action) => renderRow(action, true)) : null}
+          <div id="inventory-workshop">
+            {inInventory ? workshopRows.map((action) => renderRow(action, true)) : null}
           </div>
-          <div id="overview-processing" hidden={!furnaceInstalled}>
-            {inOverview ? manualCurrentBlock : null}
-            {inOverview ? processingRows.map((action) => renderRow(action, true)) : null}
+          <div id="inventory-processing" hidden={!furnaceInstalled}>
+            {inInventory ? manualCurrentBlock : null}
+            {inInventory ? processingRows.map((action) => renderRow(action, true)) : null}
           </div>
         </section>
-        <section className="panel" id="overview-steam" hidden={!bronze}>
-          <div className="heading overview-heading">
+        <section className="panel" id="inventory-steam" hidden={!bronze}>
+          <div className="heading inventory-heading">
             <h2>Steam line</h2>
-            <small id="overview-steam-rate">{steamRateText}</small>
+            <small id="inventory-steam-rate">{steamRateText}</small>
           </div>
-          <div id="overview-power">
-            {inOverview ? powerRowList.map((action) => renderRow(action, true)) : null}
-            {inOverview ? boilerControlsBlock : null}
-            {inOverview ? boilerStatusBlock : null}
-            {inOverview ? utilityKv : null}
+          <div id="inventory-power">
+            {inInventory ? powerRowList.map((action) => renderRow(action, true)) : null}
+            {inInventory ? boilerControlsBlock : null}
+            {inInventory ? boilerStatusBlock : null}
+            {inInventory ? utilityKv : null}
           </div>
           <div className="lane-label">
             <strong>Processor</strong>
             <small>1 copper ore → 2 copper ingots · 5 productive s</small>
           </div>
-          <div id="overview-tower">
-            {inOverview ? towerRowList.map((action) => renderRow(action, true)) : null}
-            {inOverview ? processorBody : null}
+          <div id="inventory-tower">
+            {inInventory ? towerRowList.map((action) => renderRow(action, true)) : null}
+            {inInventory ? processorBody : null}
           </div>
         </section>
       </section>
@@ -1613,9 +1644,9 @@ export function SteamMvpScreen() {
         <div id="power-actions">
           {tab === "power" ? rows.map((action) => renderRow(action, false)) : null}
         </div>
-        {!inOverview ? boilerControlsBlock : null}
-        {!inOverview ? boilerStatusBlock : null}
-        {!inOverview ? utilityKv : null}
+        {!inInventory ? boilerControlsBlock : null}
+        {!inInventory ? boilerStatusBlock : null}
+        {!inInventory ? utilityKv : null}
         {legacyBlock}
       </section>
       <section className="panel" id="tower" role="tabpanel" aria-labelledby="tab-tower" hidden={tab !== "tower"} data-requirements="M03 M04 M05 M09">
@@ -1629,7 +1660,7 @@ export function SteamMvpScreen() {
           Steam-smelt copper uses 1 copper ore and 4 Steam per second for 5 productive seconds. Output is 2 copper
           ingots.
         </p>
-        {!inOverview ? processorBody : null}
+        {!inInventory ? processorBody : null}
       </section>
       <p className="actions-feedback" id="feedback" role="status" aria-live="polite">
         {announcement || null}
@@ -1678,6 +1709,46 @@ export function SteamMvpScreen() {
               </b>
             </span>
           </div>
+          <div className="settings-chip">
+            <button
+              className="button settings-toggle"
+              id="settings-toggle"
+              ref={settingsChipRef}
+              aria-expanded={settingsOpen}
+              aria-controls="settings-popover"
+              onClick={() => {
+                setResetArmed(false);
+                setSettingsOpen(!settingsOpen);
+              }}
+            >
+              Settings
+            </button>
+            <div className="settings-popover" id="settings-popover" hidden={!settingsOpen}>
+              <div className="controls">
+                <button className="button" id="export-save" onClick={handleExport}>
+                  Export save
+                </button>
+                <button
+                  className="button"
+                  id="original-option"
+                  hidden={runtime.originalRaw === null}
+                  onClick={handleExportOriginal}
+                >
+                  Export original data
+                </button>
+                <label htmlFor="import-save">Import save</label>
+                <input id="import-save" type="file" accept=".json,application/json" onChange={handleImportFile} />
+              </div>
+              <div className="controls">
+                <button className="button reset-progress" id="reset-progress" onClick={handleResetProgress}>
+                  {resetArmed ? "Confirm reset?" : "Reset progress"}
+                </button>
+              </div>
+              <p className="fallback" id="storage-status">
+                {runtime.storageProblem || null}
+              </p>
+            </div>
+          </div>
         </div>
         <nav
           className="routes"
@@ -1717,31 +1788,25 @@ export function SteamMvpScreen() {
       </header>
       <main data-requirements="M01 M02 M03 M04 M05 M06 M07 M08 M09 M10">
         {narrow ? (
-          tab === "overview" ? (
+          tab === "inventory" ? (
             <>
               {workDiv}
               {questPanel}
-              {stockPanel}
               {goalsPanel}
-              {settingsPanel}
             </>
           ) : (
             <>
               {questPanel}
               {workDiv}
-              {stockPanel}
               {goalsPanel}
-              {settingsPanel}
             </>
           )
         ) : (
           <>
-            <aside className="summary" aria-label="Quest and stock">
+            <aside className="summary" aria-label="Quest and goals">
               <div className="side-ledger">
                 {questPanel}
-                {stockPanel}
                 {goalsPanel}
-                {settingsPanel}
               </div>
             </aside>
             {workDiv}
