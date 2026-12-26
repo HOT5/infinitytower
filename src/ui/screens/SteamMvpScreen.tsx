@@ -511,13 +511,11 @@ export function SteamMvpScreen() {
   const processorShortage = processor.runMode !== "off" && processorBlock !== null;
   const processorJump = processorBlock?.jump ?? null;
   const processorProgress = `${processorElapsed}/${batch?.durationTicks ?? 5} s${batch !== null ? " · Copper reserved" : ""}`;
-  const runReasonText = !boilerInstalled
-    ? "Needs a boiler."
-    : !processor.installed
-      ? "Needs a Steam processor."
-      : processor.runMode !== "off"
-        ? "An order is active."
-        : "";
+  const runReasonText = !boilerInstalled || !processor.installed
+    ? "Requires both Steam machines."
+    : processor.runMode !== "off"
+      ? "An order is active."
+      : "";
   const rows = view.actions.filter((a) => a.kind === "row");
   const forestSceneRef = useRef<ForestSceneHandle | null>(null);
   const controls = view.actions.filter((a) => a.kind === "control");

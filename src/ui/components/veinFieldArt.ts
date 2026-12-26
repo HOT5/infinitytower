@@ -160,6 +160,7 @@ const VEIN_PATH: Path = [
 ];
 
 const COIN_HOST_TONES = ["#68777b", "#56646c"];
+const DECOR_TONE = "#c59967";
 const LIT_SPECKLES = ["#596268", "#646e73", "#758184"];
 const LAMP: readonly [number, number] = [348, 84];
 
@@ -315,13 +316,30 @@ export function mixTone(mixId: string): string {
   return mixTones.get(mixId.toLowerCase()) ?? MISSING_TONE;
 }
 
-export function oreCellArt(ctx: CanvasRenderingContext2D, x: number, y: number, mixId: string, index: number): void {
+function drawCoin(ctx: CanvasRenderingContext2D, x: number, y: number, tone: string, index: number): void {
   ctx.save();
   ctx.translate(x, y);
   host(ctx, HOST_OUTLINE, index % 4 === 0 ? COIN_HOST_TONES[0] : COIN_HOST_TONES[1]);
-  const tone = mixTone(mixId);
   line(ctx, VEIN_PATH, index % 5 === 0 ? tone : shadeOf(tone, -21));
   ctx.restore();
+}
+
+export function oreCellArt(ctx: CanvasRenderingContext2D, x: number, y: number, mixId: string, index: number): void {
+  drawCoin(ctx, x, y, mixTone(mixId), index);
+}
+
+export function buildCoinGrid(ctx: CanvasRenderingContext2D): void {
+  for (let row = 0; row < GRID.height; row += 1) {
+    for (let col = 0; col < GRID.width; col += 1) {
+      drawCoin(
+        ctx,
+        (GRID.left + col) * CELL,
+        (GRID.top + row) * CELL,
+        DECOR_TONE,
+        row * GRID.width + col,
+      );
+    }
+  }
 }
 
 export function drawPickaxe(ctx: CanvasRenderingContext2D, x: number, y: number): void {
