@@ -45,7 +45,7 @@ description: "Task list for feature 118 — Designer UI Mockup (Steam Shell Repr
 
 **Purpose**: workspace readiness. No new dependencies (plan Technical Context — ponytail rung 4: plain Canvas 2D + React, nothing here needs one).
 
-- [ ] T001 Verify branch `HOT5/118-designer-ui` is checked out at tip 8b861f1 (the plan commit); abort and report to the coordinator if the tip differs. Run `npm install` if `node_modules` is missing (npm only, never pnpm). Confirm `npm run typecheck` is green on the untouched tree before any edit.
+- [X] T001 Verify branch `HOT5/118-designer-ui` is checked out at tip 8b861f1 (the plan commit); abort and report to the coordinator if the tip differs. Run `npm install` if `node_modules` is missing (npm only, never pnpm). Confirm `npm run typecheck` is green on the untouched tree before any edit.
 - [X] T002 Invoke the `/frontend-design` gate (Constitution XII — mandatory before ANY visual code) and record the design-token transcription notes from the read-only mockup (palette hexes, plate/icon geometry, breakpoints) that T003+ consume.
 
 ---
