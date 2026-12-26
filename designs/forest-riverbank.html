@@ -7,7 +7,7 @@
   <title>Forest riverbank</title>
   <style>
     body { margin: 20px; background: #202529; color: #e1c891; font: 16px system-ui, sans-serif; }
-    main { max-width: 650px; margin: auto; }
+    main { max-width: min(650px, calc(100svh - 120px)); margin: auto; }
     h1 { font-size: 22px; }
     canvas { display: block; width: 100%; aspect-ratio: 1; image-rendering: pixelated; }
     .scene { position: relative; }
@@ -43,10 +43,9 @@
     const terrain = extendBackdrop(tile, left, top);
     const glints = buildGlints();
     const treeLayer = document.createElement("canvas");
-    treeLayer.width = canvas.width;
-    treeLayer.height = canvas.height;
+    treeLayer.width = SCENE_W;
+    treeLayer.height = SCENE_H;
     const treeContext = treeLayer.getContext("2d");
-    treeContext.translate(left, top);
     const treePaint = makePaint(treeContext);
     for (const tree of [HERO, ...BACKDROP_TREES].sort((a, b) => a.y - b.y)) {
       paintCedar(tree, treePaint, { part: "shadow" });
@@ -73,7 +72,7 @@
       const paint = makePaint(ctx);
       paintClayPatch(paint);
       ctx.restore();
-      ctx.drawImage(treeLayer, 0, 0);
+      ctx.drawImage(treeLayer, left, top);
       ctx.save();
       ctx.translate(left, top);
       for (const action of RIVERBANK_ACTIONS) {
