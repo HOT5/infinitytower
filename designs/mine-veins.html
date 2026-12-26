@@ -1,0 +1,728 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTNH vein atlas</title>
+<style>
+  :root { color-scheme: dark; background: #161e25; color: #ece5d2; font: 15px/1.5 system-ui, sans-serif; }
+  body { margin: 0; }
+  main { width: min(800px, calc(100% - 32px)); margin: clamp(24px, 6vw, 64px) auto; }
+  header { border-top: 1px solid #576877; padding: 18px 0 20px; }
+  h1 { font: normal clamp(38px, 7vw, 66px)/1 Georgia, serif; margin: 0 0 8px; letter-spacing: -.045em; }
+  p { margin: 0; }
+  header p { color: #b7c3ca; }
+  .field { position: relative; }
+  canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+  #overlay { position: absolute; inset: 0; cursor: crosshair; }
+  #overlay:focus-visible { outline: 2px solid #f6d280; outline-offset: 3px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 12px 0; }
+  label { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
+  input { accent-color: #e6bb6a; }
+  output { color: #e6c88c; font: 13px ui-monospace, monospace; }
+  button, select, input[type=search] { font: inherit; }
+  button { cursor: pointer; color: inherit; background: #222e37; border: 1px solid #536673; padding: 8px; }
+  button[aria-pressed=true] { border-color: #e6bb6a; }
+  input[type=search] { padding: 7px; max-width: 100%; }
+  #roles { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; }
+  #roles button { font-size: 13px; }
+  #gallery { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(150px,100%),1fr)); gap: 8px; margin: 12px 0 24px; }
+  #gallery button { display: grid; grid-template-columns: 50px minmax(0,1fr); align-items: center; gap: 8px; text-align: left; min-height: 67px; overflow-wrap: anywhere; }
+  #gallery canvas { width: 50px; background: #404e58; }
+  #gallery small { display: block; color: #b7c3ca; font-size: 11px; }
+  #selection { margin: 8px 0 0; font: 28px Georgia, serif; }
+  #detail, .note { color: #b7c3ca; font-size: 13px; }
+  .comparison { display: flex; flex-wrap: wrap; gap: 18px; margin: 8px 0 18px; }
+  figure { margin: 0; }
+  .comparison canvas { width: 100px; }
+  figcaption { margin-top: 4px; color: #b7c3ca; font-size: 13px; }
+  footer { margin-top: 7px; padding-top: 12px; border-top: 1px solid #43515a; color: #b7c3ca; font-size: 13px; }
+  a { color: #e6c88c; text-underline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+<header><h1>GTNH vein atlas</h1><p>79 vein mixes · 190 materials · <a href="#catalog">Browse specimens</a></p></header>
+<section aria-label="Interactive mine preview">
+<h2 id="selection"></h2>
+<p id="detail"></p>
+<div id="roles"></div>
+<div class="controls">
+<label>Mine layout <select id="layout"><option>160</option><option>120</option><option>80</option></select></label>
+<label><input id="grid" type="checkbox"> Show grid</label>
+</div>
+<div class="field">
+<canvas id="deposit" width="400" height="250" role="img" aria-label="Selected specimen on slate rock"></canvas>
+<canvas id="overlay" width="400" height="250" tabindex="0" role="group" aria-label="Ore cell picker. Use arrow keys to move and Enter or Space to toggle mining."></canvas>
+</div>
+<div class="controls"><output id="location" aria-live="polite"></output></div>
+</section>
+<section id="catalog" aria-label="Specimen gallery">
+<div class="controls">
+<label>Gallery <select id="view"><option value="mix">Vein mixes</option><option value="material">Unique materials</option></select></label>
+<label>Search <input id="search" type="search" placeholder="Name, ID or material"></label>
+<button id="jump" type="button">View selected mine</button>
+</div>
+<p class="note" id="results" aria-live="polite"></p>
+<div id="gallery"></div>
+</section>
+<footer>
+<a href="obsidian://open?vault=questbook-vault&amp;file=ores%2FGT%20Vein%20Tables">GT Vein Tables (GTNH 2.9.3), all ore mixes</a>
+<p>Illustrated specimens. Colors and textures are artistic interpretations.</p>
+</footer>
+</main>
+<script>
+const size = 25;
+const columns = 16;
+const rows = 10;
+const canvas = document.querySelector('#deposit');
+const overlay = document.querySelector('#overlay');
+const grid = document.querySelector('#grid');
+const locationLabel = document.querySelector('#location');
+let g = canvas.getContext('2d');
+const guide = overlay.getContext('2d');
+
+function box(x, y, w, h, color) {
+  g.fillStyle = color;
+  g.fillRect(x, y, w, h);
+}
+
+function polygon(points, color) {
+  const low = Math.floor(Math.min(...points.map(([, y]) => y)));
+  const high = Math.ceil(Math.max(...points.map(([, y]) => y)));
+  for (let y = low; y < high; y++) {
+    const scan = y + .5;
+    const crossings = points.flatMap(([x1,y1], i) => {
+      const [x2,y2] = points[(i+1)%points.length];
+      return (y1>scan) !== (y2>scan) ? [x1+(scan-y1)*(x2-x1)/(y2-y1)] : [];
+    }).sort((a,b) => a-b);
+    for (let i = 0; i < crossings.length; i += 2) {
+      const left = Math.ceil(crossings[i]-.5);
+      box(left,y,Math.ceil(crossings[i+1]-.5)-left,1,color);
+    }
+  }
+}
+
+function line(points, color) {
+  points.slice(1).forEach(([x,y],i) => {
+    const [u,v] = points[i];
+    const steps = Math.ceil(Math.max(Math.abs(x-u),Math.abs(y-v),1));
+    for (let n = 0; n <= steps; n++) box(Math.round(u+(x-u)*n/steps),Math.round(v+(y-v)*n/steps),1,1,color);
+  });
+}
+
+let state = 3919;
+function random() {
+  state = (Math.imul(state,1664525)+1013904223) >>> 0;
+  return state / 4294967296;
+}
+
+const rock = ['#222b34','#303b45','#3c4954','#4a5963','#596971','#70828a','#96a6a8'];
+const rims = [
+  [[-12,76],[19,58],[36,36],[72,27],[116,9],[161,12],[187,1],[224,5],[265,13],[294,10],[337,30],[371,44],[412,73]],
+  [[-12,126],[25,112],[52,86],[78,80],[107,58],[145,55],[170,41],[200,46],[227,36],[263,39],[280,50],[307,49],[328,60],[358,80],[381,92],[412,122]],
+  [[-12,172],[21,169],[52,150],[80,124],[107,121],[135,104],[166,92],[196,94],[222,83],[255,83],[282,94],[316,96],[338,111],[366,120],[412,151]],
+  [[-12,224],[31,214],[62,192],[95,171],[130,162],[156,146],[196,140],[222,127],[263,127],[291,145],[319,149],[346,163],[377,174],[412,197]],
+  [[-12,273],[30,258],[61,247],[94,226],[146,214],[177,197],[221,184],[250,183],[281,193],[322,192],[361,210],[412,239]],
+];
+
+function ribbon(top,bottom,color) {
+  polygon([...top,...bottom.slice().reverse()],color);
+}
+
+function stoneFace(path,index) {
+  const foot = path.map(([x,y],j) => [x,y+11+(j*7+index*3)%11]);
+  polygon([...path,[412,250],[-12,250]],rock[3+(index%2)]);
+  ribbon(path,foot,rock[1]);
+  path.slice(1).forEach(([x,y],j) => {
+    const [u,v] = path[j];
+    const [ex,ey] = foot[j+1];
+    const [sx,sy] = foot[j];
+    polygon([[u,v],[x,y],[ex,ey],[sx,sy]],rock[(j*7+index*3)%4]);
+    polygon([[u,v],[x,y],[Math.round((x+u)/2),Math.round((ey+sy)/2)]],rock[2+(j+index)%3]);
+    if ((j+index)%4!==0) {
+      line([[u,v],[x,y]],rock[5]);
+      if ((j+index)%3===0) line([[u+2,v+2],[Math.round((u+x)/2),Math.round((v+y)/2)+2]],rock[6]);
+    }
+    line([[sx,sy-2],[ex,ey-2]],rock[1]);
+  });
+}
+
+function drawRock() {
+  state = 3919;
+  box(0,0,400,250,rock[2]);
+  rims.forEach(stoneFace);
+  const lamp = [348,84];
+  const wall = g.getImageData(0,0,400,250);
+  for (let y=27;y<143;y++) for (let x=Math.max(0,lamp[0]-77);x<Math.min(400,lamp[0]+78);x++) {
+    const radius = Math.hypot((x-lamp[0])*.95,(y-lamp[1])*1.15);
+    const strength = Math.max(0,4-Math.floor(radius/17));
+    const i = (y*400+x)*4;
+    wall.data[i] += strength*5;
+    wall.data[i+1] += strength*2;
+    wall.data[i+2] -= strength*2;
+  }
+  g.putImageData(wall,0,0);
+  for (let i=0;i<1640;i++) {
+    const x = Math.floor(random()*400);
+    const y = Math.floor(random()*250);
+    const r = random();
+    const lit = Math.hypot(x-lamp[0],(y-lamp[1])*.8)<53*(.65+random()*.35);
+    const width = 1+Math.floor(random()*5);
+    const height = 1+Math.floor(random()*3);
+    polygon([[x,y],[x+width,y-1],[x+width-1,y+height],[x-1,y+1]],
+      lit && r>.51 ? ['#596268','#646e73','#758184'][Math.floor(r*3)] : rock[r>.94 ? 6 : r>.61 ? 4 : r>.33 ? 3 : 2]);
+  }
+
+}
+
+const graphite = '#292a2b';
+const shade = '#494847';
+const stone = '#64625a';
+const face = '#827c6b';
+const darkGold = '#685131';
+
+const brass = '#c99f57';
+
+const glint = '#f9dda0';
+const patina = '#54766f';
+
+const splitStone = {
+    name:'Split stone',
+    paint(){
+      polygon([[3,11],[8,5],[16,3],[20,6],[22,14],[18,20],[8,21],[3,17]],graphite);
+      polygon([[3,11],[8,5],[16,3],[20,6],[16,12],[8,15]],stone);
+      polygon([[8,5],[16,3],[19,6],[13,7],[9,10],[5,11]],face);
+      polygon([[16,12],[20,6],[22,14],[18,19],[15,17]],shade);
+      polygon([[3,12],[8,15],[16,12],[15,17],[8,20],[4,17]],'#393a39');
+      polygon([[7,20],[8,16],[11,14],[10,11],[13,9],[15,4],[17,4],[15,10],[16,11],[13,14],[12,17],[10,18],[10,20]],darkGold);
+      line([[9,19],[10,16],[13,14],[12,11],[15,9],[16,5]],brass);
+      line([[11,15],[13,14],[12,11],[15,9]],glint);
+      line([[18,8],[19,11],[18,14]],patina);
+      box(6,16,2,1,stone);
+    }
+};
+const mixes = [
+{"id":"Coal","section":"Overworld \u0026 shared","dims":"OW, TF","y":"30–80","weight":80,"density":5,"size":32,"roles":["Coal","Coal","Coal","Lignite"]},
+{"id":"LigniteCoal","section":"Overworld \u0026 shared","dims":"OW; BarnardC","y":"80–210","weight":160,"density":7,"size":32,"roles":["Lignite","Lignite","Lignite","Coal"]},
+{"id":"Magnetite","section":"Overworld \u0026 shared","dims":"OW, TF; Seth, BarnardE, Ceres, Deimos, Io, MakeMake, TcetiE","y":"60–180","weight":160,"density":2,"size":32,"roles":["Magnetite","Magnetite","Iron","VanadiumMagnetite"]},
+{"id":"Gold","section":"Overworld \u0026 shared","dims":"OW, E, TF; EndAsteroids, Seth, Asteroids, Mars, BarnardF, Callisto, Phobos, Pluto, TcetiE, Triton, VegaB","y":"30–60","weight":160,"density":2,"size":32,"roles":["Magnetite","Magnetite","VanadiumMagnetite","Gold"]},
+{"id":"Iron","section":"Overworld \u0026 shared","dims":"OW, N, TF; Mars, Callisto, Ceres, Ganymede, Mercury, Oberon, Pluto","y":"10–40","weight":120,"density":3,"size":24,"roles":["BrownLimonite","YellowLimonite","BandedIron","Malachite"]},
+{"id":"Cassiterite","section":"Overworld \u0026 shared","dims":"OW, E, TF; EndAsteroids, MehenBelt, Seth, Moon, Io, Miranda, TcetiE, Venus","y":"60–220","weight":50,"density":4,"size":24,"roles":["Tin","Tin","Cassiterite","Tin"]},
+{"id":"Copper","section":"Overworld \u0026 shared","dims":"OW, N, E; EndAsteroids, Moon, BarnardE, BarnardF, Callisto, Ceres, Enceladus, Proteus","y":"5–60","weight":80,"density":3,"size":24,"roles":["Chalcopyrite","Iron","Pyrite","Copper"]},
+{"id":"Salts","section":"Overworld \u0026 shared","dims":"OW, TF; Mars, BarnardC, TcetiE","y":"50–70","weight":50,"density":2,"size":24,"roles":["RockSalt","Salt","Lepidolite","Spodumene"]},
+{"id":"Redstone","section":"Overworld \u0026 shared","dims":"OW, N; Mars, BarnardF, CentauriAlpha, Ganymede, Mercury, Miranda, VegaB, Venus","y":"5–40","weight":60,"density":2,"size":24,"roles":["Redstone","Redstone","Ruby","Cinnabar"]},
+{"id":"Soapstone","section":"Overworld \u0026 shared","dims":"OW, TF; Anubis, Maahes, Ceres","y":"20–50","weight":40,"density":2,"size":16,"roles":["Soapstone","Talc","Glauconite","Pentlandite"]},
+{"id":"Diamond","section":"Overworld \u0026 shared","dims":"OW, TF; BarnardF, Ganymede, KuiperBelt, Mercury, Miranda, Phobos, Pluto, Proteus, Titan","y":"5–20","weight":40,"density":1,"size":16,"roles":["Graphite","Graphite","Diamond","Coal"]},
+{"id":"Apatite","section":"Overworld \u0026 shared","dims":"OW, TF; TcetiE","y":"40–60","weight":60,"density":2,"size":16,"roles":["Apatite","Apatite","TricalciumPhosphate","Pyrochlore"]},
+{"id":"Lapis","section":"Overworld \u0026 shared","dims":"OW, TF; EndAsteroids, MehenBelt, Ceres, Deimos, Enceladus, VegaB","y":"20–50","weight":40,"density":4,"size":16,"roles":["Lazurite","Sodalite","Lapis","Calcite"]},
+{"id":"Manganese","section":"Overworld \u0026 shared","dims":"OW, N; EndAsteroids, BarnardE, BarnardF, CentauriAlpha, Ceres, Io, Oberon, Titan, Triton","y":"20–30","weight":20,"density":2,"size":16,"roles":["Grossular","Spessartine","Pyrolusite","Tantalite"]},
+{"id":"OilSand","section":"Overworld \u0026 shared","dims":"OW; BarnardC, TcetiE","y":"50–80","weight":40,"density":5,"size":16,"roles":["Oilsands","Oilsands","Oilsands","Oilsands"]},
+{"id":"CopperTin","section":"Overworld \u0026 shared","dims":"OW","y":"80–200","weight":80,"density":3,"size":24,"roles":["Chalcopyrite","Vermiculite","Cassiterite","Alunite"]},
+{"id":"MineralSand","section":"Overworld \u0026 shared","dims":"OW; Anubis, Maahes, BarnardC, Europa","y":"50–60","weight":80,"density":3,"size":24,"roles":["BasalticMineralSand","GraniticMineralSand","FullersEarth","Gypsum"]},
+{"id":"GarnetTin","section":"Overworld \u0026 shared","dims":"OW; CentauriAlpha, Europa","y":"50–60","weight":80,"density":3,"size":24,"roles":["CassiteriteSand","GarnetSand","Asbestos","Diatomite"]},
+{"id":"KaoliniteZeolite","section":"Overworld \u0026 shared","dims":"OW; Neper, TcetiE","y":"50–70","weight":60,"density":4,"size":16,"roles":["Kaolinite","Zeolite","FullersEarth","GlauconiteSand"]},
+{"id":"Mica","section":"Overworld \u0026 shared","dims":"OW; Anubis, Neper, BarnardC","y":"20–40","weight":20,"density":2,"size":16,"roles":["Kyanite","Mica","Cassiterite","Pollucite"]},
+{"id":"Dolomite","section":"Overworld \u0026 shared","dims":"OW; Anubis, Neper","y":"150–200","weight":40,"density":4,"size":24,"roles":["Dolomite","Wollastonite","Trona","Andradite"]},
+{"id":"Bauxite","section":"Overworld \u0026 shared","dims":"Seth, Moon, Asteroids, Ganymede, Haumea, KuiperBelt, MakeMake, Mercury, Phobos, Pluto, Proteus, TcetiE, Titan","y":"10–80","weight":80,"density":3,"size":24,"roles":["Bauxite","Ilmenite","Aluminium","Ilmenite"]},
+{"id":"Tetrahedrite","section":"Nether","dims":"N, E; EndAsteroids, Asteroids, Mars, CentauriAlpha, Deimos, Ganymede, KuiperBelt, Miranda, VegaB, Venus","y":"80–120","weight":70,"density":3,"size":24,"roles":["Tetrahedrite","Tetrahedrite","Copper","Stibnite"]},
+{"id":"NetherQuartz","section":"Nether","dims":"N; Neper, CentauriAlpha","y":"40–80","weight":80,"density":4,"size":24,"roles":["NetherQuartz","NetherQuartz","NetherQuartz","Quartzite"]},
+{"id":"Sulfur","section":"Nether","dims":"N; Anubis, Mars, CentauriAlpha, Deimos, Io, Phobos, Venus","y":"5–20","weight":100,"density":4,"size":24,"roles":["Sulfur","Sulfur","Pyrite","Sphalerite"]},
+{"id":"Quartz","section":"Nether","dims":"N; Neper","y":"80–120","weight":20,"density":2,"size":16,"roles":["Quartzite","Barite","CertusQuartz","CertusQuartz"]},
+{"id":"SaltPeterElectrotine","section":"Nether","dims":"N; CentauriAlpha, Ceres","y":"5–45","weight":40,"density":3,"size":16,"roles":["Saltpeter","Diatomite","Electrotine","Alunite"]},
+{"id":"Molybdenum","section":"Nether","dims":"N, E, TF; EndAsteroids, Moon, BarnardE, Ceres, Mercury, Phobos, Pluto, Proteus, Titan","y":"20–50","weight":5,"density":2,"size":16,"roles":["Wulfenite","Molybdenite","Molybdenum","Powellite"]},
+{"id":"Beryllium","section":"Nether","dims":"N, E; EndAsteroids, Mars, BarnardF, CentauriAlpha, Ceres, Haumea, MakeMake, Pluto, Titan, Venus","y":"5–30","weight":30,"density":2,"size":16,"roles":["Beryllium","Beryllium","Emerald","Thorium"]},
+{"id":"Nickel","section":"The End (exclusive or shared)","dims":"E, TF; EndAsteroids, MehenBelt, Mars, Deimos, KuiperBelt, Phobos, Titan, Triton, Venus","y":"10–40","weight":40,"density":2,"size":16,"roles":["Garnierite","Nickel","Cobaltite","Pentlandite"]},
+{"id":"Sapphire","section":"Twilight Forest (exclusive or shared)","dims":"TF; Horus","y":"10–25","weight":60,"density":2,"size":16,"roles":["Almandine","Pyrope","Sapphire","GreenSapphire"]},
+{"id":"Olivine","section":"Twilight Forest (exclusive or shared)","dims":"TF; EndAsteroids, Anubis, MehenBelt, BarnardE, Ceres, Haumea, MakeMake","y":"10–25","weight":60,"density":2,"size":16,"roles":["Bentonite","Magnesite","Olivine","Glauconite"]},
+{"id":"AquaIgnis","section":"Twilight Forest (exclusive or shared)","dims":"TF; Neper","y":"5–20","weight":16,"density":2,"size":16,"roles":["InfusedWater","InfusedFire","Amber","Cinnabar"]},
+{"id":"TerraAer","section":"Twilight Forest (exclusive or shared)","dims":"TF; Neper","y":"5–20","weight":16,"density":2,"size":16,"roles":["InfusedEarth","InfusedAir","Amber","Cinnabar"]},
+{"id":"PerditioOrdo","section":"Twilight Forest (exclusive or shared)","dims":"TF; Neper","y":"5–20","weight":16,"density":2,"size":16,"roles":["InfusedEntropy","InfusedOrder","Amber","Cinnabar"]},
+{"id":"TFGalena","section":"Twilight Forest (exclusive or shared)","dims":"TF; Anubis, Maahes","y":"5–20","weight":40,"density":4,"size":16,"roles":["Galena","Silver","Lead","Cryolite"]},
+{"id":"Naquadah","section":"Space / other dimensions (Galactic Greg)","dims":"EndAsteroids, Maahes, Asteroids, BarnardE, BarnardF, Haumea, KuiperBelt, Mercury, Oberon, Pluto, Titan, VegaB, Venus","y":"10–90","weight":30,"density":4,"size":32,"roles":["Naquadah","Naquadah","Naquadah","NaquadahEnriched"]},
+{"id":"Platinum","section":"Space / other dimensions (Galactic Greg)","dims":"EndAsteroids, Maahes, MehenBelt","y":"40–50","weight":5,"density":2,"size":16,"roles":["Cooperite","Palladium","Platinum","Iridium"]},
+{"id":"Pitchblende","section":"Space / other dimensions (Galactic Greg)","dims":"Mars, BarnardF, CentauriAlpha, Haumea, Io, KuiperBelt, MakeMake, Oberon, Phobos, VegaB, Venus","y":"30–60","weight":40,"density":2,"size":16,"roles":["Pitchblende","Pitchblende","Uraninite","Uraninite"]},
+{"id":"Monazite","section":"Space / other dimensions (Galactic Greg)","dims":"Seth, Moon, BarnardF, Callisto, Deimos, Enceladus, Haumea, Io, MakeMake, Titan, Triton, Venus","y":"20–40","weight":30,"density":2,"size":16,"roles":["Bastnasite","Bastnasite","Monazite","Neodymium"]},
+{"id":"Tungstate","section":"Space / other dimensions (Galactic Greg)","dims":"EndAsteroids, Asteroids, Mars, Callisto, Deimos, Enceladus, Ganymede, Haumea, KuiperBelt, MakeMake, Oberon, Pluto, Triton, VegaB","y":"20–60","weight":10,"density":2,"size":16,"roles":["Scheelite","Scheelite","Tungstate","Lithium"]},
+{"id":"Galena","section":"Space / other dimensions (Galactic Greg)","dims":"Moon, Mars, Ganymede, Oberon, Triton, VegaB, Venus","y":"5–45","weight":40,"density":4,"size":16,"roles":["Galena","Galena","Silver","Lead"]},
+{"id":"Uranium","section":"Space / other dimensions (Galactic Greg)","dims":"MehenBelt, BarnardE, Ceres, Deimos, Enceladus, Ganymede, Haumea, KuiperBelt, MakeMake, Phobos, Proteus","y":"20–30","weight":20,"density":2,"size":16,"roles":["Uraninite","Uraninite","Uranium","Uranium"]},
+{"id":"Neutronium","section":"Space / other dimensions (Galactic Greg)","dims":"Maahes, MehenBelt, BarnardE, BarnardF, Haumea, KuiperBelt, MakeMake, Pluto, Proteus, Triton, VegaB","y":"5–30","weight":10,"density":2,"size":16,"roles":["Neutronium","Adamantium","Naquadah","Titanium"]},
+{"id":"TitaniumChrome","section":"Space / other dimensions (Galactic Greg)","dims":"MehenBelt, Moon, Asteroids, Callisto, Ganymede, Mercury, Miranda, Pluto, Proteus, TcetiE, Titan","y":"10–70","weight":16,"density":2,"size":16,"roles":["Ilmenite","Chromite","Uvarovite","Perlite"]},
+{"id":"PlatinumChrome","section":"Space / other dimensions (Galactic Greg)","dims":"MehenBelt, Seth, Callisto, Ceres, Ganymede, Io, KuiperBelt, Mercury, Oberon, Pluto","y":"5–30","weight":10,"density":2,"size":16,"roles":["Platinum","Chrome","Cooperite","Palladium"]},
+{"id":"IridiumMytryl","section":"Space / other dimensions (Galactic Greg)","dims":"MehenBelt, Seth, Enceladus, Io, KuiperBelt, Mercury, Miranda, Titan, Triton, Venus","y":"15–40","weight":10,"density":2,"size":16,"roles":["Nickel","Iridium","Palladium","Mithril"]},
+{"id":"Osmium","section":"Space / other dimensions (Galactic Greg)","dims":"MehenBelt, Seth, BarnardC, Enceladus, KuiperBelt, Miranda, Oberon, Pluto, Proteus, Titan","y":"5–30","weight":10,"density":2,"size":16,"roles":["Nickel","Osmium","Iridium","Nickel"]},
+{"id":"Desh","section":"Space / other dimensions (Galactic Greg)","dims":"Anubis, Mars, Miranda","y":"5–40","weight":30,"density":2,"size":16,"roles":["Desh","Desh","Scheelite","Tungstate"]},
+{"id":"Draconium","section":"Space / other dimensions (Galactic Greg)","dims":"Horus, Seth, Deimos, Mercury, Miranda, Phobos","y":"20–40","weight":40,"density":1,"size":16,"roles":["Draconium","Electrotine","Jade","Vinteum"]},
+{"id":"Quantium","section":"Space / other dimensions (Galactic Greg)","dims":"Horus, Maahes, Venus","y":"5–25","weight":30,"density":3,"size":24,"roles":["Quantium","Amethyst","Rutile","Ardite"]},
+{"id":"CallistoIce","section":"Space / other dimensions (Galactic Greg)","dims":"Anubis, Maahes, Callisto","y":"40–60","weight":40,"density":2,"size":16,"roles":["CallistoIce","Topaz","BlueTopaz","Alduorite"]},
+{"id":"Mytryl","section":"Space / other dimensions (Galactic Greg)","dims":"Anubis, Horus, Io","y":"10–30","weight":40,"density":2,"size":16,"roles":["Mytryl","Jasper","Ceruclase","Vulcanite"]},
+{"id":"Ledox","section":"Space / other dimensions (Galactic Greg)","dims":"Horus, Enceladus, Europa","y":"55–65","weight":30,"density":2,"size":24,"roles":["Ledox","Opal","Orichalcum","Rubracium"]},
+{"id":"Oriharukon","section":"Space / other dimensions (Galactic Greg)","dims":"Horus, Deimos, Phobos","y":"30–60","weight":40,"density":2,"size":16,"roles":["Oriharukon","Tanzanite","Vyroxeres","Mirabilite"]},
+{"id":"BlackPlutonium","section":"Space / other dimensions (Galactic Greg)","dims":"Horus, BarnardC, CentauriAlpha, MakeMake, Pluto, TcetiE","y":"5–25","weight":40,"density":2,"size":24,"roles":["BlackPlutonium","GarnetRed","GarnetYellow","Borax"]},
+{"id":"InfusedGold","section":"Space / other dimensions (Galactic Greg)","dims":"BarnardE, Haumea, Io, Proteus, Titan, VegaB","y":"15–40","weight":30,"density":2,"size":16,"roles":["Gold","Gold","InfusedGold","Platinum"]},
+{"id":"Niobium","section":"Space / other dimensions (Galactic Greg)","dims":"BarnardF, MakeMake, Triton, VegaB","y":"5–30","weight":60,"density":2,"size":24,"roles":["Niobium","Yttrium","Gallium","Gallium"]},
+{"id":"TungstenIrons","section":"Space / other dimensions (Galactic Greg)","dims":"Neper, BarnardC, BarnardE, BarnardF, Oberon, Pluto, Proteus, Triton","y":"5–25","weight":16,"density":2,"size":30,"roles":["Tungsten","Silicon","DeepIron","ShadowIron"]},
+{"id":"UraniumGTNH","section":"Space / other dimensions (Galactic Greg)","dims":"BarnardE, BarnardF, Haumea, Pluto, Triton, VegaB","y":"10–30","weight":60,"density":2,"size":24,"roles":["Thorium","Uranium","Plutonium241","Uranium235"]},
+{"id":"VanadiumGold","section":"Space / other dimensions (Galactic Greg)","dims":"Maahes, BarnardF, Enceladus, MakeMake, Proteus, VegaB","y":"10–50","weight":60,"density":2,"size":24,"roles":["Vanadium","Magnetite","Gold","Chrome"]},
+{"id":"NetherStar","section":"Space / other dimensions (Galactic Greg)","dims":"Horus, BarnardE, Haumea, TcetiE, VegaB","y":"20–60","weight":60,"density":2,"size":24,"roles":["GarnetSand","NetherStar","GarnetRed","GarnetYellow"]},
+{"id":"Garnet","section":"Space / other dimensions (Galactic Greg)","dims":"Horus, BarnardF, MakeMake, VegaB","y":"10–30","weight":40,"density":2,"size":16,"roles":["GarnetRed","GarnetYellow","Chrysotile","Realgar"]},
+{"id":"RareEarth","section":"Space / other dimensions (Galactic Greg)","dims":"BarnardE, BarnardF, CentauriAlpha, VegaB","y":"30–60","weight":40,"density":2,"size":24,"roles":["Cadmium","Caesium","Lanthanum","Cerium"]},
+{"id":"RichNuclear","section":"Space / other dimensions (Galactic Greg)","dims":"Callisto, Ceres, Ganymede, Io","y":"5–40","weight":5,"density":2,"size":8,"roles":["Uranium","Plutonium","Thorium","Thorium"]},
+{"id":"HeavyPentele","section":"Space / other dimensions (Galactic Greg)","dims":"Neper, Mars, BarnardC, Mercury, Phobos, Titan, VegaB","y":"40–60","weight":60,"density":5,"size":32,"roles":["Arsenic","Bismuth","Antimony","Antimony"]},
+{"id":"Europa","section":"Space / other dimensions (Galactic Greg)","dims":"Horus, Europa, TcetiE","y":"55–65","weight":110,"density":4,"size":24,"roles":["Magnesite","BandedIron","Sulfur","Opal"]},
+{"id":"EuropaCore","section":"Space / other dimensions (Galactic Greg)","dims":"Maahes, Europa, TcetiE","y":"5–15","weight":5,"density":2,"size":16,"roles":["Chrome","Tungstate","Molybdenum","Manganese"]},
+{"id":"SecondLanthanid","section":"Space / other dimensions (Galactic Greg)","dims":"Seth, BarnardC, CentauriAlpha","y":"10–40","weight":10,"density":3,"size":24,"roles":["Samarium","Neodymium","Tartarite","Tartarite"]},
+{"id":"QuartzSpace","section":"Space / other dimensions (Galactic Greg)","dims":"Horus, Moon, Mars, CentauriAlpha, Io, Phobos, Proteus, TcetiE, Venus","y":"40–80","weight":20,"density":3,"size":16,"roles":["Quartzite","Barite","CertusQuartz","CertusQuartz"]},
+{"id":"Rutile","section":"Space / other dimensions (Galactic Greg)","dims":"Anubis, Titan, Venus","y":"5–20","weight":8,"density":4,"size":12,"roles":["Rutile","Titanium","Bauxite","MeteoricIron"]},
+{"id":"LuVTantalite","section":"Space / other dimensions (Galactic Greg)","dims":"Io, Miranda","y":"20–30","weight":10,"density":4,"size":16,"roles":["Pyrolusite","Apatite","Tantalite","Pyrochlore"]},
+{"id":"CertusQuartz","section":"Space / other dimensions (Galactic Greg)","dims":"Horus, Neper","y":"40–80","weight":60,"density":5,"size":32,"roles":["CertusQuartz","CertusQuartz","CertusQuartzCharged","QuartzSand"]},
+{"id":"InfinityCatalyst","section":"Space / other dimensions (Galactic Greg)","dims":"Anubis","y":"5–20","weight":15,"density":2,"size":16,"roles":["Neutronium","Adamantium","InfinityCatalyst","Bedrockium"]},
+{"id":"CosmicNeutronium","section":"Space / other dimensions (Galactic Greg)","dims":"Horus","y":"5–20","weight":15,"density":2,"size":16,"roles":["Neutronium","CosmicNeutronium","BlackPlutonium","Bedrockium"]},
+{"id":"Dilithium","section":"Space / other dimensions (Galactic Greg)","dims":"Neper","y":"30–100","weight":30,"density":3,"size":24,"roles":["Dilithium","Dilithium","MysteriousCrystal","Vinteum"]},
+{"id":"Naquadria","section":"Space / other dimensions (Galactic Greg)","dims":"Maahes","y":"10–90","weight":40,"density":4,"size":24,"roles":["Naquadah","NaquadahEnriched","Naquadria","Trinium"]},
+{"id":"AwakenedDraconium","section":"Space / other dimensions (Galactic Greg)","dims":"MehenBelt","y":"20–40","weight":20,"density":3,"size":16,"roles":["Draconium","Draconium","DraconiumAwakened","NetherStar"]},
+{"id":"Tengam","section":"Space / other dimensions (Galactic Greg)","dims":"Seth","y":"30–180","weight":80,"density":2,"size":32,"roles":["TengamRaw","TengamRaw","Electrotine","Samarium"]}
+];
+
+
+const materials = [...new Set(mixes.flatMap(mix => mix.roles).filter(Boolean))].sort();
+const roleNames = ['Primary','Secondary','In-between','Sporadic'];
+const displayName = id => ({
+  Chrome:'Chrome', Lapis:'Lapis Lazuli', FullersEarth:'Fuller’s Earth', Oilsands:'Oil Sands',
+  GarnetRed:'Red Garnet', GarnetYellow:'Yellow Garnet', NaquadahEnriched:'Enriched Naquadah',
+  DraconiumAwakened:'Awakened Draconium', CertusQuartzCharged:'Charged Certus Quartz',
+  TengamRaw:'Raw Tengam', TFGalena:'TF Galena',
+})[id] ?? id.replace(/([a-z])([A-Z0-9])/g,'$1 $2');
+
+const aliases = {
+  Aluminium:'aluminum', Chrome:'chromium', Caesium:'cesium', Saltpeter:'saltpetre niter nitre',
+  Sulfur:'sulphur', Oilsands:'oil sand', Lapis:'lapis lazuli', FullersEarth:'fullers earth',
+};
+
+const paintCatalog = {
+  seam: `Adamantium:8dba98 Ardite:c2774a Arsenic:a29b94 Bedrockium:474c55
+    BandedIron:944e40 Beryllium:8db6a3 BlackPlutonium:4f4b65 Cadmium:b0a7a5
+    Cerium:cda36c Chrome:c7afbf Chromite:5c524c Cobaltite:957b9c
+    DeepIron:698fa5 Desh:9b9686 Gallium:a3bdd2 Ilmenite:636170 Iron:aa8c7d
+    Lanthanum:bdc6c1 Lead:786c96 Lithium:cdd1d0 Manganese:9b8e9f MeteoricIron:9e7d63
+    Molybdenum:929db6 Neodymium:677fa0 Niobium:ad94c4 Osmium:7d98ac
+    Palladium:c8a7ae Plutonium:b99195 Plutonium241:b07aa1 Samarium:c59872
+    Silicon:829fb0 Tantalite:936752 Thorium:637e63 Titanium:ac89a4 Tin:c0bfc4
+    Tungstate:a59b77 Tungsten:656e7a Uranium:70a86a Uranium235:83c47b Vanadium:8b949e
+    VanadiumMagnetite:61696e Yttrium:a1b8c5`,
+  crown: `Almandine:a34a60 Amber:d79b43 Amethyst:986eae Apatite:64a9ba BlueTopaz:5d9bbf
+    CallistoIce:9bc1d0 Cassiterite:9d7450 CertusQuartz:b0d4db CertusQuartzCharged:75c4d5
+    Cinnabar:c04e46 Diamond:b1e3e3 Dilithium:a1dedb Emerald:58b287 GreenSapphire:73ad82
+    InfusedAir:e8d281 InfusedEarth:79a162 InfusedEntropy:68618c InfusedFire:e18452 InfusedOrder:d5d2bb
+    InfusedWater:6495c3 Jade:6ba58e Kyanite:577ead MysteriousCrystal:9a82be NetherQuartz:e8d7ce
+    NetherStar:eaddae Olivine:a2b767 Pollucite:d1bdc8 Pyrope:b46172 Redstone:d65448
+    Ruby:cc4b60 Sapphire:507ab3 Spessartine:cf8c53 Spodumene:d4b6c4 Tanzanite:7979bf
+    Topaz:e0b568 Uvarovite:5f9860 Vinteum:78b8cf`,
+  bands: `Alunite:cfb9aa Asbestos:aaa58d Chrysotile:b9b48b Dolomite:c0b5a5
+    GarnetSand:a16b57 GlauconiteSand:88956c Graphite:555867 Gypsum:ddd0ba
+    Lepidolite:af88b0 Mica:c49669 Molybdenite:717a93 Perlite:a9b1ae
+    Pyrolusite:666577 Soapstone:8a9b91 Stibnite:868ca4 Talc:b3b9a2 Vermiculite:bba174
+    Wollastonite:c8ccc0 QuartzSand:dcc9ad`,
+  pocket: `Alduorite:9b8abb Andradite:a89957 Bauxite:b47958 Bentonite:ad9b87
+    BrownLimonite:a37149 Calcite:dcc9b2 Ceruclase:6f9c9b Coal:50535b
+    Diatomite:d6c3a2 FullersEarth:bc9c78 Glauconite:708669 Grossular:b59f61
+    Jasper:b5705b Kaolinite:d8c2ac Lapis:537bb3 Lazurite:496db8 Lignite:805e50
+    Magnesite:c9baaa Magnetite:535862 Malachite:4f9c78 Monazite:a27f55 Oilsands:675244
+    Opal:b5a5c5 Pitchblende:5e6357 Powellite:aea777 Pyrochlore:926d53
+    Quartzite:c5b6b5 Saltpeter:cac6b1 Scheelite:c2a66d Sodalite:7488bf
+    TricalciumPhosphate:d1c7b1 Uraninite:6c7650 YellowLimonite:c39a4e Zeolite:cbc3bd`,
+  cubes: `Antimony:a09aab Barite:d2bda5 Bismuth:bc93aa Borax:d5ccc2 Caesium:bcafc6
+    Cryolite:a5bcce Galena:8c93a8 Mirabilite:c1d4d7 Nickel:b2ae8a
+    Pentlandite:b0a180 Pyrite:c6a765 RockSalt:d6a79d Salt:e3dacc
+    Sphalerite:ad8856 Sulfur:d4ba58 Tetrahedrite:777b7a Trona:d7c3a2`,
+  nugget: `Aluminium:b9c6cd BasalticMineralSand:77716c Bastnasite:a5805d CassiteriteSand:aa8f78
+    Cooperite:96938a Copper:cc875f CosmicNeutronium:88a8bb Draconium:9276a9
+    DraconiumAwakened:d39b54 Electrotine:6299b1 GarnetRed:b45063 GarnetYellow:cda254
+    Garnierite:83a58a Gold:dcba55 GraniticMineralSand:b39789 InfinityCatalyst:a895bd
+    InfusedGold:e4c67e Iridium:cbd2d4 Ledox:79bdca Mithril:7898c7 Mytryl:6d99aa
+    Naquadah:6d8d77 NaquadahEnriched:79ac8b Naquadria:96c48b Neutronium:818d9f
+    Orichalcum:98ad67 Oriharukon:9cb9bf Platinum:c1cacc Quantium:83be91 Realgar:d28a5d
+    Rubracium:be6858 Rutile:a46e59 ShadowIron:514f68 Silver:c6d1d5 Tartarite:e2ac61
+    TengamRaw:93b6b0 Trinium:8eb6bf Vulcanite:c77f59 Vyroxeres:88a46e Wulfenite:d0a464`,
+};
+const profiles = new Map(Object.entries(paintCatalog).flatMap(([habit,entries]) =>
+  entries.trim().split(/\s+/).map(token => {
+    const [id,hex] = token.split(':');
+    return [id,{habit,tone:'#'+hex}];
+  })
+));
+profiles.set('Chalcopyrite',{habit:'seam',tone:brass});
+
+const shapes = [
+  [[3,11],[7,6],[12,4],[17,5],[21,9],[22,14],[18,19],[13,21],[7,19],[3,16]],
+  [[3,13],[6,9],[10,8],[13,4],[18,6],[20,10],[22,13],[20,18],[15,20],[8,20],[4,17]],
+  [[3,10],[8,6],[15,4],[20,6],[22,11],[20,17],[16,21],[9,20],[5,18],[3,15]],
+  [[3,12],[6,7],[11,7],[14,4],[20,7],[22,11],[20,16],[18,20],[11,21],[6,18],[3,17]],
+];
+const layouts = {
+  160:{left:0,top:0,width:16,height:10},
+  120:{left:0,top:1,width:15,height:8},
+  80:{left:3,top:1,width:10,height:8},
+};
+
+function makeCanvas(width,height) {
+  const image = document.createElement('canvas');
+  image.width = width;
+  image.height = height;
+  return image;
+}
+
+function seedFor(id) {
+  let hash = 2166136261;
+  for (const ch of id) hash = Math.imul(hash^ch.charCodeAt(0),16777619);
+  return hash >>> 0;
+}
+
+function shadeOf(hex,amount) {
+  const n = parseInt(hex.slice(1),16);
+  const channel = shift => Math.max(0,Math.min(255,((n>>shift)&255)+amount));
+  return '#'+[16,8,0].map(shift=>channel(shift).toString(16).padStart(2,'0')).join('');
+}
+
+function host(outline,tone) {
+  polygon(outline,shadeOf(tone,-43));
+  polygon([[4,12],[8,7],[14,5],[19,8],[17,12],[12,16],[6,16]],shadeOf(tone,-9));
+  polygon([[5,12],[8,7],[14,5],[16,6],[10,10],[8,13]],shadeOf(tone,17));
+  polygon([[12,16],[17,12],[19,8],[21,12],[18,18],[13,20]],shadeOf(tone,-21));
+}
+
+function crystal(x,y,w,h,tone) {
+  polygon([[x,y],[x+w,y-2],[x+w,y-h],[x+2,y-h-2],[x,y-h+1]],shadeOf(tone,-30));
+  polygon([[x,y-h+1],[x+2,y-h-2],[x+w,y-h],[x+w-2,y-h+2]],shadeOf(tone,40));
+  polygon([[x,y-h+1],[x+w-2,y-h+2],[x+w-2,y-1],[x,y]],tone);
+  box(x+1,y-h,1,1,shadeOf(tone,60));
+}
+
+function materialArt(id) {
+  if (id==='Chalcopyrite') {
+    splitStone.paint();
+    return;
+  }
+  state = seedFor(id);
+  const {habit,tone} = profiles.get(id);
+  const skew = Math.floor(random()*5)-2;
+  const lift = Math.floor(random()*5)-2;
+  const dark = shadeOf(tone,-38);
+  const bright = shadeOf(tone,39);
+  const hostShade = shadeOf('#65645d',Math.floor(random()*39)-19);
+  const shape = shapes[Math.floor(random()*shapes.length)];
+  host(shape,hostShade);
+  switch (habit) {
+    case 'seam': {
+      const fracture = [[6,17],[9+skew,15],[11,13+lift],[14+skew,10],[15,8],[18,7]];
+      line(fracture.map(([x,y])=>[x,y+1]),dark);
+      line(fracture,tone);
+      line(fracture.slice(2,5).map(([x,y])=>[x,y-1]),bright);
+      polygon([[8,11],[10+skew,8],[13,8],[11,11+lift]],dark);
+      break;
+    }
+    case 'crown':
+      crystal(6,16,5,4+Math.floor(random()*3),shadeOf(tone,-13));
+      crystal(10+skew,16,5,7+lift,tone);
+      crystal(15,17,5,4+Math.floor(random()*3),tone);
+      break;
+    case 'bands':
+      for(let i=0;i<3;i++){
+        const y=10+i*3;
+        polygon([[5+i,y+2],[9+skew,y],[19-i,y-2],[18-i,y],[13,y+1],[7+i,y+3]],i%2?dark:tone);
+        line([[7+i,y+1],[12+skew,y],[17-i,y-1]],i===1?tone:bright);
+      }
+      break;
+    case 'pocket':
+      polygon([[6,11],[10,8],[16+skew,8],[19,11+lift],[17,16],[12,18],[7,15]],shadeOf(tone,-49));
+      polygon([[8,12],[11+skew,10],[14,11+lift],[12,16],[8,15]],tone);
+      polygon([[12,14],[15,10],[18,12+lift],[16,16],[13,17]],dark);
+      line([[8,12],[11+skew,10],[13,11+lift]],bright);
+      line([[15,11],[16,12+lift],[17,12+lift]],bright);
+      break;
+    case 'cubes':
+      crystal(7,15,6,4+lift,tone);
+      crystal(12+skew,16,6,5,tone);
+      crystal(15,12,4,3,tone);
+      break;
+    case 'nugget':
+      polygon([[5,13],[8,9],[12+skew,7],[16,8+lift],[20,11],[18,16],[12,18],[7,17]],dark);
+      polygon([[5,13],[8,9],[12+skew,7],[16,8+lift],[16,12],[11,14],[8,16]],tone);
+      polygon([[12,14],[16,12],[20,11],[18,15],[15,17]],shadeOf(tone,-14));
+      line([[8,11],[11+skew,9],[14,10+lift]],bright);
+      break;
+  }
+  for (let i=0;i<6;i++) {
+    const x=7+Math.floor(random()*12);
+    const y=9+Math.floor(random()*8);
+    box(x,y,1+(i===0?1:0),1,i%3===0?bright:i%3===1?tone:dark);
+  }
+
+}
+
+function mixArt(mix) {
+  state = seedFor('mix:'+mix.id);
+  const tone = mix.roles.map(id => profiles.get(id)?.tone ?? '#77756a');
+  const outline = shapes[Math.floor(random()*shapes.length)];
+  host(outline,['#66655f','#596267','#6b6057','#616659'][Math.floor(random()*4)]);
+  const bend = Math.floor(random()*5)-2;
+  const dip = Math.floor(random()*5)-2;
+  const reflected = random()<.5;
+  const project = points => points.map(([x,y]) => [reflected?24-x:x,y]);
+  const main = [[5,13],[8,10+dip],[12+bend,10],[15,7-dip],[19,8]];
+  polygon(project([[5,13],[8,10+dip],[12+bend,10],[15,7-dip],[19,8],[17,11],[13,13],[8,15]]),tone[0]);
+  line(project(main),shadeOf(tone[0],35));
+  polygon(project([[7,16],[10,13],[13+bend,13],[16,11],[19,10],[17,15],[12,18],[9,18]]),tone[1]);
+  line(project([[7,16],[12,16],[15,14],[18,13]]),shadeOf(tone[1],27));
+  polygon(project([[8+bend,12],[11+bend,10],[14,12+dip],[12,14+dip],[9,14]]),tone[2]);
+  line(project([[9+bend,12],[11+bend,11],[13,12+dip]]),shadeOf(tone[2],38));
+  project([[16,15],[18,12],[10,8]]).forEach(([x,y],i) => box(x,y,1+i%2,1,shadeOf(tone[3],15)));
+  const primaryHabit = profiles.get(mix.roles[0])?.habit;
+  const [rawX,py] = project([[8+bend,11+dip]])[0];
+  const px = Math.max(6,Math.min(16,rawX));
+  switch (primaryHabit) {
+    case 'crown':
+      crystal(px-2,py+3,4,4+Math.abs(dip),tone[0]);
+      crystal(px+2,py+4,4,3,tone[0]);
+      break;
+    case 'cubes':
+      crystal(px-2,py+4,5,3,tone[0]);
+      line(project([[14,14],[17,14],[17,11]]),shadeOf(tone[1],43));
+      break;
+    case 'bands':
+      line(project([[5,15],[9,14],[13,13],[18,10]]),shadeOf(tone[0],42));
+      line(project([[5,16],[11,16],[16,13]]),shadeOf(tone[1],31));
+      break;
+    case 'pocket':
+      polygon(project([[8,11],[11,9],[15,10],[16,13],[14,15],[10,15]]),shadeOf(tone[0],-21));
+      polygon(project([[9,12],[11,10],[15,11],[13,14],[11,14]]),tone[0]);
+      line(project([[10,11],[12,10],[14,11]]),shadeOf(tone[2],33));
+      break;
+    case 'nugget':
+      polygon(project([[6,13],[9,8],[13,8+dip],[15,10],[12,13],[8,15]]),shadeOf(tone[0],15));
+      line(project([[8,11],[10,9],[12,9+dip]]),shadeOf(tone[0],47));
+      break;
+  }
+
+}
+
+
+const field = canvas.getContext('2d');
+const backdrop = makeCanvas(400,250);
+g = backdrop.getContext('2d');
+drawRock();
+
+const pickaxe = makeCanvas(size,size);
+g = pickaxe.getContext('2d');
+polygon([[8,17],[8,15],[13,10],[11,8],[12,6],[15,6],[19,9],[20,12],[18,13],[15,11],[10,18],[8,18]],'#17222c');
+line([[9,16],[14,10]],'#edb879');
+line([[12,7],[14,7],[16,8],[18,10],[19,12]],'#effbff');
+box(16,8,1,1,'#ffffff');
+g = field;
+
+const spriteCache = new Map();
+function spriteFor(type,id) {
+  const key = type+':'+id;
+  if (!spriteCache.has(key)) {
+    const idle = makeCanvas(size,size);
+    g = idle.getContext('2d');
+    if (type==='mix') mixArt(mixes.find(mix=>mix.id===id));
+    else materialArt(id);
+    const mined = makeCanvas(size,size);
+    g = mined.getContext('2d');
+    g.drawImage(idle,0,0);
+    g.drawImage(pickaxe,0,0);
+    g = field;
+    spriteCache.set(key,{idle,mined});
+  }
+  return spriteCache.get(key);
+}
+
+const layout = document.querySelector('#layout');
+const view = document.querySelector('#view');
+const search = document.querySelector('#search');
+const gallery = document.querySelector('#gallery');
+const results = document.querySelector('#results');
+const selection = document.querySelector('#selection');
+const detail = document.querySelector('#detail');
+const roles = document.querySelector('#roles');
+const stateByScene = new Map();
+let selectedType = 'material';
+let selectedId = 'Chalcopyrite';
+let selectedMix = null;
+let cells;
+let region;
+let mining;
+
+function paintCell(cell) {
+  const {x,y,index} = cell;
+  const sprite = spriteFor(selectedType,selectedId);
+  field.drawImage(backdrop,x,y,size,size,x,y,size,size);
+  field.drawImage(mining.has(index) ? sprite.mined : sprite.idle,x,y);
+}
+
+function toggle(cell) {
+  if (!mining.delete(cell.index)) mining.add(cell.index);
+  paintCell(cell);
+  showLocation();
+}
+
+function loadVariant() {
+  const {value} = layout;
+  region = layouts[value];
+  const {left,top,width,height} = region;
+  cells = Array.from({length:width*height},(_,i) => {
+    const c = left+i%width;
+    const r = top+Math.floor(i/width);
+    return {c,r,x:c*size,y:r*size,index:r*columns+c};
+  });
+  const sceneKey = value+':'+selectedType+':'+selectedId;
+  if (!stateByScene.has(sceneKey)) stateByScene.set(sceneKey,new Set());
+  mining = stateByScene.get(sceneKey);
+  field.drawImage(backdrop,0,0);
+  cells.forEach(paintCell);
+  active = null;
+  locationLabel.textContent = value+' cells · Tap a stone to toggle its pickaxe.';
+  drawOverlay();
+}
+
+function roleButton(label,type,id) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.setAttribute('aria-pressed',String(selectedType===type && selectedId===id));
+  button.addEventListener('click',() => {
+    selectSpecimen(type,id,selectedMix);
+    const match = [...roles.children].find(entry=>entry.textContent===label);
+    match?.focus();
+  });
+  return button;
+}
+
+function selectSpecimen(type,id,mix) {
+  selectedType = type;
+  selectedId = id;
+  selectedMix = mix;
+  selection.textContent = displayName(id);
+  detail.textContent = mix
+    ? `${mix.section} · ${mix.dims} · Y ${mix.y} · Mix ID ${mix.id}`
+    : `Material ID ${id} · ${mixes.filter(entry=>entry.roles.includes(id)).length} vein mixes`;
+  roles.replaceChildren();
+  if (mix) {
+    roles.append(roleButton('Mixed specimen','mix',mix.id));
+    mix.roles.forEach((material,i) => {
+      if (material) roles.append(roleButton(roleNames[i]+' · '+displayName(material),'material',material));
+    });
+  }
+  loadVariant();
+}
+
+function renderGallery() {
+  const type = view.value;
+  const terms = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const items = type==='mix' ? mixes : materials.map(id=>({id}));
+  const fragment = document.createDocumentFragment();
+  let total = 0;
+  items.forEach((entry,index) => {
+    const {id} = entry;
+    const roleTerms = (entry.roles ?? []).flatMap(role=>[role,displayName(role),aliases[role] ?? '']);
+    const haystack = [id,displayName(id),entry.section,entry.dims,aliases[id],...roleTerms].join(' ').toLowerCase();
+    if (!terms.every(term=>haystack.includes(term))) return;
+    total++;
+    const button = document.createElement('button');
+    button.type = 'button';
+    const thumb = makeCanvas(size,size);
+    thumb.getContext('2d').drawImage(spriteFor(type,id).idle,0,0);
+    thumb.setAttribute('aria-hidden','true');
+    const label = document.createElement('span');
+    const number = document.createElement('small');
+    number.textContent = String(index+1).padStart(3,'0')+(type==='mix'?' · '+entry.section:'');
+    label.append(number,displayName(id));
+    button.append(thumb,label);
+    button.addEventListener('click',() => {
+      selectSpecimen(type,id,type==='mix'?entry:null);
+      selection.scrollIntoView({block:'start'});
+    });
+    fragment.append(button);
+  });
+  gallery.replaceChildren(fragment);
+  results.textContent = total+' of '+items.length+(type==='mix'?' vein mixes':' materials');
+}
+
+view.addEventListener('change',renderGallery);
+search.addEventListener('input',renderGallery);
+document.querySelector('#jump').addEventListener('click',()=>selection.scrollIntoView({block:'start'}));
+let active = null;
+function drawOverlay() {
+  guide.clearRect(0,0,overlay.width,overlay.height);
+  if (grid.checked) {
+    guide.fillStyle = '#d6e0e580';
+    const {left,top,width,height} = region;
+    guide.strokeStyle = '#d6e0e580';
+    guide.strokeRect(left*size+.5,top*size+.5,width*size-1,height*size-1);
+    for (let c=left+1;c<left+width;c++) guide.fillRect(c*size,top*size,1,height*size);
+    for (let r=top+1;r<top+height;r++) guide.fillRect(left*size,r*size,size*width,1);
+  }
+  if (active) {
+    guide.strokeStyle = '#ffe3a2';
+    guide.strokeRect(active.x+.5,active.y+.5,size-1,size-1);
+  }
+}
+
+function select(c,r) {
+  if (active?.c===c && active?.r===r) return;
+  active = cells.find(cell => cell.c===c && cell.r===r) ?? null;
+  if (active) showLocation();
+  else locationLabel.textContent = 'Mine scenery';
+  drawOverlay();
+}
+
+function showLocation() {
+  const {c,r,x,y} = active;
+  const status = mining.has(r*columns+c) ? 'Mining' : 'Idle';
+  locationLabel.textContent = `Column ${c}, row ${r} · Origin (${x}, ${y}) · ${status}`;
+}
+
+function pointAt(event) {
+  const bounds = overlay.getBoundingClientRect();
+  const c = Math.max(0,Math.min(columns-1,Math.floor((event.clientX-bounds.left)*columns/bounds.width)));
+  const r = Math.max(0,Math.min(rows-1,Math.floor((event.clientY-bounds.top)*rows/bounds.height)));
+  select(c,r);
+}
+
+overlay.addEventListener('pointermove',event => {
+  if (event.pointerType==='mouse') pointAt(event);
+});
+overlay.addEventListener('click',event => {
+  pointAt(event);
+  if (active) toggle(active);
+});
+overlay.addEventListener('keydown',event => {
+  if (event.key==='Enter' || event.key===' ') {
+    event.preventDefault();
+    if (event.repeat) return;
+    if (!active) select(region.left,region.top);
+    toggle(active);
+    return;
+  }
+  const steps = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+  const step = steps[event.key];
+  if (!step) return;
+  event.preventDefault();
+  const {left,top,width,height} = region;
+  const c = active ? active.c+step[0] : left;
+  const r = active ? active.r+step[1] : top;
+  select(Math.max(left,Math.min(left+width-1,c)),Math.max(top,Math.min(top+height-1,r)));
+});
+grid.addEventListener('change',drawOverlay);
+layout.addEventListener('change',loadVariant);
+selectSpecimen('material','Chalcopyrite',mixes.find(mix=>mix.id==='Copper'));
+renderGallery();
+</script>
+</body>
+</html>
+
+
+
+
+

@@ -1,0 +1,16 @@
+{
+  "file": "steam-idle-overview-sol.html",
+  "bytes": 201066,
+  "sha256": "6a2f755c34ec56ac75dd05133d44c3e9eb3201522e332a48e4cd4b10b276e385",
+  "identicalDeliveredAttachments": [
+    "6411a156-017b-4eab-9ef5-613fea2a5076",
+    "c44a6229-a1b7-40c9-a8d4-55b61ed82fbc"
+  ],
+  "styleBlocks": 1,
+  "scriptBlocks": 2,
+  "embeddedFonts": [
+    "excalifont.woff2",
+    "space-grotesk.woff2"
+  ],
+  "externalDependencies": []
+}
