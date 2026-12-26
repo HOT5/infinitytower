@@ -1,0 +1,410 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Five chalcopyrite designs</title>
+<style>
+  :root { color-scheme: dark; background: #161e25; color: #ece5d2; font: 15px/1.5 system-ui, sans-serif; }
+  body { margin: 0; }
+  main { width: min(800px, calc(100% - 32px)); margin: clamp(24px, 6vw, 64px) auto; }
+  header { border-top: 1px solid #576877; padding: 18px 0 20px; }
+  h1 { font: normal clamp(38px, 7vw, 66px)/1 Georgia, serif; margin: 0 0 8px; letter-spacing: -.045em; }
+  p { margin: 0; }
+  header p { color: #b7c3ca; }
+  .field { position: relative; }
+  canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+  #overlay { position: absolute; inset: 0; cursor: crosshair; }
+  #overlay:focus-visible { outline: 2px solid #f6d280; outline-offset: 3px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 12px 0; }
+  label { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
+  input { accent-color: #e6bb6a; }
+  output { color: #e6c88c; font: 13px ui-monospace, monospace; }
+  .comparison { display: flex; flex-wrap: wrap; gap: 18px; margin: 8px 0 18px; }
+  figure { margin: 0; }
+  .comparison canvas { width: 100px; }
+  figcaption { margin-top: 4px; color: #b7c3ca; font-size: 13px; }
+  footer { margin-top: 7px; padding-top: 12px; border-top: 1px solid #43515a; color: #b7c3ca; font-size: 13px; }
+  a { color: #e6c88c; text-underline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+<header><h1>Chalcopyrite</h1><p id="count"></p></header>
+<div class="controls">
+<label>Ore design <select id="design"></select></label>
+<label>Mine layout <select id="layout"><option>160</option><option>120</option><option>80</option></select></label>
+<label><input id="grid" type="checkbox"> Show grid</label>
+</div>
+<div class="field">
+<canvas id="deposit" width="400" height="250" role="img" aria-label="Chalcopyrite on slate rock"></canvas>
+<canvas id="overlay" width="400" height="250" tabindex="0" role="group" aria-label="Ore cell picker. Use arrow keys to move and Enter or Space to toggle mining."></canvas>
+</div>
+<div class="controls"><output id="location" aria-live="polite"></output></div>
+<div class="comparison" id="comparison" aria-label="Five ore designs at native and four times native scale"></div>
+<footer><a href="obsidian://open?vault=questbook-vault&amp;file=ores%2FGT%20Vein%20Tables">GT Vein Tables (GTNH 2.9.3), Copper mix</a></footer>
+</main>
+<script>
+const size = 25;
+const columns = 16;
+const rows = 10;
+const canvas = document.querySelector('#deposit');
+const overlay = document.querySelector('#overlay');
+const grid = document.querySelector('#grid');
+const locationLabel = document.querySelector('#location');
+let g = canvas.getContext('2d');
+const guide = overlay.getContext('2d');
+
+function box(x, y, w, h, color) {
+  g.fillStyle = color;
+  g.fillRect(x, y, w, h);
+}
+
+function polygon(points, color) {
+  const low = Math.floor(Math.min(...points.map(([, y]) => y)));
+  const high = Math.ceil(Math.max(...points.map(([, y]) => y)));
+  for (let y = low; y < high; y++) {
+    const scan = y + .5;
+    const crossings = points.flatMap(([x1,y1], i) => {
+      const [x2,y2] = points[(i+1)%points.length];
+      return (y1>scan) !== (y2>scan) ? [x1+(scan-y1)*(x2-x1)/(y2-y1)] : [];
+    }).sort((a,b) => a-b);
+    for (let i = 0; i < crossings.length; i += 2) {
+      const left = Math.ceil(crossings[i]-.5);
+      box(left,y,Math.ceil(crossings[i+1]-.5)-left,1,color);
+    }
+  }
+}
+
+function line(points, color) {
+  points.slice(1).forEach(([x,y],i) => {
+    const [u,v] = points[i];
+    const steps = Math.ceil(Math.max(Math.abs(x-u),Math.abs(y-v),1));
+    for (let n = 0; n <= steps; n++) box(Math.round(u+(x-u)*n/steps),Math.round(v+(y-v)*n/steps),1,1,color);
+  });
+}
+
+let state = 3919;
+function random() {
+  state = (Math.imul(state,1664525)+1013904223) >>> 0;
+  return state / 4294967296;
+}
+
+const rock = ['#222b34','#303b45','#3c4954','#4a5963','#596971','#70828a','#96a6a8'];
+const rims = [
+  [[-12,76],[19,58],[36,36],[72,27],[116,9],[161,12],[187,1],[224,5],[265,13],[294,10],[337,30],[371,44],[412,73]],
+  [[-12,126],[25,112],[52,86],[78,80],[107,58],[145,55],[170,41],[200,46],[227,36],[263,39],[280,50],[307,49],[328,60],[358,80],[381,92],[412,122]],
+  [[-12,172],[21,169],[52,150],[80,124],[107,121],[135,104],[166,92],[196,94],[222,83],[255,83],[282,94],[316,96],[338,111],[366,120],[412,151]],
+  [[-12,224],[31,214],[62,192],[95,171],[130,162],[156,146],[196,140],[222,127],[263,127],[291,145],[319,149],[346,163],[377,174],[412,197]],
+  [[-12,273],[30,258],[61,247],[94,226],[146,214],[177,197],[221,184],[250,183],[281,193],[322,192],[361,210],[412,239]],
+];
+
+function ribbon(top,bottom,color) {
+  polygon([...top,...bottom.slice().reverse()],color);
+}
+
+function stoneFace(path,index) {
+  const foot = path.map(([x,y],j) => [x,y+11+(j*7+index*3)%11]);
+  polygon([...path,[412,250],[-12,250]],rock[3+(index%2)]);
+  ribbon(path,foot,rock[1]);
+  path.slice(1).forEach(([x,y],j) => {
+    const [u,v] = path[j];
+    const [ex,ey] = foot[j+1];
+    const [sx,sy] = foot[j];
+    polygon([[u,v],[x,y],[ex,ey],[sx,sy]],rock[(j*7+index*3)%4]);
+    polygon([[u,v],[x,y],[Math.round((x+u)/2),Math.round((ey+sy)/2)]],rock[2+(j+index)%3]);
+    if ((j+index)%4!==0) {
+      line([[u,v],[x,y]],rock[5]);
+      if ((j+index)%3===0) line([[u+2,v+2],[Math.round((u+x)/2),Math.round((v+y)/2)+2]],rock[6]);
+    }
+    line([[sx,sy-2],[ex,ey-2]],rock[1]);
+  });
+}
+
+function drawRock() {
+  state = 3919;
+  box(0,0,400,250,rock[2]);
+  rims.forEach(stoneFace);
+  const lamp = [348,84];
+  const wall = g.getImageData(0,0,400,250);
+  for (let y=27;y<143;y++) for (let x=Math.max(0,lamp[0]-77);x<Math.min(400,lamp[0]+78);x++) {
+    const radius = Math.hypot((x-lamp[0])*.95,(y-lamp[1])*1.15);
+    const strength = Math.max(0,4-Math.floor(radius/17));
+    const i = (y*400+x)*4;
+    wall.data[i] += strength*5;
+    wall.data[i+1] += strength*2;
+    wall.data[i+2] -= strength*2;
+  }
+  g.putImageData(wall,0,0);
+  for (let i=0;i<1640;i++) {
+    const x = Math.floor(random()*400);
+    const y = Math.floor(random()*250);
+    const r = random();
+    const lit = Math.hypot(x-lamp[0],(y-lamp[1])*.8)<53*(.65+random()*.35);
+    const width = 1+Math.floor(random()*5);
+    const height = 1+Math.floor(random()*3);
+    polygon([[x,y],[x+width,y-1],[x+width-1,y+height],[x-1,y+1]],
+      lit && r>.51 ? ['#596268','#646e73','#758184'][Math.floor(r*3)] : rock[r>.94 ? 6 : r>.61 ? 4 : r>.33 ? 3 : 2]);
+  }
+
+}
+
+const graphite = '#292a2b';
+const shade = '#494847';
+const stone = '#64625a';
+const face = '#827c6b';
+const darkGold = '#685131';
+const bronze = '#9b753f';
+const brass = '#c99f57';
+const litGold = '#e9c37a';
+const glint = '#f9dda0';
+const patina = '#54766f';
+
+const designs = [
+  {
+    name:'Split stone',
+    paint(){
+      polygon([[3,11],[8,5],[16,3],[20,6],[22,14],[18,20],[8,21],[3,17]],graphite);
+      polygon([[3,11],[8,5],[16,3],[20,6],[16,12],[8,15]],stone);
+      polygon([[8,5],[16,3],[19,6],[13,7],[9,10],[5,11]],face);
+      polygon([[16,12],[20,6],[22,14],[18,19],[15,17]],shade);
+      polygon([[3,12],[8,15],[16,12],[15,17],[8,20],[4,17]],'#393a39');
+      polygon([[7,20],[8,16],[11,14],[10,11],[13,9],[15,4],[17,4],[15,10],[16,11],[13,14],[12,17],[10,18],[10,20]],darkGold);
+      line([[9,19],[10,16],[13,14],[12,11],[15,9],[16,5]],brass);
+      line([[11,15],[13,14],[12,11],[15,9]],glint);
+      line([[18,8],[19,11],[18,14]],patina);
+      box(6,16,2,1,stone);
+    },
+    cut:[[10,16],[13,14],[12,11],[15,9]]
+  },
+  {
+    name:'Crystal crown',
+    paint(){
+      polygon([[3,15],[7,13],[15,14],[21,12],[22,17],[18,21],[7,22],[3,19]],graphite);
+      polygon([[3,15],[7,13],[15,14],[21,12],[21,16],[16,19],[6,19]],stone);
+      polygon([[5,15],[4,11],[7,8],[10,9],[12,13],[10,17],[7,18]],darkGold);
+      polygon([[4,11],[7,8],[10,9],[8,11],[6,13]],litGold);
+      polygon([[6,13],[8,11],[10,9],[10,16],[7,17]],bronze);
+      polygon([[9,13],[9,7],[13,3],[17,5],[18,10],[15,16],[11,18]],darkGold);
+      polygon([[9,7],[13,3],[17,5],[15,8],[11,10]],litGold);
+      polygon([[11,10],[15,8],[15,14],[11,17]],brass);
+      polygon([[15,8],[17,5],[18,10],[15,16],[15,14]],bronze);
+      line([[10,7],[13,4],[16,5]],glint);
+      polygon([[15,15],[17,11],[20,10],[22,12],[21,15],[18,18],[15,18]],bronze);
+      polygon([[17,11],[20,10],[22,12],[20,14],[17,14]],brass);
+      line([[17,16],[19,16],[20,15]],patina);
+    },
+    cut:[[11,10],[14,8],[16,6]]
+  },
+  {
+    name:'Sunken geode',
+    paint(){
+      polygon([[3,10],[6,6],[11,4],[18,5],[22,9],[22,15],[19,19],[14,21],[7,20],[3,16]],graphite);
+      polygon([[3,10],[6,6],[11,4],[18,5],[22,9],[20,14],[15,18],[7,17],[3,14]],stone);
+      polygon([[4,10],[8,6],[12,5],[18,6],[21,9],[18,9],[14,7],[9,8],[6,12]],face);
+      polygon([[6,10],[10,8],[16,8],[19,10],[18,14],[15,17],[10,16],[6,13]],'#3c3630');
+      polygon([[7,12],[10,10],[13,12],[15,9],[18,11],[17,14],[14,16],[10,15]],darkGold);
+      polygon([[8,12],[10,10],[12,12],[10,14],[8,14]],brass);
+      polygon([[12,12],[15,9],[17,11],[16,14],[14,15]],bronze);
+      polygon([[13,12],[15,10],[17,11],[15,12]],litGold);
+      box(10,11,1,1,glint);
+      line([[8,16],[11,17],[15,17],[18,15]],'#9a8d75');
+      box(16,14,2,1,patina);
+      box(6,18,3,1,shade);
+      box(19,15,2,1,face);
+    },
+    cut:[[12,13],[15,11],[17,11]]
+  },
+  {
+    name:'Layered shard',
+    paint(){
+      polygon([[2,14],[7,9],[21,6],[22,9],[20,15],[15,18],[5,19],[2,17]],graphite);
+      polygon([[2,14],[8,9],[21,6],[19,10],[14,13],[6,16]],bronze);
+      polygon([[3,13],[7,9],[21,6],[19,8],[9,11],[6,14]],brass);
+      line([[6,12],[11,9],[20,7]],litGold);
+      polygon([[5,16],[14,13],[19,10],[22,9],[20,13],[13,16],[7,17]],darkGold);
+      line([[3,16],[7,16],[13,14],[20,11]],litGold);
+      polygon([[4,17],[12,16],[20,13],[20,15],[15,18],[5,19]],shade);
+      line([[6,18],[12,17],[16,16],[18,15]],brass);
+      line([[12,11],[15,10],[18,10]],patina);
+      box(10,10,2,1,glint);
+    },
+    cut:[[7,15],[12,14],[16,12],[20,10]]
+  },
+  {
+    name:'Raw nugget',
+    paint(){
+      polygon([[3,10],[6,10],[7,6],[11,4],[14,6],[18,5],[22,9],[21,12],[22,16],[19,20],[14,21],[12,20],[7,21],[3,17]],'#473b29');
+      polygon([[3,10],[7,10],[7,6],[11,4],[14,6],[18,5],[22,9],[19,13],[14,15],[9,13],[6,16],[3,14]],brass);
+      polygon([[7,6],[11,4],[14,6],[12,9],[7,10]],litGold);
+      polygon([[14,6],[18,5],[22,9],[19,11],[16,10],[12,11]],bronze);
+      polygon([[3,14],[6,16],[9,13],[14,15],[13,19],[7,20],[3,17]],bronze);
+      polygon([[14,15],[19,13],[21,12],[22,16],[19,20],[14,21],[13,19]],darkGold);
+      polygon([[14,15],[19,13],[19,16],[16,19],[14,18]],bronze);
+      line([[5,12],[8,11],[10,10]],litGold);
+      line([[9,6],[11,5],[13,6]],glint);
+      line([[17,8],[19,9],[20,9]],litGold);
+      polygon([[14,15],[16,14],[18,15],[16,17],[14,17]],patina);
+      box(6,17,2,1,'#6d795e');
+    },
+    cut:[[13,13],[15,11],[18,11]]
+  }
+];
+
+const layouts = {
+  160:{left:0,top:0,width:16,height:10},
+  120:{left:0,top:1,width:15,height:8},
+  80:{left:3,top:1,width:10,height:8},
+};
+const layout = document.querySelector('#layout');
+const design = document.querySelector('#design');
+const count = document.querySelector('#count');
+const field = canvas.getContext('2d');
+const comparison = document.querySelector('#comparison');
+
+function makeCanvas(width,height) {
+  const image = document.createElement('canvas');
+  image.width = width;
+  image.height = height;
+  return image;
+}
+
+const backdrop = makeCanvas(400,250);
+g = backdrop.getContext('2d');
+drawRock();
+
+designs.forEach((spec,index) => {
+  design.add(new Option(`${index+1}. ${spec.name}`,index));
+  spec.idle = makeCanvas(size,size);
+  g = spec.idle.getContext('2d');
+  spec.paint();
+  spec.mined = makeCanvas(size,size);
+  g = spec.mined.getContext('2d');
+  g.drawImage(spec.idle,0,0);
+  line(spec.cut,'#fff0bd');
+  g = field;
+
+  const figure = document.createElement('figure');
+  const enlarged = makeCanvas(100,100);
+  const enlargedContext = enlarged.getContext('2d');
+  enlargedContext.imageSmoothingEnabled = false;
+  enlargedContext.drawImage(spec.idle,0,0,100,100);
+  const native = makeCanvas(size,size);
+  native.style.width = '25px';
+  native.style.marginTop = '6px';
+  native.getContext('2d').drawImage(spec.idle,0,0);
+  const caption = document.createElement('figcaption');
+  caption.textContent = `${index+1}. ${spec.name}`;
+  figure.append(enlarged,native,caption);
+  comparison.append(figure);
+});
+
+const stateByLayout = new Map();
+let cells;
+let region;
+let mining;
+
+function paintCell(cell) {
+  const {x,y,index} = cell;
+  const spec = designs[Number(design.value)];
+  field.drawImage(backdrop,x,y,size,size,x,y,size,size);
+  field.drawImage(mining.has(index) ? spec.mined : spec.idle,x,y);
+}
+
+function toggle(cell) {
+  if (!mining.delete(cell.index)) mining.add(cell.index);
+  paintCell(cell);
+  showLocation();
+}
+
+function loadVariant() {
+  const value = layout.value;
+  region = layouts[value];
+  const {left,top,width,height} = region;
+  cells = Array.from({length:width*height},(_,i) => {
+    const c = left+i%width;
+    const r = top+Math.floor(i/width);
+    return {c,r,x:c*size,y:r*size,index:r*columns+c};
+  });
+  if (!stateByLayout.has(value)) stateByLayout.set(value,new Set());
+  mining = stateByLayout.get(value);
+  field.drawImage(backdrop,0,0);
+  cells.forEach(paintCell);
+  active = null;
+  count.textContent = value+' cells · 25 × 25 pixels each';
+  locationLabel.textContent = 'Tap or click a cell to toggle its cut edge.';
+  drawOverlay();
+}
+
+let active = null;
+function drawOverlay() {
+  guide.clearRect(0,0,overlay.width,overlay.height);
+  if (grid.checked) {
+    guide.fillStyle = '#d6e0e580';
+    const {left,top,width,height} = region;
+    guide.strokeStyle = '#d6e0e580';
+    guide.strokeRect(left*size+.5,top*size+.5,width*size-1,height*size-1);
+    for (let c=left+1;c<left+width;c++) guide.fillRect(c*size,top*size,1,height*size);
+    for (let r=top+1;r<top+height;r++) guide.fillRect(left*size,r*size,size*width,1);
+  }
+  if (active) {
+    guide.strokeStyle = '#ffe3a2';
+    guide.strokeRect(active.x+.5,active.y+.5,size-1,size-1);
+  }
+}
+
+function select(c,r) {
+  if (active?.c===c && active?.r===r) return;
+  active = cells.find(cell => cell.c===c && cell.r===r) ?? null;
+  if (active) showLocation();
+  else locationLabel.textContent = 'Mine scenery';
+  drawOverlay();
+}
+
+function showLocation() {
+  const {c,r,x,y} = active;
+  const status = mining.has(r*columns+c) ? 'Mining' : 'Idle';
+  locationLabel.textContent = `Column ${c}, row ${r} · Origin (${x}, ${y}) · ${status}`;
+}
+
+function pointAt(event) {
+  const bounds = overlay.getBoundingClientRect();
+  const c = Math.max(0,Math.min(columns-1,Math.floor((event.clientX-bounds.left)*columns/bounds.width)));
+  const r = Math.max(0,Math.min(rows-1,Math.floor((event.clientY-bounds.top)*rows/bounds.height)));
+  select(c,r);
+}
+
+overlay.addEventListener('pointermove',event => {
+  if (event.pointerType==='mouse') pointAt(event);
+});
+overlay.addEventListener('click',event => {
+  pointAt(event);
+  if (active) toggle(active);
+});
+overlay.addEventListener('keydown',event => {
+  if (event.key==='Enter' || event.key===' ') {
+    event.preventDefault();
+    if (event.repeat) return;
+    if (!active) select(region.left,region.top);
+    toggle(active);
+    return;
+  }
+  const steps = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+  const step = steps[event.key];
+  if (!step) return;
+  event.preventDefault();
+  const {left,top,width,height} = region;
+  const c = active ? active.c+step[0] : left;
+  const r = active ? active.r+step[1] : top;
+  select(Math.max(left,Math.min(left+width-1,c)),Math.max(top,Math.min(top+height-1,r)));
+});
+grid.addEventListener('change',drawOverlay);
+layout.addEventListener('change',loadVariant);
+design.addEventListener('change',loadVariant);
+loadVariant();
+
+
+</script>
+</body>
+</html>
+
