@@ -1,0 +1,62 @@
+import { BARK, riverY, type PaintKit } from "./forestSceneArt";
+
+export const RIVERBANK = {
+  water: { label: "Collect water", x: Math.round(riverY(126) - 13), y: 126 },
+  clay: { label: "Dig clay", x: Math.round(riverY(219) - 58), y: 219 },
+} as const;
+
+export type RiverbankAction = keyof typeof RIVERBANK;
+export const RIVERBANK_ACTIONS = ["water", "clay"] as const;
+export const RIVERBANK_DURATION = 0.6;
+export const RIVERBANK_STILL = 0.35;
+
+export function paintClayPatch(paint: PaintKit): void {
+  const { x, y } = RIVERBANK.clay;
+  paint.poly([[x - 24, y + 3], [x - 19, y - 5], [x - 6, y - 11], [x + 14, y - 9],
+    [x + 24, y - 3], [x + 22, y + 5], [x + 10, y + 10], [x - 13, y + 9]], BARK[1]);
+  paint.poly([[x - 22, y + 1], [x - 16, y - 6], [x - 6, y - 9], [x + 13, y - 7],
+    [x + 21, y - 2], [x + 12, y + 5], [x - 12, y + 6]], "#ad754e");
+  paint.box(x - 15, y - 4, 12, 2, BARK[3]);
+  paint.box(x - 7, y + 2, 15, 2, "#b48655");
+  paint.box(x + 9, y - 4, 7, 2, BARK[3]);
+  paint.box(x + 14, y + 6, 4, 2, "#694735");
+}
+
+export function paintRiverbankTool(paint: PaintKit, action: RiverbankAction, elapsed: number | null): void {
+  const { x, y } = RIVERBANK[action];
+  if (action === "water") {
+    const dip = elapsed === null ? 0 : Math.round(13 * Math.max(0, 1 - Math.abs(elapsed - 0.22) / 0.22));
+    const top = y - 15 + dip;
+    paint.segment([x - 7, top + 5], [x - 4, top], 2, "#a3ac81");
+    paint.segment([x - 4, top], [x + 5, top], 2, "#a3ac81");
+    paint.segment([x + 5, top], [x + 8, top + 5], 2, "#a3ac81");
+    paint.poly([[x - 10, top + 5], [x + 11, top + 5], [x + 7, top + 16], [x - 6, top + 16]], BARK[1]);
+    paint.box(x - 6, top + 8, 4, 6, BARK[2]);
+    paint.box(x - 7, top + 12, 16, 2, "#263b3b");
+    paint.box(x - 8, top + 5, 17, 3, elapsed !== null && elapsed >= 0.22 ? "#8dc3af" : BARK[3]);
+    return;
+  }
+  const cut = elapsed === null ? 0 : Math.round(10 * Math.max(0, 1 - Math.abs(elapsed - 0.24) / 0.24));
+  const bladeY = y - 9 + cut;
+  paint.segment([x - 11, bladeY - 19], [x + 2, bladeY - 2], 3, BARK[2]);
+  paint.box(x - 14, bladeY - 21, 6, 3, BARK[1]);
+  paint.poly([[x - 2, bladeY], [x + 6, bladeY - 5], [x + 10, bladeY + 1], [x + 6, bladeY + 6], [x + 2, bladeY + 6]], "#a3ac81");
+  paint.segment([x + 3, bladeY + 5], [x + 8, bladeY + 2], 1, "#e1c891");
+}
+
+export function paintRiverbankImpact(paint: PaintKit, action: RiverbankAction, elapsed: number): void {
+  if (elapsed < 0.2) return;
+  const { x, y } = RIVERBANK[action];
+  const t = elapsed - 0.2;
+  if (action === "water") {
+    const spread = Math.round(t * 37);
+    paint.box(x - 10 - spread, y + 3, 8 + spread, 2, "#8dc3af");
+    paint.box(x + 4, y + 3, 8 + spread, 2, "#8dc3af");
+    paint.box(x - 6 - spread / 2, y + 6 + Math.round(t * 12), 12 + spread, 1, "#519695");
+  } else {
+    paint.box(x - 6, y + 2, 13, 3, BARK[0]);
+    for (const [dx, lift, size] of [[-26, 13, 3], [-15, 20, 2], [18, 19, 3], [29, 11, 2]]) {
+      paint.box(x + 3 + dx * t * 2, y + 2 - lift * Math.sin(Math.PI * t / 0.4), size, size, BARK[3]);
+    }
+  }
+}

@@ -993,9 +993,23 @@ export function SteamMvpScreen() {
           ? `${equippedPick.name} ready`
           : "Hand gathering";
 
+  const riverWater = allTabAction("gather-spring-water");
   const sceneSurface =
     tab === "forest" ? (
-      <ForestScene ref={forestSceneRef} />
+      <ForestScene
+        ref={forestSceneRef}
+        waterLocked={riverWater?.blocker !== null}
+        onGather={(resource) => {
+          const action = resource === "water" ? riverWater : allTabAction("gather-forest-clay");
+          if (action === undefined) return false;
+          const before = store.getSteam().state?.inventory[resource] ?? ZERO;
+          onActionClick(action);
+          const gain = (store.getSteam().state?.inventory[resource] ?? ZERO).sub(before);
+          if (!gain.gt(ZERO)) return false;
+          setAnnouncement(resource === "water" ? `Collected ${gain.toString()} water.` : `Dug ${gain.toString()} clay.`);
+          return true;
+        }}
+      />
     ) : tab === "mine" ? (
       <VeinField cells={veinState.cells} characterCell={veinState.characterCell} />
     ) : (
@@ -1550,6 +1564,9 @@ export function SteamMvpScreen() {
           <small className="coal">Hand gathering</small>
         </div>
         <p className="muted">Cut wood and gather flint by hand. Both feed your mining stockpile.</p>
+        <p className="muted">
+          Use the shovel on the bank to dig clay. <span id="forest-water-requirement">Use the river bucket to collect water after alloying bronze.</span>
+        </p>
         <div id="forest-actions">
           {tab === "forest" ? forestVeinRows.map(renderVeinRow) : null}
         </div>

@@ -114,6 +114,7 @@ describe("steamContent", () => {
   it("ships the catalog tables exactly", () => {
     expect(steamContent.sources.map((s) => s.id)).toEqual([
       "forest-wood",
+      "forest-clay",
       "mine-stone",
       "mine-copper",
       "mine-tin",
