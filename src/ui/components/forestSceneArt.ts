@@ -334,6 +334,16 @@ const shape = (x: number, y: number, h: number, r: number, ux = 1, uy = 0): Ceda
   return { x, y, r, h, angle: 0, ux: nx, uy: ny, state: "ready" };
 };
 
+export const FALL_DIRS = [
+  [1, 0],
+  [-1, 0],
+  [-0.72, 0.694],
+] as const;
+
+export const treeSeed = (shape: CedarShape): number => Math.floor(shape.x * 853 + shape.y * 43);
+
+export const fallDir = (tree: CedarShape): readonly [number, number] => FALL_DIRS[treeSeed(tree) % 3];
+
 export const HERO = shape(132, 171, 143, 8, 1, -0.08);
 
 export const BACKDROP_TREES: readonly CedarShape[] = [
@@ -348,6 +358,20 @@ export const BACKDROP_TREES: readonly CedarShape[] = [
   shape(361, 146, 101, 6),
   shape(23, 191, 83, 5),
   shape(365, 236, 59, 4),
+  shape(128, 66, 50, 4),
+  shape(160, 66, 44, 3),
+  shape(150, 108, 62, 4),
+  shape(136, 146, 56, 4),
+  shape(286, 132, 54, 4),
+  shape(312, 152, 72, 5),
+  shape(270, 190, 64, 4),
+  shape(58, 84, 52, 4),
+  shape(14, 96, 50, 3),
+  shape(352, 88, 44, 3),
+  shape(388, 60, 42, 3),
+  shape(330, 200, 84, 5),
+  shape(66, 216, 60, 4),
+  shape(88, 240, 46, 3),
 ];
 
 export interface FallState {

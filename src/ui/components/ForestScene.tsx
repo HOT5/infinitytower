@@ -14,12 +14,14 @@ import {
   drawParticles,
   drawWater,
   extendBackdrop,
+  fallDir,
   makePaint,
   paintCedar,
   paintExtended,
   stepFall,
   stepParticles,
   strikeFall,
+  treeSeed,
   type CedarShape,
   type FallState,
   type ForestAudio,
@@ -27,7 +29,7 @@ import {
   type Particle,
 } from "./forestSceneArt";
 
-interface ForestTree {
+export interface ForestTree {
   shape: CedarShape;
   fall: FallState;
   seed: number;
@@ -42,9 +44,23 @@ const CROP_W = 250;
 const SCENE_LEFT = 36;
 const SCENE_TOP = 116;
 
-const treeSeed = (shape: CedarShape): number => Math.floor(shape.x * 853 + shape.y * 43);
+const inBand = (tree: ForestTree): boolean => tree.shape.x >= CROP_X && tree.shape.x <= CROP_X + CROP_W;
 
 const byDepth = (a: ForestTree, b: ForestTree): number => a.shape.y - b.shape.y;
+
+export const treeShape = (tree: ForestTree): CedarShape => {
+  const phase = tree.fall.phase;
+  const falling = phase === "fall" || phase === "bounce" || phase === "down";
+  const [ux, uy] = falling ? fallDir(tree.shape) : [tree.shape.ux, tree.shape.uy];
+  return {
+    ...tree.shape,
+    angle: tree.fall.angle,
+    h: tree.shape.h * tree.fall.growth,
+    state: phase === "ready" ? "ready" : "cut",
+    ux,
+    uy,
+  };
+};
 
 export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_props, ref) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -61,13 +77,17 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
   const reducedRef = useRef(false);
   const audioRef = useRef<ForestAudio | null>(null);
   const drawRef = useRef<() => void>(() => undefined);
+  const fallsRef = useRef<string[]>([]);
+  const fallingRef = useRef(-1);
 
-  const treeShape = (tree: ForestTree): CedarShape => ({
-    ...tree.shape,
-    angle: tree.fall.angle,
-    h: tree.shape.h * tree.fall.growth,
-    state: tree.fall.phase === "ready" ? "ready" : "cut",
-  });
+  const publishFalling = (): void => {
+    const canvas = canvasRef.current;
+    if (canvas === null) return;
+    const falling = treesRef.current.filter((tree) => tree.fall.phase !== "ready").length;
+    if (falling === fallingRef.current) return;
+    fallingRef.current = falling;
+    canvas.setAttribute("data-forest-falling", String(falling));
+  };
 
   const rebakeLayer = (): void => {
     const layer = layerRef.current;
@@ -136,6 +156,23 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
     layerRef.current = layer;
     glintsRef.current = buildGlints();
     audioRef.current = createForestAudio();
+    const canvas = canvasRef.current;
+    if (canvas !== null) {
+      const band = treesRef.current.filter(inBand);
+      canvas.setAttribute("data-forest-trees", String(treesRef.current.length));
+      canvas.setAttribute("data-forest-band", String(band.length));
+      canvas.setAttribute(
+        "data-forest-dirs",
+        band
+          .map((tree) => {
+            const [ux, uy] = fallDir(tree.shape);
+            return `${tree.shape.x}:${ux},${uy}`;
+          })
+          .join(";"),
+      );
+      canvas.setAttribute("data-forest-falls", "");
+      canvas.setAttribute("data-forest-falling", "0");
+    }
     return () => {
       audioRef.current?.dispose();
     };
@@ -167,6 +204,7 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
         }
       }
       particlesRef.current = stepParticles(particlesRef.current, dt);
+      publishFalling();
       if (!document.hidden) drawRef.current();
       raf = requestAnimationFrame(loop);
     };
@@ -178,14 +216,15 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
     fell: () => {
       audioRef.current?.unlock();
       if (reducedRef.current) return;
-      const standing = treesRef.current.filter(
-        (tree) => tree.fall.phase === "ready" && tree.shape.x >= CROP_X && tree.shape.x <= CROP_X + CROP_W,
-      );
+      const standing = treesRef.current.filter((tree) => tree.fall.phase === "ready" && inBand(tree));
       if (standing.length === 0) return;
       const tree = standing[Math.floor(Math.random() * standing.length)];
       if (strikeFall(tree.fall)) {
         audioRef.current?.play("strike", tree.seed);
         burst(particlesRef.current, tree.shape.x, tree.shape.y, 3, 0, 20, 47, timeRef.current);
+        const [ux, uy] = fallDir(tree.shape);
+        fallsRef.current = [...fallsRef.current.slice(-9), `${tree.shape.x}:${ux},${uy}`];
+        canvasRef.current?.setAttribute("data-forest-falls", fallsRef.current.join(";"));
       }
     },
   }));
