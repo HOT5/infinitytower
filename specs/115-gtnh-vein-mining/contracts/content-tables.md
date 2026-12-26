@@ -1,13 +1,15 @@
 # Contract: Content Tables — GTNH Overworld Vein Universe
 
-**Feature**: 115-gtnh-vein-mining · **Binding for**: `src/content/` (new vein/mix/material/pickaxe
-data), the content validator, and every consumer of the vein universe (engine, UI, migration).
+**Feature**: 115-gtnh-vein-mining · **Binding for**: `src/content/` (new vein/mix/material/pickaxe/
+smelt data), the content validator, and every consumer of the vein universe (engine, UI, migration).
 
 Source of truth: questbook vault `ores/GT Vein Tables.md` (GTNH 2.9.3, Overworld & shared section,
 OW-dim filter) + `ores/Ore Mining Levels.md` (material mining levels) + `ores/Pickaxe Tiers.md`
-(level names). The designer's 79-mix catalog (`sabrefish/designs/mine-veins.html`) is 2.8.4-era art
-browsing data and does NOT override this contract. Numbers marked *first guess* are authored
-tuning — structure is fixed, values may be retuned at plan/implement without breaking this contract.
+(level names) + the processing/fuel quests `Copper.md`, `Getting Iron.md`, `Another Fuel Source.md`
+(smelt sources and the fuel exemption list). The designer's 79-mix catalog
+(`sabrefish/designs/mine-veins.html`) is 2.8.4-era art browsing data and does NOT override this
+contract. Numbers marked *first guess* are authored tuning — structure is fixed, values may be
+retuned at plan/implement without breaking this contract.
 
 ## 1. Vein mixes — exactly 21 (Overworld dims only; Bauxite excluded, no OW dim)
 
@@ -56,8 +58,8 @@ Display name = GTNH localized name (spaces for compound names). Level = GT 2.9.3
 
 Counts: 2 + 28 + 25 + 3 + 2 = 60. Level-4 materials (redstone, diamond) are unreachable below
 tier 4 (bronze — out of scope); their mixes still offer level-≤3 roles (cinnabar, coal, ruby,
-graphite). Gathered resources outside the material table: **wood** (Forest, existing),
-**flint** (Forest, new per FR-009).
+graphite). Resources outside the material table: **gathered** — wood (Forest, existing), flint
+(Forest, new per FR-009), both used directly; **processed** — `copperIngot`, `ironIngot` (§4).
 
 ## 3. Vein layer structure — 4 layers (owner decision; GTNH 9-layer map compressed)
 
@@ -81,50 +83,109 @@ vein compresses this to **4 layers, top→bottom**, preserving role order and th
   level band at the matching tier so identification (FR-006) is always reachable — validator-checked.
 - Mining exhausts the current layer before descending (FR-004); layer index per cell persists.
 
-## 4. Pickaxe tiers — MVP = 3 of the 9-tier GTNH ladder
+## 4. Processing (smelting) and pickaxe tiers — MVP = 3 of the 9-tier GTNH ladder
 
-| Tier | Name | GTNH level name | Level | Head material | Prerequisite | Recipe inputs (first guess) |
+### 4a. Smelt recipes (owner default 3 modified: pickaxes craft from SMELTED materials, not raw)
+
+One smelt step per ingot, **1 raw ore → 1 ingot** (first guess — the MVP collapses GTNH's
+multi-step crushing/washing chains into a single smelt; structure fixed, quantities tunable).
+Source lists are GTNH 2.9.3 questbook-verbatim:
+
+| Ingot | Smelt sources (raw ore ids) | Vault source |
+|---|---|---|
+| `copperIngot` | copper, chalcopyrite, malachite | `quests/002 - Tier 0 - Stone Age/Copper.md`: "Copper ingots can be created by smelting copper, chalcopyrite, or malachite ore." |
+| `ironIngot` | magnetite, brownlimonite, yellowlimonite, bandediron, graniticmineralsand, basalticmineralsand | `quests/002 - Tier 0 - Stone Age/Getting Iron.md`: "many types of ores that will smelt down into iron ingots such as magnetite, brown / yellow limonite, banded iron, roasted iron, and granitic / basaltic mineral sand" (roasted iron has no OW vein — excluded) |
+
+Smelting renders in the Workshop as mining-loop processing rows (worker decision 4); station/
+build-gating details are a plan decision. Smelting an ore that is not a listed source for the
+chosen ingot is visibly blocked with a reason.
+
+### 4b. Direct-use exemption list (owner default 3: coal-named or fuel-capable ores may be used directly)
+
+**`coal`, `lignite`** — the complete list for this 60-material universe, investigated in GTNH
+2.9.3:
+
+- **coal** — name contains "coal"; boiler fuel (vault `Another Fuel Source.md`: "Lignite and
+  regular coal are the fuel sources you'll definitely need"); GTNH further processes it into coal
+  coke, out of scope here.
+- **lignite** — fuel-capable (same quest: "Lignite you can toss in a boiler once you have one");
+  GTNH's display name is "Lignite Coal", so it also satisfies the coal-name test.
+- Investigated and excluded: **graphite** (electrode material, not a fuel — no fuel/boiler usage
+  in the vault), **oilsands** (fuel only as processed oil), **charcoal** (processed wood — not an
+  ore material of this universe).
+
+Exemption semantics: a material on this list may be used directly by any recipe that calls for an
+ore, without smelting. No MVP pickaxe tier consumes coal or lignite today (the ladder heads are
+flint/copper/iron); the list is recorded so the rule is enforced correctly now and for future
+tiers. Coal keeps no fuel role in this rewrite (owner default 1 accepted) — it is a stockpiled
+level-1 material.
+
+### 4c. Pickaxe tiers
+
+| Tier | Name | GTNH level name | Level | Head input | Prerequisite | Recipe inputs (first guess) |
 |---|---|---|---|---|---|---|
-| 1 | Flint pickaxe | 01-Copper | 1 | flint | none | flint ×5 + wood ×2 |
-| 2 | Copper pickaxe | 02-Iron | 2 | copper | tier 1 owned | copper ×5 + wood ×2 |
-| 3 | Iron pickaxe | 03-Tin | 3 | iron | tier 2 owned | iron ×8 + wood ×2 |
+| 1 | Flint pickaxe | 01-Copper | 1 | flint (gathered, direct) | none | flint ×5 + wood ×2 |
+| 2 | Copper pickaxe | 02-Iron | 2 | copperIngot (smelted) | tier 1 owned (worker decision 1 — flagged) | copperIngot ×5 + wood ×2 |
+| 3 | Iron pickaxe | 03-Tin | 3 | ironIngot (smelted) | tier 2 owned (worker decision 1 — flagged) | ironIngot ×8 + wood ×2 |
 
-One-time workbench crafts (existing recipe idiom: `oneTime`, `emitsFactIds`, station `workbench`);
-owned permanently; equipped = highest owned (FR-011). Tiers 4–9 (Bronze 04-Redstone, Steel
-05-Obsidian, Obsidian 06-Ardite, Ardite 07-Cobalt, Cobalt 08-Manyullyn, Manyullyn 09) MUST NOT be
-authored in this feature. Head-material levels follow the vault TiC/Iguana config values
-(flint 1, copper 2, iron 3), NOT raw GT ore levels of the same names.
+One-time Workshop crafts (existing recipe idiom: `oneTime`, station gating per plan); owned
+permanently; equipped = highest owned (FR-011, owner default 7). Tiers 4–9 (Bronze 04-Redstone,
+Steel 05-Obsidian, Obsidian 06-Ardite, Ardite 07-Cobalt, Cobalt 08-Manyullyn, Manyullyn 09) MUST
+NOT be authored in this feature. Head-input levels follow the vault TiC/Iguana config values
+(flint 1, copper 2, iron 3), NOT raw GT ore levels of the same names. The prerequisite chain is
+kept because material-only gating would allow a tier-1 → tier-3 skip: brownlimonite (level 1) and
+the mineral sands (level 1) are iron-ingot sources minable with the Flint pickaxe.
 
 Progression coherence (why the ladder works with these levels): tier 1 mines the copper mix
-(chalcopyrite/pyrite/copper all level 1) → copper material → tier 2 mines magnetite/gold mixes and
-the copper mix Iron role → iron material → tier 3 mines the cassiterite mix (tin ×3 roles +
-cassiterite) plus tantalite and the cassiterite roles in copper-tin/mica.
+(chalcopyrite/pyrite/copper all level 1) and the Iron mix's malachite/brown-limonite roles →
+smelt copper ingots (and, via limonite/mineral sands, iron ingots — gated by the prerequisite
+chain) → tier 2 mines the magnetite/gold mixes and the copper mix Iron role (magnetite smelts to
+iron ingots) → tier 3 mines the cassiterite mix (tin ×3 roles + cassiterite) plus tantalite and
+the cassiterite roles in copper-tin/mica.
 
-## 5. Generation & field contract (FR-003 / FR-007)
+## 5. Generation, discovery, and the persistent min-2 floor (FR-003 / FR-005 / FR-007 / default 5 modified)
 
 - Initial field: 120 cells; **≥2 cells per mix guaranteed** (42 cells minimum), remaining 78 drawn
   by weighted lottery over §1 weights (total 1520); all draws from the seeded RNG in state.
 - Lottery idiom: the existing weighted-selection pattern (authored array order, cumulative weight,
   strict `>` boundary with last-entry fallback — the 025 contract precedent).
-- Respawn of a barren cell: pure weighted lottery (the ≥2 guarantee applies to the initial field
-  only — recorded decision, spec Edge Cases).
-- Determinism: identical seed → identical field and identical yield sequence (SC-003).
+- Discovery flow (owner Q2): the discover action walks the character to the next unknown cell
+  (first unknown in row-major staircase scan order, top-left → bottom-right; blocked-current-cell
+  skip per worker decision 3); 10 successful blocks in that region identify the vein and append a
+  discovered-list row; extraction proceeds from the rows.
+- **Respawn — persistent min-2 floor (owner default 5 modified)**: when a vein is mined out, count
+  the living instances of its mix across the whole world (all 120 cells — unknown cells count as
+  instances; their identity is hidden from the player but present in the world model). If the mix
+  was down to its last 2 instances, **the same mix respawns** (the floor holds forever — a mix
+  never drops below 2 living instances); otherwise the respawn mix is drawn by the GTNH weight
+  lottery. Respawn lands in the **same cell** (a depleted cell is never left empty), the cell
+  returns to **unknown** state (re-discoverable), and its discovered-list row is removed. The world
+  therefore always holds exactly 120 vein instances — the "120 visible" cap is the grid itself.
+- Determinism: identical seed → identical field and identical yield sequence (SC-003); respawn
+  draws thread the same seeded RNG.
 
-## 6. Visual contract (FR-001 / FR-018 — `/frontend-design` gate owns final decisions)
+## 6. Visual contract (FR-001 / FR-005 / FR-018 — `/frontend-design` gate owns final decisions)
 
 - Field: 400×250 canvas, 25×25-logical-px cells, 15×8 grid at columns 0–14 × rows 1–8
   (the designer's approved 120-layout region `[0,25,375,200]`), slate rock background outside the
   grid — `mine-five.html` (owner-approved "Split stone" variant 1) is the art reference.
-- Cell art: code-drawn rock + ore texture per the approved Split-stone idiom; mined-state marker on
-  the mined stone (pixel-pickaxe overlay per `mine-veins-pickaxe.png` reference; pickaxe colors:
-  silhouette `#17222C`, handle `#EDB879`, metal `#EFFBFF`, highlight `#FFFFFF`).
+- Cell states, code-drawn and visually distinct: **unknown** (plain rock — vein identity hidden),
+  **character's current cell** (walk destination marker), **identified vein** (ore texture per the
+  mix/material palette). Mined-state marker on the mined stone (pixel-pickaxe overlay per
+  `mine-veins-pickaxe.png` reference; pickaxe colors: silhouette `#17222C`, handle `#EDB879`,
+  metal `#EFFBFF`, highlight `#FFFFFF`).
 - Palette source: `mine-ore-palettes.json` (`material:<Id>` / `mix:<Id>` keys, exact opaque colors
   + pixel counts, slate-field palette, neutral missing-role tone `#77756A`); materials absent from
   the designer catalog get gate-derived colors in the same idiom. Key reference colors: Chalcopyrite
   rock `#292A2B/#393A39/#494847/#64625A/#827C6B`, gleam/patina `#685131/#C99F57/#F9DDA0/#54766F`;
   coal `#50535B`, iron `#AA8C7D`, copper `#CC875F`, tin `#C0BFC4`, gold `#DCBA55`.
-- Selection/grid overlay idioms per the prototype: selection outline `#ffe3a2`, grid lines
-  `#d6e0e580`, "Show grid" toggle; arrow keys move selection, Enter/Space mine.
+- Mine-screen chrome (new surface, gate decides layout): the counter "discovered veins: X of max
+  (120)", the "discover a new vein" action button, the character walk animation (staircase
+  top-left → bottom-right; reduced-motion → instant placement), and the discovered list (row per
+  vein: "<Mix display name> vein" + mine button; blocked rows show the tool-gap reason).
+- Interaction: no free cell selection (navigation is the discover walk); the discover action,
+  discovered-list mine buttons, and grid states are keyboard-operable with visible focus;
+  `prefers-reduced-motion` honored throughout.
 - No external image assets for veins; no GTNH texture imports (vault glyphs/markers are reference
   only — `ores/map-markers/` stays out of the repo per the designer handoff).
 
@@ -136,8 +197,11 @@ The content validator MUST reject, with a named problem string:
 2. material table size ≠ 60, any level outside 0–4, or any duplicate id;
 3. any role material referencing a level-4 material in a way that makes a mix unmineable at every
    tier (not applicable today — redstone/diamond mixes keep level-≤3 roles — but guarded);
-4. tier table size ≠ 3, any level ≠ its contract value, prerequisite chain broken, recipe input
-   id not in §2/wood/flint, or any input quantity ≤ 0;
-5. initial-field guarantee infeasible (21 × 2 > 120) — constant-time check;
-6. per-vein minable-block budget < identification threshold (10) for any mix at its lowest
+4. tier table size ≠ 3, any level ≠ its contract value, prerequisite chain broken, recipe input id
+   not in §2/wood/flint/§4a ingots, or any input quantity ≤ 0;
+5. smelt tables: an ingot with no sources, a source id not in §2, a duplicate source across the two
+   ingots' lists is allowed only if intentional (today the lists are disjoint), or a smelt quantity
+   ≤ 0; the exemption list (§4b) must be a subset of §2 ids;
+6. initial-field guarantee infeasible (21 × 2 > 120) — constant-time check;
+7. per-vein minable-block budget < identification threshold (10) for any mix at its lowest
    reachable tier band.
