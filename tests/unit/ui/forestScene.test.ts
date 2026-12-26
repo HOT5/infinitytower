@@ -53,6 +53,7 @@ function stubContext(): { ctx: CanvasRenderingContext2D; state: { rects: number;
     fill: () => {
       state.fills += 1;
     },
+    getTransform: () => ({ d: 1 }),
   };
   return { ctx: ctx as unknown as CanvasRenderingContext2D, state };
 }
@@ -100,6 +101,29 @@ describe("forest scene — terrain, water and glints", () => {
     expect(glints).toHaveLength(68);
     drawWater(ctx, 1.5, glints);
     expect(state.rects).toBeGreaterThan(50);
+  });
+
+  it("flows the streak pattern downstream in one direction", () => {
+    const glints = buildGlints();
+    const dashRows = (time: number, flipped: boolean): number[] => {
+      const rows: number[] = [];
+      const ctx = {
+        fillStyle: "",
+        fillRect(_x: number, y: number, _w: number, h: number): void {
+          if (ctx.fillStyle === "#519695" && h === 1) rows.push(Math.round(y));
+        },
+        getTransform: () => ({ d: flipped ? -1 : 1 }),
+      };
+      drawWater(ctx as unknown as CanvasRenderingContext2D, time, glints);
+      return rows;
+    };
+    const step = 0.3 / 1.3;
+    const base = dashRows(0, false);
+    const next = dashRows(step, false);
+    expect(next.filter((r) => r >= 7 && r <= 247)).toEqual(base.filter((r) => r >= 3 && r <= 243).map((r) => r + 4));
+    const flipBase = dashRows(0, true);
+    const flipNext = dashRows(step, true);
+    expect(flipNext.filter((r) => r >= 3 && r <= 243)).toEqual(flipBase.filter((r) => r >= 7 && r <= 247).map((r) => r - 4));
   });
 
   it("keeps the river path deterministic", () => {
