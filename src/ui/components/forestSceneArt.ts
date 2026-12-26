@@ -566,20 +566,21 @@ export function buildTerrain(g: CanvasRenderingContext2D): void {
 
 export function drawWater(g: CanvasRenderingContext2D, time: number, glints: readonly Glint[]): void {
   const paint = makePaint(g);
+  const flow = g.getTransform().d < 0 ? -time : time;
   for (let y = 2; y < SCENE_H; y += 4) {
     const x = riverY(y);
-    const ph = y * 0.075 - time * 1.3;
+    const ph = y * 0.075 - flow * 1.3;
     const a = 9 * Math.sin(ph);
     const b = 9 * Math.sin(ph + 0.55);
-    paint.box(x - 18 + a, y, 17 + b * 0.7, 1, "#417e87");
-    if (Math.sin(ph + 0.8) > 0.2) paint.box(x + 6 + b, y + 1, 13 + a * 0.5, 1, "#519695");
+    paint.box(x - 18, y, 17 + b * 0.7, 1, "#417e87");
+    if (Math.sin(ph + 0.8) > 0.2) paint.box(x + 6, y + 1, 13 + a * 0.5, 1, "#519695");
     if (y % 12 === 2) {
       paint.box(x - 36, y, 6, 1, "#8dc3af");
       paint.box(x + 32, y + 2, 3, 1, "#79b8a7");
     }
   }
   for (const [a, b, c, d] of glints) {
-    const y = (a * SCENE_H + time * (13 + c * 11)) % SCENE_H;
+    const y = (((a * SCENE_H + flow * (13 + c * 11)) % SCENE_H) + SCENE_H) % SCENE_H;
     const x = riverY(y) + (b - 0.5) * 73;
     const col = c > 0.86 ? "#a7d6b3" : c > 0.56 ? "#5ea9a3" : "#418994";
     paint.box(x, y, 2 + d * 9, 1, col);
