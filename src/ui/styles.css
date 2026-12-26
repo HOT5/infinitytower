@@ -1145,7 +1145,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .quest .progress small { flex: none; }
 .steam-screen .quest .progress progress { flex: 1; }
 .steam-screen #pin-help:empty { display: none; }
-.steam-screen .scene-caption { margin: 0; font-size: 13px; color: var(--green); }
+.steam-screen .scene-caption { margin: 0; font-size: 13px; color: var(--green); text-align: right; }
 .steam-screen .scene-surface canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 .steam-screen #forest-scene { background: #202529; border: 1px solid var(--border); border-radius: 0; }
 .steam-screen .forest-gather { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-block: 14px; }
@@ -1190,7 +1190,6 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   .steam-screen .forest-gather .button { min-height: 56px; }
 }
 .steam-screen .brand { margin: 0; }
-.steam-screen .inventory-heading h2 { margin-bottom: 10px; }
 .steam-screen .production-head, .steam-screen .action-row { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1.24fr) minmax(0, 0.82fr); }
 .steam-screen .production-head { display: grid; gap: 12px; padding: 4px 0 7px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; border-bottom: 1px solid #506064; }
 .steam-screen .lane-label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 10px 0 5px; border-top: 1px solid #59635f; margin-top: 5px; color: #dcc5a1; }
@@ -1239,6 +1238,10 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .pixel-row-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .steam-screen .pixel-row-name > div { min-width: 0; }
 .steam-screen .pixel-row-name > .pixel-icon { width: 26px; height: 26px; }
+.steam-screen .pixel-ledger-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.steam-screen .pixel-ledger-name > .pixel-icon { width: 20px; height: 20px; }
+.steam-screen .stock-panel summary { font-family: Excalifont, sans-serif; font-size: 23px; }
+.steam-screen #inventory-phase { display: block; margin-top: 10px; }
 .steam-screen #quest-title .pixel-icon { margin-right: 5px; width: 19px; height: 19px; }
 .steam-screen #inventory .pixel-row-name small { display: none; }
 .steam-screen #inventory .action-row { border-color: #374348; }

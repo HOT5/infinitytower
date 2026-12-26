@@ -1,4 +1,4 @@
-import { polygon, seedFor, shadeOf } from "../../src/ui/components/veinFieldArt";
+import { mixTone, oreCellArt, polygon, seedFor, shadeOf } from "../../src/ui/components/veinFieldArt";
 
 interface Rect {
   x: number;
@@ -15,6 +15,9 @@ function recordingContext(): { ctx: CanvasRenderingContext2D; rects: Rect[] } {
     fillRect(x: number, y: number, w: number, h: number): void {
       rects.push({ x, y, w, h, color: ctx.fillStyle });
     },
+    save(): void {},
+    restore(): void {},
+    translate(): void {},
   };
   return { ctx: ctx as unknown as CanvasRenderingContext2D, rects };
 }
@@ -31,28 +34,46 @@ describe("veinFieldArt ported primitives", () => {
     expect(shadeOf("#65645d", 17)).toBe("#76756e");
   });
 
-  it("polygon rasterizes the Split-stone silhouette scanline-exactly", () => {
+  it("polygon rasterizes the mockup host silhouette scanline-exactly", () => {
     const { ctx, rects } = recordingContext();
-    polygon(ctx, [[3, 11], [8, 5], [16, 3], [20, 6], [22, 14], [18, 20], [8, 21], [3, 17]], "#292a2b");
+    polygon(ctx, [[2, 13], [5, 7], [13, 3], [20, 5], [23, 11], [21, 18], [15, 22], [6, 20]], "#68777b");
     expect(rects).toEqual([
-      { x: 14, y: 3, w: 3, h: 1, color: "#292a2b" },
-      { x: 10, y: 4, w: 8, h: 1, color: "#292a2b" },
-      { x: 8, y: 5, w: 11, h: 1, color: "#292a2b" },
-      { x: 7, y: 6, w: 13, h: 1, color: "#292a2b" },
-      { x: 6, y: 7, w: 14, h: 1, color: "#292a2b" },
-      { x: 5, y: 8, w: 16, h: 1, color: "#292a2b" },
-      { x: 4, y: 9, w: 17, h: 1, color: "#292a2b" },
-      { x: 3, y: 10, w: 18, h: 1, color: "#292a2b" },
-      { x: 3, y: 11, w: 18, h: 1, color: "#292a2b" },
-      { x: 3, y: 12, w: 19, h: 1, color: "#292a2b" },
-      { x: 3, y: 13, w: 19, h: 1, color: "#292a2b" },
-      { x: 3, y: 14, w: 19, h: 1, color: "#292a2b" },
-      { x: 3, y: 15, w: 18, h: 1, color: "#292a2b" },
-      { x: 3, y: 16, w: 17, h: 1, color: "#292a2b" },
-      { x: 4, y: 17, w: 16, h: 1, color: "#292a2b" },
-      { x: 5, y: 18, w: 14, h: 1, color: "#292a2b" },
-      { x: 6, y: 19, w: 12, h: 1, color: "#292a2b" },
-      { x: 7, y: 20, w: 6, h: 1, color: "#292a2b" },
+      { x: 12, y: 3, w: 3, h: 1, color: "#68777b" },
+      { x: 10, y: 4, w: 8, h: 1, color: "#68777b" },
+      { x: 8, y: 5, w: 12, h: 1, color: "#68777b" },
+      { x: 6, y: 6, w: 15, h: 1, color: "#68777b" },
+      { x: 5, y: 7, w: 16, h: 1, color: "#68777b" },
+      { x: 4, y: 8, w: 18, h: 1, color: "#68777b" },
+      { x: 4, y: 9, w: 18, h: 1, color: "#68777b" },
+      { x: 3, y: 10, w: 20, h: 1, color: "#68777b" },
+      { x: 3, y: 11, w: 20, h: 1, color: "#68777b" },
+      { x: 2, y: 12, w: 21, h: 1, color: "#68777b" },
+      { x: 2, y: 13, w: 20, h: 1, color: "#68777b" },
+      { x: 3, y: 14, w: 19, h: 1, color: "#68777b" },
+      { x: 3, y: 15, w: 19, h: 1, color: "#68777b" },
+      { x: 4, y: 16, w: 17, h: 1, color: "#68777b" },
+      { x: 5, y: 17, w: 16, h: 1, color: "#68777b" },
+      { x: 5, y: 18, w: 15, h: 1, color: "#68777b" },
+      { x: 6, y: 19, w: 13, h: 1, color: "#68777b" },
+      { x: 8, y: 20, w: 9, h: 1, color: "#68777b" },
+      { x: 13, y: 21, w: 3, h: 1, color: "#68777b" },
     ]);
+  });
+
+  it("ores the coin cell with the catalog tone and the mockup index alternation", () => {
+    expect(mixTone("Copper")).toBe("#C99F57");
+    expect(mixTone("coal")).toBe("#50535B");
+    expect(mixTone("Unknown mix")).toBe("#77756A");
+
+    const even = recordingContext();
+    oreCellArt(even.ctx, 0, 0, "Copper", 0);
+    expect(even.rects.some((rect) => rect.color === "#C99F57")).toBe(true);
+    expect(even.rects.some((rect) => rect.color === "#3d4c50")).toBe(true);
+
+    const odd = recordingContext();
+    oreCellArt(odd.ctx, 0, 0, "Copper", 1);
+    expect(odd.rects.some((rect) => rect.color === "#b48a42")).toBe(true);
+    expect(odd.rects.some((rect) => rect.color === "#2b3941")).toBe(true);
+    expect(odd.rects.some((rect) => rect.color === "#C99F57")).toBe(false);
   });
 });

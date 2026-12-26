@@ -35,8 +35,8 @@ describe("Steam MVP shell — focus and tab routing", () => {
     const gather = screen.getByRole("button", { name: "Mine copper" });
     expect(gather).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(gather);
-    expect(document.getElementById("feedback")?.textContent).toBe("Requires Craft a stone pick.");
-    expect(document.getElementById("gather-mine-copper-reason")?.textContent).toBe("Requires Craft a stone pick.");
+    expect(document.getElementById("feedback")?.textContent).toBe("Needs a stone pick.");
+    expect(document.getElementById("gather-mine-copper-reason")?.textContent).toBe("Needs a stone pick.");
   });
 
   it("routes tabs with arrow keys and moves focus to the new tab", () => {

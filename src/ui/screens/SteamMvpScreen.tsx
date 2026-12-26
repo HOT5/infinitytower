@@ -72,6 +72,15 @@ const PROCESSING_ROW_IDS: ReadonlySet<string> = new Set(OVERVIEW_PROCESSING_IDS)
 const POWER_TOWER_ROW_IDS: ReadonlySet<string> = new Set(["gather-spring-water", "recipe-build-boiler", "recipe-build-processor"]);
 const AWAITING_WITHOUT_PICK: readonly string[] = ["gather-mine-copper", "gather-mine-tin", "gather-mine-coal", "recipe-build-furnace"];
 
+const LOCKED_TEXT: Readonly<Record<string, string>> = {
+  "recipe-build-workbench": "Needs a workbench.",
+  "recipe-craft-stone-pick": "Needs a stone pick.",
+  "recipe-alloy-bronze": "Alloy bronze to unlock this.",
+  "recipe-build-furnace": "Needs a furnace.",
+  "recipe-build-boiler": "Needs a boiler.",
+  "recipe-build-processor": "Needs a Steam processor.",
+};
+
 const REASON_TEXT: Readonly<Record<string, string>> = {
   locked: "Locked.",
   "missing-input": "Missing inputs.",
@@ -93,8 +102,8 @@ function describeBlocker(
   switch (blocker.reason) {
     case "locked": {
       const gateLabel = String(blocker.args.gateLabel ?? "");
-      if (blocker.jump?.controlId === "recipe-build-workbench") return "Needs a workbench.";
-      return `Requires ${gateLabel}.`;
+      const target = blocker.jump?.controlId ?? "";
+      return LOCKED_TEXT[target] ?? `Requires ${gateLabel}.`;
     }
     case "missing-input":
       return `Missing ${steamUnit(Number(blocker.args.count ?? 0), String(blocker.args.resourceId ?? ""))}.`;
@@ -502,11 +511,13 @@ export function SteamMvpScreen() {
   const processorShortage = processor.runMode !== "off" && processorBlock !== null;
   const processorJump = processorBlock?.jump ?? null;
   const processorProgress = `${processorElapsed}/${batch?.durationTicks ?? 5} s${batch !== null ? " · Copper reserved" : ""}`;
-  const runReasonText = !boilerInstalled || !processor.installed
-    ? "Requires both Steam machines."
-    : processor.runMode !== "off"
-      ? "An order is active."
-      : "";
+  const runReasonText = !boilerInstalled
+    ? "Needs a boiler."
+    : !processor.installed
+      ? "Needs a Steam processor."
+      : processor.runMode !== "off"
+        ? "An order is active."
+        : "";
   const rows = view.actions.filter((a) => a.kind === "row");
   const forestSceneRef = useRef<ForestSceneHandle | null>(null);
   const controls = view.actions.filter((a) => a.kind === "control");
@@ -1378,23 +1389,64 @@ export function SteamMvpScreen() {
 
   const stockPanel = (
     <section className="panel stock-panel" id="stock" tabIndex={-1} data-requirements="M02 M04">
-      <div className="heading">
-        <h2>Stockpile</h2>
+      <details id="stock-details" open>
+        <summary>Inventory</summary>
+        <small>Every resource · available, reserved and net rate</small>
+        <ul className="ledger" id="ledger">
+          {view.stockRows.map((row) => (
+            <li key={row.resourceId}>
+              <span className="pixel-ledger-name">
+                <PixelIcon name={row.resourceId} />
+                {row.name}
+              </span>
+              <div>
+                <b>{row.available}</b>
+                {(row.reserved !== "" || row.net !== "") && (
+                  <small>{[row.reserved, row.net].filter((part) => part !== "").join(" · ")}</small>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </details>
+      <small id="inventory-phase">{phaseText}</small>
+      <div className="production-head" aria-hidden="true">
+        <span>Item</span>
+        <span>Output / cost</span>
+        <span>Action</span>
       </div>
-      <small>Every resource · available, reserved and net rate</small>
-      <ul className="ledger" id="ledger">
-        {view.stockRows.map((row) => (
-          <li key={row.resourceId}>
-            <span>{row.name}</span>
-            <div>
-              <b>{row.available}</b>
-              {(row.reserved !== "" || row.net !== "") && (
-                <small>{[row.reserved, row.net].filter((part) => part !== "").join(" · ")}</small>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
+      <div id="inventory-gather">
+        {inInventory ? gatherRows.map((action) => renderRow(action, true)) : null}
+      </div>
+      <div className="lane-label">
+        <strong>Workshop</strong>
+        <small id="inventory-manual">{manualLaneText || null}</small>
+      </div>
+      <div id="inventory-workshop">
+        {inInventory ? workshopRows.map((action) => renderRow(action, true)) : null}
+      </div>
+      <div id="inventory-processing" hidden={!furnaceInstalled}>
+        {inInventory ? manualCurrentBlock : null}
+        {inInventory ? processingRows.map((action) => renderRow(action, true)) : null}
+      </div>
+      <div className="lane-label">
+        <strong>Steam line</strong>
+        <small id="inventory-steam-rate">{steamRateText}</small>
+      </div>
+      <div id="inventory-power" hidden={!bronze}>
+        {inInventory ? powerRowList.map((action) => renderRow(action, true)) : null}
+        {inInventory ? boilerControlsBlock : null}
+        {inInventory ? boilerStatusBlock : null}
+        {inInventory ? utilityKv : null}
+      </div>
+      <div className="lane-label">
+        <strong>Processor</strong>
+        <small>1 copper ore → 2 copper ingots · 5 productive s</small>
+      </div>
+      <div id="inventory-tower" hidden={!bronze}>
+        {inInventory ? towerRowList.map((action) => renderRow(action, true)) : null}
+        {inInventory ? processorBody : null}
+      </div>
     </section>
   );
 
@@ -1428,51 +1480,6 @@ export function SteamMvpScreen() {
     <div className="work stack">
       <section className="stack" id="inventory" role="tabpanel" aria-labelledby="tab-inventory" hidden={!inInventory}>
         {stockPanel}
-        <section className="panel">
-          <div className="heading inventory-heading">
-            <h2>Inventory</h2>
-            <small id="inventory-phase">{phaseText}</small>
-          </div>
-          <div className="production-head" aria-hidden="true">
-            <span>Item</span>
-            <span>Output / cost</span>
-            <span>Action</span>
-          </div>
-          <div id="inventory-gather">
-            {inInventory ? gatherRows.map((action) => renderRow(action, true)) : null}
-          </div>
-          <div className="lane-label">
-            <strong>Workshop</strong>
-            <small id="inventory-manual">{manualLaneText || null}</small>
-          </div>
-          <div id="inventory-workshop">
-            {inInventory ? workshopRows.map((action) => renderRow(action, true)) : null}
-          </div>
-          <div id="inventory-processing" hidden={!furnaceInstalled}>
-            {inInventory ? manualCurrentBlock : null}
-            {inInventory ? processingRows.map((action) => renderRow(action, true)) : null}
-          </div>
-        </section>
-        <section className="panel" id="inventory-steam" hidden={!bronze}>
-          <div className="heading inventory-heading">
-            <h2>Steam line</h2>
-            <small id="inventory-steam-rate">{steamRateText}</small>
-          </div>
-          <div id="inventory-power">
-            {inInventory ? powerRowList.map((action) => renderRow(action, true)) : null}
-            {inInventory ? boilerControlsBlock : null}
-            {inInventory ? boilerStatusBlock : null}
-            {inInventory ? utilityKv : null}
-          </div>
-          <div className="lane-label">
-            <strong>Processor</strong>
-            <small>1 copper ore → 2 copper ingots · 5 productive s</small>
-          </div>
-          <div id="inventory-tower">
-            {inInventory ? towerRowList.map((action) => renderRow(action, true)) : null}
-            {inInventory ? processorBody : null}
-          </div>
-        </section>
       </section>
       <section className="panel notice" id="offline" hidden={offlineHidden} aria-labelledby="offline-title" data-requirements="M07 M10">
         <div className="heading">
@@ -1545,7 +1552,7 @@ export function SteamMvpScreen() {
         </div>
         <div className="forest-route">
           <span>
-            <strong>Next in the Workshop</strong>
+            <strong>Next at the Workshop</strong>
             <small>{flintPickText} Then walk the Mine to discover veins.</small>
           </span>
           <button
@@ -1597,6 +1604,20 @@ export function SteamMvpScreen() {
           <h2>Workshop</h2>
         </div>
         <p className="muted">Smelt ores into ingots, then craft a better pickaxe. This Workshop is your furnace and bench.</p>
+        <dl className="kv" id="equipment">
+          <div>
+            <dt>Workbench</dt>
+            <dd>{state.machines["workbench"]?.installed === true ? "Installed" : "Unbuilt"}</dd>
+          </div>
+          <div>
+            <dt>Stone pick</dt>
+            <dd>{pick ? "Permanent" : "Uncrafted"}</dd>
+          </div>
+          <div>
+            <dt>Furnace</dt>
+            <dd>{furnaceInstalled ? "Installed" : "Unbuilt"}</dd>
+          </div>
+        </dl>
         <div id="workshop-actions">
           {tab === "workshop" ? workshopVeinRows.map(renderVeinRow) : null}
         </div>
