@@ -207,6 +207,7 @@ export function applyVeinCommand(
       return { state: { ...state, stock }, blockReason: null };
     }
     case "discover": {
+      if (equippedLevel(state) <= 0) return { state, blockReason: "tool-gap" };
       const target = nextUnknownCell(state.cells, equippedLevel(state), content, state.characterCell);
       if (target === null) return { state, blockReason: "exhausted" };
       return { state: { ...state, characterCell: target }, blockReason: null };

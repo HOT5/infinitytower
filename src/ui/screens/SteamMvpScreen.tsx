@@ -981,6 +981,7 @@ export function SteamMvpScreen() {
   const equippedPick = veinContent.pickaxes.find((entry) => entry.tier === equippedTier);
   const identifiedCount = veinState.cells.filter((cell) => cell.identified).length;
   const fieldExhausted = identifiedCount >= veinContent.tuning.gridCells;
+  const targetCell = veinState.cells[veinState.characterCell];
 
   const captionText = view.proof.won
     ? "Steam Age complete"
@@ -1010,8 +1011,12 @@ export function SteamMvpScreen() {
     );
 
   const handleDiscover = (): void => {
+    if (equippedTier <= 0) {
+      setAnnouncement("Craft a pickaxe first in the Workshop.");
+      return;
+    }
     if (fieldExhausted) {
-      setAnnouncement("Every cell is already discovered.");
+      setAnnouncement("Every cell is already prospected.");
       return;
     }
     store.dispatchVein({ kind: "discover" });
@@ -1551,7 +1556,7 @@ export function SteamMvpScreen() {
         <div className="forest-route">
           <span>
             <strong>Next at the Workshop</strong>
-            <small>{flintPickText} Then walk the Mine to discover veins.</small>
+            <small>{flintPickText} Then walk the Mine to prospect veins.</small>
           </span>
           <button
             className="button"
@@ -1568,23 +1573,32 @@ export function SteamMvpScreen() {
           <small id="tool-state">{equippedPick !== undefined ? `${equippedPick.name} · equipped` : "Bare hands"}</small>
         </div>
         <p className="muted">
-          Walk the rock field to find veins and break blocks to identify them. Discovered veins can be mined from anywhere.
+          Walk the rock field to find veins and break blocks to identify them. Prospected veins can be mined from anywhere.
         </p>
         <p id="vein-counter">
-          discovered veins: {identifiedCount} of max ({veinContent.tuning.gridCells})
+          prospected veins: {identifiedCount} of max ({veinContent.tuning.gridCells})
         </p>
+        {equippedTier > 0 && !targetCell.identified ? (
+          <p id="identifying-progress" className="muted">
+            Identifying: {targetCell.discoveredProgress}/{veinContent.tuning.identificationThreshold} blocks
+          </p>
+        ) : null}
         <div className="controls" id="mine-controls">
           <button
             className="button primary"
             id="discover-vein"
             aria-describedby="discover-vein-reason"
-            aria-disabled={fieldExhausted}
+            aria-disabled={equippedTier <= 0 || fieldExhausted}
             onClick={handleDiscover}
           >
-            Discover a new vein
+            Prospect a new vein
           </button>
           <small id="discover-vein-reason" className="reason">
-            {fieldExhausted ? "Every cell is already discovered." : null}
+            {equippedTier <= 0
+              ? "Craft a pickaxe first in the Workshop."
+              : fieldExhausted
+                ? "Every cell is already prospected."
+                : null}
           </small>
           <button className="button" id="mine-block" aria-describedby="mine-block-reason" onClick={handleMineBlock}>
             Mine block

@@ -517,10 +517,10 @@ describe("applyVeinCommand — discover, mineBlock, mineVein (US1 / US3 / SC-001
     expect(yieldSum(tenth.state.stock)).toBe("10");
   });
 
-  it("tier 0 discover reports honest exhaustion with no movement", () => {
+  it("tier 0 discover is denied with the tool-gap reason and no movement", () => {
     const state = createInitialVeinState(7, veinContent);
     const result = applyVeinCommand(state, { kind: "discover" }, veinContent);
-    expect(result.blockReason).toBe("exhausted");
+    expect(result.blockReason).toBe("tool-gap");
     expect(result.state).toBe(state);
   });
 
@@ -664,7 +664,7 @@ describe("applyVeinCommand — discover, mineBlock, mineVein (US1 / US3 / SC-001
   it("discover is blocked when every cell is identified", () => {
     const base = createInitialVeinState(7, veinContent);
     const cells = base.cells.map((cell) => ({ ...cell, identified: true }));
-    const state = { ...base, cells };
+    const state = { ...base, cells, pickaxesOwned: [1] };
     const result = applyVeinCommand(state, { kind: "discover" }, veinContent);
     expect(result.blockReason).toBe("exhausted");
     expect(result.state).toBe(state);

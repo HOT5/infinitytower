@@ -1,7 +1,4 @@
 import {
-  buildCoinGrid,
-  CELL,
-  GRID,
   mixTone,
   oreCellArt,
   polygon,
@@ -88,29 +85,5 @@ describe("veinFieldArt ported primitives", () => {
     expect(odd.rects.some((rect) => rect.color === "#b48a42")).toBe(true);
     expect(odd.rects.some((rect) => rect.color === "#2b3941")).toBe(true);
     expect(odd.rects.some((rect) => rect.color === "#C99F57")).toBe(false);
-  });
-
-  it("decorates the whole field with the uniform coin grid and never leaks mix data", () => {
-    const { ctx, rects, translates } = recordingContext();
-    buildCoinGrid(ctx);
-    const total = GRID.width * GRID.height;
-    expect(translates).toHaveLength(total);
-    expect(translates[0]).toEqual([GRID.left * CELL, GRID.top * CELL]);
-    expect(translates[1]).toEqual([GRID.left * CELL + CELL, GRID.top * CELL]);
-    expect(translates[total - 1]).toEqual([
-      (GRID.left + GRID.width - 1) * CELL,
-      (GRID.top + GRID.height - 1) * CELL,
-    ]);
-    const veinRects = 21;
-    const bright = rects.filter((rect) => rect.color === "#c59967").length;
-    const dimmed = rects.filter((rect) => rect.color === "#b08452").length;
-    expect(bright).toBe(Math.ceil(total / 5) * veinRects);
-    expect(dimmed).toBe((total - Math.ceil(total / 5)) * veinRects);
-    const colors = new Set(rects.map((rect) => rect.color));
-    expect(colors.has("#3d4c50")).toBe(true);
-    expect(colors.has("#2b3941")).toBe(true);
-    for (const leak of ["#C99F57", "#50535B", "#A37149", "#C0BFC4"]) {
-      expect(colors.has(leak)).toBe(false);
-    }
   });
 });

@@ -47,7 +47,7 @@ describe("Steam MVP shell — focus and tab routing", () => {
     expect(document.activeElement?.id).toBe("tab-mine");
     expect(
       screen.getByText(
-        "Walk the rock field to find veins and break blocks to identify them. Discovered veins can be mined from anywhere.",
+        "Walk the rock field to find veins and break blocks to identify them. Prospected veins can be mined from anywhere.",
       ),
     ).toBeInTheDocument();
   });
@@ -259,5 +259,42 @@ describe("Steam MVP shell — forest scene", () => {
     openForest();
     fireEvent.click(document.getElementById("vein-gather-wood")!);
     expect(store.getVein().state.stock["wood"]?.toString()).toBe("1");
+  });
+});
+
+describe("Steam MVP shell — mine prospect lock and identification readout", () => {
+  it("locks prospect bare-handed with the workshop reason and dispatches nothing on click", () => {
+    render(<SteamMvpScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
+    const prospect = document.getElementById("discover-vein")!;
+    expect(prospect).toHaveAttribute("aria-disabled", "true");
+    expect(document.getElementById("discover-vein-reason")?.textContent).toBe(
+      "Craft a pickaxe first in the Workshop.",
+    );
+    expect(document.getElementById("identifying-progress")).toBeNull();
+    const before = store.getVein().state;
+    fireEvent.click(prospect);
+    expect(document.getElementById("feedback")?.textContent).toBe("Craft a pickaxe first in the Workshop.");
+    expect(store.getVein().state).toBe(before);
+  });
+
+  it("unlocks prospect with a crafted pickaxe and shows the 0/10 readout on the walked cell", () => {
+    render(<SteamMvpScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Forest" }));
+    for (let i = 0; i < 5; i += 1) {
+      fireEvent.click(document.getElementById("vein-gather-flint")!);
+    }
+    for (let i = 0; i < 2; i += 1) {
+      fireEvent.click(document.getElementById("vein-gather-wood")!);
+    }
+    fireEvent.click(screen.getByRole("tab", { name: "Workshop" }));
+    fireEvent.click(document.getElementById("craft-pickaxe-1")!);
+    fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
+    const prospect = document.getElementById("discover-vein")!;
+    expect(prospect).toHaveAttribute("aria-disabled", "false");
+    expect(document.getElementById("discover-vein-reason")?.textContent).toBe("");
+    expect(document.getElementById("identifying-progress")?.textContent).toBe("Identifying: 0/10 blocks");
+    fireEvent.click(prospect);
+    expect(document.getElementById("identifying-progress")?.textContent).toBe("Identifying: 0/10 blocks");
   });
 });
