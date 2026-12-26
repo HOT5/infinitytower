@@ -105,10 +105,10 @@ description: "Task list for feature 116 — Mine UI Fidelity"
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T017 Run `/web-game-playtest` for playable-build verification (plan gate #3): quickstart scenarios with real inputs — US1 box measurement (SC-001), backdrop/mix-sprite/Split-stone pixel diffs vs `mine-veins.html` (SC-002), pickaxe/ring diffs vs `mine-veins-pickaxe.png` (SC-003), 115 loop regression (SC-004), v22 save round-trip; delegate screenshot verdicts to a subagent (text-only verdict; never read images in the coordinating context)
-- [ ] T018 Run local gates in order: `npm run typecheck`, then `npm run lint` (owner policy: do NOT run the test suite locally; npm only)
-- [ ] T019 Run `/ponytail-debt` and resolve all `ponytail:` comments introduced (none expected — the port is verbatim; plan Constitution Check row X)
-- [ ] T020 [P] Update the Feature Ledger (`.specify/memory/roadmap.md`) with the 116 row and decision-log entry (Split stone primary-role trigger, research D5 approval)
+- [X] T017 Run `/web-game-playtest` for playable-build verification (plan gate #3): quickstart scenarios with real inputs — US1 box measurement (SC-001), backdrop/mix-sprite/Split-stone pixel diffs vs `mine-veins.html` (SC-002), pickaxe/ring diffs vs `mine-veins-pickaxe.png` (SC-003), 115 loop regression (SC-004), v22 save round-trip; delegate screenshot verdicts to a subagent (text-only verdict; never read images in the coordinating context)
+- [X] T018 Run local gates in order: `npm run typecheck`, then `npm run lint` (owner policy: do NOT run the test suite locally; npm only)
+- [X] T019 Run `/ponytail-debt` and resolve all `ponytail:` comments introduced (none expected — the port is verbatim; plan Constitution Check row X)
+- [X] T020 [P] Update the Feature Ledger (`.specify/memory/roadmap.md`) with the 116 row and decision-log entry (Split stone primary-role trigger, research D5 approval)
 
 ---
 
