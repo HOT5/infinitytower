@@ -223,8 +223,11 @@ describe("Steam MVP shell — forest scene", () => {
 
   it("ignores clicks on the display-only scene canvas", () => {
     openForest();
+    const stockSnapshot = () =>
+      Object.entries(store.getVein().state.stock).map(([id, qty]) => [id, qty.toString()]);
+    const before = stockSnapshot();
     fireEvent.click(sceneCanvas());
-    expect(store.getVein().state.stock["wood"]?.toString()).toBe("0");
+    expect(stockSnapshot()).toEqual(before);
   });
 
   it("fells a cedar on a Cut wood press and grants exactly one wood per press", () => {

@@ -189,27 +189,34 @@ describe("nextUnknownCell — row-major staircase targeting (worker decision 3)"
   it("scans from the top-left and returns the first unknown cell", () => {
     const field = generateVeinField(createRng("scan-seed"), veinContent);
     const identified = field.value.map((cell, i) => (i < 5 ? { ...cell, identified: true } : cell));
-    expect(nextUnknownCell(identified, 0, 1, veinContent)).toBe(5);
+    expect(nextUnknownCell(identified, 1, veinContent)).toBe(5);
   });
 
-  it("skips the character's own unknown cell only when it is fully tier-blocked", () => {
+  it("skips tier-blocked unknown cells anywhere in the scan so the walk never ping-pongs", () => {
+    const cells: VeinCell[] = [mkCell("Cassiterite"), mkCell("Magnetite")];
+    for (let i = cells.length; i < 120; i += 1) cells.push(mkCell("Coal"));
+    expect(nextUnknownCell(cells, 1, veinContent)).toBe(2);
+    expect(nextUnknownCell(cells, 3, veinContent)).toBe(0);
+  });
+
+  it("lands on the first minable unknown cell past any blocked stretch", () => {
     const blockedField = generateVeinField(createRng("scan-seed"), veinContent);
     const cells = blockedField.value.map((cell, i) =>
       i === 0 ? mkCell("Cassiterite") : { ...cell, identified: i < 3 },
     );
-    expect(nextUnknownCell(cells, 0, 1, veinContent)).toBe(3);
-    expect(nextUnknownCell(cells, 0, 3, veinContent)).toBe(0);
+    expect(nextUnknownCell(cells, 1, veinContent)).toBe(3);
+    expect(nextUnknownCell(cells, 3, veinContent)).toBe(0);
   });
 
-  it("bare hands skip the standing cell but still walk to another unknown cell", () => {
+  it("bare hands find nothing to discover until a pickaxe is crafted", () => {
     const field = generateVeinField(createRng("scan-seed"), veinContent);
-    expect(nextUnknownCell(field.value, 0, 0, veinContent)).toBe(1);
+    expect(nextUnknownCell(field.value, 0, veinContent)).toBeNull();
   });
 
   it("returns null when every cell is identified", () => {
     const field = generateVeinField(createRng("scan-seed"), veinContent);
     const allIdentified = field.value.map((cell) => ({ ...cell, identified: true }));
-    expect(nextUnknownCell(allIdentified, 0, 3, veinContent)).toBeNull();
+    expect(nextUnknownCell(allIdentified, 3, veinContent)).toBeNull();
   });
 
   it("cellMinable gates by current-layer material levels and bare hands", () => {
@@ -382,7 +389,7 @@ describe("applyVeinCommand — discover, mineBlock, mineVein (US3 / SC-005)", ()
     const state = coalFieldState();
     const identified = mineTimes(applyVeinCommand(state, { kind: "discover" }, veinContent).state, 10);
     const walked = applyVeinCommand(identified, { kind: "discover" }, veinContent);
-    expect(walked.state.characterCell).toBe(1);
+    expect(walked.state.characterCell).toBe(2);
     const row = applyVeinCommand(walked.state, { kind: "mineVein", cellIndex: 0 }, veinContent);
     expect(row.blockReason).toBeNull();
     expect(row.state.cells[0].discoveredProgress).toBe(10);

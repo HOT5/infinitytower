@@ -121,14 +121,13 @@ export function cellMinable(cell: VeinCell, equipped: number, content: VeinConte
 
 export function nextUnknownCell(
   cells: readonly VeinCell[],
-  characterCell: number,
   equipped: number,
   content: VeinContent,
 ): number | null {
   for (let i = 0; i < cells.length; i += 1) {
     const cell = cells[i];
     if (cell.identified) continue;
-    if (i === characterCell && !cellMinable(cell, equipped, content)) continue;
+    if (!cellMinable(cell, equipped, content)) continue;
     return i;
   }
   return null;
@@ -222,7 +221,7 @@ export function applyVeinCommand(
       return { state: { ...state, stock }, blockReason: null };
     }
     case "discover": {
-      const target = nextUnknownCell(state.cells, state.characterCell, equippedLevel(state), content);
+      const target = nextUnknownCell(state.cells, equippedLevel(state), content);
       if (target === null) return { state, blockReason: "exhausted" };
       if (target === state.characterCell) return { state, blockReason: null };
       return { state: { ...state, characterCell: target }, blockReason: null };
