@@ -12,3 +12,7 @@ Open PXO files with **File → Open** in Pixelorama 1.2.5. Open the linked HTML 
 | Overview | Browser source | [Steam Overview](steam-idle-overview-sol.html) and its [source manifest](steam-idle-overview-source-manifest.json). The English [Overview master](overview/miner-playground.html) and [integrated prototype](overview/miner-integrated.html) from item 87 use PixiJS 8.24.0 and Space Grotesk from CDNs. The integrated HTML embeds the feature modules, which are also available as [Mine](overview/mine.js), [Power](overview/power.js), [Research](overview/research.js), and [Village](overview/village.js). |
 
 Commit each design change in one PR with the affected PXO, corresponding HTML or JS, and any changed index or palette data. Review procedural behavior in the browser and reopen the saved PXO to verify layers and frames. For edits to the square scenes, use the procedural reference for the rendered appearance and keep the opening-state layers in sync. For edits to the integrated Overview, keep the standalone modules and their embedded copies in sync.
+
+## Quest Book
+
+Open [quest-book.html](quest-book.html) directly in a browser to browse the Steam Age demo offline. Rewards show gameplay outputs and unlocks. Open [quest-book.pxo](quest-book.pxo) in Pixelorama to edit the desktop composition. Text is rasterized on separate layers.

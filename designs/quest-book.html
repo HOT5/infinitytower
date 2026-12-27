@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Quest Book · Infiniti Tower</title>
+<style>
+:root {
+  color-scheme: dark;
+  --ground: #14171a;
+  --frame: #1c2024;
+  --slate: #252b31;
+  --edge: #3b444c;
+  --ink: #e9e3da;
+  --muted: #b6bec2;
+  --copper: #e1a880;
+  --complete: #a9c5ad;
+  --mono: Consolas, monospace;
+  font: 16px/1.5 "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--ground);
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 20px; }
+h1, h2, h3, p { margin: 0; }
+button, a { color: inherit; }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid #ffd2a8; outline-offset: 3px; }
+.book { max-width: 1160px; margin: auto; border: 1px solid var(--edge); background: var(--frame); }
+.mast {
+  min-height: 78px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+  padding: 12px 24px; border-bottom: 2px solid #88634e; background: #22272b;
+}
+.brand { display: flex; align-items: center; gap: 14px; }
+h1, .hero h2 { font-family: Georgia, serif; font-weight: normal; line-height: 1.12; }
+h1 { font-size: 32px; }
+.eyebrow, .subhead, .progress-count, .plate-label { font: 13px/1.4 var(--mono); letter-spacing: .06em; }
+.eyebrow, .plate-label { color: var(--copper); }
+.demo { margin-left: auto; color: var(--muted); font: 13px/1.4 var(--mono); }
+.spread { display: grid; grid-template-columns: 196px minmax(265px, .76fr) minmax(0, 1fr); }
+.chapters, .ledger { padding: 20px 14px; border-right: 1px solid var(--edge); min-width: 0; }
+.chapters { background: #20252a; }
+.subhead { text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+.chapter-list, .quest-list, .objective-list { list-style: none; padding: 0; margin: 0; }
+.chapter-list { display: grid; gap: 6px; }
+.chapter, .quest {
+  width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px;
+  padding: 7px 9px; text-align: left; border: 1px solid var(--edge); background: var(--slate);
+}
+.chapter { justify-content: space-between; font-size: 14px; }
+.chapter[aria-pressed="true"], .quest[aria-current="true"] { border-color: #b58161; background: #362d29; box-shadow: inset 3px 0 #cf966f; }
+.chapter:hover, .quest:hover { border-color: var(--copper); }
+.chapter-count { flex: none; color: var(--muted); font: 12px var(--mono); }
+.ledger { background: #1a1e22; }
+.quest-group + .quest-group { margin-top: 12px; }
+.group-title { margin: 0 0 4px; color: var(--copper); font: 12px/1.4 var(--mono); }
+.quest-list { display: grid; gap: 2px; }
+.quest { font-size: 14px; }
+.quest-name { flex: 1; min-width: 0; }
+.state { display: inline-flex; align-items: center; gap: 5px; font: 12px/1.3 var(--mono); color: var(--muted); }
+.state.available { color: var(--copper); }
+.state.completed { color: var(--complete); }
+canvas { display: block; flex: none; width: var(--icon-width); image-rendering: pixelated; }
+.detail { min-width: 0; padding: 23px 24px 28px; }
+.hero {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px;
+  align-items: center; min-height: 152px; padding: 18px; border: 1px solid var(--edge);
+  background: repeating-linear-gradient(0deg, #252b31 0 23px, #2c333a 23px 24px);
+}
+.hero h2 { margin: 6px 0 10px; font-size: clamp(29px, 3.2vw, 44px); }
+.icon-plate {
+  display: grid; place-items: center; width: 95px; height: 95px;
+  border: 1px solid #9a7058; background: #1c2125; box-shadow: inset 0 0 0 4px #302b29;
+}
+.description { margin: 16px 0; color: var(--muted); }
+.detail-block { margin-top: 19px; }
+.detail-block .subhead { margin-bottom: 7px; }
+.objective-list { display: grid; gap: 5px; }
+.objective, .reward, .prerequisite {
+  padding: 10px 12px; border: 1px solid var(--edge); background: var(--slate);
+}
+.objective { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 10px; align-items: center; }
+.progress-count { color: var(--muted); }
+.track { grid-column: 1 / -1; height: 5px; background: #161a1e; }
+.fill { display: block; height: 100%; background: #b18163; }
+.fill.met { background: #91aa96; }
+.reward { border-left: 3px solid #a87a5f; }
+.prerequisite { color: var(--copper); margin-top: 12px; }
+.back { display: inline-flex; min-height: 44px; align-items: center; margin-top: 8px; color: var(--copper); }
+@media (max-width: 950px) and (min-width: 721px) {
+  .spread { grid-template-columns: 150px minmax(240px, .9fr) minmax(0, 1fr); }
+  .detail { padding-inline: 14px; }
+  .icon-plate { width: 68px; height: 68px; }
+  .icon-plate canvas { width: 60px; }
+}
+@media (max-width: 720px) {
+  body { padding: 8px; }
+  .mast { padding: 14px; }
+  .demo { margin-left: 0; }
+  .spread { grid-template-columns: minmax(0, 1fr); }
+  .chapters, .ledger { padding: 14px; border-right: 0; border-bottom: 1px solid var(--edge); }
+  .chapter-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .detail { padding: 14px; }
+  .hero { padding: 12px; min-height: 114px; }
+  .icon-plate { width: 60px; height: 60px; }
+  .icon-plate canvas { width: 48px; }
+}
+</style>
+</head>
+<body>
+<main class="book">
+  <header class="mast">
+    <div class="brand">
+      <span id="book-icon"></span>
+      <div><p class="eyebrow">Infiniti Tower · Steam Age</p><h1>Quest Book</h1></div>
+    </div>
+    <p class="demo">Demo progress</p>
+  </header>
+  <div class="spread">
+    <nav class="chapters" aria-labelledby="chapters-heading">
+      <h2 class="subhead" id="chapters-heading">Chapters</h2>
+      <ul class="chapter-list" id="chapters"></ul>
+    </nav>
+    <nav class="ledger" aria-labelledby="quests-heading">
+      <h2 class="subhead" id="quests-heading" tabindex="-1">Quests</h2>
+      <div id="quests"></div>
+    </nav>
+    <article class="detail" id="detail" aria-labelledby="quest-title"></article>
+  </div>
+</main>
+<script>
+const chapters = [
+  ["Handwork", [
+    ["q-wood", "Gather two wood", "wood", "Hand-gather wood in the Forest.", [["Gather wood in the Forest", 2, 2]], "2 wood from gathering."],
+    ["q-stone", "Collect two loose stone", "ore", "Pick up loose stone in the Mine to make your first tools.", [["Collect loose stone in the Mine", 2, 2]], "2 stone from gathering."],
+    ["q-bench", "Install a workbench", "bench", "Build the workbench with 2 wood.", [["Install a workbench", 1, 1]], "Workbench installed. The stone pick recipe is available."],
+    ["q-pick", "Craft a stone pick", "pick", "Use the workbench to craft a stone pick with 2 wood and 2 stone.", [["Craft a stone pick", 1, 1]], "Opens access to copper, tin and coal, and the furnace recipe.", ["q-bench"]]
+  ]],
+  ["Metallurgy", [
+    ["q-ore", "Gather copper and tin", "ore", "Hand-mine copper and tin in the Mine. Both ores can be smelted in the furnace.", [["Gather copper in the Mine", 1, 1], ["Gather tin in the Mine", 1, 0]], "1 copper and 1 tin from gathering.", ["q-pick"]],
+    ["q-charcoal", "Make charcoal", "furnace", "Turn wood into charcoal at the furnace to fuel your copper and tin smelts.", [["Complete a charcoal batch", 1, 1]], "2 charcoal from the batch.", ["q-pick"]],
+    ["q-ingots", "Smelt copper and tin", "ingot", "Smelt each ore separately in the furnace. Each batch uses 1 charcoal.", [["Complete a copper smelt", 1, 0], ["Complete a tin smelt", 1, 0]], "1 copper ingot and 1 tin ingot from the two batches.", ["q-pick"]],
+    ["q-bronze", "Alloy bronze", "ingot", "Combine 3 copper ingots and 1 tin ingot in the furnace.", [["Complete a bronze batch", 1, 0]], "4 bronze ingots from the batch. Opens access to iron, spring water and Steam machines.", ["q-pick"]]
+  ]],
+  ["Steam Power", [
+    ["q-boiler", "Install a Steam boiler", "boiler", "Use 2 bronze ingots and 2 stone to install a boiler. Feed it fuel and water to supply Steam.", [["Install a Steam boiler", 1, 0]], "Steam boiler installed.", ["q-bronze"]],
+    ["q-processor", "Install a Steam processor", "furnace", "Use 2 bronze ingots and 2 stone to install the processor for Steam-powered smelting.", [["Install a Steam processor", 1, 0]], "Steam processor installed.", ["q-bronze"]],
+    ["q-first-steam", "Finish a Steam batch", "ingot", "Supply the Steam processor and run a copper smelt using 1 copper.", [["Complete a Steam copper batch", 1, 0]], "2 copper ingots from the batch. Unlocks the next Steam goal.", ["q-boiler", "q-processor"]],
+    ["q-steam-proven", "Sustain Steam production", "boiler", "Keep Steam copper smelting running. The proof tracks batches, supplied ticks and copper ingots produced.", [["Complete Steam copper batches", 6, 0], ["Supply processing ticks", 30, 0], ["Produce copper ingots", 12, 0]], "12 copper ingots from six batches.", ["q-first-steam"]]
+  ]]
+];
+const allQuests = chapters.flatMap(([, quests]) => quests);
+const byId = Object.fromEntries(allQuests.map(quest => [quest[0], quest]));
+const complete = quest => quest[4].every(([, target, current]) => current >= target);
+const status = quest => complete(quest) ? "Completed" :
+  (quest[6] ?? []).some(id => !complete(byId[id])) ? "Locked" : "Available";
+const glyphs = {
+  book: ["..ssssssssssss..", "..scccccccccls..", "..sclllllllcls..", "..sclllllllcls..", "..sclhhlhhlcls..", "..sclllllllcls..", "..sclhlllllcls..", "..sclllllllcls..", "..sclhhlhhlcls..", "..sclllllllcls..", "..scccccccccls..", "..ssssssssssss.."],
+  wood: ["................", "...ssssssss.....", "..sccccccccs....", ".scccchhhhhcs...", ".scccsssssscs...", ".sccsllllllcs...", ".scsllhhllscs...", ".scsllhhllscs...", "..sclllllscs....", "...ssssssss.....", "................", "................"],
+  ore: ["................", ".....ss.........", "...ssllsss......", "..slhllclls.....", ".sllclllhlss....", ".slhllllsllss...", ".sllcclslclhls..", "..slllslllcccs..", "...sssllcllls...", "......ssssss....", "................", "................"],
+  bench: ["................", "................", "..ssssssssssss..", ".shhhhhhhhhhc..", ".scccccccccccc..", "..scllllllcs....", "..sc......cs....", "..sc......cs....", "..sc......cs....", "..ss......ss....", "................", "................"],
+  pick: ["................", "...ssssssss.....", "..shhhhhhhhss...", "......slllhhls..", ".....sch...lls..", "....sch.....ls..", "...sch..........", "..sch...........", ".sch............", ".ss.............", "................", "................"],
+  furnace: ["................", ".....sssss......", "....sllllls.....", "...sllhllhls....", "...sllllllls....", "...slsssslls....", "...slscchsls....", "...slschhsls....", "...slcchhcls....", "...sssssssss....", "................", "................"],
+  ingot: ["................", "................", ".....sssssss....", "....shhhhhhs....", "...shcccccchs...", "..shcccccccchs..", ".shhhhhhhhhhhs..", ".scccccccccccs..", "..sssssssssss...", "................", "................", "................"],
+  boiler: ["................", "......shhs......", "......shhs......", "...sssssssss....", "..sclllllllcs...", "..sclhhsllccs...", "..sclhssllccs...", "..scllllllccs...", "...sssssssss....", "....ss...ss.....", "................", "................"]
+};
+const statusPixels = {
+  Completed: [[1, 4], [2, 5], [3, 6], [4, 5], [5, 4], [6, 3], [7, 2]],
+  Available: [[4, 1], [3, 2], [5, 2], [2, 3], [6, 3], [1, 4], [7, 4], [2, 5], [6, 5], [3, 6], [5, 6], [4, 7]],
+  Locked: [[3, 1], [4, 1], [5, 1], [2, 2], [6, 2], [2, 3], [6, 3], [1, 4, 7], [1, 5, 7], [1, 6, 7], [1, 7, 7]]
+};
+const palette = { s: "#48535a", l: "#829098", c: "#b48163", h: "#edbd95" };
+const chapterList = document.querySelector("#chapters");
+const questList = document.querySelector("#quests");
+const detail = document.querySelector("#detail");
+let chapter = -1;
+let selected = "q-ore";
+
+function paintIcons(root) {
+  for (const canvas of root.querySelectorAll("canvas")) {
+    const ctx = canvas.getContext("2d");
+    const { icon } = canvas.dataset;
+    if (icon in statusPixels) {
+      ctx.fillStyle = { Completed: "#a9c5ad", Available: "#e1a880", Locked: "#b6bec2" }[icon];
+      for (const [x, y, width = 1] of statusPixels[icon]) ctx.fillRect(x, y, width, 1);
+    } else {
+      glyphs[icon].forEach((row, y) => [...row].forEach((pixel, x) => {
+        if (pixel === ".") return;
+        ctx.fillStyle = palette[pixel];
+        ctx.fillRect(x, y, 1, 1);
+      }));
+    }
+  }
+}
+
+function icon(name, scale) {
+  const marker = name in statusPixels;
+  const [width, height] = marker ? [9, 9] : [16, 12];
+  return `<canvas aria-hidden="true" data-icon="${name}" width="${width}" height="${height}" style="--icon-width:${width * scale}px"></canvas>`;
+}
+
+function stamp(state) {
+  return `<span class="state ${state.toLowerCase()}">${icon(state, 1)}<span>${state}</span></span>`;
+}
+
+function renderChapters() {
+  chapterList.innerHTML = [["All chapters", allQuests], ...chapters].map(([name, quests], index) =>
+    `<li><button class="chapter" data-chapter="${index - 1}" aria-controls="quests" aria-pressed="${chapter === index - 1}"><span>${name}</span><span class="chapter-count" aria-label="${quests.filter(complete).length} of ${quests.length} completed">${quests.filter(complete).length}/${quests.length}</span></button></li>`
+  ).join("");
+}
+
+function renderQuests() {
+  questList.innerHTML = (chapter < 0 ? chapters : [chapters[chapter]]).map(([name, quests]) =>
+    `<section class="quest-group"><h3 class="group-title">${name}</h3><ul class="quest-list">${quests.map(quest =>
+      `<li><button class="quest" data-quest="${quest[0]}" aria-controls="detail"${quest[0] === selected ? ' aria-current="true"' : ""}>${icon(quest[2], 1)}<span class="quest-name">${quest[1]}</span>${stamp(status(quest))}</button></li>`
+    ).join("")}</ul></section>`
+  ).join("");
+  paintIcons(questList);
+}
+
+function renderDetail() {
+  const quest = byId[selected];
+  const [, title, glyph, description, objectives, reward, requirements = []] = quest;
+  const chapterName = chapters.find(([, quests]) => quests.includes(quest))[0];
+  const missing = requirements.filter(id => !complete(byId[id]));
+  detail.innerHTML = `
+
+    <div class="hero">
+      <div><p class="plate-label">${chapterName}</p><h2 id="quest-title" tabindex="-1">${title}</h2>${stamp(status(quest))}</div>
+      <div class="icon-plate">${icon(glyph, 5)}</div>
+    </div>
+    <p class="description">${description}</p>
+    ${missing.length ? `<p class="prerequisite">Requires ${missing.map(id => byId[id][1].toLowerCase()).join(" and ")}.</p>` : ""}
+    <section class="detail-block" aria-labelledby="objectives"><h3 class="subhead" id="objectives">Objectives</h3>
+      <ul class="objective-list">${objectives.map(([label, target, current]) =>
+        `<li class="objective"><span>${label}</span><span class="progress-count">${current} / ${target}</span><div class="track" aria-hidden="true"><span class="fill ${current >= target ? "met" : ""}" style="width:${current / target * 100}%"></span></div></li>`
+      ).join("")}</ul>
+    </section>
+    <section class="detail-block" aria-labelledby="rewards"><h3 class="subhead" id="rewards">Rewards</h3><p class="reward">${reward}</p></section>
+    <a class="back" href="#quests-heading">Back to quests</a>`;
+  paintIcons(detail);
+}
+
+chapterList.addEventListener("click", event => {
+  const button = event.target.closest("[data-chapter]");
+  if (!button) return;
+  chapter = Number(button.dataset.chapter);
+  if (chapter >= 0 && !chapters[chapter][1].some(quest => quest[0] === selected)) {
+    const quests = chapters[chapter][1];
+    selected = (quests.find(quest => status(quest) === "Available") ?? quests[0])[0];
+  }
+  for (const control of chapterList.querySelectorAll("button")) control.setAttribute("aria-pressed", control === button);
+  renderQuests();
+  renderDetail();
+});
+
+questList.addEventListener("click", event => {
+  const button = event.target.closest("[data-quest]");
+  if (!button) return;
+  questList.querySelector("[aria-current]")?.removeAttribute("aria-current");
+  button.setAttribute("aria-current", "true");
+  selected = button.dataset.quest;
+  renderDetail();
+  document.querySelector("#quest-title").focus();
+});
+
+detail.addEventListener("click", event => {
+  if (!event.target.closest(".back")) return;
+  event.preventDefault();
+  questList.querySelector("[aria-current]").focus();
+});
+
+document.querySelector("#book-icon").innerHTML = icon("book", 2);
+paintIcons(document.querySelector(".mast"));
+renderChapters();
+renderQuests();
+renderDetail();
+</script>
+</body>
+</html>
