@@ -1020,8 +1020,10 @@ export function SteamMvpScreen() {
       setAnnouncement("Bare hands move no rock.");
       return;
     }
-    store.dispatchVein({ kind: "mineBlock" });
-    setAnnouncement("You break a block.");
+    const transition = store.dispatchVein({ kind: "mineBlock" });
+    setAnnouncement(
+      transition.blockReason === "tool-gap" ? "Too hard for your pickaxe." : "You break a block.",
+    );
   };
 
   const discoveredVeinRows: VeinRow[] = [];
