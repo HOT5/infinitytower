@@ -28,9 +28,16 @@ function drawScene(
   backdrop: HTMLCanvasElement | null,
   cells: readonly VeinCell[],
   marker: { x: number; y: number; cellIndex: number },
+  fit: number,
 ): void {
   if (backdrop !== null) ctx.drawImage(backdrop, 0, 0);
   ctx.save();
+  if (fit < 1) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(SQUARE / 2, SQUARE / 2);
+    ctx.scale(fit, fit);
+    ctx.translate(-SQUARE / 2, -SQUARE / 2);
+  }
   ctx.translate(SCENE_LEFT, SCENE_TOP);
   for (let index = 0; index < cells.length; index += 1) {
     const cell = cells[index];
@@ -87,7 +94,13 @@ export function VeinField({ cells, characterCell }: { cells: readonly VeinCell[]
     if (canvas === null) return;
     const ctx = canvas.getContext("2d");
     if (ctx === null) return;
-    drawScene(ctx, getBackdrop(), latestRef.current.cells, markerPos);
+    const rect = canvas.getBoundingClientRect();
+    const deviceScale = Math.max(rect.width, rect.height) / SQUARE;
+    const visibleHeight = deviceScale === 0 ? SQUARE : rect.height / deviceScale;
+    const gridHeight = Math.ceil(latestRef.current.cells.length / COLS) * CELL;
+    const fit =
+      gridHeight + 2 > visibleHeight ? Math.max(0.1, (visibleHeight - 2) / gridHeight) : 1;
+    drawScene(ctx, getBackdrop(), latestRef.current.cells, markerPos, fit);
   };
 
   useEffect(() => {
@@ -125,6 +138,18 @@ export function VeinField({ cells, characterCell }: { cells: readonly VeinCell[]
     const pos = prevPosRef.current ?? centerOf(index);
     draw({ ...pos, cellIndex: index });
   }, [cells]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (canvas === null || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      const index = latestRef.current.characterCell;
+      const pos = prevPosRef.current ?? centerOf(index);
+      draw({ ...pos, cellIndex: index });
+    });
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(
     () =>

@@ -528,6 +528,22 @@ describe("Steam MVP shell — mine ore list growth invariance", () => {
     expect(within(controls!).getAllByRole("button")).toHaveLength(2);
     expect(list.contains(controls)).toBe(false);
   });
+
+  it("gates each vein row on its required pickaxe level with the requires wording", () => {
+    const state = store.getVein().state;
+    const cells = state.cells.map((cell, index) =>
+      index === 0 || index === 2 ? { ...cell, identified: true } : cell,
+    );
+    saveVeinGame({ ...state, cells, pickaxesOwned: [1] }, 0);
+    store.reinitVein(0);
+    openMine();
+    expect(document.getElementById("mine-vein-0")).not.toHaveAttribute("aria-disabled", "true");
+    expect(document.getElementById("mine-vein-0-reason")?.textContent).toBe("");
+    expect(document.getElementById("mine-vein-2")).toHaveAttribute("aria-disabled", "true");
+    expect(document.getElementById("mine-vein-2-reason")?.textContent).toBe("Requires a level-2 pickaxe.");
+    fireEvent.click(document.getElementById("mine-vein-2")!);
+    expect(document.getElementById("feedback")?.textContent).toBe("Requires a level-2 pickaxe.");
+  });
 });
 
 describe("Steam MVP shell — settings popover and reset progress", () => {

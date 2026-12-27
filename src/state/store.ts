@@ -11,7 +11,7 @@ import {
   setTapTarget,
   settleProducers,
 } from "../engine/power";
-import type { MiningState, SteamCommand, SteamState, VeinCommand, VeinState } from "../engine/model";
+import type { MiningState, SteamCommand, SteamState, VeinCommand, VeinState, VeinTransition } from "../engine/model";
 import { createInitialMiningState } from "../engine/state";
 import { createInitialSteamState, applySteamCommand } from "../engine/steam";
 import { applyVeinCommand } from "../engine/vein";
@@ -151,7 +151,7 @@ export interface Store {
   startNewSteamProfile(): void;
   reinitSteam(nowMs?: number): void;
   getVein(): VeinRuntime;
-  dispatchVein(command: VeinCommand): void;
+  dispatchVein(command: VeinCommand): VeinTransition;
   reinitVein(nowMs?: number): void;
 }
 
@@ -232,11 +232,11 @@ export function createStore(): Store {
     emit();
   };
   let veinRuntime = initVeinRuntime(Date.now());
-  const dispatchVein = (command: VeinCommand): void => {
+  const dispatchVein = (command: VeinCommand): VeinTransition => {
     const transition = applyVeinCommand(veinRuntime.state, command, veinContent);
     if (transition.state === veinRuntime.state) {
       emit();
-      return;
+      return transition;
     }
     veinRuntime = { ...veinRuntime, state: transition.state };
     if (veinRuntime.storageProblem === null) {
@@ -244,6 +244,7 @@ export function createStore(): Store {
       if (!saved) veinRuntime = { ...veinRuntime, storageProblem: STORAGE_PROBLEM };
     }
     emit();
+    return transition;
   };
   const reinitVein = (nowMs: number = Date.now()): void => {
     veinRuntime = initVeinRuntime(nowMs);
