@@ -28,7 +28,7 @@ Single web app (Vite + React): `src/`, `tests/` at repository root. Four-layer a
 
 **Purpose**: Confirm the workspace is ready before any change.
 
-- [ ] T001 Confirm branch `HOT5/145-dig-stone` is checked out with a clean tracked tree (untracked `pnpm-lock.yaml` / `pnpm-workspace.yaml` stay untouched; npm only, never pnpm); run baseline `npm run typecheck`, `npm run lint`, `npm run build` and confirm all green before starting
+- [X] T001 Confirm branch `HOT5/145-dig-stone` is checked out with a clean tracked tree (untracked `pnpm-lock.yaml` / `pnpm-workspace.yaml` stay untouched; npm only, never pnpm); run baseline `npm run typecheck`, `npm run lint`, `npm run build` and confirm all green before starting
 
 ---
 
@@ -38,7 +38,7 @@ Single web app (Vite + React): `src/`, `tests/` at repository root. Four-layer a
 
 **⚠️ CRITICAL**: No UI code (T003+) can begin until T002 is complete.
 
-- [ ] T002 Invoke `/frontend-design` as the first implement-step task (Constitution XII, plan §Constitution-Check XII): **structural review only** (DOM/CSS/state) — confirm the research D4 layout decision (standard `.action-row`, no `forest-gather`/`primary`) against the 141/142 riverbank precedent and the row contract in contracts/ui-contract.md; confirm the new container inherits existing class-based styling with zero `styles.css` change. **NO screenshots, NO image reads, never visual** (FR-010 — owner removed vision); the reference set is the existing riverbank rows, `designs/` stays read-only
+- [X] T002 Invoke `/frontend-design` as the first implement-step task (Constitution XII, plan §Constitution-Check XII): **structural review only** (DOM/CSS/state) — confirm the research D4 layout decision (standard `.action-row`, no `forest-gather`/`primary`) against the 141/142 riverbank precedent and the row contract in contracts/ui-contract.md; confirm the new container inherits existing class-based styling with zero `styles.css` change. **NO screenshots, NO image reads, never visual** (FR-010 — owner removed vision); the reference set is the existing riverbank rows, `designs/` stays read-only
 
 **Checkpoint**: Design gate cleared; implementation can begin.
 
@@ -52,12 +52,12 @@ Single web app (Vite + React): `src/`, `tests/` at repository root. Four-layer a
 
 ### Implementation for User Story 1
 
-- [ ] T003 [US1] Add to `src/ui/screens/SteamMvpScreen.tsx` the three new pieces per data-model.md `mineStoneVeinRows` / `onMineStonePress` / "veinRowIconName — one added branch" and contracts/ui-contract.md "DOM contract — the new row": (1) `onMineStonePress` handler — verbatim riverbank idiom (`SteamMvpScreen.tsx:840-850`) **minus the scene pulse**: snapshot `inventory["stone"]` → `onActionClick(allTabAction("gather-mine-stone"))` → Decimal diff → if gain > 0 `setAnnouncement("Dug 1 stone.")` (research D2; this wording is also US2 acceptance 1); (2) `mineStoneVeinRows: VeinRow[]` literal beside `forestVeinRows`/`riverbankVeinRows` — fields per data-model.md `mineStoneVeinRows` (`primary` unset per research D4; `reason`/`complete` unset so the row is never gated); (3) one `veinRowIconName` branch `if (id === "mine-stone") return "stone";` before the existing fallthroughs (`veinRowStampName` untouched). Zero content/engine/state/save/CSS edits; zero code comments
-- [ ] T004 [US1] Add the `<div id="mine-actions">` container inside `section#mine`, after the intro copy / `#vein-counter` block and **above** `#mine-controls`, rendering `{tab === "mine" ? mineStoneVeinRows.map(renderVeinRow) : null}` — guard mirrors `#forest-actions`/`#vein-list` (research D3; contracts/ui-contract.md container contract: exactly one row). Depends on T003 (same file)
+- [X] T003 [US1] Add to `src/ui/screens/SteamMvpScreen.tsx` the three new pieces per data-model.md `mineStoneVeinRows` / `onMineStonePress` / "veinRowIconName — one added branch" and contracts/ui-contract.md "DOM contract — the new row": (1) `onMineStonePress` handler — verbatim riverbank idiom (`SteamMvpScreen.tsx:840-850`) **minus the scene pulse**: snapshot `inventory["stone"]` → `onActionClick(allTabAction("gather-mine-stone"))` → Decimal diff → if gain > 0 `setAnnouncement("Dug 1 stone.")` (research D2; this wording is also US2 acceptance 1); (2) `mineStoneVeinRows: VeinRow[]` literal beside `forestVeinRows`/`riverbankVeinRows` — fields per data-model.md `mineStoneVeinRows` (`primary` unset per research D4; `reason`/`complete` unset so the row is never gated); (3) one `veinRowIconName` branch `if (id === "mine-stone") return "stone";` before the existing fallthroughs (`veinRowStampName` untouched). Zero content/engine/state/save/CSS edits; zero code comments
+- [X] T004 [US1] Add the `<div id="mine-actions">` container inside `section#mine`, after the intro copy / `#vein-counter` block and **above** `#mine-controls`, rendering `{tab === "mine" ? mineStoneVeinRows.map(renderVeinRow) : null}` — guard mirrors `#forest-actions`/`#vein-list` (research D3; contracts/ui-contract.md container contract: exactly one row). Depends on T003 (same file)
 
 ### Tests for User Story 1 (CI-only — write, do not run locally)
 
-- [ ] T005 [US1] Add one additive `describe` to `tests/unit/ui/SteamMvpScreen.test.tsx` (existing idiom: `render` + `fireEvent.click(document.getElementById(...))` + `store.getSteam()` reads) covering research D5 groups 1–3: (1) fresh profile on the Mine tab → `#mine-stone` present, no `aria-disabled`, `#mine-stone-reason` empty, accessible name "Dig stone"; (2) press ×2 → `inventory["stone"]` reads 1 then 2, vein stock unchanged, `#feedback` contains "Dug 1 stone."; (3) after the second press `store.getSteam().state?.facts["q-stone"] === true`. No existing test edits (research D5: sweep re-verified — every Mine-tab assertion addresses elements by id; no test counts Mine rows/buttons)
+- [X] T005 [US1] Add one additive `describe` to `tests/unit/ui/SteamMvpScreen.test.tsx` (existing idiom: `render` + `fireEvent.click(document.getElementById(...))` + `store.getSteam()` reads) covering research D5 groups 1–3: (1) fresh profile on the Mine tab → `#mine-stone` present, no `aria-disabled`, `#mine-stone-reason` empty, accessible name "Dig stone"; (2) press ×2 → `inventory["stone"]` reads 1 then 2, vein stock unchanged, `#feedback` contains "Dug 1 stone."; (3) after the second press `store.getSteam().state?.facts["q-stone"] === true`. No existing test edits (research D5: sweep re-verified — every Mine-tab assertion addresses elements by id; no test counts Mine rows/buttons)
 
 **Checkpoint**: US1+US2 shippable — button works, feedback announced, quest completes. MVP done.
 
@@ -71,7 +71,7 @@ Single web app (Vite + React): `src/`, `tests/` at repository root. Four-layer a
 
 ### Tests for User Story 2 (CI-only — write, do not run locally)
 
-- [ ] T006 [US2] Extend T005's additive describe in `tests/unit/ui/SteamMvpScreen.test.tsx` with research D5 group 4: scene immutability — `canvas.vein-field` attribute snapshot identical before/after a press, zero interactive elements inside the scene surface (116/136/137 display-only contracts). Same file as T005 — sequential, not [P]
+- [X] T006 [US2] Extend T005's additive describe in `tests/unit/ui/SteamMvpScreen.test.tsx` with research D5 group 4: scene immutability — `canvas.vein-field` attribute snapshot identical before/after a press, zero interactive elements inside the scene surface (116/136/137 display-only contracts). Same file as T005 — sequential, not [P]
 
 **Checkpoint**: Feedback contract proven; US1+US2 independently testable.
 
@@ -85,7 +85,7 @@ Single web app (Vite + React): `src/`, `tests/` at repository root. Four-layer a
 
 ### Tests for User Story 3 (CI-only — write, do not run locally)
 
-- [ ] T007 [US3] Extend T005's additive describe in `tests/unit/ui/SteamMvpScreen.test.tsx` with research D5 group 5: neighbor invariance — Forest `#forest-actions` still holds exactly six buttons with unchanged labels/announcements (142 contract), Inventory `#gather-mine-stone` still present and behaving as today (FR-006), Mine vein flow assertions pass unchanged (`#discover-vein` bare-hand reason, `#mine-block`, `#vein-counter`, `mine-vein-*`). Global id uniqueness keeps holding (`mine-stone` ≠ `gather-mine-stone`; smoke `tests/smoke/steam-mvp.test.tsx:109-110`) — grep-verified in research D3, no edit needed. Same file as T005/T006 — sequential
+- [X] T007 [US3] Extend T005's additive describe in `tests/unit/ui/SteamMvpScreen.test.tsx` with research D5 group 5: neighbor invariance — Forest `#forest-actions` still holds exactly six buttons with unchanged labels/announcements (142 contract), Inventory `#gather-mine-stone` still present and behaving as today (FR-006), Mine vein flow assertions pass unchanged (`#discover-vein` bare-hand reason, `#mine-block`, `#vein-counter`, `mine-vein-*`). Global id uniqueness keeps holding (`mine-stone` ≠ `gather-mine-stone`; smoke `tests/smoke/steam-mvp.test.tsx:109-110`) — grep-verified in research D3, no edit needed. Same file as T005/T006 — sequential
 
 **Checkpoint**: All stories independently functional; frozen contracts preserved.
 
@@ -93,10 +93,10 @@ Single web app (Vite + React): `src/`, `tests/` at repository root. Four-layer a
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T008 Local gates in order: `npm run typecheck`, `npm run lint`, `npm run build` — all green; confirm zero code comments introduced anywhere in the diff (owner rule; npm only, never pnpm); do NOT run `npm run test` locally
-- [ ] T009 Run `/web-game-playtest` per quickstart.md — headless DOM/state checks only, **no screenshots, no image reads** (FR-010): dev server on a non-5173 temp port (killed when done); checks 2–6 — fresh-profile Mine-tab row assertions, press ×2 grant/feedback/quest settle, scene-snapshot immutability, neighbor sweep, 365px no-horizontal-overflow + ≥44px touch target, zero console errors — plus quickstart "Save check" (pre-feature v22 save loads intact; dig presses stack onto the existing balance and persist via autosave); verdicts recorded as text only
-- [ ] T010 Run `/ponytail-debt` — expect zero debt: the owner's no-comments rule supersedes the `ponytail:` comment convention for this diff (plan §X), so no deferred-work comments exist to harvest
-- [ ] T011 Update the Feature Ledger `.specify/memory/roadmap.md` — row 145 status + decision log entry
+- [X] T008 Local gates in order: `npm run typecheck`, `npm run lint`, `npm run build` — all green; confirm zero code comments introduced anywhere in the diff (owner rule; npm only, never pnpm); do NOT run `npm run test` locally
+- [X] T009 Run `/web-game-playtest` per quickstart.md — headless DOM/state checks only, **no screenshots, no image reads** (FR-010): dev server on a non-5173 temp port (killed when done); checks 2–6 — fresh-profile Mine-tab row assertions, press ×2 grant/feedback/quest settle, scene-snapshot immutability, neighbor sweep, 365px no-horizontal-overflow + ≥44px touch target, zero console errors — plus quickstart "Save check" (pre-feature v22 save loads intact; dig presses stack onto the existing balance and persist via autosave); verdicts recorded as text only
+- [X] T010 Run `/ponytail-debt` — expect zero debt: the owner's no-comments rule supersedes the `ponytail:` comment convention for this diff (plan §X), so no deferred-work comments exist to harvest
+- [X] T011 Update the Feature Ledger `.specify/memory/roadmap.md` — row 145 status + decision log entry
 
 ---
 

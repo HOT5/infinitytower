@@ -684,6 +684,7 @@ export function SteamMvpScreen() {
   };
 
   const veinRowIconName = (id: string): string => {
+    if (id === "mine-stone") return "stone";
     if (id === "vein-gather-wood") return "wood";
     if (id.startsWith("vein-gather-")) return "flint";
     if (id.startsWith("smelt-")) return "ingot";
@@ -889,6 +890,27 @@ export function SteamMvpScreen() {
       verb: "Dig dirt",
       primary: true,
       onClick: () => onRiverbankPress("dirt"),
+    },
+  ];
+
+  const onMineStonePress = (): void => {
+    const action = allTabAction("gather-mine-stone");
+    if (action === undefined) return;
+    const before = store.getSteam().state?.inventory["stone"] ?? ZERO;
+    onActionClick(action);
+    const gain = (store.getSteam().state?.inventory["stone"] ?? ZERO).sub(before);
+    if (!gain.gt(ZERO)) return;
+    setAnnouncement(`Dug ${gain.toString()} stone.`);
+  };
+  const mineStoneVeinRows: VeinRow[] = [
+    {
+      id: "mine-stone",
+      noun: "Stone",
+      detail: "Loose stone at the pit face",
+      inputsText: "by hand",
+      outputsText: "+1 Stone",
+      verb: "Dig stone",
+      onClick: onMineStonePress,
     },
   ];
 
@@ -1505,6 +1527,9 @@ export function SteamMvpScreen() {
             Identifying: {targetCell.discoveredProgress}/{veinContent.tuning.identificationThreshold} blocks
           </p>
         ) : null}
+        <div id="mine-actions">
+          {tab === "mine" ? mineStoneVeinRows.map(renderVeinRow) : null}
+        </div>
         <div className="controls" id="mine-controls">
           <button
             className="button primary"
