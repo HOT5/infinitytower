@@ -3,8 +3,6 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import steamStyles from "../../src/ui/styles.css?raw";
 import { store } from "../../src/state/store";
 import { SteamMvpScreen } from "../../src/ui/screens/SteamMvpScreen";
-import { veinContent } from "../../src/content/veins";
-import { cellMinable } from "../../src/engine/vein";
 
 function veinStockTotal(): number {
   let total = 0;
@@ -82,13 +80,7 @@ describe("Steam MVP smoke — one-sitting mining loop through ordinary UI action
     const identifiedCount = (): number =>
       store.getVein().state.cells.filter((cell) => cell.identified).length;
     while (identifiedCount() === 0 && rounds < 200) {
-      const current = store.getVein().state;
-      const cell = current.cells[current.characterCell];
-      if (!cellMinable(cell, 1, veinContent)) {
-        fireEvent.click(document.getElementById("discover-vein")!);
-      } else {
-        fireEvent.click(document.getElementById("mine-block")!);
-      }
+      fireEvent.click(document.getElementById("mine-block")!);
       rounds += 1;
     }
     expect(identifiedCount(), `identified after ${rounds} rounds`).toBe(1);

@@ -95,26 +95,15 @@ export function equippedLevel(state: VeinState): number {
   return state.pickaxesOwned.length === 0 ? 0 : Math.max(...state.pickaxesOwned);
 }
 
-export function cellMinable(cell: VeinCell, equipped: number, content: VeinContent): boolean {
-  if (equipped <= 0) return false;
-  return layerDrawEntries(content, cell.mixId, cell.layerIndex).some(
-    (entry) => levelOf(content, entry.value) <= equipped,
-  );
+export function veinRequiredLevel(content: VeinContent, mixId: string): number {
+  const mix = mixOf(content, mixId);
+  return Math.max(...Object.values(mix.roles).map((materialId) => levelOf(content, materialId)));
 }
 
-export function nextUnknownCell(
-  cells: readonly VeinCell[],
-  equipped: number,
-  content: VeinContent,
-  skipIndex: number,
-): number | null {
+export function nextUnknownCell(cells: readonly VeinCell[], skipIndex: number): number | null {
   for (let i = 0; i < cells.length; i += 1) {
     if (i === skipIndex) continue;
-    const cell = cells[i];
-    if (cell.identified) continue;
-    if (!cellMinable(cell, equipped, content)) continue;
-    if (levelOf(content, mixOf(content, cell.mixId).roles.primary) > equipped) continue;
-    return i;
+    if (!cells[i].identified) return i;
   }
   return null;
 }
@@ -156,7 +145,8 @@ function breakBlock(
   const draw = drawLayerMaterial(content, cell.mixId, cell.layerIndex, state.rng);
   const rng = draw.rng;
   const equipped = equippedLevel(state);
-  if (equipped <= 0 || levelOf(content, draw.value) > equipped) {
+  const identifying = withProgress && !cell.identified;
+  if (equipped <= 0 || (!identifying && levelOf(content, draw.value) > equipped)) {
     return { state: { ...state, rng }, blockReason: "tool-gap" };
   }
   const stock = stockAdd(state.stock, draw.value, d(1));
@@ -208,7 +198,7 @@ export function applyVeinCommand(
     }
     case "discover": {
       if (equippedLevel(state) <= 0) return { state, blockReason: "tool-gap" };
-      const target = nextUnknownCell(state.cells, equippedLevel(state), content, state.characterCell);
+      const target = nextUnknownCell(state.cells, state.characterCell);
       if (target === null) return { state, blockReason: "exhausted" };
       return { state: { ...state, characterCell: target }, blockReason: null };
     }

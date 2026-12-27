@@ -7,7 +7,7 @@ import { PixelIcon } from "../components/PixelIcon";
 import { QuestBook } from "../components/QuestBook";
 import { VeinField } from "../components/VeinField";
 import { spriteCell } from "../components/veinAtlas";
-import { cellMinable, equippedLevel } from "../../engine/vein";
+import { equippedLevel, veinRequiredLevel } from "../../engine/vein";
 import { steamContent, veinContent } from "../../content";
 import { createInitialSteamState } from "../../engine/steam";
 import { SAVE_KEY, STEAM_BACKUP_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../../engine/save/schema";
@@ -1021,9 +1021,11 @@ export function SteamMvpScreen() {
       return;
     }
     const transition = store.dispatchVein({ kind: "mineBlock" });
-    setAnnouncement(
-      transition.blockReason === "tool-gap" ? "Too hard for your pickaxe." : "You break a block.",
-    );
+    if (transition.blockReason === "tool-gap") {
+      setAnnouncement(`Requires a level-${veinRequiredLevel(veinContent, targetCell.mixId)} pickaxe.`);
+      return;
+    }
+    setAnnouncement("You break a block.");
   };
 
   const discoveredVeinRows: VeinRow[] = [];
@@ -1032,7 +1034,8 @@ export function SteamMvpScreen() {
     if (!cell.identified) continue;
     const mix = veinContent.mixes.find((entry) => entry.id === cell.mixId);
     const mixName = mix?.displayName ?? cell.mixId;
-    const minable = cellMinable(cell, equippedTier, veinContent);
+    const required = veinRequiredLevel(veinContent, cell.mixId);
+    const minable = equippedTier >= required;
     const remainText = (cell.remainders[cell.layerIndex] ?? ZERO).toString();
     discoveredVeinRows.push({
       id: `mine-vein-${index}`,
@@ -1042,10 +1045,10 @@ export function SteamMvpScreen() {
       inputsText: "your pickaxe",
       outputsText: "+1 ore",
       verb: "Mine",
-      reason: minable ? "" : "Too hard for your pickaxe.",
+      reason: minable ? "" : `Requires a level-${required} pickaxe.`,
       onClick: () => {
         if (!minable) {
-          setAnnouncement("Too hard for your pickaxe.");
+          setAnnouncement(`Requires a level-${required} pickaxe.`);
           return;
         }
         store.dispatchVein({ kind: "mineVein", cellIndex: index });

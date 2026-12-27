@@ -3,7 +3,6 @@ import { d } from "../../../src/lib/decimal";
 import { layerBlockBudget, veinContent } from "../../../src/content/veins";
 import {
   applyVeinCommand,
-  cellMinable,
   createInitialVeinState,
   drawLayerMaterial,
   equippedLevel,
@@ -11,6 +10,7 @@ import {
   layerDrawEntries,
   nextUnknownCell,
   respawnVein,
+  veinRequiredLevel,
 } from "../../../src/engine/vein";
 import { createRng } from "../../../src/engine/rng";
 import type { RngState } from "../../../src/engine/model";
@@ -35,12 +35,6 @@ function fieldMixCounts(cells: readonly VeinCell[]): Map<string, number> {
   for (const mix of veinContent.mixes) counts.set(mix.id, 0);
   for (const cell of cells) counts.set(cell.mixId, (counts.get(cell.mixId) ?? 0) + 1);
   return counts;
-}
-
-function primaryLevelOf(mixId: string): number {
-  const mix = veinContent.mixes.find((entry) => entry.id === mixId)!;
-  const material = veinContent.materials.find((entry) => entry.id === mix.roles.primary)!;
-  return material.level;
 }
 
 describe("vein field lattice — equal shares by formula (quickstart Scenario 2, SC-002)", () => {
@@ -214,106 +208,64 @@ describe("respawn — the persistent min-2 guarantee (quickstart Scenario 3)", (
   });
 });
 
-describe("nextUnknownCell — always-move discover with primary-role reachability (FR-001/FR-002)", () => {
-  it("standing on a walkable unknown cell, the scan walks to a different one — the silent no-op is gone", () => {
+describe("nextUnknownCell — always-move discover scan (FR-001/FR-002)", () => {
+  it("standing on an unknown cell, the scan walks to a different one — the silent no-op is gone", () => {
     const cells = generateVeinField(veinContent);
-    expect(nextUnknownCell(cells, 1, veinContent, 0)).toBe(1);
-    expect(nextUnknownCell(cells, 1, veinContent, 1)).toBe(0);
+    expect(nextUnknownCell(cells, 0)).toBe(1);
+    expect(nextUnknownCell(cells, 1)).toBe(0);
   });
 
-  it("skips identified cells and non-walkable mixes anywhere in the scan", () => {
+  it("skips identified cells anywhere in the scan", () => {
     const cells = generateVeinField(veinContent).map((cell, i) => (i < 2 ? { ...cell, identified: true } : cell));
-    expect(nextUnknownCell(cells, 1, veinContent, 0)).toBe(4);
+    expect(nextUnknownCell(cells, 0)).toBe(2);
     const cells2 = generateVeinField(veinContent).map((cell, i) => (i < 4 ? { ...cell, identified: true } : cell));
-    expect(nextUnknownCell(cells2, 1, veinContent, 0)).toBe(4);
+    expect(nextUnknownCell(cells2, 0)).toBe(4);
   });
 
-  it("tier ladder: 80 walkable cells at tier 1, 108 at tier 2, 114 at tier 3; Redstone never", () => {
-    const walkableCount = (tier: number): number => {
-      let count = 0;
-      for (let c = 0; c < 120; c += 1) {
-        const cells = generateVeinField(veinContent).map((cell, i) => ({ ...cell, identified: i !== c }));
-        if (nextUnknownCell(cells, tier, veinContent, -1) === c) count += 1;
-      }
-      return count;
-    };
-    expect(walkableCount(1)).toBe(80);
-    expect(walkableCount(2)).toBe(108);
-    expect(walkableCount(3)).toBe(114);
+  it("every unidentified cell is a target regardless of mix level — the tier gate no longer steers the scan", () => {
     const cells = generateVeinField(veinContent);
     for (let c = 0; c < 120; c += 1) {
       const only = cells.map((cell, i) => ({ ...cell, identified: i !== c }));
-      const target = nextUnknownCell(only, 1, veinContent, -1);
-      if (target === c) {
-        expect(primaryLevelOf(cells[c].mixId), `tier 1 cell ${c}`).toBeLessThanOrEqual(1);
-        expect(cells[c].mixId, `tier 1 Redstone inert`).not.toBe("Redstone");
-      }
+      expect(nextUnknownCell(only, -1), `cell ${c}`).toBe(c);
     }
-  });
-
-  it("bare hands find nothing to discover until a pickaxe is crafted", () => {
-    const cells = generateVeinField(veinContent);
-    expect(nextUnknownCell(cells, 0, veinContent, 0)).toBeNull();
   });
 
   it("returns null when every cell is identified", () => {
     const cells = generateVeinField(veinContent).map((cell) => ({ ...cell, identified: true }));
-    expect(nextUnknownCell(cells, 3, veinContent, 0)).toBeNull();
+    expect(nextUnknownCell(cells, 0)).toBeNull();
   });
 
-  it("cellMinable keeps the shipped any-role semantics for extraction and row buttons", () => {
-    const magnetite = mkCell("Magnetite");
-    expect(cellMinable(magnetite, 0, veinContent)).toBe(false);
-    expect(cellMinable(magnetite, 1, veinContent)).toBe(false);
-    expect(cellMinable(magnetite, 2, veinContent)).toBe(true);
-    const coal = mkCell("Coal");
-    expect(cellMinable(coal, 1, veinContent)).toBe(true);
-    const redstone = mkCell("Redstone");
-    expect(cellMinable(redstone, 1, veinContent)).toBe(true);
+  it("veinRequiredLevel is the max material level across the mix roles", () => {
+    expect(veinRequiredLevel(veinContent, "Coal")).toBe(1);
+    expect(veinRequiredLevel(veinContent, "LigniteCoal")).toBe(1);
+    expect(veinRequiredLevel(veinContent, "Lapis")).toBe(1);
+    expect(veinRequiredLevel(veinContent, "GarnetTin")).toBe(1);
+    expect(veinRequiredLevel(veinContent, "OilSand")).toBe(1);
+    expect(veinRequiredLevel(veinContent, "Magnetite")).toBe(2);
+    expect(veinRequiredLevel(veinContent, "Gold")).toBe(2);
+    expect(veinRequiredLevel(veinContent, "Iron")).toBe(2);
+    expect(veinRequiredLevel(veinContent, "Copper")).toBe(2);
+    expect(veinRequiredLevel(veinContent, "Cassiterite")).toBe(3);
+    expect(veinRequiredLevel(veinContent, "Manganese")).toBe(3);
+    expect(veinRequiredLevel(veinContent, "Redstone")).toBe(4);
+    expect(veinRequiredLevel(veinContent, "Diamond")).toBe(4);
   });
 });
-describe("identification safety — SC-004 full-field simulation at every walkable tier", () => {
-  it("the 10th successful block always precedes the final block; only Manganese/Soapstone park at tier 1", () => {
+describe("identification safety — SC-004 full-field simulation at every tier", () => {
+  it("every mix identifies in exactly threshold presses at any tier — identification never stalls", () => {
+    const threshold = veinContent.tuning.identificationThreshold;
     for (const tier of [1, 2, 3]) {
       for (const mix of veinContent.mixes) {
-        if (primaryLevelOf(mix.id) > tier) continue;
-        const threshold = veinContent.tuning.identificationThreshold;
-        const total = layerBlockBudget(mix) * 4;
         const base = createInitialVeinState(42, veinContent);
         const cells = base.cells.map((cell, index) => (index === 0 ? mkCell(mix.id) : cell));
         let state = { ...base, cells, pickaxesOwned: [tier] };
-        let successes = 0;
-        let identifiedAt = -1;
-        let parked = false;
-        for (let clicks = 0; clicks < total + 60; clicks += 1) {
+        for (let press = 0; press < threshold; press += 1) {
           const result = applyVeinCommand(state, { kind: "mineBlock" }, veinContent);
+          expect(result.blockReason, `mix ${mix.id} tier ${tier} press ${press}`).toBeNull();
           state = result.state;
-          if (result.blockReason === "tool-gap") {
-            const cell = state.cells[0];
-            if (!cellMinable(cell, tier, veinContent) && cell.discoveredProgress < threshold) {
-              parked = true;
-              break;
-            }
-            continue;
-          }
-          successes += 1;
-          const cell = state.cells[0];
-          if (cell.identified) {
-            identifiedAt = successes;
-            break;
-          }
-          if (cell.discoveredProgress === 0 && cell.layerIndex === 0 && !cell.identified && successes > 0) {
-            throw new Error(`mix ${mix.id} at tier ${tier} depleted before identification`);
-          }
+          expect(state.cells[0].discoveredProgress, `mix ${mix.id} tier ${tier} press ${press}`).toBe(press + 1);
         }
-        if (parked) {
-          expect(tier, `mix ${mix.id} parks only at tier 1`).toBe(1);
-          expect(["Manganese", "Soapstone"], `mix ${mix.id} parks`).toContain(mix.id);
-          expect(state.cells[0].discoveredProgress).toBeLessThan(threshold);
-        } else {
-          expect(identifiedAt, `mix ${mix.id} at tier ${tier} identifies`).toBeGreaterThan(0);
-          expect(identifiedAt).toBeLessThan(total);
-        }
+        expect(state.cells[0].identified, `mix ${mix.id} tier ${tier}`).toBe(true);
       }
     }
   });
@@ -538,90 +490,37 @@ describe("applyVeinCommand — discover, mineBlock, mineVein (US1 / US3 / SC-001
     expect(yieldSum(row.state.stock)).toBe("11");
   });
 
-  it("Manganese and Soapstone park at 8/10 at tier 1; the scan skips them; tier 2 completes them", () => {
-    for (const mixId of ["Manganese", "Soapstone"]) {
-      const base = createInitialVeinState(7, veinContent);
-      const cells = base.cells.map((cell, index) => (index === 0 ? mkCell(mixId) : cell));
-      let state = { ...base, cells, pickaxesOwned: [1] };
-      let successes = 0;
-      let attempts = 0;
-      while (successes < 8) {
-        attempts += 1;
-        expect(attempts, `${mixId} reaches 8 successes`).toBeLessThan(200);
-        const result = applyVeinCommand(state, { kind: "mineBlock" }, veinContent);
-        state = result.state;
-        if (result.blockReason === null) successes += 1;
-      }
-      expect(state.cells[0].discoveredProgress).toBe(8);
-      expect(state.cells[0].identified).toBe(false);
-      const parked = applyVeinCommand(state, { kind: "mineBlock" }, veinContent);
-      expect(parked.blockReason).toBe("tool-gap");
-      expect(parked.state.cells[0].discoveredProgress).toBe(8);
-      expect(nextUnknownCell(parked.state.cells, 1, veinContent, 0)).not.toBe(0);
-      const tier2 = { ...state, pickaxesOwned: [1, 2] };
-      let progress = 8;
-      let resumed = tier2;
-      attempts = 0;
-      while (progress < 10) {
-        attempts += 1;
-        expect(attempts, `${mixId} resumes at tier 2`).toBeLessThan(200);
-        const result = applyVeinCommand(resumed, { kind: "mineBlock" }, veinContent);
-        resumed = result.state;
-        if (result.blockReason === null) progress = resumed.cells[0].discoveredProgress;
-      }
-      expect(resumed.cells[0].identified).toBe(true);
-      expect(resumed.cells[0].discoveredProgress).toBe(10);
-    }
-  });
-
-  it("every discover → mine-block cycle identifies a new vein row within 25 clicks (SC-001)", () => {
+  it("every discover → ten mine-block presses identifies a new vein row at any tier (SC-001)", () => {
     for (const tier of [1, 2, 3]) {
       for (const seed of [11, 22, 33, 44, 55]) {
         let state = { ...createInitialVeinState(seed, veinContent), pickaxesOwned: [tier] };
-        let identifiedRows = 0;
-        let cycles = 0;
-        while (identifiedRows < 5 && cycles < 40) {
-          cycles += 1;
+        const threshold = veinContent.tuning.identificationThreshold;
+        for (let cycle = 0; cycle < 5; cycle += 1) {
           const discovered = applyVeinCommand(state, { kind: "discover" }, veinContent);
           expect(discovered.blockReason, `seed ${seed} tier ${tier} discover`).toBeNull();
           state = discovered.state;
           const target = state.characterCell;
-          let mineClicks = 0;
-          let done = false;
-          let parked = false;
-          while (mineClicks < 25 && !done && !parked) {
-            mineClicks += 1;
+          for (let press = 0; press < threshold; press += 1) {
             const result = applyVeinCommand(state, { kind: "mineBlock" }, veinContent);
+            expect(result.blockReason, `seed ${seed} tier ${tier} cycle ${cycle}`).toBeNull();
             state = result.state;
-            const cell = state.cells[target];
-            if (result.blockReason === null) {
-              if (cell.identified) done = true;
-            } else if (!cellMinable(cell, tier, veinContent) && cell.discoveredProgress < 10) {
-              parked = true;
-            }
           }
-          if (done) {
-            identifiedRows += 1;
-            expect(mineClicks, `seed ${seed} tier ${tier} cycle ${cycles}`).toBeLessThanOrEqual(25);
-          } else {
-            expect(parked, `seed ${seed} tier ${tier} cycle ${cycles} outcome`).toBe(true);
-            expect(tier, `seed ${seed} parked tier`).toBe(1);
-            expect(["Manganese", "Soapstone"]).toContain(state.cells[target].mixId);
-          }
+          expect(state.cells[target].identified, `seed ${seed} tier ${tier} cycle ${cycle}`).toBe(true);
         }
-        expect(identifiedRows, `seed ${seed} tier ${tier}`).toBeGreaterThanOrEqual(5);
       }
     }
   });
 
-  it("tier-blocked mining yields nothing, consumes no block, but advances the rng", () => {
+  it("mining an identified vein above the pickaxe tier yields nothing, consumes no block, but advances the rng", () => {
     const base = createInitialVeinState(7, veinContent);
-    const cells = base.cells.map((cell, index) => (index === 0 ? mkCell("Magnetite") : cell));
+    const cells = base.cells.map((cell, index) =>
+      index === 0 ? mkCell("Magnetite", { identified: true, discoveredProgress: 10 }) : cell,
+    );
     const state = { ...base, cells, pickaxesOwned: [1] };
-    const result = applyVeinCommand(state, { kind: "mineBlock" }, veinContent);
+    const result = applyVeinCommand(state, { kind: "mineVein", cellIndex: 0 }, veinContent);
     expect(result.blockReason).toBe("tool-gap");
     expect(result.state.cells[0].remainders[0].toString()).toBe(state.cells[0].remainders[0].toString());
-    expect(result.state.cells[0].discoveredProgress).toBe(0);
+    expect(result.state.cells[0].discoveredProgress).toBe(10);
     expect(Object.keys(result.state.stock)).toHaveLength(0);
     expect(result.state.rng).not.toEqual(state.rng);
   });
