@@ -1519,7 +1519,11 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.steam-screen .depth-mark:focus-visible { outline-offset: -2px; }
+.steam-screen .depth-mark:focus-visible {
+  outline: none;
+  text-decoration: underline 2px;
+  text-underline-offset: 2px;
+}
 .steam-screen .depth-mark:hover { background: #2b3a43; }
 .steam-screen .depth-mark[data-depleted="true"] { color: #b3bfc1; }
 .steam-screen .depth-mark[aria-pressed="true"] { background: #30434d; color: #f6ead7; }
