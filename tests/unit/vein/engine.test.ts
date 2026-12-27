@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { d } from "../../../src/lib/decimal";
-import { layerBlockBudget, veinContent } from "../../../src/content/veins";
+import { layerBlockBudget, VEIN_LAYER_COUNT, veinContent } from "../../../src/content/veins";
 import {
   applyVeinCommand,
   createInitialVeinState,
@@ -8,6 +8,7 @@ import {
   equippedLevel,
   generateVeinField,
   layerDrawEntries,
+  layerRequiredLevel,
   nextUnknownCell,
   respawnVein,
   veinRequiredLevel,
@@ -249,6 +250,29 @@ describe("nextUnknownCell — always-move discover scan (FR-001/FR-002)", () => 
     expect(veinRequiredLevel(veinContent, "Manganese")).toBe(3);
     expect(veinRequiredLevel(veinContent, "Redstone")).toBe(4);
     expect(veinRequiredLevel(veinContent, "Diamond")).toBe(4);
+  });
+
+  it("layerRequiredLevel is the lowest tier that can yield anything on that layer", () => {
+    for (const mix of veinContent.mixes) {
+      for (let layer = 0; layer < VEIN_LAYER_COUNT; layer += 1) {
+        expect(layerRequiredLevel(veinContent, mix.id, layer), `${mix.id} L${layer + 1}`).toBeGreaterThanOrEqual(1);
+      }
+    }
+    for (const mixId of ["Coal", "LigniteCoal", "Iron", "Copper", "Diamond", "Redstone"]) {
+      for (let layer = 0; layer < VEIN_LAYER_COUNT; layer += 1) {
+        expect(layerRequiredLevel(veinContent, mixId, layer), `${mixId} L${layer + 1}`).toBe(1);
+      }
+    }
+    expect(layerRequiredLevel(veinContent, "Magnetite", 0)).toBe(2);
+    expect(layerRequiredLevel(veinContent, "Magnetite", 3)).toBe(2);
+    expect(layerRequiredLevel(veinContent, "Gold", 0)).toBe(2);
+    expect(layerRequiredLevel(veinContent, "Gold", 3)).toBe(2);
+    expect(layerRequiredLevel(veinContent, "Manganese", 0)).toBe(1);
+    expect(layerRequiredLevel(veinContent, "Manganese", 1)).toBe(1);
+    expect(layerRequiredLevel(veinContent, "Manganese", 2)).toBe(2);
+    expect(layerRequiredLevel(veinContent, "Manganese", 3)).toBe(2);
+    expect(layerRequiredLevel(veinContent, "Cassiterite", 0)).toBe(3);
+    expect(layerRequiredLevel(veinContent, "Cassiterite", 3)).toBe(3);
   });
 });
 describe("identification safety — SC-004 full-field simulation at every tier", () => {

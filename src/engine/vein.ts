@@ -100,6 +100,11 @@ export function veinRequiredLevel(content: VeinContent, mixId: string): number {
   return Math.max(...Object.values(mix.roles).map((materialId) => levelOf(content, materialId)));
 }
 
+export function layerRequiredLevel(content: VeinContent, mixId: string, layerIndex: number): number {
+  const levels = layerDrawEntries(content, mixId, layerIndex).map((entry) => levelOf(content, entry.value));
+  return Math.max(1, Math.min(...levels));
+}
+
 export function nextUnknownCell(cells: readonly VeinCell[], skipIndex: number): number | null {
   for (let i = 0; i < cells.length; i += 1) {
     if (i === skipIndex) continue;

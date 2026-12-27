@@ -5,9 +5,11 @@ import { OutpostMap } from "../components/OutpostMap";
 import { OreSprite } from "../components/OreSprite";
 import { PixelIcon } from "../components/PixelIcon";
 import { QuestBook } from "../components/QuestBook";
+import { VeinDepthRow } from "../components/VeinDepthRow";
 import { VeinField } from "../components/VeinField";
 import { spriteCell } from "../components/veinAtlas";
-import { equippedLevel, veinRequiredLevel } from "../../engine/vein";
+import { equippedLevel } from "../../engine/vein";
+import type { VeinCell } from "../../engine/model";
 import { steamContent, veinContent } from "../../content";
 import { createInitialSteamState } from "../../engine/steam";
 import { SAVE_KEY, STEAM_BACKUP_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../../engine/save/schema";
@@ -1062,40 +1064,31 @@ export function SteamMvpScreen() {
     };
   }, [tab, identifiedCount, discovery]);
 
-  const discoveredVeinRows: VeinRow[] = [];
+  const discoveredVeinCells: { index: number; cell: VeinCell }[] = [];
   for (let index = 0; index < veinState.cells.length; index += 1) {
     const cell = veinState.cells[index];
     if (!cell.identified) continue;
-    const mix = veinContent.mixes.find((entry) => entry.id === cell.mixId);
-    const mixName = mix?.displayName ?? cell.mixId;
-    const required = veinRequiredLevel(veinContent, cell.mixId);
-    const minable = equippedTier >= required;
-    const remainText = (cell.remainders[cell.layerIndex] ?? ZERO).toString();
-    const row: VeinRow = {
-      id: `mine-vein-${index}`,
-      spriteId: cell.mixId,
-      noun: `${mixName} vein`,
-      detail: `Layer ${cell.layerIndex + 1}, ${remainText} blocks left`,
-      inputsText: "your pickaxe",
-      outputsText: "+1 ore",
-      verb: "Mine",
-      reason: minable ? "" : `Requires a level-${required} pickaxe.`,
-      onClick: () => {
-        if (!minable) {
-          announce(`mine-vein-${index}`, `Requires a level-${required} pickaxe.`);
-          return;
-        }
-        const { state: next } = store.dispatchVein({ kind: "mineVein", cellIndex: index });
-        if (next.cells[index].identified) {
-          announce(`mine-vein-${index}`, `You mine the ${mixName} vein.`);
-        } else {
-          announce("veins", `${mixName} vein depleted.`);
-        }
-      },
-    };
-    if (index === discovery) discoveredVeinRows.unshift(row);
-    else discoveredVeinRows.push(row);
+    if (index === discovery) discoveredVeinCells.unshift({ index, cell });
+    else discoveredVeinCells.push({ index, cell });
   }
+
+  const veinActionResult = (index: number): ReactNode =>
+    message.owner === `mine-vein-${index}` && message.text.startsWith("You mine")
+      ? result(`mine-vein-${index}`)
+      : null;
+
+  const onVeinRowAction = (index: number, mixName: string, blockedNote: string | null): void => {
+    if (blockedNote !== null) {
+      announce(`mine-vein-${index}`, blockedNote);
+      return;
+    }
+    const { state: next } = store.dispatchVein({ kind: "mineVein", cellIndex: index });
+    if (next.cells[index].identified) {
+      announce(`mine-vein-${index}`, `You mine the ${mixName} vein.`);
+    } else {
+      announce("veins", `${mixName} vein depleted.`);
+    }
+  };
 
   const manualCurrentBlock = (
     <div className="progress" id="manual-current" tabIndex={-1}>
@@ -1528,7 +1521,22 @@ export function SteamMvpScreen() {
           <p id="vein-counter">Prospected veins: {identifiedCount} of {veinContent.tuning.gridCells}</p>
           {result("veins")}
           <div id="vein-list" ref={listRef} tabIndex={identifiedCount > 3 ? 0 : undefined}>
-            {tab === "mine" ? discoveredVeinRows.map((row) => renderVeinRow(row)) : null}
+            {tab === "mine" ? discoveredVeinCells.map(({ index, cell }) => {
+              const mix = veinContent.mixes.find((entry) => entry.id === cell.mixId);
+              const mixName = mix?.displayName ?? cell.mixId;
+              return (
+                <VeinDepthRow
+                  key={`mine-vein-${index}`}
+                  cellIndex={index}
+                  cell={cell}
+                  mixName={mixName}
+                  equippedTier={equippedTier}
+                  content={veinContent}
+                  actionResult={veinActionResult(index)}
+                  onAction={(blockedNote) => onVeinRowAction(index, mixName, blockedNote)}
+                />
+              );
+            }) : null}
           </div>
         </div>
       </section>
