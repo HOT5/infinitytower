@@ -1493,51 +1493,69 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   border-top: 1px solid var(--border);
   font-size: 15px;
 }
-.steam-screen .vein-depth-row__main { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px; min-width: 0; align-items: center; }
+.steam-screen .vein-depth-row__main { display: grid; grid-template-columns: min(124px, 100%) minmax(0, 1fr); gap: 4px; min-width: 0; align-items: center; }
 .steam-screen .vein-depth-row__identity { display: flex; align-items: center; gap: 8px; min-width: 0; grid-column: 1 / -1; }
 .steam-screen .vein-depth-row__identity b { overflow-wrap: anywhere; }
 .steam-screen .vein-depth-row__identity .pixel-icon { width: 18px; height: 18px; }
-.steam-screen .depth-marks { position: relative; display: flex; gap: 12px; width: max-content; grid-column: 1; grid-row: 3; }
-.steam-screen .depth-marks::after { content: ""; position: absolute; left: 0; right: 0; top: 21px; height: 1px; background: var(--border); }
+.steam-screen .depth-marks {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-row: 3;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(170px, 100%);
+  margin-block: -2px -5px;
+  background: linear-gradient(#52646e, #52646e) center calc(100% - 8px) / 100% 1px no-repeat;
+}
 .steam-screen .depth-mark {
   position: relative;
-  display: grid;
-  grid-template-rows: 15px 14px;
-  justify-items: center;
-  align-items: center;
-  width: 22px;
-  padding: 0;
+  min-height: 36px;
+  padding: 2px 0 12px;
   border: 0;
-  background: none;
+  border-radius: 2px;
+  background: transparent;
   color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.steam-screen .depth-mark__digit { font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
-.steam-screen .depth-mark__diamond { width: 5px; height: 5px; transform: rotate(45deg); border: 1px solid var(--muted); }
-.steam-screen .depth-mark[data-depleted="true"] .depth-mark__digit { color: var(--muted); }
-.steam-screen .depth-mark[data-depleted="true"] .depth-mark__diamond { background: none; border-color: var(--border); }
-.steam-screen .depth-mark:is([data-selected="true"], [data-active="true"]) { background: #2c383f; border-radius: 2px; }
-.steam-screen .depth-mark:is([data-selected="true"], [data-active="true"])::before {
+.steam-screen .depth-mark:focus-visible {
+  outline: none;
+  text-decoration: underline 2px;
+  text-underline-offset: 2px;
+}
+.steam-screen .depth-mark:hover { background: #2b3a43; }
+.steam-screen .depth-mark[data-depleted="true"] { color: #b3bfc1; }
+.steam-screen .depth-mark[aria-pressed="true"] { background: #30434d; color: #f6ead7; }
+.steam-screen .depth-mark::after {
   content: "";
   position: absolute;
-  left: 3px;
-  top: 3px;
-  border-left: 4px solid var(--text);
+  width: 5px;
+  height: 5px;
+  border: 1px solid #8398a4;
+  background: #222b31;
+  left: calc(50% - 3px);
+  bottom: 5px;
+  transform: rotate(45deg);
+}
+.steam-screen .depth-mark[aria-pressed="true"]::after { background: #d0dde0; border-color: #d0dde0; }
+.steam-screen .depth-mark[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 7px;
+  border-left: 4px solid #d4dfdc;
   border-top: 3px solid transparent;
   border-bottom: 3px solid transparent;
 }
-.steam-screen .depth-mark:is([data-selected="true"], [data-active="true"]) .depth-mark__diamond { background: var(--text); border-color: var(--text); }
-.steam-screen .depth-mark__lock { position: absolute; top: -3px; right: -2px; width: 7px; height: 5px; background: #e3c194; border-radius: 1px; }
+.steam-screen .depth-mark__lock { position: absolute; top: 8px; right: 3px; width: 6px; height: 5px; border: 1px solid #e3c194; border-radius: 1px; }
 .steam-screen .depth-mark__lock::before {
   content: "";
   position: absolute;
-  left: 1px;
-  right: 1px;
-  top: -3px;
-  height: 3px;
+  inset: -4px 0 3px;
   border: 1px solid #e3c194;
   border-bottom: 0;
-  border-radius: 3px 3px 0 0;
+  border-radius: 4px 4px 0 0;
 }
 .steam-screen .vein-depth-row__contents { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px 12px; grid-column: 2; grid-row: 2; }
 .steam-screen .vein-depth-row__contents small { font-size: 13px; line-height: 1.4; color: var(--muted); font-variant-numeric: tabular-nums; }

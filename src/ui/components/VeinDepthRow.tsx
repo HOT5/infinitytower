@@ -82,16 +82,13 @@ export function VeinDepthRow({ cellIndex, cell, mixName, equippedTier, content, 
                 key={layer}
                 type="button"
                 className="depth-mark"
-                data-selected={layer === shown}
-                data-active={layer === activeLayer}
                 data-depleted={depleted}
                 aria-pressed={layer === shown}
                 aria-current={layer === activeLayer ? "true" : undefined}
                 aria-label={parts.join(", ")}
                 onClick={() => setPreview(layer === shown ? null : layer)}
               >
-                <span className="depth-mark__digit" aria-hidden="true">{layer + 1}</span>
-                <span className="depth-mark__diamond" aria-hidden="true" />
+                {layer + 1}
                 {locked ? <span className="depth-mark__lock" aria-hidden="true" /> : null}
               </button>
             );
