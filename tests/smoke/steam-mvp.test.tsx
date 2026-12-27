@@ -28,6 +28,28 @@ afterEach(() => {
 });
 
 describe("Steam MVP smoke — one-sitting mining loop through ordinary UI actions (SC-001)", () => {
+  it("opens on Crafting, supports keyboard recipe tabs, and routes the Forest shortcut back to Crafting", () => {
+    render(<SteamMvpScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Workshop" }));
+    const crafting = screen.getByRole("tab", { name: "Crafting" });
+    const smelting = screen.getByRole("tab", { name: "Smelting" });
+
+    expect(crafting).toHaveAttribute("aria-selected", "true");
+    expect(document.getElementById("craft-pickaxe-1")).toBeVisible();
+    expect(document.getElementById("smelt-copper")).toBeNull();
+
+    fireEvent.keyDown(crafting, { key: "ArrowRight" });
+    expect(smelting).toHaveFocus();
+    expect(smelting).toHaveAttribute("aria-selected", "true");
+    expect(document.getElementById("smelt-copper")).toBeVisible();
+    expect(document.getElementById("craft-pickaxe-1")).toBeNull();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Forest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Go to Workshop" }));
+    expect(crafting).toHaveAttribute("aria-selected", "true");
+    expect(document.getElementById("craft-pickaxe-1")).toHaveFocus();
+  });
+
   it("gathers flint and wood, crafts the flint pickaxe, prospects and identifies a vein, extracts from the row, and persists through reload", () => {
     render(<SteamMvpScreen />);
     expect(document.querySelector(".steam-screen")).not.toBeNull();

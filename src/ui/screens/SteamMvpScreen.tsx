@@ -31,6 +31,9 @@ import {
 
 type ScreenTab = SteamTabId | "inventory";
 
+const WORKSHOP_CATEGORIES = ["Crafting", "Smelting"] as const;
+type WorkshopCategory = (typeof WORKSHOP_CATEGORIES)[number];
+
 const SCREEN_TABS: readonly { id: ScreenTab; label: string }[] = [
   { id: "forest", label: "Forest" },
   { id: "mine", label: "Mine" },
@@ -238,6 +241,7 @@ export function SteamMvpScreen() {
   const runtime = useSyncExternalStore(store.subscribe, store.getSteam);
   const veinRuntime = useSyncExternalStore(store.subscribe, store.getVein);
   const [tab, setTab] = useState<ScreenTab>("forest");
+  const [workshopCategory, setWorkshopCategory] = useState<WorkshopCategory>("Crafting");
   const [announcement, setAnnouncement] = useState("");
   const [offlineDismissed, setOfflineDismissed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -422,6 +426,9 @@ export function SteamMvpScreen() {
 
   const jumpTo = (target: SteamJumpTarget): void => {
     pendingFocusRef.current = target.controlId;
+    if (target.tab === "workshop" && target.controlId.startsWith("craft-pickaxe-")) {
+      setWorkshopCategory("Crafting");
+    }
     if (target.tab !== tab) {
       setTab(target.tab);
       return;
@@ -914,7 +921,7 @@ export function SteamMvpScreen() {
     },
   ];
 
-  const workshopVeinRows: VeinRow[] = [];
+  const workshopVeinRows: Record<WorkshopCategory, VeinRow[]> = { Crafting: [], Smelting: [] };
   for (const recipe of veinContent.smeltRecipes) {
     const ingotLabel = INGOT_LABELS[recipe.ingotId] ?? recipe.ingotId;
     for (const oreId of recipe.sources) {
@@ -922,7 +929,7 @@ export function SteamMvpScreen() {
       const materialName = material?.displayName ?? oreId;
       const enough = (veinRuntime.state.stock[oreId] ?? ZERO).gte(d(1));
       const needText = `Need 1 ${materialName}.`;
-      workshopVeinRows.push({
+      workshopVeinRows.Smelting.push({
         id: `smelt-${oreId}`,
         noun: materialName,
         detail: `Smelts to ${ingotLabel.toLowerCase()}`,
@@ -957,7 +964,7 @@ export function SteamMvpScreen() {
     const missingText = `Needs ${missing.join(" and ")}.`;
     const prereqText = `Craft the ${prereqDef?.name ?? "previous pickaxe"} first.`;
     const reason = owned ? "" : !prereqOwned ? prereqText : missing.length > 0 ? missingText : "";
-    workshopVeinRows.push({
+    workshopVeinRows.Crafting.push({
       id: `craft-pickaxe-${def.tier}`,
       noun: def.name,
       detail: "Equips automatically when owned",
@@ -1503,7 +1510,7 @@ export function SteamMvpScreen() {
             <small>{flintPickText} Then walk the Mine to prospect veins.</small>
           </span>
           <button
-            className="button"
+            className="button navigation"
             data-jump="craft-pickaxe-1"
             onClick={() => jumpTo({ tab: "workshop", controlId: "craft-pickaxe-1" })}
           >
@@ -1577,8 +1584,50 @@ export function SteamMvpScreen() {
             <dd>{furnaceInstalled ? "Installed" : "Unbuilt"}</dd>
           </div>
         </dl>
+        <div
+          className="workshop-categories"
+          role="tablist"
+          aria-label="Workshop recipes"
+          onKeyDown={(event) => {
+            let next: WorkshopCategory;
+            if (event.key === "Home") next = "Crafting";
+            else if (event.key === "End") next = "Smelting";
+            else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+              next = workshopCategory === "Crafting" ? "Smelting" : "Crafting";
+            } else return;
+            event.preventDefault();
+            setWorkshopCategory(next);
+            document.getElementById(`workshop-tab-${next}`)?.focus();
+          }}
+        >
+          {WORKSHOP_CATEGORIES.map((category) => (
+            <button
+              key={category}
+              id={`workshop-tab-${category}`}
+              role="tab"
+              aria-controls={`workshop-recipes-${category}`}
+              aria-selected={workshopCategory === category}
+              tabIndex={workshopCategory === category ? 0 : -1}
+              onClick={() => setWorkshopCategory(category)}
+            >
+              {category}
+            </button>
+          ))}
+        </div>
         <div id="workshop-actions">
-          {tab === "workshop" ? workshopVeinRows.map(renderVeinRow) : null}
+          {WORKSHOP_CATEGORIES.map((category) => (
+            <div
+              key={category}
+              id={`workshop-recipes-${category}`}
+              role="tabpanel"
+              aria-labelledby={`workshop-tab-${category}`}
+              hidden={workshopCategory !== category}
+            >
+              {tab === "workshop" && workshopCategory === category
+                ? workshopVeinRows[category].map(renderVeinRow)
+                : null}
+            </div>
+          ))}
         </div>
       </section>
       <section className="panel" id="power" role="tabpanel" aria-labelledby="tab-power" hidden={tab !== "power"} data-requirements="M03 M04 M08">
@@ -1624,7 +1673,7 @@ export function SteamMvpScreen() {
             {eraText}
           </span>
           <button
-            className="button quest-open"
+            className="button navigation quest-open"
             id="open-quest-book"
             onClick={() => setBookOpen(true)}
           >
@@ -1632,7 +1681,7 @@ export function SteamMvpScreen() {
           </button>
           <div className="settings-chip">
             <button
-              className="button settings-toggle"
+              className="button navigation settings-toggle"
               id="settings-toggle"
               ref={settingsChipRef}
               aria-expanded={settingsOpen}
