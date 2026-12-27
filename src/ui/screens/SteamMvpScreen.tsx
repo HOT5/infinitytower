@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type ReactNode } from "react";
 import { ForestScene, type ForestSceneHandle } from "../components/ForestScene";
 import { type RiverbankAction } from "../components/forestRiverbankArt";
 import { OutpostMap } from "../components/OutpostMap";
@@ -214,7 +214,7 @@ interface VeinRow {
   id: string;
   spriteId?: string;
   noun: string;
-  detail: string;
+  detail?: string;
   inputsText: string;
   outputsText: string;
   verb: string;
@@ -236,6 +236,33 @@ const STOCK_LABELS: Readonly<Record<string, string>> = {
   copperIngot: "Copper ingot",
   ironIngot: "Iron ingot",
 };
+
+interface CompactActionProps {
+  id: string;
+  state: string;
+  icon: ReactNode;
+  noun: string;
+  measure: string;
+  stateText: string;
+  detail?: ReactNode;
+  action: ReactNode;
+}
+
+function CompactAction({ id, state, icon, noun, measure, stateText, detail, action }: CompactActionProps) {
+  return (
+    <div className="compact-row" data-state={state}>
+      <div className="compact-copy">
+        <div className="pixel-row-name">{icon}<b>{noun}</b></div>
+        <div className="compact-measure">{measure}</div>
+        {detail ? <div className="compact-detail">{detail}</div> : null}
+        <p id={`${id}-reason`} className={state === "ready" ? "compact-ready" : "compact-reason"}>
+          {stateText}
+        </p>
+      </div>
+      {action}
+    </div>
+  );
+}
 
 export function SteamMvpScreen() {
   const runtime = useSyncExternalStore(store.subscribe, store.getSteam);
@@ -693,15 +720,11 @@ export function SteamMvpScreen() {
   const veinRowIconName = (id: string): string => {
     if (id === "mine-stone") return "stone";
     if (id === "vein-gather-wood") return "wood";
-    if (id.startsWith("vein-gather-")) return "flint";
+    if (id === "vein-gather-flint") return "flint";
+    if (id.startsWith("forest-")) return id.slice("forest-".length);
+    if (id.startsWith("craft-pickaxe-")) return "pick";
     if (id.startsWith("smelt-")) return "ingot";
     return "ore";
-  };
-
-  const veinRowStampName = (id: string): string => {
-    if (id === "vein-gather-wood") return "forest";
-    if (id.startsWith("smelt-")) return "bench";
-    return "pick";
   };
 
   const renderRow = (action: SteamActionView, inInventory: boolean) => {
@@ -723,6 +746,54 @@ export function SteamMvpScreen() {
     ]
       .filter((part) => part !== "")
       .join(" ");
+    const actionButton = (
+      <button
+        className={isWoodGather ? "button primary" : "button"}
+        id={action.id}
+        data-command={dataCommandOf(action.command)}
+        data-item={
+          action.command?.kind === "gather"
+            ? action.command.sourceId
+            : action.command?.kind === "startRecipe"
+              ? action.command.recipeId
+              : undefined
+        }
+        aria-describedby={`${action.id}-reason`}
+        aria-disabled={blocked || complete}
+        aria-label={complete ? `${action.label} — complete` : action.label}
+        onClick={() => onActionClick(action)}
+      >
+        {inInventory ? <PixelIcon name={rowStampName(action)} className="tool-stamp" /> : null}
+        <span>{complete && action.completeLabel !== null ? action.completeLabel : action.verb}</span>
+      </button>
+    );
+    const jumpButton = (
+      <button
+        className="jump"
+        data-jump={showJump && target !== null ? target.controlId : undefined}
+        hidden={!showJump || target === null}
+        onClick={() => {
+          if (showJump && target !== null) jumpTo(target);
+        }}
+      >
+        {showJump && target !== null ? jumpLabel(target) : null}
+      </button>
+    );
+    if (!inInventory) {
+      return (
+        <CompactAction
+          key={action.id}
+          id={action.id}
+          state={action.state}
+          icon={<PixelIcon name={rowIconName(action)} />}
+          noun={rowNoun(action)}
+          measure={[action.inputsText, action.outputsText].filter(Boolean).join(" → ")}
+          stateText={reasonText || (complete ? "Complete" : "Ready")}
+          detail={<><small>{rowDetail(action)}</small>{jumpButton}</>}
+          action={actionButton}
+        />
+      );
+    }
     return (
       <div className={rowClasses} data-state={action.state} key={action.id}>
         <div className="pixel-row-name">
@@ -737,38 +808,11 @@ export function SteamMvpScreen() {
           <small>{hideHeld ? "" : action.outputsText}</small>
         </div>
         <div>
-          <button
-            className={isWoodGather ? "button primary" : "button"}
-            id={action.id}
-            data-command={dataCommandOf(action.command)}
-            data-item={
-              action.command?.kind === "gather"
-                ? action.command.sourceId
-                : action.command?.kind === "startRecipe"
-                  ? action.command.recipeId
-                  : undefined
-            }
-            aria-describedby={`${action.id}-reason`}
-            aria-disabled={blocked || complete}
-            aria-label={complete ? `${action.label} — complete` : action.label}
-            onClick={() => onActionClick(action)}
-          >
-            <PixelIcon name={rowStampName(action)} className="tool-stamp" />
-            <span>{complete && action.completeLabel !== null ? action.completeLabel : action.verb}</span>
-          </button>
+          {actionButton}
           <small id={`${action.id}-reason`} className="reason">
             {reasonText || null}
           </small>
-          <button
-            className="jump"
-            data-jump={showJump && target !== null ? target.controlId : undefined}
-            hidden={!showJump || target === null}
-            onClick={() => {
-              if (showJump && target !== null) jumpTo(target);
-            }}
-          >
-            {showJump && target !== null ? jumpLabel(target) : null}
-          </button>
+          {jumpButton}
         </div>
       </div>
     );
@@ -781,54 +825,49 @@ export function SteamMvpScreen() {
     setAnnouncement(`${label} accepted.`);
   };
 
-  const renderVeinRow = (row: VeinRow) => {
+  const renderVeinRow = (row: VeinRow, showReady = false) => {
     const complete = row.complete === true;
-    const reasonText = !complete && (row.reason ?? "") !== "" ? (row.reason ?? "") : "";
-    const mixSprite = row.spriteId !== undefined ? spriteCell("mix", row.spriteId) : null;
+    const reasonText = complete ? "Already crafted." : row.reason ?? "";
+    const sprite = row.spriteId !== undefined
+      ? spriteCell("mix", row.spriteId)
+      : row.id.startsWith("smelt-") ? spriteCell("material", row.id.slice("smelt-".length)) : null;
     return (
-      <div
-        className={`row action-row${row.primary === true ? " forest-gather" : ""}`}
-        data-state={complete ? "complete" : "ready"}
+      <CompactAction
         key={row.id}
-      >
-        <div className="pixel-row-name">
-          {mixSprite !== null ? <OreSprite cell={mixSprite} /> : <PixelIcon name={veinRowIconName(row.id)} />}
-          <div>
-            <b>{row.noun}</b>
-            <small>{row.detail}</small>
-          </div>
-        </div>
-        <div>
-          <small>{row.inputsText}</small>
-          <small>{row.outputsText}</small>
-        </div>
-        <div>
-          <button
-            className={row.primary === true ? "button primary" : "button"}
-            id={row.id}
-            aria-describedby={`${row.id}-reason`}
-            aria-disabled={reasonText !== "" || complete}
-            aria-label={complete ? `${row.verb} — complete` : row.verb}
-            onClick={row.onClick}
-          >
-            <PixelIcon name={veinRowStampName(row.id)} className="tool-stamp" />
-            <span>{complete && row.completeLabel != null ? row.completeLabel : row.verb}</span>
-          </button>
-          <small id={`${row.id}-reason`} className="reason">
-            {reasonText || null}
-          </small>
-        </div>
-      </div>
+        id={row.id}
+        state={complete ? "complete" : reasonText ? "blocked" : "ready"}
+        icon={sprite !== null ? <OreSprite cell={sprite} /> : <PixelIcon name={veinRowIconName(row.id)} />}
+        noun={row.noun}
+        measure={`${row.inputsText} → ${row.outputsText}`}
+        stateText={reasonText || (showReady ? "Ready" : "")}
+        detail={row.detail ? <small>{row.detail}</small> : null}
+        action={<button
+          className={row.primary ? "button primary" : "button"}
+          id={row.id}
+          aria-describedby={`${row.id}-reason`}
+          aria-disabled={reasonText !== ""}
+          aria-label={showReady && tab === "workshop" ? `${row.verb} ${row.noun}${complete ? " — complete" : ""}` : row.verb}
+          onClick={row.onClick}
+        >
+          {complete && row.completeLabel != null ? row.completeLabel : row.verb}
+        </button>}
+      />
     );
   };
 
-  const forestVeinRows: VeinRow[] = [
+  const renderActionGroup = (name: string, actions: readonly VeinRow[]) => (
+    <section className="compact-group" key={name}>
+      <h3>{name}</h3>
+      {actions.map((action) => renderVeinRow(action, true))}
+    </section>
+  );
+
+  const forestEdgeRows: VeinRow[] = [
     {
       id: "vein-gather-wood",
       noun: "Wood",
-      detail: "Trees at the forest edge",
-      inputsText: "by hand",
-      outputsText: "+1 Wood",
+      inputsText: "By hand",
+      outputsText: "1 Wood",
       verb: "Cut wood",
       primary: true,
       onClick: () => onVeinGather("forest-wood", "Cut wood"),
@@ -836,11 +875,19 @@ export function SteamMvpScreen() {
     {
       id: "vein-gather-flint",
       noun: "Flint",
-      detail: "Loose stones along the path",
-      inputsText: "by hand",
-      outputsText: "+1 Flint",
+      inputsText: "By hand",
+      outputsText: "1 Flint",
       verb: "Gather flint",
       onClick: () => onVeinGather("forest-flint", "Gather flint"),
+    },
+    {
+      id: "forest-dirt",
+      noun: "Dirt",
+      inputsText: "By hand",
+      outputsText: "1 Dirt",
+      verb: "Dig dirt",
+      primary: true,
+      onClick: () => onRiverbankPress("dirt"),
     },
   ];
 
@@ -858,22 +905,10 @@ export function SteamMvpScreen() {
   };
   const riverbankVeinRows: VeinRow[] = [
     {
-      id: "forest-water",
-      noun: "Water",
-      detail: "The river bucket at the bank",
-      inputsText: "with the bucket",
-      outputsText: "+5 Water",
-      verb: "Fill up bucket",
-      primary: true,
-      reason: riverWater?.blocker != null ? describeBlocker(riverWater.blocker) : "",
-      onClick: () => onRiverbankPress("water"),
-    },
-    {
       id: "forest-clay",
       noun: "Clay",
-      detail: "The left-bank clay seam",
-      inputsText: "by hand",
-      outputsText: "+1 Clay",
+      inputsText: "By hand",
+      outputsText: "1 Clay",
       verb: "Dig clay",
       primary: true,
       onClick: () => onRiverbankPress("clay"),
@@ -881,22 +916,25 @@ export function SteamMvpScreen() {
     {
       id: "forest-gravel",
       noun: "Gravel",
-      detail: "The right-bank loose stones",
-      inputsText: "by hand",
-      outputsText: "+1 Gravel",
+      inputsText: "By hand",
+      outputsText: "1 Gravel",
       verb: "Dig gravel",
       primary: true,
       onClick: () => onRiverbankPress("gravel"),
     },
     {
-      id: "forest-dirt",
-      noun: "Dirt",
-      detail: "The dry ground at the far left",
-      inputsText: "by hand",
-      outputsText: "+1 Dirt",
-      verb: "Dig dirt",
+      id: "forest-water",
+      noun: "Water",
+      inputsText: "By hand",
+      outputsText: "5 Water",
+      verb: "Fill bucket",
       primary: true,
-      onClick: () => onRiverbankPress("dirt"),
+      reason: riverWater?.blocker == null
+        ? ""
+        : riverWater.blocker.reason === "locked"
+          ? "Alloy bronze to unlock water."
+          : describeBlocker(riverWater.blocker),
+      onClick: () => onRiverbankPress("water"),
     },
   ];
 
@@ -921,20 +959,18 @@ export function SteamMvpScreen() {
     },
   ];
 
-  const workshopVeinRows: Record<WorkshopCategory, VeinRow[]> = { Crafting: [], Smelting: [] };
-  for (const recipe of veinContent.smeltRecipes) {
+  const smeltingGroups = veinContent.smeltRecipes.map((recipe) => {
     const ingotLabel = INGOT_LABELS[recipe.ingotId] ?? recipe.ingotId;
-    for (const oreId of recipe.sources) {
+    const actions = recipe.sources.map((oreId): VeinRow => {
       const material = veinContent.materials.find((entry) => entry.id === oreId);
       const materialName = material?.displayName ?? oreId;
       const enough = (veinRuntime.state.stock[oreId] ?? ZERO).gte(d(1));
       const needText = `Need 1 ${materialName}.`;
-      workshopVeinRows.Smelting.push({
+      return {
         id: `smelt-${oreId}`,
         noun: materialName,
-        detail: `Smelts to ${ingotLabel.toLowerCase()}`,
         inputsText: `1 ${materialName}`,
-        outputsText: `+1 ${ingotLabel}`,
+        outputsText: `1 ${ingotLabel}`,
         verb: "Smelt",
         reason: enough ? "" : needText,
         onClick: () => {
@@ -945,10 +981,11 @@ export function SteamMvpScreen() {
           store.dispatchVein({ kind: "smelt", oreId });
           setAnnouncement(`${materialName} smelted into ${ingotLabel.toLowerCase()}.`);
         },
-      });
-    }
-  }
-  for (const def of veinContent.pickaxes) {
+      };
+    });
+    return { name: ingotLabel, actions };
+  });
+  const craftingRows = veinContent.pickaxes.map((def): VeinRow => {
     const owned = veinRuntime.state.pickaxesOwned.includes(def.tier);
     const prereqDef =
       def.prerequisiteTier !== null
@@ -957,21 +994,21 @@ export function SteamMvpScreen() {
     const prereqOwned = def.prerequisiteTier === null || veinRuntime.state.pickaxesOwned.includes(def.prerequisiteTier);
     const missing: string[] = [];
     for (const [id, qty] of Object.entries(def.inputs)) {
-      if ((veinRuntime.state.stock[id] ?? ZERO).lt(qty)) {
-        missing.push(`${qty.toString()} ${STOCK_LABELS[id] ?? id}`);
+      const shortfall = qty.sub(veinRuntime.state.stock[id] ?? ZERO);
+      if (shortfall.gt(ZERO)) {
+        missing.push(`${shortfall.toString()} ${STOCK_LABELS[id] ?? id}`);
       }
     }
-    const missingText = `Needs ${missing.join(" and ")}.`;
+    const missingText = `Need ${missing.join(" and ")}.`;
     const prereqText = `Craft the ${prereqDef?.name ?? "previous pickaxe"} first.`;
     const reason = owned ? "" : !prereqOwned ? prereqText : missing.length > 0 ? missingText : "";
-    workshopVeinRows.Crafting.push({
+    return {
       id: `craft-pickaxe-${def.tier}`,
       noun: def.name,
-      detail: "Equips automatically when owned",
       inputsText: Object.entries(def.inputs)
         .map(([id, qty]) => `${qty.toString()} ${STOCK_LABELS[id] ?? id}`)
-        .join(" · "),
-      outputsText: owned ? "Owned" : `Mines level ${def.level} materials`,
+        .join(" + "),
+      outputsText: `1 ${def.name}`,
       verb: "Craft",
       complete: owned,
       completeLabel: "Crafted",
@@ -992,8 +1029,8 @@ export function SteamMvpScreen() {
         store.dispatchVein({ kind: "craftPickaxe", tier: def.tier });
         setAnnouncement(`${def.name} crafted.`);
       },
-    });
-  }
+    };
+  });
 
   const veinState = veinRuntime.state;
   const equippedTier = equippedLevel(veinState);
@@ -1360,6 +1397,35 @@ export function SteamMvpScreen() {
     .filter((a): a is SteamActionView => a !== undefined);
 
   const inInventory = tab === "inventory";
+  const compactWorksite = tab === "forest" || tab === "workshop";
+  const veinBalance = (id: string) => (veinState.stock[id] ?? ZERO).toString();
+  const quickStock = (
+    <details className="worksite-stock">
+      <summary>
+        Stockpile · {veinBalance("wood")} wood · {veinBalance("flint")} flint · {veinBalance("copperIngot")} Cu ingots
+      </summary>
+      <dl>
+        {["wood", "flint", "dirt", "clay", "gravel", "water", ...veinContent.smeltRecipes.flatMap(
+          (recipe) => [...recipe.sources, recipe.ingotId],
+        )].map((id) => {
+          const gatherStock = ["dirt", "clay", "gravel", "water"].includes(id);
+          const name = STOCK_LABELS[id] ?? veinContent.materials.find((material) => material.id === id)?.displayName
+            ?? steamResourceName(id);
+          return (
+            <div key={id}>
+              <dt>{name}</dt>
+              <dd>{gatherStock ? (state.inventory[id] ?? ZERO).toString() : veinBalance(id)}</dd>
+            </div>
+          );
+        })}
+      </dl>
+    </details>
+  );
+  const feedback = (
+    <p className="actions-feedback" id="feedback" role="status" aria-live="polite">
+      {announcement || null}
+    </p>
+  );
 
   const stockPanel = (
     <section className="panel stock-panel" id="stock" tabIndex={-1} data-requirements="M02 M04">
@@ -1492,17 +1558,15 @@ export function SteamMvpScreen() {
           </button>
         </div>
       </section>
-      <section className="panel" id="forest" role="tabpanel" aria-labelledby="tab-forest" data-requirements="M01 M02" hidden={tab !== "forest"}>
-        <div className="heading">
-          <h2>Forest</h2>
-          <small className="coal">Hand gathering</small>
-        </div>
-        <p className="muted">Cut wood and gather flint by hand. Both feed your mining stockpile.</p>
-        <p className="muted">
-          Dig dirt on the dry ground at the far left. Dig clay at the left bank and collect gravel at the right bank. <span id="forest-water-requirement">Use the river bucket to collect water after alloying bronze.</span>
-        </p>
-        <div id="forest-actions">
-          {tab === "forest" ? [...forestVeinRows, ...riverbankVeinRows].map(renderVeinRow) : null}
+      {compactWorksite ? <div className="worksite-readouts">{quickStock}{feedback}</div> : null}
+      <section className="compact-worksite" id="forest" role="tabpanel" aria-labelledby="tab-forest" data-requirements="M01 M02" hidden={tab !== "forest"}>
+        <h2>Forest</h2>
+        {tab === "forest" ? <div className="scene-surface forest-frame">{sceneSurface}</div> : null}
+        <div id="forest-actions" className="panel compact-actions" aria-label="Available actions">
+          {tab === "forest" ? [
+            renderActionGroup("Forest edge", forestEdgeRows),
+            renderActionGroup("Riverbank", riverbankVeinRows),
+          ] : null}
         </div>
         <div className="forest-route">
           <span>
@@ -1535,7 +1599,7 @@ export function SteamMvpScreen() {
           </p>
         ) : null}
         <div id="mine-actions">
-          {tab === "mine" ? mineStoneVeinRows.map(renderVeinRow) : null}
+          {tab === "mine" ? mineStoneVeinRows.map((row) => renderVeinRow(row)) : null}
         </div>
         <div className="controls" id="mine-controls">
           <button
@@ -1562,28 +1626,11 @@ export function SteamMvpScreen() {
           </small>
         </div>
         <div id="vein-list">
-          {tab === "mine" ? discoveredVeinRows.map(renderVeinRow) : null}
+          {tab === "mine" ? discoveredVeinRows.map((row) => renderVeinRow(row)) : null}
         </div>
       </section>
-      <section className="panel" id="workshop" role="tabpanel" aria-labelledby="tab-workshop" hidden={tab !== "workshop"} data-requirements="M01 M02 M03">
-        <div className="heading">
-          <h2>Workshop</h2>
-        </div>
-        <p className="muted">Smelt ores into ingots, then craft a better pickaxe. This Workshop is your furnace and bench.</p>
-        <dl className="kv" id="equipment">
-          <div>
-            <dt>Workbench</dt>
-            <dd>{state.machines["workbench"]?.installed === true ? "Installed" : "Unbuilt"}</dd>
-          </div>
-          <div>
-            <dt>Stone pick</dt>
-            <dd>{pick ? "Permanent" : "Uncrafted"}</dd>
-          </div>
-          <div>
-            <dt>Furnace</dt>
-            <dd>{furnaceInstalled ? "Installed" : "Unbuilt"}</dd>
-          </div>
-        </dl>
+      <section className="compact-worksite" id="workshop" role="tabpanel" aria-labelledby="tab-workshop" hidden={tab !== "workshop"} data-requirements="M01 M02 M03">
+        <h2>Workshop</h2>
         <div
           className="workshop-categories"
           role="tablist"
@@ -1620,12 +1667,15 @@ export function SteamMvpScreen() {
               key={category}
               id={`workshop-recipes-${category}`}
               role="tabpanel"
+              className="panel compact-actions"
               aria-labelledby={`workshop-tab-${category}`}
               hidden={workshopCategory !== category}
             >
-              {tab === "workshop" && workshopCategory === category
-                ? workshopVeinRows[category].map(renderVeinRow)
-                : null}
+              {tab === "workshop" && workshopCategory === category ? (
+                category === "Crafting"
+                  ? renderActionGroup("Pickaxes", craftingRows)
+                  : smeltingGroups.map(({ name, actions }) => renderActionGroup(name, actions))
+              ) : null}
             </div>
           ))}
         </div>
@@ -1655,14 +1705,12 @@ export function SteamMvpScreen() {
         </p>
         {!inInventory ? processorBody : null}
       </section>
-      <p className="actions-feedback" id="feedback" role="status" aria-live="polite">
-        {announcement || null}
-      </p>
+      {!compactWorksite ? feedback : null}
     </div>
   );
 
   return (
-    <div className="steam-screen">
+    <div className="steam-screen" data-compact-worksite={compactWorksite || undefined}>
       <header>
         <div className="bar">
           <span className="mark" aria-hidden="true">
@@ -1759,13 +1807,13 @@ export function SteamMvpScreen() {
       </header>
       <main data-requirements="M01 M02 M03 M04 M05 M06 M07 M08 M09 M10">
         {workDiv}
-        <aside className="summary" aria-label="Scene and goals">
+        <aside className="summary" aria-label="Scene and goals" hidden={tab === "forest"}>
           <div className="side-ledger">
             <p className="scene-caption">
               <span aria-hidden="true">● </span>
               {captionText}
             </p>
-            <div className="scene-surface">{sceneSurface}</div>
+            {tab !== "forest" ? <div className="scene-surface">{sceneSurface}</div> : null}
           </div>
         </aside>
       </main>
