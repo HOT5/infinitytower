@@ -103,11 +103,25 @@ describe("Steam MVP smoke — layout reflow contracts", () => {
 
     expect(container.querySelectorAll(".steam-screen")).toHaveLength(1);
     expect(container.querySelectorAll(".routes")).toHaveLength(1);
-    expect(container.querySelectorAll(".quest")).toHaveLength(1);
+    expect(container.querySelectorAll(".quest")).toHaveLength(0);
     expect(container.querySelectorAll(".work")).toHaveLength(1);
     expect(container.querySelectorAll(".summary")).toHaveLength(1);
     const ids = [...container.querySelectorAll("[id]")].map((el) => el.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("Steam MVP smoke — quest book overlay", () => {
+  it("opens from the top bar button, lists all 12 quests, and Escape closes with focus restored", () => {
+    render(<SteamMvpScreen />);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open quest book" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(dialog.querySelectorAll(".quest")).toHaveLength(12);
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement?.id).toBe("open-quest-book");
   });
 });
 

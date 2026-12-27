@@ -4,6 +4,7 @@ import { type RiverbankAction } from "../components/forestRiverbankArt";
 import { OutpostMap } from "../components/OutpostMap";
 import { OreSprite } from "../components/OreSprite";
 import { PixelIcon } from "../components/PixelIcon";
+import { QuestBook } from "../components/QuestBook";
 import { VeinField } from "../components/VeinField";
 import { spriteCell } from "../components/veinAtlas";
 import { cellMinable, equippedLevel } from "../../engine/vein";
@@ -13,6 +14,7 @@ import { VEIN_SAVE_KEY } from "../../engine/save/schema";
 import { ZERO, d } from "../../lib/decimal";
 import { store } from "../../state/store";
 import {
+  selectQuestBook,
   selectSteamView,
   steamInputJumpTarget,
   steamRecipeLabel,
@@ -21,7 +23,6 @@ import {
   steamUnit,
   type SteamActionView,
   type SteamBlockerView,
-  type SteamGoalView,
   type SteamJumpTarget,
   type SteamOfflineSummaryView,
   type SteamTabId,
@@ -237,20 +238,18 @@ export function SteamMvpScreen() {
   const runtime = useSyncExternalStore(store.subscribe, store.getSteam);
   const veinRuntime = useSyncExternalStore(store.subscribe, store.getVein);
   const [tab, setTab] = useState<ScreenTab>("forest");
-  const [pin, setPin] = useState<string>("q-wood");
   const [announcement, setAnnouncement] = useState("");
   const [offlineDismissed, setOfflineDismissed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [resetArmed, setResetArmed] = useState(false);
+  const [bookOpen, setBookOpen] = useState(false);
   const pendingFocusRef = useRef<string | null>(null);
   const tabRefs = useRef(new Map<ScreenTab, HTMLButtonElement | null>());
   const settingsChipRef = useRef<HTMLButtonElement | null>(null);
   const prevFactsRef = useRef<Record<string, boolean> | null>(null);
   const prevCountersRef = useRef<Record<string, number> | null>(null);
-  const prevPinRef = useRef<string | null>(null);
   const prevBlockerSigRef = useRef<string | null>(null);
   const lastActionRef = useRef<string | null>(null);
-  const pinClickRef = useRef(false);
 
   const state = runtime.state ?? createInitialSteamState(Date.now(), steamContent);
   const hasState = runtime.state !== null;
@@ -270,28 +269,17 @@ export function SteamMvpScreen() {
 
   const view = useMemo(
     () => ({
-      ...selectSteamView(state, steamContent, baseTab, pin),
+      ...selectSteamView(state, steamContent, baseTab),
       offlineSummary: runtime.offlineSummary,
       recovery: runtime.recovery,
     }),
-    [state, runtime, baseTab, pin],
+    [state, runtime, baseTab],
   );
 
   const allTabViews = useMemo(
-    () => SOURCE_TABS.map((sourceTab) => selectSteamView(state, steamContent, sourceTab, pin)),
-    [state, pin],
+    () => SOURCE_TABS.map((sourceTab) => selectSteamView(state, steamContent, sourceTab)),
+    [state],
   );
-
-  useEffect(() => {
-    const goal = view.goals.find((g) => g.id === pin);
-    if (goal !== undefined && !goal.complete) return;
-    const next = view.goals.find((g) => !g.complete);
-    if (next !== undefined) {
-      setPin(next.id);
-      return;
-    }
-    if (view.goals.length > 0) setPin(view.goals[view.goals.length - 1].id);
-  }, [view, pin]);
 
   useEffect(() => {
     const messages: string[] = [];
@@ -317,13 +305,6 @@ export function SteamMvpScreen() {
         }
       }
     }
-    if (prevPinRef.current !== null && prevPinRef.current !== pin) {
-      if (pinClickRef.current) pinClickRef.current = false;
-      else {
-        const goal = view.goals.find((g) => g.id === pin);
-        if (goal !== undefined) messages.push(`Next goal: ${goal.title}`);
-      }
-    }
     const processorView = view.machineViews["steam-processor"];
     const sig =
       processorView !== undefined && processorView.runMode !== "off" && processorView.displayBlocker !== null
@@ -334,10 +315,9 @@ export function SteamMvpScreen() {
     }
     prevFactsRef.current = state.facts;
     prevCountersRef.current = state.counters;
-    prevPinRef.current = pin;
     prevBlockerSigRef.current = sig;
     if (messages.length > 0) setAnnouncement(messages.join(" · "));
-  }, [state, view, pin]);
+  }, [state, view]);
 
   useEffect(() => {
     const id = pendingFocusRef.current;
@@ -385,10 +365,6 @@ export function SteamMvpScreen() {
   const running = utilityRow !== null && utilityRow.allocated.gt(ZERO);
   const supplyText = utilityRow !== null ? utilityRow.supply.toString() : "0";
   const allocatedText = utilityRow !== null ? utilityRow.allocated.toString() : "0";
-  const woodText = (veinRuntime.state.stock["wood"] ?? ZERO).toString();
-  const flintText = (veinRuntime.state.stock["flint"] ?? ZERO).toString();
-  const copperIngotText = (veinRuntime.state.stock["copperIngot"] ?? ZERO).toString();
-  const ironIngotText = (veinRuntime.state.stock["ironIngot"] ?? ZERO).toString();
   const waterText = (state.inventory["water"] ?? ZERO).toString();
 
   const awaitingIds = new Set<string>();
@@ -540,23 +516,6 @@ export function SteamMvpScreen() {
     controls.find((a) => a.id === "toggle-steam-boiler") ??
     allTabActions.find((a) => a.id === "toggle-steam-boiler");
 
-  const pinnedGoal = view.pinnedGoal;
-  const pinWon = pinnedGoal !== null && pinnedGoal.isProof && pinnedGoal.complete;
-  const pinJumpTarget: SteamJumpTarget | null = pinWon
-    ? { tab: "tower", controlId: "run-steam-processor" }
-    : (pinnedGoal?.jump ?? null);
-  const pinJumpHidden = (tab === "forest" || tab === "inventory") && pin === "q-wood";
-  const pinJumpText = pinWon
-    ? "Inspect Tower"
-    : pinJumpTarget !== null
-      ? `Go to ${jumpLabel(pinJumpTarget).replace(/^Go to /, "").toLowerCase()}`
-      : "";
-  const pinHelp = pinWon
-    ? "LV remains a future milestone."
-    : view.pinnedHelpBlocker !== null
-      ? describeBlocker(view.pinnedHelpBlocker)
-      : "";
-
   const eraText = view.proof.won ? "Steam Age complete" : bronze ? "Steam Age" : "Stone Age";
   const phaseText = view.proof.won ? "Steam Age complete" : bronze ? "Steam Age" : pick ? "Ore processing" : "Hand gathering";
   const steamRateText = running
@@ -580,24 +539,9 @@ export function SteamMvpScreen() {
     const source = command.kind === "gather" ? steamContent.sources.find((s) => s.id === command.sourceId) : undefined;
     lastActionRef.current =
       command.kind === "gather" && source !== undefined ? Object.keys(source.gain)[0] : null;
-    let accepted = `${action.label} accepted.`;
-    if (command.kind === "gather" || command.kind === "startRecipe") {
-      const fresh = store.getSteam().state;
-      if (fresh !== null) {
-        const goalsAfter = selectSteamView(fresh, steamContent, baseTab, pin).goals;
-        const current = goalsAfter.find((g) => g.id === pin);
-        if (current === undefined || current.complete) {
-          const next = goalsAfter.find((g) => !g.complete) ?? goalsAfter[goalsAfter.length - 1] ?? null;
-          if (next !== null && next.id !== pin) {
-            accepted += ` Next goal: ${next.title}.`;
-            pinClickRef.current = true;
-          }
-        }
-      }
-    }
     setAnnouncement(
       command.kind === "gather" || command.kind === "startRecipe"
-        ? accepted
+        ? `${action.label} accepted.`
         : command.kind === "runMachine"
           ? command.mode === "once"
             ? "Single batch ordered."
@@ -606,22 +550,6 @@ export function SteamMvpScreen() {
             ? "Repeat ends after the current batch."
             : "Controls updated.",
     );
-  };
-
-  const handleStockJump = (): void => {
-    if (tab === "inventory") {
-      const el = document.getElementById("stock");
-      el?.focus();
-      el?.scrollIntoView?.({ block: "nearest" });
-      return;
-    }
-    pendingFocusRef.current = "stock";
-    setTab("inventory");
-  };
-
-  const handleGoalClick = (goal: SteamGoalView): void => {
-    setPin(goal.id);
-    if (goal.jump !== null) jumpTo(goal.jump);
   };
 
   const handleExport = (): void => {
@@ -1404,55 +1332,6 @@ export function SteamMvpScreen() {
 
   const inInventory = tab === "inventory";
 
-  const questPanel = (
-    <section className="panel quest" aria-labelledby="quest-title" data-requirements="M01 M03 M05 M06">
-      <div className="heading">
-        <h2 id="quest-title">
-          <PixelIcon name="quest" />
-          Quest Book
-        </h2>
-        <small className="coal" id="quest-total">
-          {view.goals.filter((g) => g.complete).length} / {view.goalCount} complete
-        </small>
-      </div>
-      <strong className="quest-name" id="pin-name">
-        {pinWon ? "Steam Age complete" : (pinnedGoal?.title ?? "")}
-      </strong>
-      <div className="progress">
-        <small id="pin-progress">
-          {pinnedGoal !== null
-            ? `${pinnedGoal.current} / ${pinnedGoal.target}${pinnedGoal.isProof ? " repeat batches" : ""}`
-            : ""}
-        </small>
-        <progress
-          aria-label="Pinned quest progress"
-          id="pin-meter"
-          max={Math.max(1, pinnedGoal?.target ?? 1)}
-          value={pinnedGoal?.current ?? 0}
-        />
-      </div>
-      <div className="quest-links">
-        <button
-          className="jump"
-          id="pin-jump"
-          data-jump={pinJumpTarget?.controlId}
-          hidden={pinJumpHidden || pinJumpTarget === null}
-          onClick={() => {
-            if (pinJumpTarget !== null && !pinJumpHidden) jumpTo(pinJumpTarget);
-          }}
-        >
-          {pinJumpTarget !== null ? pinJumpText : null}
-        </button>
-        <button className="jump" id="stock-jump" onClick={handleStockJump}>
-          Stockpile
-        </button>
-      </div>
-      <p className="muted" id="pin-help">
-        {pinHelp || null}
-      </p>
-    </section>
-  );
-
   const stockPanel = (
     <section className="panel stock-panel" id="stock" tabIndex={-1} data-requirements="M02 M04">
       <details id="stock-details" open>
@@ -1516,32 +1395,6 @@ export function SteamMvpScreen() {
         {inInventory ? towerRowList.map((action) => renderRow(action, true)) : null}
         {inInventory ? processorBody : null}
       </div>
-    </section>
-  );
-
-  const goalsPanel = (
-    <section className="panel goals-panel" data-requirements="M06">
-      <details id="goal-details">
-        <summary>Quest goals</summary>
-        <ul className="quest-list" id="quest-goals">
-          {view.goals.map((goal) => (
-            <li className="quest-row" key={goal.id}>
-              <span>
-                {goal.title} · {goal.current}/{goal.target}
-              </span>
-              <button
-                className="jump"
-                id={`goal-${goal.id}`}
-                data-goal={goal.id}
-                aria-label={`${goal.complete ? "View" : "Pin"} ${goal.title}`}
-                onClick={() => handleGoalClick(goal)}
-              >
-                {goal.complete ? "View" : "Pin"}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </details>
     </section>
   );
 
@@ -1745,44 +1598,13 @@ export function SteamMvpScreen() {
           <span className="era" id="era">
             {eraText}
           </span>
-          <div className="wallet">
-            <span className="token coal">
-              <i aria-hidden="true">
-                <PixelIcon name="wood" />
-              </i>
-              <small>Wood</small>
-              <b id="bar-wood" aria-label={`Wood ${woodText}`}>
-                {woodText}
-              </b>
-            </span>
-            <span className="token energy">
-              <i aria-hidden="true">
-                <PixelIcon name="stone" />
-              </i>
-              <small>Flint</small>
-              <b id="bar-flint" aria-label={`Flint ${flintText}`}>
-                {flintText}
-              </b>
-            </span>
-            <span className="token science">
-              <i aria-hidden="true">
-                <PixelIcon name="ingot" />
-              </i>
-              <small>Cu ingot</small>
-              <b id="bar-copper-ingot" aria-label={`Copper ingots ${copperIngotText}`}>
-                {copperIngotText}
-              </b>
-            </span>
-            <span className="token science">
-              <i aria-hidden="true">
-                <PixelIcon name="ingot" />
-              </i>
-              <small>Fe ingot</small>
-              <b id="bar-iron-ingot" aria-label={`Iron ingots ${ironIngotText}`}>
-                {ironIngotText}
-              </b>
-            </span>
-          </div>
+          <button
+            className="button quest-open"
+            id="open-quest-book"
+            onClick={() => setBookOpen(true)}
+          >
+            Open quest book
+          </button>
           <div className="settings-chip">
             <button
               className="button settings-toggle"
@@ -1870,11 +1692,18 @@ export function SteamMvpScreen() {
               {captionText}
             </p>
             <div className="scene-surface">{sceneSurface}</div>
-            {questPanel}
-            {goalsPanel}
           </div>
         </aside>
       </main>
+      {bookOpen ? (
+        <QuestBook
+          entries={selectQuestBook(state, steamContent)}
+          onClose={() => {
+            setBookOpen(false);
+            document.getElementById("open-quest-book")?.focus();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

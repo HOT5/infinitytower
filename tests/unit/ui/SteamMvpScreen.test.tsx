@@ -172,7 +172,7 @@ describe("Steam MVP shell — recovery and storage", () => {
 describe("Steam MVP shell — selector stages", () => {
   it("matches selector stages to the catalog walkthrough at 87 seconds", () => {
     const state = runSteamWalkthrough(steamContent, 87000);
-    const view = selectSteamView(state, steamContent, "tower", "q-wood");
+    const view = selectSteamView(state, steamContent, "tower");
     const row = (resourceId: string) => view.stockRows.find((r) => r.resourceId === resourceId);
     expect(row("copper")?.available).toBe("6");
     expect(row("water")?.available).toBe("30");
