@@ -14,7 +14,7 @@ npm run lint         # ESLint
 npm run preview      # Preview production build
 ```
 
-Run a single test file: `npx vitest run tests/unit/resolver.test.ts`
+Run a single test file: `npx vitest run tests/unit/steam/persistence.test.ts`
 
 All quality gates must be green before merging: **typecheck**, **lint**, **test**, spec acceptance scenarios, Feature Ledger updated, ponytail-debt cleared, and (for UI changes) frontend-design gate cleared.
 
@@ -33,8 +33,8 @@ content/ → engine/ → state/ → ui/
 **`src/content/`** — Declarative game data (`mining.ts` is the main file: pickaxe tiers, ore types, mine/site/node definitions, tuning constants). Adding a new tool, node type, or resource channel = one data entry, never an engine edit.
 
 **`src/engine/`** — Pure deterministic simulation. Key files:
-- `mining/resolver.ts` — single pure `resolve(action, site, content, rng) → outcome` folding ordered pure effect stages. MVP stage: `extract`. New mechanics (hazards, refining, automation) are new stages in the `actionStages` registry — the resolver is never forked.
-- `mining/stages/extract.ts` — roll yield → clamp to vein remainder → decrement vein → emit result.
+- `state.ts`, `steam.ts`, `vein.ts`, `power.ts` — the pure simulation modules: coal-loop state, Steam Age commands/goals, vein mining, power settle. Pure and clock-free: time arrives as a parameter (Constitution IV).
+- `legacy.ts`, `utility.ts` — legacy-save carry-over + research overrides; shared requirement/recipe helpers.
 - `rng.ts` — explicit seeded deterministic PRNG (mulberry32). `Math.random()` is banned inside the engine.
 - `save/schema.ts`, `save/migrate.ts`, `save/storage.ts` — versioned save schema (v20 — `CURRENT_SAVE_VERSION`), forward migrations, autosave lifecycle. Current chain: v1–v4 all collapse to `discardAndSeed` (fresh starter mine); v5→v20 adds systems losslessly (shafts, backpack, robots, GTNH veins, tools, furnace, research, mining XP, prestige).
 - `model.ts` — all types and state shape.
@@ -103,7 +103,7 @@ Invoke the relevant skill before the work (superpowers rule). Which skill for wh
 
 ## Current State
 
-Two playable cohorts: the **coal/mining loop** (`MineScreen` — fresh or pre-Steam profiles) and the **Steam Age MVP** (`SteamMvpScreen` — steam saves). Save schema: **v21** coal (`SAVE_KEY`, `CURRENT_SAVE_VERSION`) + **v22** steam (`STEAM_SAVE_KEY`, `STEAM_SAVE_VERSION`) in `src/engine/save/schema.ts`. Tests: **26 test files** on disk — the suite runs in CI only per owner policy; CI is the counting authority.
+Single playable cohort: `src/ui/App.tsx` routes every profile to the **Steam Age MVP** (`SteamMvpScreen` — steam saves); the coal `MineScreen` shell is unrouted/dormant. Save schema: **v21** coal (`SAVE_KEY`, `CURRENT_SAVE_VERSION`) + **v22** steam (`STEAM_SAVE_KEY`, `STEAM_SAVE_VERSION`) in `src/engine/save/schema.ts`. Tests: **26 test files** on disk — the suite runs in CI only per owner policy; CI is the counting authority.
 
 Delivered on `main` through the **Steam Age MVP (085)** — T1 catalog · T2 gathering/crafting · T3 steam tick · T4 persistence · T5 UI shell · T6 e2e — plus the **Pixelorama forest scene (113)**, multi-ore mining (084) and the village settlement scene (083). The authoritative history lives in the Feature Ledger (`.specify/memory/roadmap.md`).
 
@@ -118,7 +118,7 @@ No single active spec — features ship strictly sequentially through the SDD fl
 - `.specify/memory/constitution.md` — 13 governing principles (v3.1.1; read before any architectural change)
 - `.specify/memory/roadmap.md` — Feature Ledger; current state + decision log; update after every story
 - `src/content/mining.ts` — all authored game content
-- `src/engine/mining/resolver.ts` — the one pure extraction resolver
+- `src/engine/steam.ts` — Steam Age engine module (commands, goals, machine state)
 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,

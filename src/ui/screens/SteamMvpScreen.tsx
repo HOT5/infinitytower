@@ -82,7 +82,7 @@ const AWAITING_WITHOUT_PICK: readonly string[] = ["gather-mine-copper", "gather-
 const LOCKED_TEXT: Readonly<Record<string, string>> = {
   "recipe-build-workbench": "Needs a workbench.",
   "recipe-craft-stone-pick": "Needs a stone pick.",
-  "recipe-alloy-bronze": "Alloy bronze to unlock this.",
+  "recipe-alloy-bronze": "Alloy bronze to unlock the bucket.",
   "recipe-build-furnace": "Needs a furnace.",
   "recipe-build-boiler": "Needs a boiler.",
   "recipe-build-processor": "Needs a Steam processor.",
@@ -928,11 +928,7 @@ export function SteamMvpScreen() {
       outputsText: "5 Water",
       verb: "Fill bucket",
       primary: true,
-      reason: riverWater?.blocker == null
-        ? ""
-        : riverWater.blocker.reason === "locked"
-          ? "Alloy bronze to unlock water."
-          : describeBlocker(riverWater.blocker),
+      reason: riverWater?.blocker == null ? "" : describeBlocker(riverWater.blocker),
       onClick: () => onRiverbankPress("water"),
     },
   ];

@@ -299,9 +299,9 @@ describe("Steam MVP shell — forest scene", () => {
     openForest();
     const water = document.getElementById("forest-water")!;
     expect(water).toHaveAttribute("aria-disabled", "true");
-    expect(document.getElementById("forest-water-reason")?.textContent).toBe("Alloy bronze to unlock water.");
+    expect(document.getElementById("forest-water-reason")?.textContent).toBe("Alloy bronze to unlock the bucket.");
     fireEvent.click(water);
-    expect(document.getElementById("feedback")?.textContent).toContain("Alloy bronze to unlock this.");
+    expect(document.getElementById("feedback")?.textContent).toContain("Alloy bronze to unlock the bucket.");
     expect(store.getSteam().state?.inventory["water"]?.toString()).toBe("0");
   });
 

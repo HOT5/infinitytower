@@ -48,6 +48,8 @@ All six Steam Age tabs must render the scene surface at identical, square dimens
 
 No violations — Complexity Tracking not needed.
 
+> **Superseded (151 audit note)**: "uniform sizing" above no longer holds for Forest — the Forest scene is CSS-cropped (`object-fit: cover` in a clamped-height `.forest-frame`), owner-approved; the other tabs keep the shared square treatment. Restyling the other screens like Forest is a separate design track (Orca Item 154), out of feature 151's scope.
+
 ## Project Structure
 
 ### Documentation (this feature)

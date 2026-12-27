@@ -48,6 +48,8 @@ The Forest and Mine scene canvases must completely fill the shared square scene 
 
 No violations — Complexity Tracking not needed.
 
+> **Superseded (151 audit note)**: "no bands, nothing cropped" above no longer holds for Forest — the Forest scene is CSS-cropped (`object-fit: cover` in a clamped-height `.forest-frame`), owner-approved; Mine keeps the uncropped square fill. Restyling the other screens like Forest is a separate design track (Orca Item 154), out of feature 151's scope.
+
 ## Project Structure
 
 ### Documentation (this feature)

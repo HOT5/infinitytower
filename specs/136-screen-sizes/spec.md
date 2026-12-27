@@ -47,6 +47,8 @@ The frozen 400×250 vein field art (115/116, untouched since) keeps its intrinsi
 
 Forest (250×250), Workshop, Power, Tower, and Inventory (192×192 outpost maps) render pixel-identically before and after the fix: those canvases are already square, so the shared box changes nothing for them. Canvas dimensions, palette JSON, engine, content, save schema, and the 65/35 layout are all untouched.
 
+> **Superseded (151 audit note)**: Forest no longer renders as an identical uncropped square — its scene is CSS-cropped (`object-fit: cover` in a clamped-height `.forest-frame`), owner-approved. Restyling the other screens like Forest is a separate design track (Orca Item 154), out of feature 151's scope.
+
 **Why this priority**: Regression guard — the fix must not disturb the five tabs the owner says look correct, nor any game state.
 
 **Independent Test**: Re-measure the five non-Mine tabs at each breakpoint and confirm the scene-surface dimensions equal the pre-fix measurements; inspect the diff for any change outside the scene-surface CSS block.
@@ -74,6 +76,8 @@ Forest (250×250), Workshop, Power, Tower, and Inventory (192×192 outpost maps)
 
 - **FR-001**: The scene surface MUST render at the same outer dimensions (width and height) for all six tabs at every supported breakpoint (desktop 1440; phone 959, 470, 365), square (width equals height), filling the scene column width per the 118 contract.
 - **FR-002**: Scene content MUST be contained in the shared box: each canvas scales to fit entirely inside the box, preserving its intrinsic aspect ratio — never cropped, never stretched or distorted.
+
+> **Superseded (151 audit note)**: FR-001's "all six tabs identical squares" and FR-002's "never cropped" no longer hold for Forest — the Forest scene is CSS-cropped (owner-approved); the other tabs keep the shared square/contain treatment. Restyling the other screens like Forest is a separate design track (Orca Item 154), out of feature 151's scope.
 - **FR-003**: The Mine vein field (intrinsic 400×250, frozen since 115/116) MUST render letterboxed inside the shared square surface; the letterbox bands MUST show the scene surface's existing background. The canvas dimensions and the art are NOT re-authored.
 - **FR-004**: The fix MUST live in the existing shared scene-surface seam — the `.steam-screen .scene-surface` canvas block in `styles.css` introduced by 118 — as one shared rule set; NO per-tab selectors.
 - **FR-005**: NO changes to: canvas art or dimensions (Forest 250×250, OutpostMap 192×192, VeinField 400×250), `mine-ore-palettes.json`, `src/engine/`, `src/content/`, the save schema or migrations. Forest/Workshop/Power/Tower/Inventory visuals are unchanged.

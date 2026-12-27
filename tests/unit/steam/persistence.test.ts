@@ -219,7 +219,7 @@ describe("v22 slot lifecycle", () => {
       throw new Error("quota exceeded");
     });
     expect(saveSteamGame(state, 61000)).toBe(false);
-    const decoded = JSON.parse(decodeURIComponent(escape(atob(exportSteamSave(state)))));
+    const decoded = JSON.parse(decodeURIComponent(escape(atob(exportSteamSave(state, 61000)))));
     expect(decoded.version).toBe(STEAM_SAVE_VERSION);
     expect(stock(state, "coal")).toBe("0");
     vi.restoreAllMocks();
