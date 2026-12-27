@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { VeinCell } from "../../engine/model";
 import { buildBackdrop, oreCellArt, drawPickaxe, CELL, GRID, CANVAS_W, CANVAS_H, FOCUS_COLOR } from "./veinFieldArt";
 import { extendBackdrop, SQUARE } from "./forestSceneArt";
+import { onAtlasLoad } from "./veinAtlas";
 
 const COLS = GRID.width;
 const GRID_X = GRID.left * CELL;
@@ -124,6 +125,16 @@ export function VeinField({ cells, characterCell }: { cells: readonly VeinCell[]
     const pos = prevPosRef.current ?? centerOf(index);
     draw({ ...pos, cellIndex: index });
   }, [cells]);
+
+  useEffect(
+    () =>
+      onAtlasLoad(() => {
+        const index = latestRef.current.characterCell;
+        const pos = prevPosRef.current ?? centerOf(index);
+        draw({ ...pos, cellIndex: index });
+      }),
+    [],
+  );
 
   return (
     <canvas

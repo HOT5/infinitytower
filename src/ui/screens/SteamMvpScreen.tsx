@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type Change
 import { ForestScene, type ForestSceneHandle } from "../components/ForestScene";
 import { type RiverbankAction } from "../components/forestRiverbankArt";
 import { OutpostMap } from "../components/OutpostMap";
+import { OreSprite } from "../components/OreSprite";
 import { PixelIcon } from "../components/PixelIcon";
 import { VeinField } from "../components/VeinField";
+import { spriteCell } from "../components/veinAtlas";
 import { cellMinable, equippedLevel } from "../../engine/vein";
 import { steamContent, veinContent } from "../../content";
 import { createInitialSteamState } from "../../engine/steam";
@@ -206,6 +208,7 @@ const dataCommandOf = (command: SteamActionView["command"]): string => {
 
 interface VeinRow {
   id: string;
+  spriteId?: string;
   noun: string;
   detail: string;
   inputsText: string;
@@ -845,6 +848,7 @@ export function SteamMvpScreen() {
   const renderVeinRow = (row: VeinRow) => {
     const complete = row.complete === true;
     const reasonText = !complete && (row.reason ?? "") !== "" ? (row.reason ?? "") : "";
+    const mixSprite = row.spriteId !== undefined ? spriteCell("mix", row.spriteId) : null;
     return (
       <div
         className={`row action-row${row.primary === true ? " forest-gather" : ""}`}
@@ -852,7 +856,7 @@ export function SteamMvpScreen() {
         key={row.id}
       >
         <div className="pixel-row-name">
-          <PixelIcon name={veinRowIconName(row.id)} />
+          {mixSprite !== null ? <OreSprite cell={mixSprite} /> : <PixelIcon name={veinRowIconName(row.id)} />}
           <div>
             <b>{row.noun}</b>
             <small>{row.detail}</small>
@@ -1100,6 +1104,7 @@ export function SteamMvpScreen() {
     const remainText = (cell.remainders[cell.layerIndex] ?? ZERO).toString();
     discoveredVeinRows.push({
       id: `mine-vein-${index}`,
+      spriteId: cell.mixId,
       noun: `${mixName} vein`,
       detail: `Layer ${cell.layerIndex + 1}, ${remainText} blocks left`,
       inputsText: "your pickaxe",
@@ -1454,20 +1459,23 @@ export function SteamMvpScreen() {
         <summary>Inventory</summary>
         <small>Every resource · available, reserved and net rate</small>
         <ul className="ledger" id="ledger">
-          {view.stockRows.map((row) => (
-            <li key={row.resourceId}>
-              <span className="pixel-ledger-name">
-                <PixelIcon name={row.resourceId} />
-                {row.name}
-              </span>
-              <div>
-                <b>{row.available}</b>
-                {(row.reserved !== "" || row.net !== "") && (
-                  <small>{[row.reserved, row.net].filter((part) => part !== "").join(" · ")}</small>
-                )}
-              </div>
-            </li>
-          ))}
+          {view.stockRows.map((row) => {
+            const materialSprite = spriteCell("material", row.resourceId);
+            return (
+              <li key={row.resourceId}>
+                <span className="pixel-ledger-name">
+                  {materialSprite !== null ? <OreSprite cell={materialSprite} /> : <PixelIcon name={row.resourceId} />}
+                  {row.name}
+                </span>
+                <div>
+                  <b>{row.available}</b>
+                  {(row.reserved !== "" || row.net !== "") && (
+                    <small>{[row.reserved, row.net].filter((part) => part !== "").join(" · ")}</small>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </details>
       <small id="inventory-phase">{phaseText}</small>
