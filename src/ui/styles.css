@@ -1131,6 +1131,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .controls > .button, .steam-screen .controls > span > .button, .steam-screen .controls select, .steam-screen .controls input { min-height: 44px; }
 .steam-screen .scene-surface { aspect-ratio: auto; height: clamp(128px, 38vw, 345px); overflow: hidden; }
 .steam-screen .scene-surface canvas { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 56%; image-rendering: pixelated; }
+.steam-screen .scene-surface canvas.vein-field { object-position: 50% 50%; }
 .steam-screen #forest-scene { background: #202529; border: 1px solid var(--border); border-radius: 0; }
 .steam-screen .forest-scene { position: relative; width: 100%; height: 100%; }
 .steam-screen .forest-gather { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-block: 14px; }
