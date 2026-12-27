@@ -88,6 +88,37 @@ function corruptV1CellBytes(nowMs: number): string {
   return JSON.stringify(parsed);
 }
 
+function v2EnvelopeBytes(nowMs: number): string {
+  const cells = [];
+  for (let i = 0; i < veinContent.tuning.gridCells; i += 1) {
+    const mix = veinContent.mixes[(i * 5 + 2) % veinContent.mixes.length];
+    const oldBudget = String(Math.ceil(mix.size / 8) + mix.density);
+    cells.push({
+      mixId: mix.id,
+      layerIndex: 0,
+      remainders: [oldBudget, oldBudget, oldBudget, oldBudget],
+      discoveredProgress: i % 11,
+      identified: false,
+    });
+  }
+  cells[0] = { mixId: "Coal", layerIndex: 1, remainders: ["0", "4", "9", "9"], discoveredProgress: 10, identified: true };
+  cells[1] = { mixId: "Diamond", layerIndex: 3, remainders: ["0", "0", "0", "2"], discoveredProgress: 10, identified: true };
+  const state = {
+    rng: { seed: "v2-seed", counter: 6 },
+    cells,
+    stock: { coal: "250", flint: "3" },
+    pickaxesOwned: [1, 2],
+    characterCell: 42,
+  };
+  return JSON.stringify({ version: 2, savedAt: nowMs, state });
+}
+
+function budgetOf(mixId: string): string {
+  const mix = veinContent.mixes.find((entry) => entry.id === mixId);
+  if (mix === undefined) throw new Error(`unknown mix ${mixId}`);
+  return String(layerBlockBudget(mix));
+}
+
 function mixCounts(cells: readonly { mixId: string }[]): Map<string, number> {
   const counts = new Map<string, number>();
   for (const mix of veinContent.mixes) counts.set(mix.id, 0);
@@ -154,6 +185,7 @@ describe("vein save carry-over and envelope (contract §5)", () => {
       "not-json{",
       JSON.stringify({ version: 99, savedAt: NOW, state: {} }),
       JSON.stringify({ version: 3, savedAt: NOW, state: {} }),
+      JSON.stringify({ version: 2, savedAt: NOW, state: {} }),
       JSON.stringify({ version: 1, savedAt: NOW, state: { rng: { seed: "s", counter: 0 } } }),
       corruptV1CellBytes(NOW),
     ];
@@ -174,7 +206,7 @@ describe("vein save carry-over and envelope (contract §5)", () => {
     const gathered = applyVeinCommand(loaded, { kind: "gather", sourceId: "forest-flint" }, veinContent);
     expect(saveVeinGame(gathered.state, NOW + 5)).toBe(true);
     const envelope = JSON.parse(localStorage.getItem(VEIN_SAVE_KEY) as string) as { version: number };
-    expect(envelope.version).toBe(2);
+    expect(envelope.version).toBe(3);
     const reloaded = loadVeinGame(NOW + 5, veinContent);
     expect(reloaded.stock["flint"]?.toString()).toBe("1");
     expect(reloaded.stock["coal"]?.toString()).toBe("4321");
@@ -190,16 +222,16 @@ describe("vein save carry-over and envelope (contract §5)", () => {
   });
 });
 
-describe("vein save v1 → v2 migration (contract §3/§5)", () => {
+describe("vein save v1 → v3 migration (contract §3/§5)", () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => vi.restoreAllMocks());
 
-  it("a real-shaped v1 envelope loads into v2: earned stock, pickaxes and rng carry 1:1, the field regenerates, characterCell resets, and it is playable", () => {
+  it("a real-shaped v1 envelope loads into v3: earned stock, pickaxes and rng carry 1:1, the field regenerates, characterCell resets, and it is playable", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const bytes = v1EnvelopeBytes(NOW);
     localStorage.setItem(VEIN_SAVE_KEY, bytes);
     const state = loadVeinGame(NOW + 1, veinContent);
-    expect(state.version).toBe(2);
+    expect(state.version).toBe(3);
     expect(state.stock["coal"]?.toString()).toBe("100");
     expect(state.stock["flint"]?.toString()).toBe("9");
     expect(state.pickaxesOwned).toEqual([1]);
@@ -226,7 +258,7 @@ describe("vein save v1 → v2 migration (contract §3/§5)", () => {
     expect(discovered.state.characterCell).toBe(1);
   });
 
-  it("a v2 round-trip after migration is lossless on the serialized shape", () => {
+  it("a v3 round-trip after migration is lossless on the serialized shape", () => {
     localStorage.setItem(VEIN_SAVE_KEY, v1EnvelopeBytes(NOW));
     const migrated = loadVeinGame(NOW + 1, veinContent);
     expect(saveVeinGame(migrated, NOW + 5)).toBe(true);
@@ -274,5 +306,66 @@ describe("vein save v1 → v2 migration (contract §3/§5)", () => {
     for (const mix of veinContent.mixes) {
       expect(counts.get(mix.id) ?? 0, `mix ${mix.id}`).toBeGreaterThanOrEqual(veinContent.tuning.guaranteedPerMix);
     }
+  });
+});
+
+describe("vein save v2 → v3 refill migration (contract §Invariants)", () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => vi.restoreAllMocks());
+
+  it("a v2 envelope with pre-x5 remainders refills reachable layers and preserves every other field", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    localStorage.setItem(VEIN_SAVE_KEY, v2EnvelopeBytes(NOW));
+    const state = loadVeinGame(NOW + 1, veinContent);
+    expect(state.version).toBe(3);
+    expect(warn).not.toHaveBeenCalled();
+    expect(state.stock["coal"]?.toString()).toBe("250");
+    expect(state.stock["flint"]?.toString()).toBe("3");
+    expect(state.pickaxesOwned).toEqual([1, 2]);
+    expect(state.characterCell).toBe(42);
+    expect(state.rng).toEqual({ seed: "v2-seed", counter: 6 });
+    expect(state.cells).toHaveLength(veinContent.tuning.gridCells);
+    expect(state.cells[0].remainders.map(String)).toEqual(["0", budgetOf("Coal"), budgetOf("Coal"), budgetOf("Coal")]);
+    expect(state.cells[0].layerIndex).toBe(1);
+    expect(state.cells[0].identified).toBe(true);
+    expect(state.cells[0].discoveredProgress).toBe(10);
+    expect(state.cells[1].remainders.map(String)).toEqual(["0", "0", "0", budgetOf("Diamond")]);
+    expect(state.cells[1].layerIndex).toBe(3);
+    expect(state.cells[1].identified).toBe(true);
+    expect(state.cells[1].discoveredProgress).toBe(10);
+    for (let i = 2; i < veinContent.tuning.gridCells; i += 1) {
+      const mix = veinContent.mixes[(i * 5 + 2) % veinContent.mixes.length];
+      const cell = state.cells[i];
+      expect(cell.mixId, `cell ${i}`).toBe(mix.id);
+      expect(cell.layerIndex, `cell ${i}`).toBe(0);
+      expect(cell.discoveredProgress, `cell ${i}`).toBe(i % 11);
+      expect(cell.identified, `cell ${i}`).toBe(false);
+      const budget = budgetOf(mix.id);
+      expect(cell.remainders.map(String), `cell ${i}`).toEqual([budget, budget, budget, budget]);
+    }
+    const gathered = applyVeinCommand(state, { kind: "gather", sourceId: "forest-flint" }, veinContent);
+    expect(gathered.blockReason).toBeNull();
+    expect(gathered.state.stock["flint"]?.toString()).toBe("4");
+  });
+
+  it("a v3 envelope loads unchanged: stored remainders are never refilled outside the migration", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const parsed = JSON.parse(v2EnvelopeBytes(NOW)) as {
+      version: number;
+      state: { cells: { remainders: string[] }[] };
+    };
+    parsed.version = 3;
+    for (const cell of parsed.state.cells) {
+      cell.remainders = ["1", "2", "3", "4"];
+    }
+    localStorage.setItem(VEIN_SAVE_KEY, JSON.stringify(parsed));
+    const state = loadVeinGame(NOW + 1, veinContent);
+    expect(state.version).toBe(3);
+    expect(warn).not.toHaveBeenCalled();
+    for (let i = 0; i < veinContent.tuning.gridCells; i += 1) {
+      expect(state.cells[i].remainders.map(String), `cell ${i}`).toEqual(["1", "2", "3", "4"]);
+    }
+    expect(state.stock["coal"]?.toString()).toBe("250");
+    expect(state.characterCell).toBe(42);
   });
 });

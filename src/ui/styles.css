@@ -1565,5 +1565,5 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .depth-ores .pixel-icon { width: 16px; height: 16px; }
 .steam-screen .vein-depth-row__action { display: grid; gap: 3px; align-content: center; }
 .steam-screen .vein-depth-row__action .button:not(.navigation) { width: 100%; padding-inline: 11px; }
-.steam-screen .vein-depth-row__action p { margin: 0; font-size: 13px; line-height: 1.35; color: var(--muted); }
+.steam-screen .vein-depth-row__action p { margin: 0; min-height: 18px; font-size: 13px; line-height: 1.35; color: var(--muted); }
 .steam-screen .vein-depth-row__action .depth-note--warn { color: var(--warning); }
