@@ -11,7 +11,11 @@ Binding strings and DOM surface for the implement step. Anything not listed here
 | Gravel | `Dig gravel` |
 | Dirt | `Dig dirt` |
 
+> **Superseded by 148**: the water button label now reads `Fill bucket`. Restyling the other screens like Forest is a separate design track (Orca Item 154), out of feature 151's scope.
+
 Unchanged neighbors: `Cut wood`, `Gather flint`. Panel order in `#forest-actions`: Cut wood, Gather flint, Fill up bucket, Dig clay, Dig gravel, Dig dirt.
+
+> **Superseded by 148**: `#forest-actions` is now a grouped compact panel — "Forest edge" (Cut wood, Gather flint, Dig dirt), then "Riverbank" (Dig clay, Dig gravel, Fill bucket); rows render as compact action rows without a tool stamp (stamps render on Inventory rows only). Restyling the other screens like Forest is a separate design track (Orca Item 154), out of feature 151's scope.
 
 ## Announcements (current wording preserved — FR-004/FR-006/FR-007)
 
@@ -23,6 +27,8 @@ Unchanged neighbors: `Cut wood`, `Gather flint`. Panel order in `#forest-actions
 | Gather flint | `Gather flint accepted.` — unchanged |
 | Cut wood | `Cut wood accepted.` — unchanged |
 
+> **Superseded by 148**: the water events above name a button that now reads `Fill bucket`. Restyling the other screens like Forest is a separate design track (Orca Item 154), out of feature 151's scope.
+
 ## DOM surface
 
 - `#forest-actions` contains exactly six action buttons on the Forest tab: `#vein-gather-wood`, `#vein-gather-flint`, `#forest-water`, `#forest-clay`, `#forest-gravel`, `#forest-dirt`.
@@ -30,6 +36,7 @@ Unchanged neighbors: `Cut wood`, `Gather flint`. Panel order in `#forest-actions
 - Pre-bronze, `#forest-water` carries `aria-disabled="true"` and a visible reason line reading `Alloy bronze to unlock this.`; it stays clickable and announces the prerequisite (FR-006).
 - `.forest-scene` (the canvas wrapper) contains **zero interactive elements** — no buttons, no links, no tabindex elements (FR-001/SC-002). The `#forest-scene` canvas keeps `aria-hidden="true"`, `width="500"`, `height="500"` (137).
 - `#forest-water-requirement` (panel sentence "Use the river bucket to collect water after alloying bronze.") remains in the panel copy (FR-010).
+  - **Superseded by 148**: the sentence was removed from the panel copy in the 148 Forged Iron pass; the panel no longer carries `#forest-water-requirement`. Restyling the other screens like Forest is a separate design track (Orca Item 154), out of feature 151's scope.
 - Canvas animation observable: `data-forest-flint` counter attribute increments once per successful flint press (test hook, research D6). `data-forest-falling` / `data-forest-falls` behavior unchanged (138).
 
 ## Preserved contracts (no regression — FR-010)

@@ -52,14 +52,14 @@ export function saveGame(state: MiningState, nowMs: number): boolean {
   }
 }
 
-export function startAutosave(getState: () => MiningState, intervalMs: number = DEFAULT_AUTOSAVE_MS): () => void {
+export function startAutosave(getState: () => MiningState, now: () => number, intervalMs: number = DEFAULT_AUTOSAVE_MS): () => void {
   const intervalId = window.setInterval(() => {
-    saveGame(getState(), Date.now());
+    saveGame(getState(), now());
   }, intervalMs);
   const onVisibilityChange = () => {
-    if (document.visibilityState === "hidden") saveGame(getState(), Date.now());
+    if (document.visibilityState === "hidden") saveGame(getState(), now());
   };
-  const onPageHide = () => saveGame(getState(), Date.now());
+  const onPageHide = () => saveGame(getState(), now());
   document.addEventListener("visibilitychange", onVisibilityChange);
   window.addEventListener("pagehide", onPageHide);
   return () => {
@@ -77,19 +77,19 @@ export function resetGame(): void {
   }
 }
 
-export function exportSave(state: MiningState): string {
-  const json = JSON.stringify(toEnvelope(state, Date.now()));
+export function exportSave(state: MiningState, nowMs: number): string {
+  const json = JSON.stringify(toEnvelope(state, nowMs));
   return btoa(unescape(encodeURIComponent(json)));
 }
 
-export function importSave(text: string, content: MiningContent): MiningState {
+export function importSave(text: string, nowMs: number, content: MiningContent): MiningState {
   const json = decodeURIComponent(escape(atob(text.trim())));
   const parsed: unknown = JSON.parse(json);
   const validation = validateEnvelope(parsed);
   if (!validation.ok) throw new Error(`Invalid save: ${validation.error}`);
   const migrated = migrate(validation.value);
   const state = deserialize(migrated.state as never);
-  return settleProducers(state, content, Date.now() - state.lastTick);
+  return settleProducers(state, content, nowMs - state.lastTick);
 }
 
 let steamSlotProtected = false;
@@ -139,8 +139,8 @@ export function saveSteamGame(state: SteamState, nowMs: number): boolean {
   }
 }
 
-export function exportSteamSave(state: SteamState): string {
-  const json = JSON.stringify(toSteamEnvelope(state, Date.now()));
+export function exportSteamSave(state: SteamState, nowMs: number): string {
+  const json = JSON.stringify(toSteamEnvelope(state, nowMs));
   return btoa(unescape(encodeURIComponent(json)));
 }
 
@@ -168,15 +168,16 @@ export function importSteamSave(text: string, nowMs: number, content: SteamConte
 
 export function startSteamAutosave(
   getState: () => SteamState,
+  now: () => number,
   intervalMs: number = DEFAULT_AUTOSAVE_MS,
 ): () => void {
   const intervalId = window.setInterval(() => {
-    saveSteamGame(getState(), Date.now());
+    saveSteamGame(getState(), now());
   }, intervalMs);
   const onVisibilityChange = () => {
-    if (document.visibilityState === "hidden") saveSteamGame(getState(), Date.now());
+    if (document.visibilityState === "hidden") saveSteamGame(getState(), now());
   };
-  const onPageHide = () => saveSteamGame(getState(), Date.now());
+  const onPageHide = () => saveSteamGame(getState(), now());
   document.addEventListener("visibilitychange", onVisibilityChange);
   window.addEventListener("pagehide", onPageHide);
   return () => {
@@ -238,15 +239,16 @@ export function saveVeinGame(state: VeinState, nowMs: number): boolean {
 
 export function startVeinAutosave(
   getState: () => VeinState,
+  now: () => number,
   intervalMs: number = DEFAULT_AUTOSAVE_MS,
 ): () => void {
   const intervalId = window.setInterval(() => {
-    saveVeinGame(getState(), Date.now());
+    saveVeinGame(getState(), now());
   }, intervalMs);
   const onVisibilityChange = () => {
-    if (document.visibilityState === "hidden") saveVeinGame(getState(), Date.now());
+    if (document.visibilityState === "hidden") saveVeinGame(getState(), now());
   };
-  const onPageHide = () => saveVeinGame(getState(), Date.now());
+  const onPageHide = () => saveVeinGame(getState(), now());
   document.addEventListener("visibilitychange", onVisibilityChange);
   window.addEventListener("pagehide", onPageHide);
   return () => {

@@ -37,6 +37,7 @@ As a player on the Forest tab, I want the forest scene to fill the square scene 
 **Acceptance Scenarios**:
 
 1. **Given** the Forest tab at any supported breakpoint, **When** the scene panel is inspected, **Then** the forest scene fills the full square with no empty bands and nothing cropped.
+   - **Superseded (151 audit note)**: the Forest scene is now CSS-cropped (`object-fit: cover` in a clamped-height `.forest-frame`), owner-approved. Restyling the other screens like Forest is a separate design track (Orca Item 154), out of feature 151's scope.
 2. **Given** the Forest tab, **When** a cuttable tree is struck, **Then** the hit/fall animation, particle effects, and wood yield behave identically to before the change.
 3. **Given** the area beyond the original forest artwork, **When** the scene renders, **Then** it shows extended original graphics only (passive decor — no interactive elements appear in the extended region).
 
@@ -55,6 +56,8 @@ As a player, I want switching between the six screen tabs to keep the scene pane
 1. **Given** any tab in the six-tab shell, **When** the scene panel is measured, **Then** it is square (equal width and height) and the same size as in every other tab.
 2. **Given** the Forest or Mine tab at breakpoints 959, 470, and 365, **When** measured, **Then** the scene fills the panel with no bands at every breakpoint.
 
+> **Superseded (151 audit note)**: the six-tab panel is no longer identically square — Forest renders in a clamped-height CSS-cropped `.forest-frame` (owner-approved) while the other tabs keep the square surface. Restyling the other screens like Forest is a separate design track (Orca Item 154), out of feature 151's scope.
+
 ---
 
 ### Edge Cases
@@ -69,6 +72,8 @@ As a player, I want switching between the six screen tabs to keep the scene pane
 ### Functional Requirements
 
 - **FR-001**: The Forest and Mine scene art MUST completely fill the shared square scene surface (500×500 design reference) at every supported breakpoint — no letterbox bands, nothing cropped.
+
+> **Superseded (151 audit note)**: FR-001 no longer holds for Forest — the Forest scene is CSS-cropped (`object-fit: cover`, clamped-height frame), owner-approved; Mine keeps the square uncropped fill. Restyling the other screens like Forest is a separate design track (Orca Item 154), out of feature 151's scope.
 - **FR-002**: The Forest and Mine scene canvases MUST be square (equal width and height) so the 136 `object-fit: contain` surface rule yields an exact fill with no residual bands.
 - **FR-003**: The Mine scene MUST preserve the 120-cell / 25px grid geometry (authored cell offsets and spacing) and the original pre-/post-identification vein look; cell art positions relative to the grid MUST be unchanged.
 - **FR-004**: The extended area of the Mine scene beyond the original artwork MUST be passive decor only — the original rock/stone graphics extended to the square edges; no cells, hits, or gameplay interaction in the extended field.

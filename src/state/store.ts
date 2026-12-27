@@ -247,7 +247,8 @@ export function createStore(): Store {
   };
   const startNewSteamProfile = (): void => {
     const fresh = createInitialSteamState(Date.now(), steamContent);
-    const result = importSteamSave(exportSteamSave(fresh), Date.now(), steamContent);
+    const now = Date.now();
+    const result = importSteamSave(exportSteamSave(fresh, now), now, steamContent);
     steamRuntime = result.ok
       ? {
           ...steamRuntime,
@@ -294,15 +295,15 @@ export function createStore(): Store {
       return () => listeners.delete(listener);
     },
     dispatch,
-    exportSave: () => exportSaveString(state),
+    exportSave: () => exportSaveString(state, Date.now()),
     importSave: (text) => {
-      state = importSaveString(text, content);
+      state = importSaveString(text, Date.now(), content);
       saveGame(state, Date.now());
       emit();
     },
     start: () => {
-      const stopAutosave = startAutosave(() => state);
-      const stopVeinAutosave = startVeinAutosave(() => veinRuntime.state);
+      const stopAutosave = startAutosave(() => state, () => Date.now());
+      const stopVeinAutosave = startVeinAutosave(() => veinRuntime.state, () => Date.now());
       return () => {
         stopAutosave();
         stopVeinAutosave();
@@ -312,7 +313,7 @@ export function createStore(): Store {
     getSteam: () => steamRuntime,
     dispatchSteam,
     toggleSteamLegacy,
-    exportSteam: () => (steamRuntime.state !== null ? exportSteamSave(steamRuntime.state) : null),
+    exportSteam: () => (steamRuntime.state !== null ? exportSteamSave(steamRuntime.state, Date.now()) : null),
     importSteam,
     startNewSteamProfile,
     reinitSteam,
