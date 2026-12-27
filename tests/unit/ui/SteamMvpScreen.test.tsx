@@ -563,6 +563,10 @@ describe("Steam MVP shell — mine ore list growth invariance", () => {
     expect(document.getElementById("mine-vein-0")).not.toHaveAttribute("aria-disabled", "true");
     expect(document.getElementById("mine-vein-0-note")?.textContent).toBe("");
     fireEvent.click(markOf(0, 3));
+    expect(markOf(0, 1)).toHaveAttribute("aria-current", "true");
+    expect(markOf(0, 1)).toHaveAttribute("aria-pressed", "false");
+    expect(markOf(0, 3)).toHaveAttribute("aria-pressed", "true");
+    expect(markOf(0, 3)).not.toHaveAttribute("aria-current");
     expect(document.getElementById("mine-vein-0")).toHaveAttribute("aria-disabled", "true");
     expect(document.getElementById("mine-vein-0-note")?.textContent).toBe("Finish layer 1 first.");
     fireEvent.click(markOf(0, 3));
