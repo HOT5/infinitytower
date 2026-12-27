@@ -1,5 +1,6 @@
 import palettes from "./mine-ore-palettes.json";
 import { seededRng } from "./forestSceneArt";
+import { atlasImage, spriteCell } from "./veinAtlas";
 
 interface CatalogRole {
   tone: string | null;
@@ -324,6 +325,12 @@ function drawCoin(ctx: CanvasRenderingContext2D, x: number, y: number, tone: str
 }
 
 export function oreCellArt(ctx: CanvasRenderingContext2D, x: number, y: number, mixId: string, index: number): void {
+  const img = atlasImage();
+  const cell = img === null ? null : spriteCell("mix", mixId);
+  if (img !== null && cell !== null) {
+    ctx.drawImage(img, cell.x, cell.y, cell.width, cell.height, x, y, cell.width, cell.height);
+    return;
+  }
   drawCoin(ctx, x, y, mixTone(mixId), index);
 }
 

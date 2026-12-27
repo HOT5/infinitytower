@@ -5,6 +5,7 @@ import {
   seedFor,
   shadeOf,
 } from "../../src/ui/components/veinFieldArt";
+import { atlasImage } from "../../src/ui/components/veinAtlas";
 
 interface Rect {
   x: number;
@@ -74,6 +75,10 @@ describe("veinFieldArt ported primitives", () => {
     expect(mixTone("Copper")).toBe("#C99F57");
     expect(mixTone("coal")).toBe("#50535B");
     expect(mixTone("Unknown mix")).toBe("#77756A");
+  });
+
+  it("takes the drawCoin fallback branch while the atlas is absent", () => {
+    expect(atlasImage()).toBeNull();
 
     const even = recordingContext();
     oreCellArt(even.ctx, 0, 0, "Copper", 0);
