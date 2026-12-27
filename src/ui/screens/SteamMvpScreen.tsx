@@ -183,7 +183,7 @@ interface VeinRow {
   spriteId?: string;
   noun: string;
   detail?: string;
-  inputsText: string;
+  inputsText?: string;
   outputsText: string;
   verb: string;
   complete?: boolean;
@@ -745,7 +745,7 @@ export function SteamMvpScreen() {
           icon={<PixelIcon name={rowIconName(action)} />}
           noun={rowNoun(action)}
           measure={[action.inputsText, action.outputsText].filter(Boolean).join(" → ")}
-          stateText={reasonText || (complete ? "Complete" : "Ready")}
+          stateText={reasonText || (complete ? "Complete" : "")}
           detail={<><small>{rowDetail(action)}</small>{jumpButton}</>}
           action={actionButton}
         />
@@ -795,8 +795,8 @@ export function SteamMvpScreen() {
         state={complete ? "complete" : reasonText ? "blocked" : "ready"}
         icon={sprite !== null ? <OreSprite cell={sprite} /> : <PixelIcon name={veinRowIconName(row.id)} />}
         noun={row.noun}
-        measure={`${row.inputsText} → ${row.outputsText}`}
-        stateText={reasonText || (showReady ? "Ready" : "")}
+        measure={[row.inputsText, row.outputsText].filter(Boolean).join(" → ")}
+        stateText={reasonText}
         detail={row.detail ? <small>{row.detail}</small> : null}
         action={<button
           className={row.primary ? "button primary" : "button"}
@@ -823,7 +823,6 @@ export function SteamMvpScreen() {
     {
       id: "vein-gather-wood",
       noun: "Wood",
-      inputsText: "By hand",
       outputsText: "1 Wood",
       verb: "Cut wood",
       primary: true,
@@ -832,7 +831,6 @@ export function SteamMvpScreen() {
     {
       id: "vein-gather-flint",
       noun: "Flint",
-      inputsText: "By hand",
       outputsText: "1 Flint",
       verb: "Gather flint",
       onClick: () => onVeinGather("forest-flint", "Gather flint"),
@@ -840,7 +838,6 @@ export function SteamMvpScreen() {
     {
       id: "forest-dirt",
       noun: "Dirt",
-      inputsText: "By hand",
       outputsText: "1 Dirt",
       verb: "Dig dirt",
       primary: true,
@@ -864,7 +861,6 @@ export function SteamMvpScreen() {
     {
       id: "forest-clay",
       noun: "Clay",
-      inputsText: "By hand",
       outputsText: "1 Clay",
       verb: "Dig clay",
       primary: true,
@@ -873,7 +869,6 @@ export function SteamMvpScreen() {
     {
       id: "forest-gravel",
       noun: "Gravel",
-      inputsText: "By hand",
       outputsText: "1 Gravel",
       verb: "Dig gravel",
       primary: true,
@@ -882,11 +877,10 @@ export function SteamMvpScreen() {
     {
       id: "forest-water",
       noun: "Water",
-      inputsText: "By hand",
-      outputsText: "5 Water",
+      outputsText: "1 Water",
       verb: "Fill bucket",
       primary: true,
-      reason: riverWater?.blocker == null ? "" : describeBlocker(riverWater.blocker),
+      reason: riverWater?.blocker == null ? "" : "Requires a bucket.",
       onClick: () => onRiverbankPress("water"),
     },
   ];
@@ -905,8 +899,7 @@ export function SteamMvpScreen() {
       id: "mine-stone",
       noun: "Stone",
       detail: "Loose stone at the pit face",
-      inputsText: "by hand",
-      outputsText: "+1 Stone",
+      outputsText: "1 Stone",
       verb: "Dig stone",
       onClick: onMineStonePress,
     },

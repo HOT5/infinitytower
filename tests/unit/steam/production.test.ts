@@ -238,7 +238,10 @@ describe("recovery fixtures", () => {
 
     state = advanceSteam(state, 90000, S).state;
     state = applySteamCommand(state, { kind: "gather", sourceId: "spring-water", nowMs: 91000 }, S).state;
-    expect(stock(state, "water")).toBe("5");
+    expect(stock(state, "water")).toBe("1");
+    for (let i = 1; i < 5; i += 1) {
+      state = applySteamCommand(state, { kind: "gather", sourceId: "spring-water", nowMs: 91000 }, S).state;
+    }
 
     state = advanceSteam(state, 92000, S).state;
     expect(state.machines["steam-processor"]?.batchTicksRemaining).toBe(3);

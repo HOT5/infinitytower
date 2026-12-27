@@ -182,7 +182,7 @@ describe("steamContent", () => {
       expect(proof.output).toEqual({ "copper-ingot": d(12) });
     }
     const water = steamContent.sources.find((s) => s.id === "spring-water");
-    expect(water?.gain).toEqual({ water: d(5) });
+    expect(water?.gain).toEqual({ water: d(1) });
   });
 
   it("validates with zero problems", () => {
