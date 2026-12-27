@@ -24,7 +24,6 @@ import {
   type SteamActionView,
   type SteamBlockerView,
   type SteamJumpTarget,
-  type SteamOfflineSummaryView,
   type SteamTabId,
   type SteamViewModel,
 } from "../../state/steam-selectors";
@@ -88,20 +87,6 @@ const LOCKED_TEXT: Readonly<Record<string, string>> = {
   "recipe-build-processor": "Needs a Steam processor.",
 };
 
-const REASON_TEXT: Readonly<Record<string, string>> = {
-  locked: "Locked.",
-  "missing-input": "Missing inputs.",
-  busy: "Busy.",
-  "already-installed": "Complete",
-  disabled: "Paused.",
-  "no-order": "No order.",
-  "no-water": "No water.",
-  "no-fuel": "No fuel.",
-  "fuel-reserved": "Fuel reserved.",
-  "insufficient-utility": "Insufficient Steam.",
-  "invalid-command": "Unavailable.",
-};
-
 function describeBlocker(
   blocker: SteamBlockerView,
   context?: { machineId?: string; view?: SteamViewModel },
@@ -161,23 +146,6 @@ function jumpLabel(target: SteamJumpTarget): string {
   if (id.startsWith("gather-")) return steamSourceLabel(id.slice(7));
   if (id.startsWith("recipe-")) return steamRecipeLabel(id.slice(7));
   return "Go to control";
-}
-
-function offlineSummaryText(summary: SteamOfflineSummaryView): string {
-  const ingotNumber = summary.ingotDelta.toNumber();
-  const hasIngot = ingotNumber !== 0;
-  const awaySuffix =
-    summary.elapsedMs >= 1000 * (summary.simulatedTicks + 1)
-      ? ` of ${Math.floor(summary.elapsedMs / 1000)} s away`
-      : "";
-  const totalSuffix =
-    summary.totalBatches > summary.repeatBatches ? `, ${summary.totalBatches} total batches` : "";
-  const ingotSuffix = hasIngot
-    ? `, ${ingotNumber > 0 ? "+" : ""}${steamUnit(ingotNumber, "copper-ingot")}`
-    : "";
-  return `${summary.simulatedTicks} s simulated${awaySuffix}, ${summary.repeatBatches} repeat batches${totalSuffix}${ingotSuffix}${
-    summary.won ? ", Steam Age complete." : "."
-  }`;
 }
 
 function downloadText(filename: string, text: string): void {
@@ -270,7 +238,6 @@ export function SteamMvpScreen() {
   const [tab, setTab] = useState<ScreenTab>("forest");
   const [workshopCategory, setWorkshopCategory] = useState<WorkshopCategory>("Crafting");
   const [announcement, setAnnouncement] = useState("");
-  const [offlineDismissed, setOfflineDismissed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
   const pendingFocusRef = useRef<string | null>(null);
@@ -301,7 +268,6 @@ export function SteamMvpScreen() {
   const view = useMemo(
     () => ({
       ...selectSteamView(state, steamContent, baseTab),
-      offlineSummary: runtime.offlineSummary,
       recovery: runtime.recovery,
     }),
     [state, runtime, baseTab],
@@ -558,9 +524,6 @@ export function SteamMvpScreen() {
       ? "Awaiting Steam"
       : "No active demand";
 
-  const summary = view.offlineSummary;
-  const offlineHidden = !(summary !== null && !offlineDismissed);
-
   const onActionClick = (action: SteamActionView): void => {
     if (action.blocker !== null) {
       setAnnouncement(action.kind === "row" ? describeBlocker(action.blocker) : runReasonText || "An order is active.");
@@ -635,11 +598,6 @@ export function SteamMvpScreen() {
     setTab("forest");
     document.getElementById("tab-forest")?.focus();
     setAnnouncement(storageOk ? "Progress reset." : "Storage unavailable — reset applies to this session only.");
-  };
-
-  const handleOfflineDismiss = (): void => {
-    setOfflineDismissed(true);
-    document.getElementById(`tab-${tab}`)?.focus();
   };
 
   const handleLegacyToggle = (): void => {
@@ -1111,9 +1069,6 @@ export function SteamMvpScreen() {
     });
   }
 
-  const flintPick = veinContent.pickaxes[0];
-  const flintPickText = `A flint pickaxe needs ${flintPick.inputs["flint"]?.toString()} flint and ${flintPick.inputs["wood"]?.toString()} wood.`;
-
   const manualCurrentBlock = (
     <div className="progress" id="manual-current" tabIndex={-1}>
       <small id="manual-text">{manualText}</small>
@@ -1393,29 +1348,6 @@ export function SteamMvpScreen() {
 
   const inInventory = tab === "inventory";
   const compactWorksite = tab === "forest" || tab === "workshop";
-  const veinBalance = (id: string) => (veinState.stock[id] ?? ZERO).toString();
-  const quickStock = (
-    <details className="worksite-stock">
-      <summary>
-        Stockpile · {veinBalance("wood")} wood · {veinBalance("flint")} flint · {veinBalance("copperIngot")} Cu ingots
-      </summary>
-      <dl>
-        {["wood", "flint", "dirt", "clay", "gravel", "water", ...veinContent.smeltRecipes.flatMap(
-          (recipe) => [...recipe.sources, recipe.ingotId],
-        )].map((id) => {
-          const gatherStock = ["dirt", "clay", "gravel", "water"].includes(id);
-          const name = STOCK_LABELS[id] ?? veinContent.materials.find((material) => material.id === id)?.displayName
-            ?? steamResourceName(id);
-          return (
-            <div key={id}>
-              <dt>{name}</dt>
-              <dd>{gatherStock ? (state.inventory[id] ?? ZERO).toString() : veinBalance(id)}</dd>
-            </div>
-          );
-        })}
-      </dl>
-    </details>
-  );
   const feedback = (
     <p className="actions-feedback" id="feedback" role="status" aria-live="polite">
       {announcement || null}
@@ -1493,48 +1425,6 @@ export function SteamMvpScreen() {
       <section className="stack" id="inventory" role="tabpanel" aria-labelledby="tab-inventory" hidden={!inInventory}>
         {stockPanel}
       </section>
-      <section className="panel notice" id="offline" hidden={offlineHidden} aria-labelledby="offline-title" data-requirements="M07 M10">
-        <div className="heading">
-          <h2 id="offline-title">While you were away</h2>
-        </div>
-        <p id="offline-summary">{summary !== null ? offlineSummaryText(summary) : null}</p>
-        <ul id="offline-blockers">
-          {summary !== null ? (
-            <>
-              {summary.otherDeltas.length > 0 && (
-                <li>
-                  Other stock changes:{" "}
-                  {summary.otherDeltas
-                    .map(
-                      (delta) =>
-                        `${delta.qty.toNumber() > 0 ? "+" : ""}${steamUnit(delta.qty.toNumber(), delta.resourceId)}`,
-                    )
-                    .join(", ")}
-                </li>
-              )}
-              {summary.machineBlockers.map((blocker) => (
-                <li key={blocker.machineId}>
-                  {blocker.machineId === "steam-boiler" ? "Boiler" : "Processor"}:{" "}
-                  {REASON_TEXT[blocker.reason] ?? "Unavailable."}
-                </li>
-              ))}
-            </>
-          ) : null}
-        </ul>
-        <div className="controls">
-          <button className="button" id="offline-dismiss" onClick={handleOfflineDismiss}>
-            Dismiss
-          </button>
-          <button
-            className="button"
-            data-jump="run-steam-processor"
-            id="offline-inspect"
-            onClick={() => jumpTo({ tab: "tower", controlId: "run-steam-processor" })}
-          >
-            Inspect Tower
-          </button>
-        </div>
-      </section>
       <section className="panel notice" id="recovery" hidden={runtime.recovery === null} aria-labelledby="recovery-title" data-requirements="M07 M08">
         <div className="heading">
           <h2 id="recovery-title">Save recovery</h2>
@@ -1553,7 +1443,7 @@ export function SteamMvpScreen() {
           </button>
         </div>
       </section>
-      {compactWorksite ? <div className="worksite-readouts">{quickStock}{feedback}</div> : null}
+      {compactWorksite ? <div className="worksite-readouts">{feedback}</div> : null}
       <section className="compact-worksite" id="forest" role="tabpanel" aria-labelledby="tab-forest" data-requirements="M01 M02" hidden={tab !== "forest"}>
         <h2>Forest</h2>
         {tab === "forest" ? <div className="scene-surface forest-frame">{sceneSurface}</div> : null}
@@ -1562,19 +1452,6 @@ export function SteamMvpScreen() {
             renderActionGroup("Forest edge", forestEdgeRows),
             renderActionGroup("Riverbank", riverbankVeinRows),
           ] : null}
-        </div>
-        <div className="forest-route">
-          <span>
-            <strong>Next at the Workshop</strong>
-            <small>{flintPickText} Then walk the Mine to prospect veins.</small>
-          </span>
-          <button
-            className="button navigation"
-            data-jump="craft-pickaxe-1"
-            onClick={() => jumpTo({ tab: "workshop", controlId: "craft-pickaxe-1" })}
-          >
-            Go to Workshop
-          </button>
         </div>
       </section>
       <section className="panel" id="mine" role="tabpanel" aria-labelledby="tab-mine" hidden={tab !== "mine"} data-requirements="M01 M03 M08">
