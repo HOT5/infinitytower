@@ -137,8 +137,6 @@ export interface SteamViewModel {
   utilityRows: SteamUtilityRow[];
   goals: SteamGoalView[];
   goalCount: number;
-  pinnedGoal: SteamGoalView | null;
-  pinnedHelpBlocker: SteamBlockerView | null;
   activeBatches: SteamBatchView[];
   proof: SteamProofView;
   machineViews: Record<string, SteamMachineView>;
@@ -200,7 +198,7 @@ const RECIPE_LABELS: Readonly<Record<string, string>> = {
   "steam-smelt-copper": "Steam-smelt copper",
 };
 
-const GOAL_TITLES: Readonly<Record<string, string>> = {
+export const GOAL_TITLES: Readonly<Record<string, string>> = {
   "q-wood": "Gather two wood",
   "q-stone": "Collect two loose stone",
   "q-bench": "Install a workbench",
@@ -677,23 +675,6 @@ function machineView(ctx: SelectorContext, def: MachineDef): SteamMachineView {
   };
 }
 
-function actionForControl(ctx: SelectorContext, controlId: string): SteamActionView | null {
-  if (controlId.startsWith("gather-")) {
-    const source = ctx.content.sources.find((s) => s.id === controlId.slice(7));
-    return source !== undefined ? sourceAction(ctx, source) : null;
-  }
-  if (controlId.startsWith("recipe-")) {
-    const recipe = ctx.content.recipes.find((r) => r.id === controlId.slice(7));
-    return recipe !== undefined ? recipeAction(ctx, recipe) : null;
-  }
-  if (controlId === "toggle-steam-boiler") return boilerToggleAction(ctx);
-  if (controlId === "run-steam-processor") return runAction(ctx);
-  if (controlId === "repeat-steam-processor") return repeatAction(ctx);
-  if (controlId === "toggle-steam-processor") return toggleProcessorAction(ctx);
-  if (controlId === "stop-repeat-steam-processor") return stopAction(ctx);
-  return null;
-}
-
 function legacyRates(state: SteamState): SteamLegacyRatesView {
   const legacy = state.legacy;
   const gen = miningContent.generators[0];
@@ -743,12 +724,7 @@ function legacyRates(state: SteamState): SteamLegacyRatesView {
   return { fuelOreId: gen.fuelOreId, fuelBurned, power, science, fleets };
 }
 
-export function selectSteamView(
-  state: SteamState,
-  content: SteamContent,
-  tab: SteamTabId,
-  pinnedGoalId: string | null,
-): SteamViewModel {
+export function selectSteamView(state: SteamState, content: SteamContent, tab: SteamTabId): SteamViewModel {
   const plan = allocateUtilities(state, content);
   const machineViews: Record<string, SteamMachineView> = {};
   const ctx: SelectorContext = { state, content, plan, machineViews };
@@ -860,14 +836,6 @@ export function selectSteamView(
     });
   }
 
-  const pinnedGoal = goals.find((goal) => goal.id === pinnedGoalId) ?? null;
-  let pinnedJump = pinnedGoal?.jump ?? null;
-  if (pinnedGoal !== null && pinnedGoal.isProof && pinnedGoal.complete) {
-    pinnedJump = { tab: "tower", controlId: "run-steam-processor" };
-  }
-  const pinnedHelpBlocker =
-    pinnedJump !== null ? (actionForControl(ctx, pinnedJump.controlId)?.blocker ?? null) : null;
-
   const activeBatches: SteamBatchView[] = [];
   const manualSlot = state.manualBatch;
   if (manualSlot !== null) {
@@ -919,8 +887,6 @@ export function selectSteamView(
     })),
     goals,
     goalCount: content.goals.length,
-    pinnedGoal,
-    pinnedHelpBlocker,
     activeBatches,
     proof,
     machineViews,
@@ -928,4 +894,64 @@ export function selectSteamView(
     offlineSummary: null,
     recovery: null,
   };
+}
+
+export type QuestBookStatus = "completed" | "available" | "locked";
+
+export interface QuestBookObjective {
+  current: number;
+  target: number;
+  met: boolean;
+}
+
+export interface QuestBookEntry {
+  id: string;
+  status: QuestBookStatus;
+  objectives: readonly QuestBookObjective[];
+  requiredTitles: readonly string[];
+}
+
+function factTermIds(req: Requirement): string[] {
+  if (req.kind === "fact") return [req.id];
+  if (req.kind === "all" || req.kind === "any") return req.terms.flatMap(factTermIds);
+  return [];
+}
+
+function questObjectives(state: SteamState, goal: GoalDef): QuestBookObjective[] {
+  const rows: QuestBookObjective[] = [];
+  goal.events.forEach((event, index) => {
+    if (event.kind !== "proof") {
+      const current = eventProgress(state, goal, index);
+      const target = eventTarget(event);
+      rows.push({ current, target, met: current >= target });
+      return;
+    }
+    const batches = { current: state.proof.batches, target: event.batches };
+    rows.push({ ...batches, met: batches.current >= batches.target });
+    const ticks = { current: state.proof.ticks, target: event.ticks };
+    rows.push({ ...ticks, met: ticks.current >= ticks.target });
+    const ingot = firstEntry(event.output);
+    if (ingot !== null) {
+      const [resourceId, targetQty] = ingot;
+      const current = (state.proof.output[resourceId] ?? ZERO).toNumber();
+      const target = targetQty.toNumber();
+      rows.push({ current, target, met: current >= target });
+    }
+  });
+  return rows;
+}
+
+export function selectQuestBook(state: SteamState, content: SteamContent): readonly QuestBookEntry[] {
+  return content.goals.map((goal) => {
+    const completed = state.facts[goal.id] === true;
+    const unlocked = requirementMet(state, goal.prerequisite);
+    const status: QuestBookStatus = completed ? "completed" : unlocked ? "available" : "locked";
+    const requiredTitles =
+      status === "locked"
+        ? factTermIds(goal.prerequisite)
+            .filter((termId) => state.facts[termId] !== true)
+            .map((termId) => GOAL_TITLES[termId] ?? termId)
+        : [];
+    return { id: goal.id, status, objectives: questObjectives(state, goal), requiredTitles };
+  });
 }
