@@ -1,6 +1,6 @@
-import { ZERO, type Decimal } from "../../lib/decimal";
+import { ZERO, d, type Decimal } from "../../lib/decimal";
 import { miningContent } from "../../content/mining";
-import type { VeinContent } from "../../content/veins";
+import { layerBlockBudget, type VeinContent } from "../../content/veins";
 import { advanceSteam, createInitialSteamState, zeroSummary } from "../steam";
 import { generateVeinField } from "../vein";
 import type {
@@ -14,7 +14,7 @@ import type {
   VeinState,
 } from "../model";
 import type { SteamContent } from "../../content/steam";
-import { CURRENT_SAVE_VERSION, STEAM_SAVE_VERSION, deserializeVeinCell, parseDecimal } from "./schema";
+import { CURRENT_SAVE_VERSION, STEAM_SAVE_VERSION, VEIN_SAVE_VERSION, deserializeVeinCell, parseDecimal } from "./schema";
 import type { RawEnvelope } from "./schema";
 
 export function migrate(envelope: RawEnvelope): RawEnvelope {
@@ -366,7 +366,7 @@ export function carriedStockFromLegacy(coalRaw: unknown, steamRaw: unknown, cont
   return stock;
 }
 
-export function migrateVeinV1ToV2(raw: unknown, content: VeinContent): VeinState {
+export function migrateVeinV1ToV3(raw: unknown, content: VeinContent): VeinState {
   if (!isPlainObject(raw)) throw new Error("vein envelope is not an object");
   if (!isPlainObject(raw.state)) throw new Error("invalid vein state");
   const state = raw.state;
@@ -379,5 +379,31 @@ export function migrateVeinV1ToV2(raw: unknown, content: VeinContent): VeinState
   const stock = parseDecimalMap(state.stock, "stock");
   if (!Array.isArray(state.pickaxesOwned)) throw new Error("invalid pickaxesOwned");
   const pickaxesOwned = state.pickaxesOwned.map((value, index) => requireCount(value, `pickaxesOwned[${index}]`));
-  return { version: 2, rng, cells: generateVeinField(content), stock, pickaxesOwned, characterCell: 0 };
+  return { version: VEIN_SAVE_VERSION, rng, cells: generateVeinField(content), stock, pickaxesOwned, characterCell: 0 };
+}
+
+export function migrateVeinV2ToV3(raw: unknown, content: VeinContent): VeinState {
+  if (!isPlainObject(raw)) throw new Error("vein envelope is not an object");
+  if (!isPlainObject(raw.state)) throw new Error("invalid vein state");
+  const state = raw.state;
+  const rng = parseRng(state.rng, "vein");
+  if (!Array.isArray(state.cells) || state.cells.length !== content.tuning.gridCells) {
+    throw new Error("invalid vein cells");
+  }
+  const mixIds = new Set(content.mixes.map((mix) => mix.id));
+  const mixesById = new Map(content.mixes.map((mix) => [mix.id, mix]));
+  const cells = state.cells.map((cell, index) => {
+    const validated = deserializeVeinCell(cell, index, content, mixIds);
+    const budget = d(layerBlockBudget(mixesById.get(validated.mixId)!));
+    const remainders = validated.remainders.map((qty, layer) =>
+      layer >= validated.layerIndex ? budget : qty,
+    ) as [Decimal, Decimal, Decimal, Decimal];
+    return { ...validated, remainders };
+  });
+  const stock = parseDecimalMap(state.stock, "stock");
+  if (!Array.isArray(state.pickaxesOwned)) throw new Error("invalid pickaxesOwned");
+  const pickaxesOwned = state.pickaxesOwned.map((value, index) => requireCount(value, `pickaxesOwned[${index}]`));
+  const characterCell = requireCount(state.characterCell, "characterCell");
+  if (characterCell >= content.tuning.gridCells) throw new Error("invalid characterCell");
+  return { version: VEIN_SAVE_VERSION, rng, cells, stock, pickaxesOwned, characterCell };
 }

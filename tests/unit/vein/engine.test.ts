@@ -80,7 +80,7 @@ describe("vein field lattice — equal shares by formula (quickstart Scenario 2,
 
   it("a fresh initial state starts bare-handed with no stock and a full field", () => {
     const state = createInitialVeinState(1234, veinContent);
-    expect(state.version).toBe(2);
+    expect(state.version).toBe(3);
     expect(state.pickaxesOwned).toEqual([]);
     expect(equippedLevel(state)).toBe(0);
     expect(state.stock).toEqual({});

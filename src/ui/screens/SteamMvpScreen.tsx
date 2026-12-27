@@ -1074,21 +1074,22 @@ export function SteamMvpScreen() {
   }
 
   const veinActionResult = (index: number): ReactNode =>
-    message.owner === `mine-vein-${index}` && message.text.startsWith("You mine")
-      ? result(`mine-vein-${index}`)
+    message.owner === `mine-vein-${index}` && message.text !== ""
+      ? <span className="depth-note--warn">{message.text}</span>
       : null;
 
   const onVeinRowAction = (index: number, mixName: string, blockedNote: string | null): void => {
-    if (blockedNote !== null) {
-      announce(`mine-vein-${index}`, blockedNote);
+    if (blockedNote !== null) return;
+    const transition = store.dispatchVein({ kind: "mineVein", cellIndex: index });
+    if (transition.blockReason === "tool-gap") {
+      announce(`mine-vein-${index}`, "Too hard for your pickaxe.");
       return;
     }
-    const { state: next } = store.dispatchVein({ kind: "mineVein", cellIndex: index });
-    if (next.cells[index].identified) {
-      announce(`mine-vein-${index}`, `You mine the ${mixName} vein.`);
-    } else {
+    if (!transition.state.cells[index].identified) {
       announce("veins", `${mixName} vein depleted.`);
+      return;
     }
+    announce(`mine-vein-${index}`, "");
   };
 
   const manualCurrentBlock = (
@@ -1479,7 +1480,7 @@ export function SteamMvpScreen() {
       <section className="compact-worksite" id="mine" role="tabpanel" aria-labelledby="tab-mine" hidden={tab !== "mine"} data-requirements="M01 M03 M08">
         <div className="heading">
           <h2>Mine</h2>
-          <small id="tool-state">{equippedPick !== undefined ? `${equippedPick.name} · equipped` : "Bare hands"}</small>
+          <small id="tool-state">{equippedPick !== undefined ? equippedPick.name : "Bare hands"}</small>
         </div>
         {tab === "mine" ? <div className="scene-surface">{sceneSurface}</div> : null}
         <div className="panel">

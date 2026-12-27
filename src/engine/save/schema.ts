@@ -19,7 +19,7 @@ export const STEAM_SAVE_KEY = "infinity-tower/steam-save";
 export const STEAM_BACKUP_KEY = "infinity-tower/steam-save-backup";
 export const STEAM_SAVE_VERSION = 22;
 export const VEIN_SAVE_KEY = "infinity-tower/vein-save";
-export const VEIN_SAVE_VERSION = 2;
+export const VEIN_SAVE_VERSION = 3;
 
 export interface SerializedRngState {
   seed: string;

@@ -28,7 +28,6 @@ export function VeinDepthRow({ cellIndex, cell, mixName, equippedTier, content, 
   const shown = preview ?? activeLayer;
 
   const noteFor = (layer: number): string => {
-    if (!cell.remainders[layer].gt(ZERO)) return "Layer depleted.";
     const required = layerRequiredLevel(content, cell.mixId, layer);
     if (equippedTier < required) return `Requires a level-${required} pickaxe.`;
     if (layer !== activeLayer) return `Finish layer ${activeLayer + 1} first.`;

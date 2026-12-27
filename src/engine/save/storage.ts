@@ -6,7 +6,7 @@ import type { MiningContent } from "../../content/mining";
 import type { SteamContent } from "../../content/steam";
 import type { VeinContent } from "../../content/veins";
 import { settleProducers } from "../power";
-import { carriedStockFromLegacy, migrate, migrateVeinV1ToV2, resumeSteamSave } from "./migrate";
+import { carriedStockFromLegacy, migrate, migrateVeinV1ToV3, migrateVeinV2ToV3, resumeSteamSave } from "./migrate";
 import {
   SAVE_KEY,
   STEAM_BACKUP_KEY,
@@ -218,7 +218,10 @@ export function loadVeinGame(nowMs: number, content: VeinContent): VeinState {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (isPlainObject(parsed) && parsed.version === 1) {
-      return migrateVeinV1ToV2(parsed, content);
+      return migrateVeinV1ToV3(parsed, content);
+    }
+    if (isPlainObject(parsed) && parsed.version === 2) {
+      return migrateVeinV2ToV3(parsed, content);
     }
     return deserializeVein(parsed, content);
   } catch (err) {

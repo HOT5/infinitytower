@@ -1,0 +1,204 @@
+import { describe, expect, it } from "vitest";
+import { d, ZERO } from "../../../src/lib/decimal";
+import { layerBlockBudget, VEIN_LAYER_COUNT, veinContent } from "../../../src/content/veins";
+import {
+  applyVeinCommand,
+  createInitialVeinState,
+  equippedLevel,
+} from "../../../src/engine/vein";
+import { createRng, nextRng } from "../../../src/engine/rng";
+import { VEIN_SAVE_VERSION, deserializeVein, serializeVein } from "../../../src/engine/save/schema";
+import type { RngState, VeinCell, VeinCommand, VeinState } from "../../../src/engine/model";
+
+const THRESHOLD = veinContent.tuning.identificationThreshold;
+
+function budgetOf(mixId: string): string {
+  const mix = veinContent.mixes.find((entry) => entry.id === mixId);
+  if (mix === undefined) throw new Error(`unknown mix ${mixId}`);
+  return d(layerBlockBudget(mix)).toString();
+}
+
+function assertFieldInvariants(state: VeinState, where: string): void {
+  for (let index = 0; index < state.cells.length; index += 1) {
+    const cell = state.cells[index];
+    const at = `${where} cells[${index}]`;
+    for (let layer = 0; layer < VEIN_LAYER_COUNT; layer += 1) {
+      const qty = cell.remainders[layer];
+      if (layer < cell.layerIndex) {
+        expect(qty.eq(ZERO), `${at} passed layer ${layer} must be empty`).toBe(true);
+      } else {
+        expect(qty.gt(ZERO), `${at} layer ${layer} at/after active must hold blocks`).toBe(true);
+      }
+    }
+    if (cell.identified) {
+      expect(cell.discoveredProgress, `${at} identified progress`).toBeGreaterThanOrEqual(THRESHOLD);
+    } else {
+      expect(cell.discoveredProgress, `${at} unknown progress`).toBeLessThan(THRESHOLD);
+    }
+  }
+}
+
+function pickCommand(rng: RngState, state: VeinState): { command: VeinCommand; rng: RngState } {
+  const identified: number[] = [];
+  for (let index = 0; index < state.cells.length; index += 1) {
+    if (state.cells[index].identified) identified.push(index);
+  }
+  const options: VeinCommand[] = [
+    { kind: "gather", sourceId: "forest-wood" },
+    { kind: "gather", sourceId: "forest-flint" },
+    { kind: "discover" },
+    { kind: "mineBlock" },
+    { kind: "craftPickaxe", tier: 1 },
+    { kind: "craftPickaxe", tier: 2 },
+    { kind: "craftPickaxe", tier: 3 },
+  ];
+  for (const index of identified) options.push({ kind: "mineVein", cellIndex: index });
+  const roll = nextRng(rng);
+  return { command: options[Math.floor(roll.value * options.length)], rng: roll.rng };
+}
+
+function assertRespawnFresh(before: readonly VeinCell[], after: readonly VeinCell[], where: string): void {
+  for (let index = 0; index < before.length; index += 1) {
+    const old = before[index];
+    const next = after[index];
+    if (old === next) continue;
+    const fullySpent = old.layerIndex === VEIN_LAYER_COUNT - 1 && old.remainders[old.layerIndex].eq(ZERO);
+    if (!fullySpent) continue;
+    expect(next.layerIndex, `${where} respawn layer`).toBe(0);
+    expect(next.identified, `${where} respawn unknown`).toBe(false);
+    expect(next.discoveredProgress, `${where} respawn progress`).toBe(0);
+    for (let layer = 0; layer < VEIN_LAYER_COUNT; layer += 1) {
+      expect(next.remainders[layer].toString(), `${where} respawn budget ${layer}`).toBe(budgetOf(next.mixId));
+    }
+  }
+}
+
+describe("vein field simulation — the active layer is never empty and respawns are fresh", () => {
+  it("a 20k-command random session keeps every cell invariant after every command", () => {
+    let rng = createRng("sim-175");
+    let state = createInitialVeinState(0, veinContent);
+    assertFieldInvariants(state, "seed");
+    for (let step = 0; step < 20_000; step += 1) {
+      const picked = pickCommand(rng, state);
+      rng = picked.rng;
+      const before = state.cells;
+      const transition = applyVeinCommand(state, picked.command, veinContent);
+      state = transition.state;
+      assertFieldInvariants(state, `step ${step} (${picked.command.kind})`);
+      assertRespawnFresh(before, state.cells, `step ${step}`);
+    }
+    expect(equippedLevel(state)).toBeGreaterThanOrEqual(1);
+  });
+
+  it("a seeded 5k-command session from a second seed agrees", () => {
+    let rng = createRng("sim-175-b");
+    let state = createInitialVeinState(1, veinContent);
+    for (let step = 0; step < 5_000; step += 1) {
+      const picked = pickCommand(rng, state);
+      rng = picked.rng;
+      const transition = applyVeinCommand(state, picked.command, veinContent);
+      state = transition.state;
+      assertFieldInvariants(state, `b step ${step}`);
+    }
+  });
+});
+
+describe("vein save load — stored remainders survive and keep mining safely", () => {
+  it("a save roundtrips through serialize/deserialize with identical state", () => {
+    let rng = createRng("roundtrip");
+    let state = createInitialVeinState(0, veinContent);
+    for (let step = 0; step < 500; step += 1) {
+      const picked = pickCommand(rng, state);
+      rng = picked.rng;
+      state = applyVeinCommand(state, picked.command, veinContent).state;
+    }
+    const envelope = { version: VEIN_SAVE_VERSION, savedAt: 0, state: serializeVein(state) };
+    const reloaded = deserializeVein(JSON.parse(JSON.stringify(envelope)), veinContent);
+    expect(reloaded.characterCell).toBe(state.characterCell);
+    expect(reloaded.pickaxesOwned).toEqual(state.pickaxesOwned);
+    expect(reloaded.rng).toEqual(state.rng);
+    expect(reloaded.cells).toHaveLength(state.cells.length);
+    for (let index = 0; index < state.cells.length; index += 1) {
+      expect(reloaded.cells[index].mixId).toBe(state.cells[index].mixId);
+      expect(reloaded.cells[index].layerIndex).toBe(state.cells[index].layerIndex);
+      expect(reloaded.cells[index].identified).toBe(state.cells[index].identified);
+      expect(reloaded.cells[index].discoveredProgress).toBe(state.cells[index].discoveredProgress);
+      for (let layer = 0; layer < VEIN_LAYER_COUNT; layer += 1) {
+        expect(reloaded.cells[index].remainders[layer].toString()).toBe(
+          state.cells[index].remainders[layer].toString(),
+        );
+      }
+    }
+    assertFieldInvariants(reloaded, "roundtrip");
+  });
+
+  it("pre-x5 scale remainders load as-is, keep the invariants, and respawn fresh at the scaled budget", () => {
+    const legacyBudget = (mixId: string): string => {
+      const mix = veinContent.mixes.find((entry) => entry.id === mixId);
+      if (mix === undefined) throw new Error(`unknown mix ${mixId}`);
+      return String(Math.ceil(mix.size / 8) + mix.density);
+    };
+    const legacyCell = (mixId: string, overrides: Record<string, unknown> = {}): Record<string, unknown> => {
+      const legacy = Number(legacyBudget(mixId));
+      const legacyRemainders: [string, string, string, string] = [
+        String(legacy),
+        String(legacy),
+        String(legacy),
+        String(legacy),
+      ];
+      return {
+        mixId,
+        layerIndex: 0,
+        remainders: legacyRemainders,
+        discoveredProgress: 0,
+        identified: false,
+        ...overrides,
+      };
+    };
+    const cells: Record<string, unknown>[] = [];
+    for (let index = 0; index < veinContent.tuning.gridCells; index += 1) {
+      const mixId = veinContent.mixes[index % veinContent.mixes.length].id;
+      cells.push(legacyCell(mixId));
+    }
+    cells[0] = legacyCell("Coal", {
+      layerIndex: 1,
+      remainders: ["0", legacyBudget("Coal"), legacyBudget("Coal"), legacyBudget("Coal")],
+    });
+    cells[1] = legacyCell("Diamond", {
+      layerIndex: 3,
+      remainders: ["0", "0", "0", "2"],
+      discoveredProgress: THRESHOLD,
+      identified: true,
+    });
+    const envelope = {
+      version: VEIN_SAVE_VERSION,
+      savedAt: 0,
+      state: {
+        rng: { seed: "legacy", counter: 0 },
+        cells,
+        stock: { coal: "10" },
+        pickaxesOwned: [1],
+        characterCell: 1,
+      },
+    };
+    let state = deserializeVein(envelope, veinContent);
+    assertFieldInvariants(state, "legacy load");
+    expect(state.cells[1].remainders[3].toString()).toBe("2");
+
+    let rng: RngState = state.rng;
+    for (let step = 0; step < 400; step += 1) {
+      const before = state.cells;
+      const transition = applyVeinCommand(
+        state,
+        { kind: "mineVein", cellIndex: 1 },
+        veinContent,
+      );
+      state = transition.state;
+      rng = state.rng;
+      assertFieldInvariants(state, `legacy step ${step}`);
+      assertRespawnFresh(before, state.cells, `legacy step ${step}`);
+      if (step > 4 && !state.cells[1].identified) break;
+    }
+    expect(rng.counter).toBeGreaterThan(0);
+  });
+});

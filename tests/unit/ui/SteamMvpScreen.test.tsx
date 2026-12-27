@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { steamContent } from "../../../src/content/steam";
+import { veinContent } from "../../../src/content/veins";
+import { drawLayerMaterial } from "../../../src/engine/vein";
+import { createRng } from "../../../src/engine/rng";
 import { advanceSteam, applySteamCommand } from "../../../src/engine/steam";
 import type { SteamState } from "../../../src/engine/model";
 import { SAVE_KEY, STEAM_BACKUP_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../../../src/engine/save/schema";
 import { saveSteamGame, saveVeinGame } from "../../../src/engine/save/storage";
-import { ZERO } from "../../../src/lib/decimal";
+import { ZERO, d } from "../../../src/lib/decimal";
 import { selectSteamView } from "../../../src/state/steam-selectors";
 import { store } from "../../../src/state/store";
 import { SteamMvpScreen } from "../../../src/ui/screens/SteamMvpScreen";
@@ -540,13 +543,13 @@ describe("Steam MVP shell — mine ore list growth invariance", () => {
     expect(list.contains(controls)).toBe(false);
   });
 
-  it("gates each vein row per layer with the requires, finish-first and depleted wording", () => {
+  it("gates each vein row per layer with the requires and finish-first wording", () => {
     const state = store.getVein().state;
     const cells = state.cells.map((cell, index) => {
       if (index === 1) {
         const remainders = [...cell.remainders] as (typeof state.cells)[number]["remainders"];
         remainders[0] = ZERO;
-        return { ...cell, identified: true, remainders };
+        return { ...cell, layerIndex: 1, identified: true, discoveredProgress: 10, remainders };
       }
       return index === 0 || index === 2 ? { ...cell, identified: true } : cell;
     });
@@ -560,6 +563,7 @@ describe("Steam MVP shell — mine ore list growth invariance", () => {
     const markOf = (index: number, layer: number): HTMLButtonElement =>
       rowOf(index).querySelectorAll(".depth-mark")[layer - 1] as HTMLButtonElement;
 
+    expect(document.getElementById("tool-state")?.textContent).toBe("Flint pickaxe");
     expect(document.getElementById("mine-vein-0")).not.toHaveAttribute("aria-disabled", "true");
     expect(document.getElementById("mine-vein-0-note")?.textContent).toBe("");
     fireEvent.click(markOf(0, 3));
@@ -572,15 +576,87 @@ describe("Steam MVP shell — mine ore list growth invariance", () => {
     fireEvent.click(markOf(0, 3));
     expect(document.getElementById("mine-vein-0-note")?.textContent).toBe("");
 
+    expect(document.getElementById("mine-vein-1")).not.toHaveAttribute("aria-disabled", "true");
+    expect(markOf(1, 1)).toHaveAttribute("data-depleted", "true");
+    fireEvent.click(markOf(1, 1));
     expect(document.getElementById("mine-vein-1")).toHaveAttribute("aria-disabled", "true");
-    expect(document.getElementById("mine-vein-1-note")?.textContent).toBe("Layer depleted.");
+    expect(document.getElementById("mine-vein-1-note")?.textContent).toBe("Finish layer 2 first.");
+    expect(rowOf(1).querySelector("small")?.textContent).toBe("Depleted");
     fireEvent.click(document.getElementById("mine-vein-1")!);
-    expect(document.getElementById("feedback")?.textContent).toBe("Layer depleted.");
+    expect(document.getElementById("feedback")?.textContent).toBe("");
 
     expect(document.getElementById("mine-vein-2")).toHaveAttribute("aria-disabled", "true");
     expect(document.getElementById("mine-vein-2-note")?.textContent).toBe("Requires a level-2 pickaxe.");
     fireEvent.click(document.getElementById("mine-vein-2")!);
-    expect(document.getElementById("feedback")?.textContent).toBe("Requires a level-2 pickaxe.");
+    expect(document.getElementById("mine-vein-2-note")?.textContent).toBe("Requires a level-2 pickaxe.");
+    expect(document.getElementById("feedback")?.textContent).toBe("");
+    expect(document.body.textContent).not.toContain("Layer depleted.");
+    expect(document.body.textContent).not.toContain("You mine");
+    expect(document.body.textContent).not.toContain(" · equipped");
+  });
+});
+
+describe("Steam MVP shell — mine row strike feedback", () => {
+  const openMine = (): void => {
+    render(<SteamMvpScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
+  };
+
+  const copperGapSeed = (): string => {
+    for (let index = 0; index < 1000; index += 1) {
+      const seed = `copper-gap-${index}`;
+      if (drawLayerMaterial(veinContent, "Copper", 2, createRng(seed)).value === "iron") return seed;
+    }
+    throw new Error("no copper iron draw seed found");
+  };
+
+  const seedStrikeRows = (): void => {
+    const state = store.getVein().state;
+    const cells = state.cells.map((cell, index) => {
+      if (index === 0) {
+        const remainders = [...cell.remainders] as (typeof state.cells)[number]["remainders"];
+        remainders[0] = ZERO;
+        remainders[1] = ZERO;
+        return { ...cell, mixId: "Copper", layerIndex: 2, identified: true, discoveredProgress: 10, remainders };
+      }
+      if (index === 1) return { ...cell, identified: true, discoveredProgress: 10 };
+      return cell;
+    });
+    saveVeinGame({ ...state, cells, pickaxesOwned: [1], rng: createRng(copperGapSeed()) }, 0);
+    store.reinitVein(0);
+  };
+
+  it("a tool-gap-blocked strike shows the block message in the row and moves no blocks", () => {
+    seedStrikeRows();
+    openMine();
+    expect(document.getElementById("mine-vein-0")).not.toHaveAttribute("aria-disabled", "true");
+    const before = store.getVein().state;
+    fireEvent.click(document.getElementById("mine-vein-0")!);
+    expect(document.getElementById("mine-vein-0-note")?.textContent).toBe("Too hard for your pickaxe.");
+    expect(document.getElementById("feedback")?.textContent).toBe("Too hard for your pickaxe.");
+    expect(document.body.textContent).not.toContain("You mine");
+    const after = store.getVein().state;
+    expect(after.cells[0].remainders.map(String)).toEqual(before.cells[0].remainders.map(String));
+    expect(after.cells[0].layerIndex).toBe(2);
+    expect(after.cells[0].identified).toBe(true);
+    expect(after.stock).toEqual(before.stock);
+    expect(after.rng).not.toEqual(before.rng);
+  });
+
+  it("a successful strike on another row clears the block message and adds no success text", () => {
+    seedStrikeRows();
+    openMine();
+    fireEvent.click(document.getElementById("mine-vein-0")!);
+    expect(document.getElementById("mine-vein-0-note")?.textContent).toBe("Too hard for your pickaxe.");
+    const before = store.getVein().state;
+    fireEvent.click(document.getElementById("mine-vein-1")!);
+    expect(document.getElementById("mine-vein-0-note")?.textContent).toBe("");
+    expect(document.getElementById("mine-vein-1-note")?.textContent).toBe("");
+    expect(document.getElementById("feedback")?.textContent).toBe("");
+    expect(document.body.textContent).not.toContain("You mine");
+    const after = store.getVein().state;
+    expect(after.cells[1].remainders[0].toString()).toBe(before.cells[1].remainders[0].sub(d(1)).toString());
+    expect(after.stock["lignite"]?.toString() ?? after.stock["coal"]?.toString()).toBe("1");
   });
 });
 
