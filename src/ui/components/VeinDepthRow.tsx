@@ -55,9 +55,8 @@ export function VeinDepthRow({ cellIndex, cell, mixName, equippedTier, content, 
           {mixSprite !== null ? <OreSprite cell={mixSprite} /> : null}
           <b>{mixName} vein</b>
         </div>
-        <small className="vein-depth-row__current">Current layer {activeLayer + 1} of {VEIN_LAYER_COUNT}</small>
         <div className="vein-depth-row__contents">
-          <small>Layer {shown + 1} · {blocksText}</small>
+          <small>{blocksText}</small>
           <ul className="depth-ores">
             {ores.map((id) => {
               const sprite = spriteCell("material", id);
