@@ -985,16 +985,6 @@ export function SteamMvpScreen() {
   const fieldExhausted = identifiedCount >= veinContent.tuning.gridCells;
   const targetCell = veinState.cells[veinState.characterCell];
 
-  const captionText = view.proof.won
-    ? "Steam Age complete"
-    : running
-      ? "Steam running"
-      : utilityRow !== null && utilityRow.request.gt(ZERO)
-        ? "Steam waiting"
-        : equippedPick !== undefined
-          ? `${equippedPick.name} ready`
-          : "Hand gathering";
-
   const sceneSurface =
     tab === "forest" ? (
       <ForestScene ref={forestSceneRef} />
@@ -1340,7 +1330,6 @@ export function SteamMvpScreen() {
     .filter((a): a is SteamActionView => a !== undefined);
 
   const inInventory = tab === "inventory";
-  const compactWorksite = tab === "forest" || tab === "workshop";
   const feedback = (
     <p className="actions-feedback" id="feedback" role="status" aria-live="polite">
       {announcement || null}
@@ -1350,7 +1339,7 @@ export function SteamMvpScreen() {
   const stockPanel = (
     <section className="panel stock-panel" id="stock" tabIndex={-1} data-requirements="M02 M04">
       <details id="stock-details" open>
-        <summary>Inventory</summary>
+        <summary>All resources</summary>
         <small>Every resource · available, reserved and net rate</small>
         <ul className="ledger" id="ledger">
           {view.stockRows.map((row) => {
@@ -1415,7 +1404,9 @@ export function SteamMvpScreen() {
 
   const workDiv = (
     <div className="work stack">
-      <section className="stack" id="inventory" role="tabpanel" aria-labelledby="tab-inventory" hidden={!inInventory}>
+      <section className="compact-worksite" id="inventory" role="tabpanel" aria-labelledby="tab-inventory" hidden={!inInventory}>
+        <h2>Inventory</h2>
+        {inInventory ? <div className="scene-surface">{sceneSurface}</div> : null}
         {stockPanel}
       </section>
       <section className="panel notice" id="recovery" hidden={runtime.recovery === null} aria-labelledby="recovery-title" data-requirements="M07 M08">
@@ -1436,10 +1427,10 @@ export function SteamMvpScreen() {
           </button>
         </div>
       </section>
-      {compactWorksite ? <div className="worksite-readouts">{feedback}</div> : null}
+      <div className="worksite-readouts">{feedback}</div>
       <section className="compact-worksite" id="forest" role="tabpanel" aria-labelledby="tab-forest" data-requirements="M01 M02" hidden={tab !== "forest"}>
         <h2>Forest</h2>
-        {tab === "forest" ? <div className="scene-surface forest-frame">{sceneSurface}</div> : null}
+        {tab === "forest" ? <div className="scene-surface">{sceneSurface}</div> : null}
         <div id="forest-actions" className="panel compact-actions" aria-label="Available actions">
           {tab === "forest" ? [
             renderActionGroup("Forest edge", forestEdgeRows),
@@ -1447,56 +1438,59 @@ export function SteamMvpScreen() {
           ] : null}
         </div>
       </section>
-      <section className="panel" id="mine" role="tabpanel" aria-labelledby="tab-mine" hidden={tab !== "mine"} data-requirements="M01 M03 M08">
+      <section className="compact-worksite" id="mine" role="tabpanel" aria-labelledby="tab-mine" hidden={tab !== "mine"} data-requirements="M01 M03 M08">
         <div className="heading">
           <h2>Mine</h2>
           <small id="tool-state">{equippedPick !== undefined ? `${equippedPick.name} · equipped` : "Bare hands"}</small>
         </div>
         {tab === "mine" ? <div className="scene-surface">{sceneSurface}</div> : null}
-        <p className="muted">
-          Walk the rock field to find veins and break blocks to identify them. Prospected veins can be mined from anywhere.
-        </p>
-        <p id="vein-counter">
-          prospected veins: {identifiedCount} of max ({veinContent.tuning.gridCells})
-        </p>
-        {equippedTier > 0 && !targetCell.identified ? (
-          <p id="identifying-progress" className="muted">
-            Identifying: {targetCell.discoveredProgress}/{veinContent.tuning.identificationThreshold} blocks
+        <div className="panel">
+          <p className="muted">
+            Walk the rock field to find veins and break blocks to identify them. Prospected veins can be mined from anywhere.
           </p>
-        ) : null}
-        <div id="mine-actions">
-          {tab === "mine" ? mineStoneVeinRows.map((row) => renderVeinRow(row)) : null}
-        </div>
-        <div className="controls" id="mine-controls">
-          <button
-            className="button primary"
-            id="discover-vein"
-            aria-describedby="discover-vein-reason"
-            aria-disabled={equippedTier <= 0 || fieldExhausted}
-            onClick={handleDiscover}
-          >
-            Prospect a new vein
-          </button>
-          <small id="discover-vein-reason" className="reason">
-            {equippedTier <= 0
-              ? "Craft a pickaxe first in the Workshop."
-              : fieldExhausted
-                ? "Every cell is already prospected."
-                : null}
-          </small>
-          <button className="button" id="mine-block" aria-describedby="mine-block-reason" onClick={handleMineBlock}>
-            Mine block
-          </button>
-          <small id="mine-block-reason" className="reason">
-            {equippedTier <= 0 ? "Bare hands move no rock. Craft a pickaxe in the Workshop." : null}
-          </small>
-        </div>
-        <div id="vein-list">
-          {tab === "mine" ? discoveredVeinRows.map((row) => renderVeinRow(row)) : null}
+          <p id="vein-counter">
+            prospected veins: {identifiedCount} of max ({veinContent.tuning.gridCells})
+          </p>
+          {equippedTier > 0 && !targetCell.identified ? (
+            <p id="identifying-progress" className="muted">
+              Identifying: {targetCell.discoveredProgress}/{veinContent.tuning.identificationThreshold} blocks
+            </p>
+          ) : null}
+          <div id="mine-actions">
+            {tab === "mine" ? mineStoneVeinRows.map((row) => renderVeinRow(row)) : null}
+          </div>
+          <div className="controls" id="mine-controls">
+            <button
+              className="button primary"
+              id="discover-vein"
+              aria-describedby="discover-vein-reason"
+              aria-disabled={equippedTier <= 0 || fieldExhausted}
+              onClick={handleDiscover}
+            >
+              Prospect a new vein
+            </button>
+            <small id="discover-vein-reason" className="reason">
+              {equippedTier <= 0
+                ? "Craft a pickaxe first in the Workshop."
+                : fieldExhausted
+                  ? "Every cell is already prospected."
+                  : null}
+            </small>
+            <button className="button" id="mine-block" aria-describedby="mine-block-reason" onClick={handleMineBlock}>
+              Mine block
+            </button>
+            <small id="mine-block-reason" className="reason">
+              {equippedTier <= 0 ? "Bare hands move no rock. Craft a pickaxe in the Workshop." : null}
+            </small>
+          </div>
+          <div id="vein-list">
+            {tab === "mine" ? discoveredVeinRows.map((row) => renderVeinRow(row)) : null}
+          </div>
         </div>
       </section>
       <section className="compact-worksite" id="workshop" role="tabpanel" aria-labelledby="tab-workshop" hidden={tab !== "workshop"} data-requirements="M01 M02 M03">
         <h2>Workshop</h2>
+        {tab === "workshop" ? <div className="scene-surface">{sceneSurface}</div> : null}
         <div
           className="workshop-categories"
           role="tablist"
@@ -1546,37 +1540,42 @@ export function SteamMvpScreen() {
           ))}
         </div>
       </section>
-      <section className="panel" id="power" role="tabpanel" aria-labelledby="tab-power" hidden={tab !== "power"} data-requirements="M03 M04 M08">
+      <section className="compact-worksite" id="power" role="tabpanel" aria-labelledby="tab-power" hidden={tab !== "power"} data-requirements="M03 M04 M08">
         <div className="heading">
           <h2>Power</h2>
         </div>
-        <div id="power-actions">
-          {tab === "power" ? rows.map((action) => renderRow(action, false)) : null}
+        {tab === "power" ? <div className="scene-surface">{sceneSurface}</div> : null}
+        <div className="panel">
+          <div id="power-actions">
+            {tab === "power" ? rows.map((action) => renderRow(action, false)) : null}
+          </div>
+          {!inInventory ? boilerControlsBlock : null}
+          {!inInventory ? boilerStatusBlock : null}
+          {!inInventory ? utilityKv : null}
+          {legacyBlock}
         </div>
-        {!inInventory ? boilerControlsBlock : null}
-        {!inInventory ? boilerStatusBlock : null}
-        {!inInventory ? utilityKv : null}
-        {legacyBlock}
       </section>
-      <section className="panel" id="tower" role="tabpanel" aria-labelledby="tab-tower" hidden={tab !== "tower"} data-requirements="M03 M04 M05 M09">
+      <section className="compact-worksite" id="tower" role="tabpanel" aria-labelledby="tab-tower" hidden={tab !== "tower"} data-requirements="M03 M04 M05 M09">
         <div className="heading">
           <h2>Tower</h2>
         </div>
-        <div id="tower-actions">
-          {tab === "tower" ? rows.map((action) => renderRow(action, false)) : null}
+        {tab === "tower" ? <div className="scene-surface">{sceneSurface}</div> : null}
+        <div className="panel">
+          <div id="tower-actions">
+            {tab === "tower" ? rows.map((action) => renderRow(action, false)) : null}
+          </div>
+          <p className="muted">
+            Steam-smelt copper uses 1 copper ore and 4 Steam per second for 5 productive seconds. Output is 2 copper
+            ingots.
+          </p>
+          {!inInventory ? processorBody : null}
         </div>
-        <p className="muted">
-          Steam-smelt copper uses 1 copper ore and 4 Steam per second for 5 productive seconds. Output is 2 copper
-          ingots.
-        </p>
-        {!inInventory ? processorBody : null}
       </section>
-      {!compactWorksite ? feedback : null}
     </div>
   );
 
   return (
-    <div className="steam-screen" data-compact-worksite={compactWorksite || undefined}>
+    <div className="steam-screen" data-compact-worksite="compact-worksite">
       <header>
         <div className="bar">
           <span className="mark" aria-hidden="true">
@@ -1672,15 +1671,6 @@ export function SteamMvpScreen() {
       </header>
       <main data-requirements="M01 M02 M03 M04 M05 M06 M07 M08 M09 M10">
         {workDiv}
-        <aside className="summary" aria-label="Scene and goals" hidden={tab === "forest" || tab === "mine"}>
-          <div className="side-ledger">
-            <p className="scene-caption">
-              <span aria-hidden="true">● </span>
-              {captionText}
-            </p>
-            {tab === "forest" || tab === "mine" ? null : <div className="scene-surface">{sceneSurface}</div>}
-          </div>
-        </aside>
       </main>
       {bookOpen ? (
         <QuestBook

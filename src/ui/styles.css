@@ -1046,7 +1046,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .science { color: var(--blue); }
 .steam-screen small, .steam-screen .muted { color: var(--muted); }
 .steam-screen small { font-size: 12px; }
-.steam-screen > main { display: grid; grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); gap: 14px; padding-block: 18px; }
+.steam-screen > main { display: grid; }
 .steam-screen .stack { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .steam-screen .panel { padding: 18px; min-width: 0; }
 .steam-screen .panel h2 { color: var(--text); }
@@ -1086,8 +1086,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen > main { align-items: start; }
 .steam-screen .routes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 6px 24px 5px; max-width: 1320px; margin: auto; }
 .steam-screen .routes button { display: flex; align-items: center; justify-content: center; gap: 8px; padding-inline: 2px; }
-.steam-screen .summary, .steam-screen .work { min-width: 0; }
-.steam-screen .summary { display: grid; gap: 14px; align-content: start; }
+.steam-screen .work { min-width: 0; }
 .steam-screen .jump { border: 0; background: none; color: var(--blue); text-decoration: underline; padding: 4px 0; text-align: left; overflow-wrap: anywhere; min-height: 28px; }
 .steam-screen .action-row { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.88fr); padding: 10px 0; align-items: center; }
 .steam-screen .action-row b, .steam-screen .action-row small, .steam-screen .action-row .button { display: block; }
@@ -1116,15 +1115,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .actions-feedback { min-height: 18px; color: var(--green); font-size: 13px; }
 .steam-screen #manual-current, .steam-screen #boiler-status, .steam-screen #processor-status { scroll-margin: 12px; }
 .steam-screen .fallback { color: var(--muted); }
-@media (min-width: 960px) {
-  .steam-screen > main { grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); }
-  .steam-screen .work { grid-column: 1; grid-row: 1; }
-  .steam-screen .summary { grid-column: 2; grid-row: 1; position: sticky; top: 10px; max-height: calc(100dvh - 20px); overflow: auto; }
-}
 @media (max-width: 959px) {
-  .steam-screen > main { grid-template-columns: minmax(0, 1fr); }
-  .steam-screen .summary { display: contents; }
-  .steam-screen .side-ledger { display: contents; }
   .steam-screen .routes { padding-inline: 12px; }
 }
 @media (max-width: 470px) {
@@ -1137,11 +1128,9 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   .steam-screen *, .steam-screen *::before, .steam-screen *::after { scroll-behavior: auto !important; transition: none !important; }
 }
 .steam-screen > header { position: sticky; top: 0; z-index: 5; background: var(--bg); }
-.steam-screen .summary { top: 120px; max-height: calc(100dvh - 132px); scrollbar-width: thin; }
 .steam-screen .controls > .button, .steam-screen .controls > span > .button, .steam-screen .controls select, .steam-screen .controls input { min-height: 44px; }
-.steam-screen .scene-caption { margin: 0; font-size: 13px; color: var(--green); text-align: right; }
-.steam-screen .scene-surface { aspect-ratio: 1 / 1; }
-.steam-screen .scene-surface canvas { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.steam-screen .scene-surface { aspect-ratio: auto; height: clamp(128px, 38vw, 345px); overflow: hidden; }
+.steam-screen .scene-surface canvas { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 56%; image-rendering: pixelated; }
 .steam-screen #forest-scene { background: #202529; border: 1px solid var(--border); border-radius: 0; }
 .steam-screen .forest-scene { position: relative; width: 100%; height: 100%; }
 .steam-screen .forest-gather { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-block: 14px; }
@@ -1158,15 +1147,8 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .controls { align-items: flex-start; }
 .steam-screen .action-row .button { min-height: 44px; }
 .steam-screen #feedback:empty { display: none; }
-@media (min-width: 960px) {
-  .steam-screen .summary { position: sticky; align-self: start; }
-}
 @media (max-width: 470px) {
   .steam-screen .forest-gather { gap: 6px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-}
-@media (min-width: 960px) {
-  .steam-screen .summary { max-height: none; height: calc(100dvh - 132px); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
-  .steam-screen .side-ledger { display: grid; align-content: start; gap: 14px; min-height: 0; overflow: auto; scrollbar-width: thin; }
 }
 @media (max-width: 470px) {
   .steam-screen .forest-gather .button { min-height: 56px; }
@@ -1456,15 +1438,6 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   padding-block: 12px;
 }
 .steam-screen[data-compact-worksite] .work { grid-area: auto; gap: 12px; }
-.steam-screen[data-compact-worksite] .summary {
-  display: block;
-  position: static;
-  grid-area: auto;
-  height: auto;
-  width: 100%;
-  justify-self: center;
-  overflow: visible;
-}
 .steam-screen .worksite-readouts { display: grid; gap: 12px; min-width: 0; }
 .steam-screen .worksite-readouts #feedback {
   display: block;
@@ -1474,20 +1447,6 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .compact-worksite { display: grid; gap: 8px; min-width: 0; }
 .steam-screen .compact-worksite h2 { margin: 0; }
 .steam-screen .compact-worksite .workshop-categories { margin: 4px 0; }
-.steam-screen .forest-frame {
-  aspect-ratio: auto;
-  height: clamp(128px, 38vw, 345px);
-  overflow: hidden;
-}
-.steam-screen:has(#mine:not([hidden])) .scene-surface,
-.steam-screen[data-compact-worksite] .summary .scene-surface {
-  aspect-ratio: auto;
-  height: clamp(128px, 38vw, 345px);
-  overflow: hidden;
-}
-.steam-screen .forest-frame canvas,
-.steam-screen:has(#mine:not([hidden])) .scene-surface canvas,
-.steam-screen[data-compact-worksite] .summary .scene-surface canvas { object-fit: cover; object-position: 50% 56%; }
 .steam-screen .compact-actions { display: grid; gap: 8px; padding: 10px; }
 .steam-screen .compact-group { display: grid; gap: 8px; min-width: 0; }
 .steam-screen .compact-group h3 { margin: 0; font: 700 14px/1.45 var(--mono); color: var(--muted); }
@@ -1516,20 +1475,4 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 @media (max-width: 659px) {
   .steam-screen[data-compact-worksite] :is(.bar, .routes),
   .steam-screen[data-compact-worksite] > main { padding-inline: 10px; }
-}
-.steam-screen:has(#mine:not([hidden])) > main {
-  max-width: 980px;
-  padding-inline: 16px;
-  grid-template-columns: minmax(0, 1fr);
-}
-.steam-screen:has(#mine:not([hidden])) .summary {
-  position: static;
-  grid-column: auto;
-  grid-row: auto;
-  height: auto;
-  max-height: none;
-  overflow: visible;
-}
-@media (max-width: 659px) {
-  .steam-screen:has(#mine:not([hidden])) > main { padding-inline: 10px; }
 }

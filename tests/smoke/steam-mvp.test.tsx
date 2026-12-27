@@ -112,25 +112,37 @@ describe("Steam MVP smoke — one-sitting mining loop through ordinary UI action
 });
 
 describe("Steam MVP smoke — layout reflow contracts", () => {
-  it("declares the 65/35 desktop grid and a single-column mobile stack with work-first DOM ordering", () => {
+  it("stacks every worksite single-column with the scene strip sized uniformly", () => {
     const { container } = render(<SteamMvpScreen />);
-    expect(steamStyles).toContain("grid-template-columns: minmax(0, 65fr) minmax(0, 35fr)");
-    expect(steamStyles).toContain("@media (max-width: 959px)");
-    const stacked = steamStyles.slice(steamStyles.indexOf("@media (max-width: 959px)"));
-    expect(stacked).toContain("grid-template-columns: minmax(0, 1fr)");
-    expect(stacked).toContain(".steam-screen .summary { display: contents; }");
-    expect(stacked).toContain(".steam-screen .side-ledger { display: contents; }");
+    expect(steamStyles).toContain("grid-template-columns: minmax(0, 1fr)");
+    expect(steamStyles).not.toContain("65fr");
+    expect(steamStyles).toContain("height: clamp(128px, 38vw, 345px)");
     const main = container.querySelector("main");
+    expect(main?.children).toHaveLength(1);
     expect(main?.children[0]?.className).toContain("work");
-    expect(main?.children[1]?.classList.contains("summary")).toBe(true);
 
     expect(container.querySelectorAll(".steam-screen")).toHaveLength(1);
     expect(container.querySelectorAll(".routes")).toHaveLength(1);
     expect(container.querySelectorAll(".quest")).toHaveLength(0);
     expect(container.querySelectorAll(".work")).toHaveLength(1);
-    expect(container.querySelectorAll(".summary")).toHaveLength(1);
+    expect(container.querySelectorAll(".summary")).toHaveLength(0);
     const ids = [...container.querySelectorAll("[id]")].map((el) => el.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("places the scene surface above the content inside every tab panel", () => {
+    render(<SteamMvpScreen />);
+    for (const tab of ["Forest", "Mine", "Workshop", "Power", "Tower", "Inventory"]) {
+      fireEvent.click(screen.getByRole("tab", { name: tab }));
+      const section = document.getElementById(tab.toLowerCase());
+      expect(section).not.toBeNull();
+      const surface = section!.querySelector(".scene-surface");
+      expect(surface, `${tab} scene surface`).not.toBeNull();
+      expect(surface!.querySelector("canvas")).not.toBeNull();
+      const kids = [...section!.children];
+      expect(kids.indexOf(surface!) < kids.length - 1, `${tab} scene above content`).toBe(true);
+      expect(section!.querySelector(".panel, .compact-actions")).not.toBeNull();
+    }
   });
 });
 
