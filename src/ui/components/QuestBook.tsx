@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import {
   QUEST_CHAPTERS,
-  QUEST_COPY,
   QUEST_GLYPHS,
   QUEST_GLYPH_PALETTE,
   QUEST_STATUS_PIXELS,
   QUEST_STATUS_COLORS,
+  QUESTS,
+  questTitle,
   type QuestStatusWord,
 } from "../../content/quest-book";
-import { GOAL_TITLES, type QuestBookEntry } from "../../state/steam-selectors";
+import type { QuestBookEntry } from "../../state/steam-selectors";
+import { ProgressBar } from "./ProgressMeter";
 
 function statusWord(status: QuestBookEntry["status"]): QuestStatusWord {
   return (status.charAt(0).toUpperCase() + status.slice(1)) as QuestStatusWord;
@@ -88,8 +90,9 @@ export function QuestBook({ entries, onClose }: QuestBookProps) {
   }, [selectedId]);
 
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const byQuest = new Map(QUESTS.map((quest) => [quest.id, quest]));
   const entry = byId.get(selectedId);
-  const copy = QUEST_COPY[selectedId];
+  const quest = byQuest.get(selectedId);
   const navGroups: readonly { name: string; ids: readonly string[] }[] = [
     { name: "All chapters", ids: entries.map((item) => item.id) },
     ...QUEST_CHAPTERS.map((chapter) => ({ name: chapter.name, ids: chapter.goalIds })),
@@ -141,7 +144,7 @@ export function QuestBook({ entries, onClose }: QuestBookProps) {
     }
   };
 
-  if (entry === undefined || copy === undefined) return <div className="quest-book" ref={rootRef} />;
+  if (entry === undefined || quest === undefined) return <div className="quest-book" ref={rootRef} />;
 
   return (
     <div
@@ -208,8 +211,8 @@ export function QuestBook({ entries, onClose }: QuestBookProps) {
                           aria-current={id === selectedId ? "true" : undefined}
                           onClick={() => handleQuest(id)}
                         >
-                          <QuestIcon name={QUEST_COPY[id].glyph} scale={1} />
-                          <span className="quest-name">{GOAL_TITLES[id] ?? id}</span>
+                          <QuestIcon name={byQuest.get(id)?.glyph ?? ""} scale={1} />
+                          <span className="quest-name">{questTitle(id)}</span>
                           <Stamp status={byId.get(id)?.status ?? "locked"} />
                         </button>
                       </li>
@@ -224,15 +227,15 @@ export function QuestBook({ entries, onClose }: QuestBookProps) {
               <div>
                 <p className="plate-label">{chapterName}</p>
                 <h2 tabIndex={-1} ref={titleRef}>
-                  {GOAL_TITLES[selectedId] ?? selectedId}
+                  {quest.title}
                 </h2>
                 <Stamp status={entry.status} />
               </div>
               <div className="icon-plate">
-                <QuestIcon name={copy.glyph} scale={5} />
+                <QuestIcon name={quest.glyph} scale={5} />
               </div>
             </div>
-            <p className="description">{copy.description}</p>
+            <p className="description">{quest.description}</p>
             {entry.status === "locked" && entry.requiredTitles.length > 0 ? (
               <p className="prerequisite">Requires {entry.requiredTitles.map((title) => title.toLowerCase()).join(" and ")}.</p>
             ) : null}
@@ -241,23 +244,15 @@ export function QuestBook({ entries, onClose }: QuestBookProps) {
               <ul className="objective-list">
                 {entry.objectives.map((objective, index) => (
                   <li className="objective" key={`${selectedId}-${index}`}>
-                    <span>{copy.objectiveLabels[index] ?? ""}</span>
-                    <span className="progress-count">
-                      {objective.current} / {objective.target}
-                    </span>
-                    <div className="track" aria-hidden="true">
-                      <span
-                        className={`fill${objective.met ? " met" : ""}`}
-                        style={{ width: `${(objective.current / objective.target) * 100}%` }}
-                      />
-                    </div>
+                    <span>{objective.label}</span>
+                    <ProgressBar current={objective.current} target={objective.target} met={objective.met} />
                   </li>
                 ))}
               </ul>
             </section>
             <section className="detail-block">
               <h3 className="subhead">Rewards</h3>
-              <p className="reward">{copy.reward}</p>
+              <p className="reward">{quest.reward}</p>
             </section>
             <button type="button" className="back" onClick={handleBack}>
               Back to quests

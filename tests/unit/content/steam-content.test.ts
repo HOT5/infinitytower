@@ -6,6 +6,7 @@ import {
   type Requirement,
   type SteamContent,
 } from "../../../src/content/steam";
+import { QUESTS, validateQuestRegistry } from "../../../src/content/quest-book";
 
 function joined(content: SteamContent): string {
   return validateSteamContent(content).join(" | ");
@@ -187,6 +188,10 @@ describe("steamContent", () => {
 
   it("validates with zero problems", () => {
     expect(validateSteamContent(steamContent)).toEqual([]);
+  });
+
+  it("validates the quest registry with zero problems", () => {
+    expect(validateQuestRegistry(QUESTS)).toEqual([]);
   });
 
   it("reaches every prerequisite and station from empty without legacy access", () => {

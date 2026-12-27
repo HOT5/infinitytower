@@ -1,4 +1,5 @@
 import { d, type Decimal } from "../lib/decimal";
+import { QUESTS, questEvents } from "./quest-book";
 
 export type ResourceId = string;
 export type SourceId = string;
@@ -294,88 +295,11 @@ export const steamContent: SteamContent = {
     },
   ],
   utilities: ["steam"],
-  goals: [
-    {
-      id: "q-wood",
-      prerequisite: EMPTY,
-      events: [{ kind: "gather", sourceId: "forest-wood", target: 2 }],
-    },
-    {
-      id: "q-stone",
-      prerequisite: EMPTY,
-      events: [{ kind: "gather", sourceId: "mine-stone", target: 2 }],
-    },
-    {
-      id: "q-bench",
-      prerequisite: EMPTY,
-      events: [{ kind: "install", stationId: "workbench", target: 1 }],
-    },
-    {
-      id: "q-pick",
-      prerequisite: { kind: "fact", id: "q-bench" },
-      events: [{ kind: "recipe", recipeId: "craft-stone-pick", target: 1 }],
-    },
-    {
-      id: "q-ore",
-      prerequisite: { kind: "fact", id: "q-pick" },
-      events: [
-        { kind: "gather", sourceId: "mine-copper", target: 1 },
-        { kind: "gather", sourceId: "mine-tin", target: 1 },
-      ],
-    },
-    {
-      id: "q-charcoal",
-      prerequisite: { kind: "fact", id: "q-pick" },
-      events: [{ kind: "recipe", recipeId: "make-charcoal", target: 1 }],
-    },
-    {
-      id: "q-ingots",
-      prerequisite: { kind: "fact", id: "q-pick" },
-      events: [
-        { kind: "recipe", recipeId: "smelt-copper", target: 1 },
-        { kind: "recipe", recipeId: "smelt-tin", target: 1 },
-      ],
-    },
-    {
-      id: "q-bronze",
-      prerequisite: { kind: "fact", id: "q-pick" },
-      events: [{ kind: "recipe", recipeId: "alloy-bronze", target: 1 }],
-    },
-    {
-      id: "q-boiler",
-      prerequisite: { kind: "fact", id: "q-bronze" },
-      events: [{ kind: "install", stationId: "steam-boiler", target: 1 }],
-    },
-    {
-      id: "q-processor",
-      prerequisite: { kind: "fact", id: "q-bronze" },
-      events: [{ kind: "install", stationId: "steam-processor", target: 1 }],
-    },
-    {
-      id: "q-first-steam",
-      prerequisite: {
-        kind: "all",
-        terms: [
-          { kind: "fact", id: "q-boiler" },
-          { kind: "fact", id: "q-processor" },
-        ],
-      },
-      events: [{ kind: "recipe", recipeId: "steam-smelt-copper", target: 1 }],
-    },
-    {
-      id: "q-steam-proven",
-      prerequisite: { kind: "fact", id: "q-first-steam" },
-      events: [
-        {
-          kind: "proof",
-          recipeId: "steam-smelt-copper",
-          batches: 6,
-          ticks: 30,
-          output: { "copper-ingot": d(12) },
-        },
-      ],
-    },
-  ],
+  goals: QUESTS.map((quest) => ({
+    id: quest.id,
+    prerequisite: quest.prerequisite,
+    events: questEvents(quest),
+  })),
 };
 
 function isPositiveAmount(qty: Decimal): boolean {
