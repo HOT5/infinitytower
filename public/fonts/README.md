@@ -5,7 +5,7 @@ This folder holds the **self-hosted** hand-drawn typeface for the Whiteboard UI 
 `src/ui/styles.css` — no CDN, no network request, no tracking (Constitution Principle VII).
 
 > **Status**: `excalifont.woff2` (52 KB, `wOF2`) is present and loading. ✅
-> Still to vendor: the SIL OFL license text as `OFL.txt` alongside this README before shipping.
+> Vendoring complete: the SIL OFL license text is vendored as `OFL.txt` alongside this README. ✅
 
 ## Drop-in instructions
 
@@ -23,11 +23,11 @@ This folder holds the **self-hosted** hand-drawn typeface for the Whiteboard UI 
 
 ## Graceful fallback (works without the binary)
 
-`@font-face` uses `font-display: swap` and the CSS `--ink-font` stack ends in readable
-handwriting/system fallbacks:
+`@font-face` uses `font-display: swap` and the CSS `--excali` stack ends in readable
+system fallbacks:
 
 ```text
-"Excalifont", "Virgil", "Segoe Print", "Comic Sans MS", "Comic Neue", ui-rounded, system-ui, sans-serif
+"Excalifont", "Virgil", ui-rounded, system-ui, sans-serif
 ```
 
 If `excalifont.woff2` is absent (or fails to load), the UI **degrades gracefully** to a
