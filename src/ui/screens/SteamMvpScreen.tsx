@@ -1459,6 +1459,7 @@ export function SteamMvpScreen() {
           <h2>Mine</h2>
           <small id="tool-state">{equippedPick !== undefined ? `${equippedPick.name} · equipped` : "Bare hands"}</small>
         </div>
+        {tab === "mine" ? <div className="scene-surface">{sceneSurface}</div> : null}
         <p className="muted">
           Walk the rock field to find veins and break blocks to identify them. Prospected veins can be mined from anywhere.
         </p>
@@ -1678,13 +1679,13 @@ export function SteamMvpScreen() {
       </header>
       <main data-requirements="M01 M02 M03 M04 M05 M06 M07 M08 M09 M10">
         {workDiv}
-        <aside className="summary" aria-label="Scene and goals" hidden={tab === "forest"}>
+        <aside className="summary" aria-label="Scene and goals" hidden={tab === "forest" || tab === "mine"}>
           <div className="side-ledger">
             <p className="scene-caption">
               <span aria-hidden="true">● </span>
               {captionText}
             </p>
-            {tab !== "forest" ? <div className="scene-surface">{sceneSurface}</div> : null}
+            {tab === "forest" || tab === "mine" ? null : <div className="scene-surface">{sceneSurface}</div>}
           </div>
         </aside>
       </main>
