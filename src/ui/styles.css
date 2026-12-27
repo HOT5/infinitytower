@@ -1466,7 +1466,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   position: static;
   grid-area: auto;
   height: auto;
-  width: min(100%, 420px);
+  width: 100%;
   justify-self: center;
   overflow: visible;
 }
@@ -1489,7 +1489,15 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   height: clamp(128px, 38vw, 230px);
   overflow: hidden;
 }
-.steam-screen .forest-frame canvas { object-fit: cover; object-position: 50% 56%; }
+.steam-screen:has(#mine:not([hidden])) .scene-surface,
+.steam-screen[data-compact-worksite] .summary .scene-surface {
+  aspect-ratio: auto;
+  height: clamp(128px, 38vw, 280px);
+  overflow: hidden;
+}
+.steam-screen .forest-frame canvas,
+.steam-screen:has(#mine:not([hidden])) .scene-surface canvas,
+.steam-screen[data-compact-worksite] .summary .scene-surface canvas { object-fit: cover; object-position: 50% 56%; }
 .steam-screen .compact-actions { display: grid; gap: 8px; padding: 10px; }
 .steam-screen .compact-group { display: grid; gap: 8px; min-width: 0; }
 .steam-screen .compact-group h3 { margin: 0; font: 700 14px/1.45 var(--mono); color: var(--muted); }
@@ -1518,4 +1526,20 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 @media (max-width: 659px) {
   .steam-screen[data-compact-worksite] :is(.bar, .routes),
   .steam-screen[data-compact-worksite] > main { padding-inline: 10px; }
+}
+.steam-screen:has(#mine:not([hidden])) > main {
+  max-width: 980px;
+  padding-inline: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.steam-screen:has(#mine:not([hidden])) .summary {
+  position: static;
+  grid-column: auto;
+  grid-row: auto;
+  height: auto;
+  max-height: none;
+  overflow: visible;
+}
+@media (max-width: 659px) {
+  .steam-screen:has(#mine:not([hidden])) > main { padding-inline: 10px; }
 }
