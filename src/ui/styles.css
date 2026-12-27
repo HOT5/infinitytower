@@ -1220,6 +1220,10 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen #mine-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
 .steam-screen #mine-controls .reason { flex-basis: 100%; }
 .steam-screen #vein-counter { margin: 6px 0; font-weight: 600; }
+.steam-screen #vein-list { max-height: 233px; overflow-y: auto; scrollbar-width: thin; }
+@media (min-width: 660px) {
+  .steam-screen #vein-list { max-height: 188px; }
+}
 .steam-screen .pixel-icon { display: inline-block; flex: none; vertical-align: middle; image-rendering: pixelated; }
 .steam-screen .routes button .pixel-icon, .steam-screen .mark .pixel-icon { width: 18px; height: 18px; }
 .steam-screen .pixel-row-name { display: flex; align-items: center; gap: 8px; min-width: 0; }

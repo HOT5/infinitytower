@@ -4,7 +4,7 @@ import { steamContent } from "../../../src/content/steam";
 import { advanceSteam, applySteamCommand } from "../../../src/engine/steam";
 import type { SteamState } from "../../../src/engine/model";
 import { STEAM_SAVE_KEY } from "../../../src/engine/save/schema";
-import { saveSteamGame } from "../../../src/engine/save/storage";
+import { saveSteamGame, saveVeinGame } from "../../../src/engine/save/storage";
 import { selectSteamView } from "../../../src/state/steam-selectors";
 import { store } from "../../../src/state/store";
 import { SteamMvpScreen } from "../../../src/ui/screens/SteamMvpScreen";
@@ -460,5 +460,74 @@ describe("Steam MVP shell — mine dig stone row", () => {
     expect(document.getElementById("discover-vein-reason")?.textContent).toBe("Craft a pickaxe first in the Workshop.");
     expect(document.getElementById("mine-block")).not.toBeNull();
     expect(document.getElementById("vein-counter")?.textContent).toContain("prospected veins: 0");
+  });
+});
+
+describe("Steam MVP shell — mine ore list growth invariance", () => {
+  const seedIdentifiedVeins = (count: number): void => {
+    const state = store.getVein().state;
+    const cells = state.cells.map((cell, index) =>
+      index < count ? { ...cell, identified: true } : cell,
+    );
+    saveVeinGame({ ...state, cells }, 0);
+    store.reinitVein(0);
+  };
+
+  const openMine = (): void => {
+    render(<SteamMvpScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
+  };
+
+  const listAttributes = (): string[] => {
+    const list = document.getElementById("vein-list");
+    expect(list).not.toBeNull();
+    return [...(list as HTMLElement).attributes].map((attribute) => attribute.name);
+  };
+
+  const rowButtonIds = (): string[] =>
+    [...(document.getElementById("vein-list") as HTMLElement).querySelectorAll("button")].map(
+      (button) => button.id,
+    );
+
+  it("renders the fresh profile's empty vein list with no added chrome", () => {
+    openMine();
+    expect((document.getElementById("vein-list") as HTMLElement).children).toHaveLength(0);
+    expect(listAttributes()).toEqual(["id"]);
+    expect(document.getElementById("vein-list")).not.toHaveAttribute("style");
+  });
+
+  it("renders three identified rows in cell order with the container unchanged", () => {
+    seedIdentifiedVeins(3);
+    openMine();
+    expect(rowButtonIds()).toEqual(["mine-vein-0", "mine-vein-1", "mine-vein-2"]);
+    expect(listAttributes()).toEqual(["id"]);
+    expect(document.getElementById("vein-list")).not.toHaveAttribute("style");
+  });
+
+  it("renders four identified rows in cell order with the container unchanged", () => {
+    seedIdentifiedVeins(4);
+    openMine();
+    expect(rowButtonIds()).toEqual(["mine-vein-0", "mine-vein-1", "mine-vein-2", "mine-vein-3"]);
+    expect(listAttributes()).toEqual(["id"]);
+    expect(document.getElementById("vein-list")).not.toHaveAttribute("style");
+  });
+
+  it("keeps ten rows reachable in order while the dig stone row and controls stay outside the list", () => {
+    seedIdentifiedVeins(10);
+    openMine();
+    const expected: string[] = [];
+    for (let index = 0; index < 10; index += 1) expected.push(`mine-vein-${index}`);
+    expect(rowButtonIds()).toEqual(expected);
+    expect(listAttributes()).toEqual(["id"]);
+    expect(document.getElementById("vein-list")).not.toHaveAttribute("style");
+    const list = document.getElementById("vein-list") as HTMLElement;
+    const actions = document.getElementById("mine-actions");
+    expect(actions).not.toBeNull();
+    expect(within(actions!).getAllByRole("button")).toHaveLength(1);
+    expect(list.contains(actions)).toBe(false);
+    const controls = document.getElementById("mine-controls");
+    expect(controls).not.toBeNull();
+    expect(within(controls!).getAllByRole("button")).toHaveLength(2);
+    expect(list.contains(controls)).toBe(false);
   });
 });

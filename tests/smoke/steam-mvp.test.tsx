@@ -133,6 +133,24 @@ describe("Steam MVP smoke — layout reflow contracts", () => {
   });
 });
 
+describe("Steam MVP smoke — mine ore list bound", () => {
+  it("declares the bounded scroll rules for the vein list with no smooth scrolling or motion", () => {
+    const base =
+      ".steam-screen #vein-list { max-height: 233px; overflow-y: auto; scrollbar-width: thin; }";
+    expect(steamStyles).toContain(base);
+    const override = ".steam-screen #vein-list { max-height: 188px; }";
+    expect(steamStyles).toContain(override);
+    const overrideIndex = steamStyles.indexOf(override);
+    expect(overrideIndex).toBeGreaterThan(steamStyles.indexOf(base));
+    expect(steamStyles.slice(steamStyles.indexOf(base), overrideIndex)).toContain(
+      "@media (min-width: 660px)",
+    );
+    expect(steamStyles).not.toContain("scroll-behavior: smooth");
+    expect(steamStyles).not.toContain("#vein-list { animation");
+    expect(steamStyles).not.toContain("#vein-list { transition");
+  });
+});
+
 describe("Steam MVP smoke — quest book overlay", () => {
   it("opens from the top bar button, lists all 12 quests, and Escape closes with focus restored", () => {
     render(<SteamMvpScreen />);
