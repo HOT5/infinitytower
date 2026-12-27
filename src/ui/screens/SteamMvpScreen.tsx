@@ -1518,7 +1518,10 @@ export function SteamMvpScreen() {
               </div>
             </section>
           </div>
-          <p id="vein-counter">Prospected veins: {identifiedCount} of {veinContent.tuning.gridCells}</p>
+          <div className="vein-heading">
+            <p id="vein-counter">Prospected veins: {identifiedCount} of {veinContent.tuning.gridCells}</p>
+            <small id="equipped-pickaxe-level">Equipped pickaxe · Level {equippedTier}</small>
+          </div>
           {result("veins")}
           <div id="vein-list" ref={listRef} tabIndex={identifiedCount > 3 ? 0 : undefined}>
             {tab === "mine" ? discoveredVeinCells.map(({ index, cell }) => {

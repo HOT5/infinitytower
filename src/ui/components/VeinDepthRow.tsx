@@ -55,6 +55,7 @@ export function VeinDepthRow({ cellIndex, cell, mixName, equippedTier, content, 
           {mixSprite !== null ? <OreSprite cell={mixSprite} /> : null}
           <b>{mixName} vein</b>
         </div>
+        <small className="vein-depth-row__current">Current layer {activeLayer + 1} of {VEIN_LAYER_COUNT}</small>
         <div className="depth-marks" role="group" aria-label={`View layers of ${mixName} vein`}>
           {Array.from({ length: VEIN_LAYER_COUNT }, (_, layer) => {
             const locked = equippedTier < layerRequiredLevel(content, cell.mixId, layer);
@@ -77,7 +78,6 @@ export function VeinDepthRow({ cellIndex, cell, mixName, equippedTier, content, 
                 onClick={() => setPreview(layer === shown ? null : layer)}
               >
                 <span className="depth-mark__digit" aria-hidden="true">{layer + 1}</span>
-                <span className="depth-mark__diamond" aria-hidden="true" />
                 {locked ? <span className="depth-mark__lock" aria-hidden="true" /> : null}
               </button>
             );
