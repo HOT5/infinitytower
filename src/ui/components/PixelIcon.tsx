@@ -64,21 +64,6 @@ const pixelShades: Readonly<Record<string, Readonly<Record<string, string>>>> = 
   charcoal: { l: "#717b7d", s: "#354040" },
 };
 
-const forgedColors = {
-  base: "#10191c",
-  face: "#35484c",
-  edge: "#687b7e",
-  light: "#a2b3a5",
-  shadow: "#202e32",
-  ink: "#eddcc0",
-  brass: "#dcad68",
-  wood: "#ae784b",
-  grain: "#805437",
-  litGrain: "#cd9b62",
-  stone: "#26363d",
-  disabled: "#26332f",
-};
-
 export interface PixelIconProps {
   name: string;
   className?: string;
@@ -115,76 +100,3 @@ export function PixelIcon({ name, className }: PixelIconProps) {
     />
   );
 }
-
-type ForgePlateKind = "primary" | "hover" | "pressed" | "secondary" | "locked" | "complete" | "selected" | "focus";
-
-function forgePlate(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, kind: ForgePlateKind): void {
-  const p = (a: number, b: number, c: number, d: number, color: string): void => {
-    g.fillStyle = color;
-    g.fillRect(x + a, y + b, c, d);
-  };
-  const timber = kind === "primary" || kind === "hover" || kind === "pressed";
-  const down = kind === "pressed" ? 3 : 0;
-  const closed = kind === "locked" || kind === "complete";
-  const face = timber
-    ? kind === "hover"
-      ? "#c18a56"
-      : forgedColors.wood
-    : closed
-      ? kind === "complete"
-        ? forgedColors.disabled
-        : "#232d32"
-      : kind === "selected"
-        ? "#564632"
-        : forgedColors.face;
-  p(3, 3, w - 6, h - 3, forgedColors.base);
-  p(0, 6, w, h - 10, forgedColors.base);
-  p(4, down, w - 8, h - 4, face);
-  p(2, down + 3, w - 4, h - 10, face);
-  p(4, down, w - 8, 1, timber ? forgedColors.litGrain : forgedColors.edge);
-  p(4, h - 5 + down, w - 8, 1, timber ? forgedColors.grain : forgedColors.shadow);
-  if (timber) {
-    p(3, down + 2, 9, h - 9, "#273c40");
-    p(w - 12, down + 2, 9, h - 9, "#273c40");
-    p(4, down + 2, 7, 1, "#637577");
-    p(w - 11, down + 2, 7, 1, "#637577");
-    p(6, down + 5, 2, 2, forgedColors.brass);
-    p(w - 8, h - 9 + down, 2, 2, forgedColors.brass);
-    p(14, down + 5, 7, 1, forgedColors.grain);
-    p(18, down + 6, 10, 1, forgedColors.grain);
-    p(w - 25, h - 11 + down, 9, 1, forgedColors.litGrain);
-    p(w - 20, h - 12 + down, 5, 1, forgedColors.litGrain);
-  } else {
-    p(3, down + 4, 3, 7, forgedColors.edge);
-    p(6, down + 3, 4, 4, forgedColors.edge);
-    p(4, down + 4, 2, 2, kind === "selected" ? forgedColors.brass : forgedColors.light);
-    p(w - 7, h - 10 + down, 4, 5, forgedColors.shadow);
-    p(w - 10, h - 7 + down, 4, 2, forgedColors.edge);
-    if (kind === "selected") p(4, h - 5, w - 8, 2, forgedColors.brass);
-    if (kind === "locked") {
-      p(w - 9, 6, 4, 4, "#9c7854");
-      p(w - 8, 4, 2, 3, "#9c7854");
-    }
-  }
-  if (kind === "focus") {
-    p(1, 1, w - 2, 1, forgedColors.brass);
-    p(1, h - 2, w - 2, 1, forgedColors.brass);
-    p(0, 2, 1, h - 4, forgedColors.brass);
-    p(w - 1, 2, 1, h - 4, forgedColors.brass);
-  }
-}
-
-function mountForgedControls(): void {
-  if (typeof document === "undefined") return;
-  for (const variant of ["primary", "hover", "pressed", "secondary", "locked", "complete", "selected"] as const) {
-    const canvas = document.createElement("canvas");
-    canvas.width = 96;
-    canvas.height = 24;
-    const ctx = canvas.getContext("2d");
-    if (ctx === null) continue;
-    forgePlate(ctx, 0, 0, 96, 24, variant);
-    document.documentElement.style.setProperty(`--forge-${variant}`, `url("${canvas.toDataURL()}")`);
-  }
-}
-
-mountForgedControls();

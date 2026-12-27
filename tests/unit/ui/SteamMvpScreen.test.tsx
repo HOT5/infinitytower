@@ -265,8 +265,12 @@ describe("Steam MVP shell — forest scene", () => {
     openForest();
     const actions = document.getElementById("forest-actions");
     expect(actions).not.toBeNull();
+    expect(within(actions!).getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
+      "Forest edge",
+      "Riverbank",
+    ]);
     const labels = within(actions!).getAllByRole("button").map((button) => button.textContent);
-    expect(labels).toEqual(["Cut wood", "Gather flint", "Fill up bucket", "Dig clay", "Dig gravel", "Dig dirt"]);
+    expect(labels).toEqual(["Cut wood", "Gather flint", "Dig dirt", "Dig clay", "Dig gravel", "Fill bucket"]);
   });
 
   it("keeps the scene surface free of interactive controls", () => {
@@ -295,7 +299,7 @@ describe("Steam MVP shell — forest scene", () => {
     openForest();
     const water = document.getElementById("forest-water")!;
     expect(water).toHaveAttribute("aria-disabled", "true");
-    expect(document.getElementById("forest-water-reason")?.textContent).toBe("Alloy bronze to unlock this.");
+    expect(document.getElementById("forest-water-reason")?.textContent).toBe("Alloy bronze to unlock water.");
     fireEvent.click(water);
     expect(document.getElementById("feedback")?.textContent).toContain("Alloy bronze to unlock this.");
     expect(store.getSteam().state?.inventory["water"]?.toString()).toBe("0");
@@ -444,10 +448,10 @@ describe("Steam MVP shell — mine dig stone row", () => {
     expect(within(forest!).getAllByRole("button").map((button) => button.textContent)).toEqual([
       "Cut wood",
       "Gather flint",
-      "Fill up bucket",
+      "Dig dirt",
       "Dig clay",
       "Dig gravel",
-      "Dig dirt",
+      "Fill bucket",
     ]);
     fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
     expect(document.getElementById("gather-mine-stone")).not.toBeNull();
