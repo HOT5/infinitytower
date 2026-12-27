@@ -552,7 +552,7 @@ export function SteamMvpScreen() {
   const handleExport = (): void => {
     const code = store.exportSteam();
     if (code === null) return;
-    downloadText("steam-save-v22.json", atob(code));
+    downloadText("steam-save-v22.json", code);
   };
 
   const handleExportOriginal = (): void => {
