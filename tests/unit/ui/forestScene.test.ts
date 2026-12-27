@@ -26,6 +26,7 @@ import {
   type PaintKit,
   type Particle,
 } from "../../../src/ui/components/forestSceneArt";
+import { paintFlint } from "../../../src/ui/components/forestRiverbankArt";
 import { treeShape } from "../../../src/ui/components/ForestScene";
 
 function stubKit(): { kit: PaintKit; calls: string[] } {
@@ -319,5 +320,22 @@ describe("forest scene — square tiling geometry", () => {
         expect(ySpans.some(([lo, hi]) => y >= lo && y <= hi)).toBe(true);
       }
     }
+  });
+});
+
+describe("forest scene — flint pickup art", () => {
+  it("paints the resting shard cluster and the mid-animation pop deterministically", () => {
+    const restFirst = stubKit();
+    const restSecond = stubKit();
+    paintFlint(restFirst.kit, null);
+    paintFlint(restSecond.kit, null);
+    expect(restFirst.calls.length).toBeGreaterThan(3);
+    expect(restSecond.calls).toEqual(restFirst.calls);
+    const midFirst = stubKit();
+    const midSecond = stubKit();
+    paintFlint(midFirst.kit, 0.3);
+    paintFlint(midSecond.kit, 0.3);
+    expect(midSecond.calls).toEqual(midFirst.calls);
+    expect(midFirst.calls).not.toEqual(restFirst.calls);
   });
 });

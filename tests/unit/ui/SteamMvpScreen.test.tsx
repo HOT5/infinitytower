@@ -260,6 +260,76 @@ describe("Steam MVP shell — forest scene", () => {
     fireEvent.click(document.getElementById("vein-gather-wood")!);
     expect(store.getVein().state.stock["wood"]?.toString()).toBe("1");
   });
+
+  it("shows the six labeled forest action buttons outside the canvas", () => {
+    openForest();
+    const actions = document.getElementById("forest-actions");
+    expect(actions).not.toBeNull();
+    const labels = within(actions!).getAllByRole("button").map((button) => button.textContent);
+    expect(labels).toEqual(["Cut wood", "Gather flint", "Fill up bucket", "Dig clay", "Dig gravel", "Dig dirt"]);
+  });
+
+  it("keeps the scene surface free of interactive controls", () => {
+    openForest();
+    const scene = document.querySelector(".forest-scene");
+    expect(scene).not.toBeNull();
+    expect(scene!.querySelectorAll("button, a, input, select, textarea, [tabindex]").length).toBe(0);
+  });
+
+  it("grants one clay, gravel or dirt per riverbank press with the announced result", () => {
+    openForest();
+    fireEvent.click(document.getElementById("forest-clay")!);
+    expect(store.getSteam().state?.inventory["clay"]?.toString()).toBe("1");
+    expect(document.getElementById("feedback")?.textContent).toContain("Dug 1 clay.");
+    fireEvent.click(document.getElementById("forest-gravel")!);
+    expect(store.getSteam().state?.inventory["gravel"]?.toString()).toBe("1");
+    expect(document.getElementById("feedback")?.textContent).toContain("Collected 1 gravel.");
+    fireEvent.click(document.getElementById("forest-dirt")!);
+    expect(store.getSteam().state?.inventory["dirt"]?.toString()).toBe("1");
+    expect(document.getElementById("feedback")?.textContent).toContain("Dug 1 dirt.");
+    fireEvent.click(document.getElementById("forest-clay")!);
+    expect(store.getSteam().state?.inventory["clay"]?.toString()).toBe("2");
+  });
+
+  it("announces the bronze prerequisite for water before bronze and gathers nothing", () => {
+    openForest();
+    const water = document.getElementById("forest-water")!;
+    expect(water).toHaveAttribute("aria-disabled", "true");
+    expect(document.getElementById("forest-water-reason")?.textContent).toBe("Alloy bronze to unlock this.");
+    fireEvent.click(water);
+    expect(document.getElementById("feedback")?.textContent).toContain("Alloy bronze to unlock this.");
+    expect(store.getSteam().state?.inventory["water"]?.toString()).toBe("0");
+  });
+
+  it("fills the bucket for exactly five water after bronze", () => {
+    const state = runSteamWalkthrough(steamContent, 87000);
+    seedSteam(state, 87000);
+    openForest();
+    const water = document.getElementById("forest-water")!;
+    expect(water).not.toHaveAttribute("aria-disabled", "true");
+    const before = Number(store.getSteam().state?.inventory["water"]?.toString() ?? "0");
+    fireEvent.click(water);
+    expect(Number(store.getSteam().state?.inventory["water"]?.toString() ?? "0")).toBe(before + 5);
+    expect(document.getElementById("feedback")?.textContent).toContain("Collected 5 water.");
+  });
+
+  it("pulses the flint response once per gather press with the announcement unchanged", () => {
+    openForest();
+    const canvas = sceneCanvas();
+    expect(canvas.getAttribute("data-forest-flint")).toBe("0");
+    fireEvent.click(document.getElementById("vein-gather-flint")!);
+    expect(canvas.getAttribute("data-forest-flint")).toBe("1");
+    expect(store.getVein().state.stock["flint"]?.toString()).toBe("1");
+    expect(document.getElementById("feedback")?.textContent).toContain("Gather flint accepted.");
+    fireEvent.click(document.getElementById("vein-gather-flint")!);
+    expect(canvas.getAttribute("data-forest-flint")).toBe("2");
+  });
+
+  it("starts no flint response from a canvas click", () => {
+    openForest();
+    fireEvent.click(sceneCanvas());
+    expect(sceneCanvas().getAttribute("data-forest-flint")).toBe("0");
+  });
 });
 
 describe("Steam MVP shell — mine prospect lock and identification readout", () => {

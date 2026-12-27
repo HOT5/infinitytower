@@ -1,14 +1,15 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import {
-  RIVERBANK,
   RIVERBANK_ACTIONS,
   RIVERBANK_DURATION,
   RIVERBANK_STILL,
   paintClayPatch,
   paintDirtPatch,
+  paintFlint,
   paintRiverbankImpact,
   paintRiverbankTool,
   type RiverbankAction,
+  type SceneAnimKey,
 } from "./forestRiverbankArt";
 import {
   BACKDROP_TREES,
@@ -48,11 +49,7 @@ export interface ForestTree {
 
 export interface ForestSceneHandle {
   fell: () => void;
-}
-
-interface ForestSceneProps {
-  waterLocked: boolean;
-  onGather: (action: RiverbankAction) => boolean;
+  pulse: (key: SceneAnimKey) => void;
 }
 
 const CROP_X = 68;
@@ -78,7 +75,7 @@ export const treeShape = (tree: ForestTree): CedarShape => {
   };
 };
 
-export const ForestScene = forwardRef<ForestSceneHandle, ForestSceneProps>(function ForestScene({ waterLocked, onGather }, ref) {
+export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_props, ref) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const terrainRef = useRef<HTMLCanvasElement | null>(null);
   const layerRef = useRef<HTMLCanvasElement | null>(null);
@@ -91,6 +88,8 @@ export const ForestScene = forwardRef<ForestSceneHandle, ForestSceneProps>(funct
   const shakeRef = useRef(0);
   const timeRef = useRef(0);
   const riverbankRef = useRef<Partial<Record<RiverbankAction, number>>>({});
+  const flintRef = useRef<number | undefined>(undefined);
+  const flintCountRef = useRef(0);
   const reducedRef = useRef(false);
   const audioRef = useRef<ForestAudio | null>(null);
   const drawRef = useRef<() => void>(() => undefined);
@@ -147,6 +146,10 @@ export const ForestScene = forwardRef<ForestSceneHandle, ForestSceneProps>(funct
     ctx.translate(SCENE_LEFT, SCENE_TOP);
     paintClayPatch(paint);
     paintDirtPatch(paint);
+    const flintStart = flintRef.current;
+    const flintAge = flintStart === undefined ? Infinity : timeRef.current - flintStart;
+    const flintPose = flintAge < RIVERBANK_DURATION ? (reducedRef.current ? RIVERBANK_STILL : flintAge) : null;
+    paintFlint(paint, flintPose);
     rebakeLayer();
     ctx.drawImage(layer, 0, 0);
     for (const tree of treesRef.current.filter((t) => t.fall.phase !== "ready").sort(byDepth)) {
@@ -203,6 +206,7 @@ export const ForestScene = forwardRef<ForestSceneHandle, ForestSceneProps>(funct
       );
       canvas.setAttribute("data-forest-falls", "");
       canvas.setAttribute("data-forest-falling", "0");
+      canvas.setAttribute("data-forest-flint", "0");
     }
     return () => {
       motion?.removeEventListener?.("change", updateMotion);
@@ -245,6 +249,15 @@ export const ForestScene = forwardRef<ForestSceneHandle, ForestSceneProps>(funct
   }, []);
 
   useImperativeHandle(ref, () => ({
+    pulse: (key) => {
+      if (key === "flint") {
+        flintRef.current = timeRef.current;
+        flintCountRef.current += 1;
+        canvasRef.current?.setAttribute("data-forest-flint", String(flintCountRef.current));
+        return;
+      }
+      riverbankRef.current[key] = timeRef.current;
+    },
     fell: () => {
       audioRef.current?.unlock();
       if (reducedRef.current) return;
@@ -264,29 +277,6 @@ export const ForestScene = forwardRef<ForestSceneHandle, ForestSceneProps>(funct
   return (
     <div className="forest-scene">
       <canvas id="forest-scene" ref={canvasRef} width={SQUARE} height={SQUARE} aria-hidden="true" />
-      {RIVERBANK_ACTIONS.map((action) => {
-        const { x, y, label } = RIVERBANK[action];
-        const locked = action === "water" && waterLocked;
-        return (
-          <button
-            key={action}
-            id={`forest-${action}`}
-            type="button"
-            className="riverbank-action"
-            style={{ left: `${(SCENE_LEFT + x) / SQUARE * 100}%`, top: `${(SCENE_TOP + y - 6) / SQUARE * 100}%` }}
-            aria-label={label}
-            title={locked ? `${label} after bronze` : label}
-            aria-disabled={locked || undefined}
-            aria-describedby={locked ? "forest-water-requirement" : undefined}
-            onKeyDown={(event) => {
-              if (event.repeat && event.key === "Enter") event.preventDefault();
-            }}
-            onClick={() => {
-              if (onGather(action)) riverbankRef.current[action] = timeRef.current;
-            }}
-          />
-        );
-      })}
     </div>
   );
 });
