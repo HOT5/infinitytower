@@ -179,7 +179,7 @@ export const veinContent: VeinContent = {
 };
 
 export function layerBlockBudget(mix: VeinMixDef): number {
-  return Math.ceil(mix.size / 8) + mix.density;
+  return 5 * (Math.ceil(mix.size / 8) + mix.density);
 }
 
 export function validateVeinContent(content: VeinContent): string[] {

@@ -486,7 +486,7 @@ describe("applyVeinCommand — discover, mineBlock, mineVein (US1 / US3 / SC-001
     expect(row.blockReason).toBeNull();
     expect(row.state.cells[0].discoveredProgress).toBe(10);
     expect(row.state.cells[0].identified).toBe(true);
-    expect(row.state.cells[0].remainders[1].toString()).toBe("7");
+    expect(row.state.cells[0].remainders[1].toString()).toBe("45");
     expect(yieldSum(row.state.stock)).toBe("11");
   });
 

@@ -120,27 +120,27 @@ const CONTRACT_SIZES: readonly [string, number][] = [
 ];
 
 const CONTRACT_TOTALS: readonly [string, number][] = [
-  ["LigniteCoal", 44],
-  ["Coal", 36],
-  ["Cassiterite", 28],
-  ["OilSand", 28],
-  ["Dolomite", 28],
-  ["Magnetite", 24],
-  ["Gold", 24],
-  ["Iron", 24],
-  ["Copper", 24],
-  ["CopperTin", 24],
-  ["MineralSand", 24],
-  ["GarnetTin", 24],
-  ["KaoliniteZeolite", 24],
-  ["Lapis", 24],
-  ["Salts", 20],
-  ["Redstone", 20],
-  ["Apatite", 16],
-  ["Manganese", 16],
-  ["Soapstone", 16],
-  ["Mica", 16],
-  ["Diamond", 12],
+  ["LigniteCoal", 220],
+  ["Coal", 180],
+  ["Cassiterite", 140],
+  ["OilSand", 140],
+  ["Dolomite", 140],
+  ["Magnetite", 120],
+  ["Gold", 120],
+  ["Iron", 120],
+  ["Copper", 120],
+  ["CopperTin", 120],
+  ["MineralSand", 120],
+  ["GarnetTin", 120],
+  ["KaoliniteZeolite", 120],
+  ["Lapis", 120],
+  ["Salts", 100],
+  ["Redstone", 100],
+  ["Apatite", 80],
+  ["Manganese", 80],
+  ["Soapstone", 80],
+  ["Mica", 80],
+  ["Diamond", 60],
 ];
 
 function joined(content: VeinContent): string {
@@ -206,20 +206,20 @@ describe("vein fill — GTNH size authoring and the layerBlockBudget formula (qu
     }
   });
 
-  it("layerBlockBudget equals ceil(size / 8) + density for every mix", () => {
+  it("layerBlockBudget equals 5 * (ceil(size / 8) + density) for every mix", () => {
     for (const mix of veinContent.mixes) {
-      expect(layerBlockBudget(mix), `mix ${mix.id}`).toBe(Math.ceil(mix.size / 8) + mix.density);
+      expect(layerBlockBudget(mix), `mix ${mix.id}`).toBe(5 * (Math.ceil(mix.size / 8) + mix.density));
     }
   });
 
-  it("vein totals run 12 (Diamond) to 44 (Lignite Coal) in GTNH order, every total >= 12", () => {
+  it("vein totals run 60 (Diamond) to 220 (Lignite Coal) in GTNH order, every total >= 12", () => {
     for (const [id, total] of CONTRACT_TOTALS) {
       const mix = veinContent.mixes.find((entry) => entry.id === id)!;
       expect(layerBlockBudget(mix) * 4, `mix ${id} total`).toBe(total);
       expect(layerBlockBudget(mix) * 4, `mix ${id} safety margin`).toBeGreaterThanOrEqual(12);
     }
-    expect(layerBlockBudget(veinContent.mixes.find((m) => m.id === "LigniteCoal")!)).toBe(11);
-    expect(layerBlockBudget(veinContent.mixes.find((m) => m.id === "Diamond")!)).toBe(3);
+    expect(layerBlockBudget(veinContent.mixes.find((m) => m.id === "LigniteCoal")!)).toBe(55);
+    expect(layerBlockBudget(veinContent.mixes.find((m) => m.id === "Diamond")!)).toBe(15);
   });
 
   it("totals are monotone in both GTNH parameters", () => {
@@ -324,8 +324,8 @@ describe("validateVeinContent — contract §7 rules reject mutations with named
   it("rejects a per-layer budget below 3", () => {
     const coal: VeinMixDef = veinContent.mixes[0];
     expect(
-      joined({ ...veinContent, mixes: [{ ...coal, size: 8, density: 1 }, ...veinContent.mixes.slice(1)] }),
-    ).toContain(`mix "${coal.id}" per-layer budget 2 < 3`);
+      joined({ ...veinContent, mixes: [{ ...coal, size: 8, density: -1 }, ...veinContent.mixes.slice(1)] }),
+    ).toContain(`mix "${coal.id}" per-layer budget 0 < 3`);
   });
 
   it("rejects an infeasible lattice share", () => {
