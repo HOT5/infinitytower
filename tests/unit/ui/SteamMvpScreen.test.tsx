@@ -5,6 +5,7 @@ import { advanceSteam, applySteamCommand } from "../../../src/engine/steam";
 import type { SteamState } from "../../../src/engine/model";
 import { SAVE_KEY, STEAM_BACKUP_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../../../src/engine/save/schema";
 import { saveSteamGame, saveVeinGame } from "../../../src/engine/save/storage";
+import { ZERO } from "../../../src/lib/decimal";
 import { selectSteamView } from "../../../src/state/steam-selectors";
 import { store } from "../../../src/state/store";
 import { SteamMvpScreen } from "../../../src/ui/screens/SteamMvpScreen";
@@ -495,7 +496,7 @@ describe("Steam MVP shell — mine ore list growth invariance", () => {
   };
 
   const rowButtonIds = (): string[] =>
-    [...(document.getElementById("vein-list") as HTMLElement).querySelectorAll("button")].map(
+    [...(document.getElementById("vein-list") as HTMLElement).querySelectorAll("button[id^='mine-vein-']")].map(
       (button) => button.id,
     );
 
@@ -539,18 +540,41 @@ describe("Steam MVP shell — mine ore list growth invariance", () => {
     expect(list.contains(controls)).toBe(false);
   });
 
-  it("gates each vein row on its required pickaxe level with the requires wording", () => {
+  it("gates each vein row per layer with the requires, finish-first and depleted wording", () => {
     const state = store.getVein().state;
-    const cells = state.cells.map((cell, index) =>
-      index === 0 || index === 2 ? { ...cell, identified: true } : cell,
-    );
+    const cells = state.cells.map((cell, index) => {
+      if (index === 1) {
+        const remainders = [...cell.remainders] as (typeof state.cells)[number]["remainders"];
+        remainders[0] = ZERO;
+        return { ...cell, identified: true, remainders };
+      }
+      return index === 0 || index === 2 ? { ...cell, identified: true } : cell;
+    });
     saveVeinGame({ ...state, cells, pickaxesOwned: [1] }, 0);
     store.reinitVein(0);
     openMine();
+    const rowOf = (index: number): HTMLElement =>
+      (document.getElementById(`mine-vein-${index}`) as HTMLElement).closest(
+        "article.vein-depth-row",
+      ) as HTMLElement;
+    const markOf = (index: number, layer: number): HTMLButtonElement =>
+      rowOf(index).querySelectorAll(".depth-mark")[layer - 1] as HTMLButtonElement;
+
     expect(document.getElementById("mine-vein-0")).not.toHaveAttribute("aria-disabled", "true");
-    expect(document.getElementById("mine-vein-0-reason")?.textContent).toBe("");
+    expect(document.getElementById("mine-vein-0-note")?.textContent).toBe("");
+    fireEvent.click(markOf(0, 3));
+    expect(document.getElementById("mine-vein-0")).toHaveAttribute("aria-disabled", "true");
+    expect(document.getElementById("mine-vein-0-note")?.textContent).toBe("Finish layer 1 first.");
+    fireEvent.click(markOf(0, 3));
+    expect(document.getElementById("mine-vein-0-note")?.textContent).toBe("");
+
+    expect(document.getElementById("mine-vein-1")).toHaveAttribute("aria-disabled", "true");
+    expect(document.getElementById("mine-vein-1-note")?.textContent).toBe("Layer depleted.");
+    fireEvent.click(document.getElementById("mine-vein-1")!);
+    expect(document.getElementById("feedback")?.textContent).toBe("Layer depleted.");
+
     expect(document.getElementById("mine-vein-2")).toHaveAttribute("aria-disabled", "true");
-    expect(document.getElementById("mine-vein-2-reason")?.textContent).toBe("Requires a level-2 pickaxe.");
+    expect(document.getElementById("mine-vein-2-note")?.textContent).toBe("Requires a level-2 pickaxe.");
     fireEvent.click(document.getElementById("mine-vein-2")!);
     expect(document.getElementById("feedback")?.textContent).toBe("Requires a level-2 pickaxe.");
   });
