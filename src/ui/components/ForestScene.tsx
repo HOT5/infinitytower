@@ -1,5 +1,16 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import {
+  RIVERBANK,
+  RIVERBANK_ACTIONS,
+  RIVERBANK_DURATION,
+  RIVERBANK_STILL,
+  paintClayPatch,
+  paintDirtPatch,
+  paintRiverbankImpact,
+  paintRiverbankTool,
+  type RiverbankAction,
+} from "./forestRiverbankArt";
+import {
   BACKDROP_TREES,
   HERO,
   SCENE_H,
@@ -39,6 +50,11 @@ export interface ForestSceneHandle {
   fell: () => void;
 }
 
+interface ForestSceneProps {
+  waterLocked: boolean;
+  onGather: (action: RiverbankAction) => boolean;
+}
+
 const CROP_X = 68;
 const CROP_W = 250;
 const SCENE_LEFT = 36;
@@ -62,7 +78,7 @@ export const treeShape = (tree: ForestTree): CedarShape => {
   };
 };
 
-export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_props, ref) {
+export const ForestScene = forwardRef<ForestSceneHandle, ForestSceneProps>(function ForestScene({ waterLocked, onGather }, ref) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const terrainRef = useRef<HTMLCanvasElement | null>(null);
   const layerRef = useRef<HTMLCanvasElement | null>(null);
@@ -74,6 +90,7 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
   const particlesRef = useRef<Particle[]>([]);
   const shakeRef = useRef(0);
   const timeRef = useRef(0);
+  const riverbankRef = useRef<Partial<Record<RiverbankAction, number>>>({});
   const reducedRef = useRef(false);
   const audioRef = useRef<ForestAudio | null>(null);
   const drawRef = useRef<() => void>(() => undefined);
@@ -128,6 +145,8 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
       drawWater(ctx, timeRef.current, glintsRef.current),
     );
     ctx.translate(SCENE_LEFT, SCENE_TOP);
+    paintClayPatch(paint);
+    paintDirtPatch(paint);
     rebakeLayer();
     ctx.drawImage(layer, 0, 0);
     for (const tree of treesRef.current.filter((t) => t.fall.phase !== "ready").sort(byDepth)) {
@@ -136,12 +155,24 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
       paintCedar(shape, paint);
     }
     drawParticles(paint, particlesRef.current, timeRef.current);
+    for (const action of RIVERBANK_ACTIONS) {
+      const start = riverbankRef.current[action];
+      const age = start === undefined ? Infinity : timeRef.current - start;
+      const active = age < RIVERBANK_DURATION;
+      const pose = active ? (reducedRef.current ? RIVERBANK_STILL : age) : null;
+      if (pose !== null) paintRiverbankImpact(paint, action, pose);
+      paintRiverbankTool(paint, action, pose);
+    }
     ctx.restore();
   };
 
   useEffect(() => {
-    reducedRef.current =
-      typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)").matches : false;
+    const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const updateMotion = (): void => {
+      reducedRef.current = motion?.matches ?? false;
+    };
+    updateMotion();
+    motion?.addEventListener?.("change", updateMotion);
     const terrain = document.createElement("canvas");
     terrain.width = SCENE_W;
     terrain.height = SCENE_H;
@@ -174,6 +205,7 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
       canvas.setAttribute("data-forest-falling", "0");
     }
     return () => {
+      motion?.removeEventListener?.("change", updateMotion);
       audioRef.current?.dispose();
     };
   }, []);
@@ -229,5 +261,32 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
     },
   }));
 
-  return <canvas id="forest-scene" ref={canvasRef} width={SQUARE} height={SQUARE} aria-hidden="true" />;
+  return (
+    <div className="forest-scene">
+      <canvas id="forest-scene" ref={canvasRef} width={SQUARE} height={SQUARE} aria-hidden="true" />
+      {RIVERBANK_ACTIONS.map((action) => {
+        const { x, y, label } = RIVERBANK[action];
+        const locked = action === "water" && waterLocked;
+        return (
+          <button
+            key={action}
+            id={`forest-${action}`}
+            type="button"
+            className="riverbank-action"
+            style={{ left: `${(SCENE_LEFT + x) / SQUARE * 100}%`, top: `${(SCENE_TOP + y - 6) / SQUARE * 100}%` }}
+            aria-label={label}
+            title={locked ? `${label} after bronze` : label}
+            aria-disabled={locked || undefined}
+            aria-describedby={locked ? "forest-water-requirement" : undefined}
+            onKeyDown={(event) => {
+              if (event.repeat && event.key === "Enter") event.preventDefault();
+            }}
+            onClick={() => {
+              if (onGather(action)) riverbankRef.current[action] = timeRef.current;
+            }}
+          />
+        );
+      })}
+    </div>
+  );
 });

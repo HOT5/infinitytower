@@ -993,9 +993,24 @@ export function SteamMvpScreen() {
           ? `${equippedPick.name} ready`
           : "Hand gathering";
 
+  const riverWater = allTabAction("gather-spring-water");
   const sceneSurface =
     tab === "forest" ? (
-      <ForestScene ref={forestSceneRef} />
+      <ForestScene
+        ref={forestSceneRef}
+        waterLocked={riverWater?.blocker !== null}
+        onGather={(resource) => {
+          const action = resource === "water" ? riverWater : allTabAction(`gather-forest-${resource}`);
+          if (action === undefined) return false;
+          const before = store.getSteam().state?.inventory[resource] ?? ZERO;
+          onActionClick(action);
+          const gain = (store.getSteam().state?.inventory[resource] ?? ZERO).sub(before);
+          if (!gain.gt(ZERO)) return false;
+          const verb = resource === "clay" || resource === "dirt" ? "Dug" : "Collected";
+          setAnnouncement(`${verb} ${gain.toString()} ${resource}.`);
+          return true;
+        }}
+      />
     ) : tab === "mine" ? (
       <VeinField cells={veinState.cells} characterCell={veinState.characterCell} />
     ) : (
@@ -1550,6 +1565,9 @@ export function SteamMvpScreen() {
           <small className="coal">Hand gathering</small>
         </div>
         <p className="muted">Cut wood and gather flint by hand. Both feed your mining stockpile.</p>
+        <p className="muted">
+          Dig dirt on the dry ground at the far left. Dig clay at the left bank and collect gravel at the right bank. <span id="forest-water-requirement">Use the river bucket to collect water after alloying bronze.</span>
+        </p>
         <div id="forest-actions">
           {tab === "forest" ? forestVeinRows.map(renderVeinRow) : null}
         </div>
