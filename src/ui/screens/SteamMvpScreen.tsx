@@ -5,6 +5,7 @@ import { OutpostMap } from "../components/OutpostMap";
 import { OreSprite } from "../components/OreSprite";
 import { PixelIcon } from "../components/PixelIcon";
 import { QuestBook } from "../components/QuestBook";
+import { clampCurrent } from "../components/ProgressMeter";
 import { VeinDepthRow } from "../components/VeinDepthRow";
 import { VeinField } from "../components/VeinField";
 import { spriteCell } from "../components/veinAtlas";
@@ -1341,16 +1342,16 @@ export function SteamMvpScreen() {
       </div>
       <div className="progress">
         <small id="proof-label">
-          {view.proof.ticks}/{view.proof.ticksTarget} productive s
+          {clampCurrent(view.proof.ticks, view.proof.ticksTarget)}/{view.proof.ticksTarget} productive s
         </small>
         <progress
           aria-label="Uninterrupted Steam proof in seconds"
           id="proof-meter"
           max={view.proof.ticksTarget}
-          value={view.proof.ticks}
+          value={clampCurrent(view.proof.ticks, view.proof.ticksTarget)}
         />
         <small id="proof-batches">
-          {view.proof.batches}/{view.proof.batchesTarget} repeat batches
+          {clampCurrent(view.proof.batches, view.proof.batchesTarget)}/{view.proof.batchesTarget} repeat batches
         </small>
       </div>
       <div className="notice" id="victory" hidden={!view.proof.won}>
@@ -1729,7 +1730,7 @@ export function SteamMvpScreen() {
       </main>
       {bookOpen ? (
         <QuestBook
-          entries={selectQuestBook(state, steamContent)}
+          entries={selectQuestBook(state)}
           onClose={() => {
             setBookOpen(false);
             document.getElementById("open-quest-book")?.focus();

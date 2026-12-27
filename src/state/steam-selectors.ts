@@ -9,6 +9,7 @@ import type {
   SourceDef,
   SteamContent,
 } from "../content/steam";
+import { QUESTS, questEvents, questTitle, type QuestDef } from "../content/quest-book";
 import { allocateUtilities, batchRecipeOf, requirementMet } from "../engine/utility";
 import { researchedOverride } from "../engine/legacy";
 import type {
@@ -186,20 +187,6 @@ const RECIPE_LABELS: Readonly<Record<string, string>> = {
   "steam-smelt-copper": "Steam-smelt copper",
 };
 
-export const GOAL_TITLES: Readonly<Record<string, string>> = {
-  "q-wood": "Gather two wood",
-  "q-stone": "Collect two loose stone",
-  "q-bench": "Install a workbench",
-  "q-pick": "Craft a stone pick",
-  "q-ore": "Gather copper and tin",
-  "q-charcoal": "Make charcoal",
-  "q-ingots": "Smelt copper and tin",
-  "q-bronze": "Alloy bronze",
-  "q-boiler": "Install a Steam boiler",
-  "q-processor": "Install a Steam processor",
-  "q-first-steam": "Finish a Steam batch",
-  "q-steam-proven": "Sustain Steam production",
-};
 
 export function steamResourceName(resourceId: string): string {
   return RESOURCE_NAMES[resourceId] ?? resourceId;
@@ -353,7 +340,7 @@ function goalJump(ctx: SelectorContext, goalId: string): SteamJumpTarget | null 
 
 function describeGate(ctx: SelectorContext, req: Requirement): { gateLabel: string; gateJump: SteamJumpTarget | null } {
   if (req.kind === "fact") {
-    return { gateLabel: GOAL_TITLES[req.id] ?? req.id, gateJump: goalJump(ctx, req.id) };
+    return { gateLabel: questTitle(req.id), gateJump: goalJump(ctx, req.id) };
   }
   if (req.kind === "installed") {
     const jump = installRecipeJump(ctx, req.stationId);
@@ -815,7 +802,7 @@ export function selectSteamView(state: SteamState, content: SteamContent, tab: S
     const complete = state.facts[goal.id] === true;
     goals.push({
       id: goal.id,
-      title: GOAL_TITLES[goal.id] ?? goal.id,
+      title: questTitle(goal.id),
       complete,
       current: progress.current,
       target: progress.target,
@@ -886,6 +873,7 @@ export function selectSteamView(state: SteamState, content: SteamContent, tab: S
 export type QuestBookStatus = "completed" | "available" | "locked";
 
 export interface QuestBookObjective {
+  label: string;
   current: number;
   target: number;
   met: boolean;
@@ -904,41 +892,56 @@ function factTermIds(req: Requirement): string[] {
   return [];
 }
 
-function questObjectives(state: SteamState, goal: GoalDef): QuestBookObjective[] {
+function questObjectives(state: SteamState, quest: QuestDef): QuestBookObjective[] {
+  const goal: GoalDef = {
+    id: quest.id,
+    prerequisite: quest.prerequisite,
+    events: questEvents(quest),
+  };
   const rows: QuestBookObjective[] = [];
-  goal.events.forEach((event, index) => {
+  const proofSeen = new Map<GoalEvent, number>();
+  for (const objective of quest.objectives) {
+    const event = objective.event;
     if (event.kind !== "proof") {
+      const index = goal.events.indexOf(event);
       const current = eventProgress(state, goal, index);
       const target = eventTarget(event);
-      rows.push({ current, target, met: current >= target });
-      return;
+      rows.push({ label: objective.label, current, target, met: current >= target });
+      continue;
     }
-    const batches = { current: state.proof.batches, target: event.batches };
-    rows.push({ ...batches, met: batches.current >= batches.target });
-    const ticks = { current: state.proof.ticks, target: event.ticks };
-    rows.push({ ...ticks, met: ticks.current >= ticks.target });
-    const ingot = firstEntry(event.output);
-    if (ingot !== null) {
+    const occurrence = proofSeen.get(event) ?? 0;
+    proofSeen.set(event, occurrence + 1);
+    if (occurrence === 0) {
+      const current = state.proof.batches;
+      const target = event.batches;
+      rows.push({ label: objective.label, current, target, met: current >= target });
+    } else if (occurrence === 1) {
+      const current = state.proof.ticks;
+      const target = event.ticks;
+      rows.push({ label: objective.label, current, target, met: current >= target });
+    } else {
+      const ingot = firstEntry(event.output);
+      if (ingot === null) continue;
       const [resourceId, targetQty] = ingot;
       const current = (state.proof.output[resourceId] ?? ZERO).toNumber();
       const target = targetQty.toNumber();
-      rows.push({ current, target, met: current >= target });
+      rows.push({ label: objective.label, current, target, met: current >= target });
     }
-  });
+  }
   return rows;
 }
 
-export function selectQuestBook(state: SteamState, content: SteamContent): readonly QuestBookEntry[] {
-  return content.goals.map((goal) => {
-    const completed = state.facts[goal.id] === true;
-    const unlocked = requirementMet(state, goal.prerequisite);
+export function selectQuestBook(state: SteamState): readonly QuestBookEntry[] {
+  return QUESTS.map((quest) => {
+    const completed = state.facts[quest.id] === true;
+    const unlocked = requirementMet(state, quest.prerequisite);
     const status: QuestBookStatus = completed ? "completed" : unlocked ? "available" : "locked";
     const requiredTitles =
       status === "locked"
-        ? factTermIds(goal.prerequisite)
+        ? factTermIds(quest.prerequisite)
             .filter((termId) => state.facts[termId] !== true)
-            .map((termId) => GOAL_TITLES[termId] ?? termId)
+            .map((termId) => questTitle(termId))
         : [];
-    return { id: goal.id, status, objectives: questObjectives(state, goal), requiredTitles };
+    return { id: quest.id, status, objectives: questObjectives(state, quest), requiredTitles };
   });
 }

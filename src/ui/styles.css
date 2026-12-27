@@ -1295,6 +1295,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .quest-book .objective, .quest-book .reward, .quest-book .prerequisite { padding: 10px 12px; border: 1px solid var(--edge); background: var(--tile); }
 .quest-book .objective { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 10px; align-items: center; }
 .quest-book .progress-count { color: var(--muted); }
+.quest-book .progress-count.done { color: var(--green); }
 .quest-book .track { grid-column: 1 / -1; height: 5px; background: var(--well); }
 .quest-book .fill { display: block; height: 100%; background: var(--amber); }
 .quest-book .fill.met { background: var(--green); }
