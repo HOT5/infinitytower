@@ -55,7 +55,23 @@ export function VeinDepthRow({ cellIndex, cell, mixName, equippedTier, content, 
           {mixSprite !== null ? <OreSprite cell={mixSprite} /> : null}
           <b>{mixName} vein</b>
         </div>
-        <small className="vein-depth-row__current">Current layer {activeLayer + 1} of {VEIN_LAYER_COUNT}</small>
+        <div className="vein-depth-row__info">
+          <small className="vein-depth-row__current">Current layer {activeLayer + 1} of {VEIN_LAYER_COUNT}</small>
+          <div className="vein-depth-row__contents">
+            <small>Layer {shown + 1} · {blocksText}</small>
+            <ul className="depth-ores">
+              {ores.map((id) => {
+                const sprite = spriteCell("material", id);
+                return (
+                  <li key={id}>
+                    {sprite !== null ? <OreSprite cell={sprite} /> : null}
+                    <span>{content.materials.find((entry) => entry.id === id)?.displayName ?? id}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
         <div className="depth-marks" role="group" aria-label={`View layers of ${mixName} vein`}>
           {Array.from({ length: VEIN_LAYER_COUNT }, (_, layer) => {
             const locked = equippedTier < layerRequiredLevel(content, cell.mixId, layer);
@@ -82,20 +98,6 @@ export function VeinDepthRow({ cellIndex, cell, mixName, equippedTier, content, 
               </button>
             );
           })}
-        </div>
-        <div className="vein-depth-row__contents">
-          <small>Layer {shown + 1} · {blocksText}</small>
-          <ul className="depth-ores">
-            {ores.map((id) => {
-              const sprite = spriteCell("material", id);
-              return (
-                <li key={id}>
-                  {sprite !== null ? <OreSprite cell={sprite} /> : null}
-                  <span>{content.materials.find((entry) => entry.id === id)?.displayName ?? id}</span>
-                </li>
-              );
-            })}
-          </ul>
         </div>
       </div>
       <div className="vein-depth-row__action">
