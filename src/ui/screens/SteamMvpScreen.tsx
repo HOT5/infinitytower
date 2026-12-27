@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
 import { ForestScene, type ForestSceneHandle } from "../components/ForestScene";
+import { type RiverbankAction } from "../components/forestRiverbankArt";
 import { OutpostMap } from "../components/OutpostMap";
 import { PixelIcon } from "../components/PixelIcon";
 import { VeinField } from "../components/VeinField";
@@ -836,6 +837,7 @@ export function SteamMvpScreen() {
 
   const onVeinGather = (sourceId: string, label: string): void => {
     if (sourceId === "forest-wood") forestSceneRef.current?.fell();
+    if (sourceId === "forest-flint") forestSceneRef.current?.pulse("flint");
     store.dispatchVein({ kind: "gather", sourceId });
     setAnnouncement(`${label} accepted.`);
   };
@@ -899,6 +901,62 @@ export function SteamMvpScreen() {
       outputsText: "+1 Flint",
       verb: "Gather flint",
       onClick: () => onVeinGather("forest-flint", "Gather flint"),
+    },
+  ];
+
+  const riverWater = allTabAction("gather-spring-water");
+  const onRiverbankPress = (resource: RiverbankAction): void => {
+    const action = resource === "water" ? riverWater : allTabAction(`gather-forest-${resource}`);
+    if (action === undefined) return;
+    const before = store.getSteam().state?.inventory[resource] ?? ZERO;
+    onActionClick(action);
+    const gain = (store.getSteam().state?.inventory[resource] ?? ZERO).sub(before);
+    if (!gain.gt(ZERO)) return;
+    const verb = resource === "clay" || resource === "dirt" ? "Dug" : "Collected";
+    setAnnouncement(`${verb} ${gain.toString()} ${resource}.`);
+    forestSceneRef.current?.pulse(resource);
+  };
+  const riverbankVeinRows: VeinRow[] = [
+    {
+      id: "forest-water",
+      noun: "Water",
+      detail: "The river bucket at the bank",
+      inputsText: "with the bucket",
+      outputsText: "+5 Water",
+      verb: "Fill up bucket",
+      primary: true,
+      reason: riverWater?.blocker != null ? describeBlocker(riverWater.blocker) : "",
+      onClick: () => onRiverbankPress("water"),
+    },
+    {
+      id: "forest-clay",
+      noun: "Clay",
+      detail: "The left-bank clay seam",
+      inputsText: "by hand",
+      outputsText: "+1 Clay",
+      verb: "Dig clay",
+      primary: true,
+      onClick: () => onRiverbankPress("clay"),
+    },
+    {
+      id: "forest-gravel",
+      noun: "Gravel",
+      detail: "The right-bank loose stones",
+      inputsText: "by hand",
+      outputsText: "+1 Gravel",
+      verb: "Dig gravel",
+      primary: true,
+      onClick: () => onRiverbankPress("gravel"),
+    },
+    {
+      id: "forest-dirt",
+      noun: "Dirt",
+      detail: "The dry ground at the far left",
+      inputsText: "by hand",
+      outputsText: "+1 Dirt",
+      verb: "Dig dirt",
+      primary: true,
+      onClick: () => onRiverbankPress("dirt"),
     },
   ];
 
@@ -993,24 +1051,9 @@ export function SteamMvpScreen() {
           ? `${equippedPick.name} ready`
           : "Hand gathering";
 
-  const riverWater = allTabAction("gather-spring-water");
   const sceneSurface =
     tab === "forest" ? (
-      <ForestScene
-        ref={forestSceneRef}
-        waterLocked={riverWater?.blocker !== null}
-        onGather={(resource) => {
-          const action = resource === "water" ? riverWater : allTabAction(`gather-forest-${resource}`);
-          if (action === undefined) return false;
-          const before = store.getSteam().state?.inventory[resource] ?? ZERO;
-          onActionClick(action);
-          const gain = (store.getSteam().state?.inventory[resource] ?? ZERO).sub(before);
-          if (!gain.gt(ZERO)) return false;
-          const verb = resource === "clay" || resource === "dirt" ? "Dug" : "Collected";
-          setAnnouncement(`${verb} ${gain.toString()} ${resource}.`);
-          return true;
-        }}
-      />
+      <ForestScene ref={forestSceneRef} />
     ) : tab === "mine" ? (
       <VeinField cells={veinState.cells} characterCell={veinState.characterCell} />
     ) : (
@@ -1569,7 +1612,7 @@ export function SteamMvpScreen() {
           Dig dirt on the dry ground at the far left. Dig clay at the left bank and collect gravel at the right bank. <span id="forest-water-requirement">Use the river bucket to collect water after alloying bronze.</span>
         </p>
         <div id="forest-actions">
-          {tab === "forest" ? forestVeinRows.map(renderVeinRow) : null}
+          {tab === "forest" ? [...forestVeinRows, ...riverbankVeinRows].map(renderVeinRow) : null}
         </div>
         <div className="forest-route">
           <span>

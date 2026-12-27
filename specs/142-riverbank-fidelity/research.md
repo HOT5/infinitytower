@@ -30,7 +30,7 @@ All unknowns resolved from live source on `HOT5/142-riverbank-fidelity` (base 83
 
 ## D4 — Water locked state and announcement wording
 
-**Decision**: the water row's visible `reason` (pre-bronze) is `describeBlocker(riverWater.blocker)` — which resolves to **"Requires Alloy bronze."** (`LOCKED_TEXT`/gate path: GOAL_TITLES["q-bronze"] = "Alloy bronze", steam-selectors.ts:211 → describeBlocker `Requires ${gateLabel}.`, SteamMvpScreen.tsx:106). The press handler calls the existing `onActionClick`, whose blocker branch already announces exactly that string (SteamMvpScreen.tsx:568–570). The panel's explanatory paragraph — including the existing bronze sentence `#forest-water-requirement` (SteamMvpScreen.tsx:1569) — is untouched (FR-010).
+**Decision**: the water row's visible `reason` (pre-bronze) is `describeBlocker(riverWater.blocker)` — which resolves to **"Alloy bronze to unlock this."** (the blocker's `jump.controlId` is `recipe-alloy-bronze`, so the `LOCKED_TEXT` lookup at SteamMvpScreen.tsx:79 hits instead of falling through to the `Requires ${gateLabel}.` fallback — this is the same existing string the Power tab "Draw water" row already shows for the same action, verified in the running build). The press handler calls the existing `onActionClick`, whose blocker branch already announces exactly that string. The panel's explanatory paragraph — including the existing bronze sentence `#forest-water-requirement` — is untouched (FR-010).
 
 **Rationale**: FR-006 requires the locked state to show "the prerequisite explanation" and the press to "announce the prerequisite"; using the selector's own blocker text makes the visible reason and the announcement one shared vocabulary with zero new strings, and preserves today's exact announcement behavior.
 

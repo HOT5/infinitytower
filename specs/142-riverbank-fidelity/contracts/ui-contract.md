@@ -19,7 +19,7 @@ Unchanged neighbors: `Cut wood`, `Gather flint`. Panel order in `#forest-actions
 |---|---|
 | Dig clay / dig gravel / dig dirt success | `Dug 1 clay.` / `Collected 1 gravel.` / `Dug 1 dirt.` (verb: "Dug" for clay+dirt, "Collected" otherwise; amount is the gain diff) |
 | Fill up bucket success (post-bronze) | `Collected 5 water.` |
-| Fill up bucket pre-bronze | `Requires Alloy bronze.` (existing `describeBlocker` output; no dispatch, no animation) |
+| Fill up bucket pre-bronze | `Alloy bronze to unlock this.` (existing `describeBlocker` output; no dispatch, no animation) |
 | Gather flint | `Gather flint accepted.` — unchanged |
 | Cut wood | `Cut wood accepted.` — unchanged |
 
@@ -27,7 +27,7 @@ Unchanged neighbors: `Cut wood`, `Gather flint`. Panel order in `#forest-actions
 
 - `#forest-actions` contains exactly six action buttons on the Forest tab: `#vein-gather-wood`, `#vein-gather-flint`, `#forest-water`, `#forest-clay`, `#forest-gravel`, `#forest-dirt`.
 - The four riverbank buttons are `<button type="button">` with visible text labels, keyboard-focusable with the existing focus ring, activatable with Enter/Space (FR-009).
-- Pre-bronze, `#forest-water` carries `aria-disabled="true"` and a visible reason line reading `Requires Alloy bronze.`; it stays clickable and announces the prerequisite (FR-006).
+- Pre-bronze, `#forest-water` carries `aria-disabled="true"` and a visible reason line reading `Alloy bronze to unlock this.`; it stays clickable and announces the prerequisite (FR-006).
 - `.forest-scene` (the canvas wrapper) contains **zero interactive elements** — no buttons, no links, no tabindex elements (FR-001/SC-002). The `#forest-scene` canvas keeps `aria-hidden="true"`, `width="500"`, `height="500"` (137).
 - `#forest-water-requirement` (panel sentence "Use the river bucket to collect water after alloying bronze.") remains in the panel copy (FR-010).
 - Canvas animation observable: `data-forest-flint` counter attribute increments once per successful flint press (test hook, research D6). `data-forest-falling` / `data-forest-falls` behavior unchanged (138).

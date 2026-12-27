@@ -39,7 +39,7 @@ Four `VeinRow` entries (existing interface, SteamMvpScreen.tsx:206–218), `prim
 
 | id | verb (button label) | noun | outputsText | detail (hidden in primary style) | reason (locked water only) |
 |---|---|---|---|---|---|
-| `forest-water` | Fill up bucket | Water | +5 Water | The river bucket at the bank | `describeBlocker(riverWater.blocker)` → "Requires Alloy bronze." pre-bronze, empty after |
+| `forest-water` | Fill up bucket | Water | +5 Water | The river bucket at the bank | `describeBlocker(riverWater.blocker)` → "Alloy bronze to unlock this." pre-bronze, empty after |
 | `forest-clay` | Dig clay | Clay | +1 Clay | The left-bank clay seam | — |
 | `forest-gravel` | Dig gravel | Gravel | +1 Gravel | The right-bank loose stones | — |
 | `forest-dirt` | Dig dirt | Dirt | +1 Dirt | The dry ground at the far left | — |

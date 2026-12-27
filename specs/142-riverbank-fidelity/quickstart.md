@@ -18,7 +18,7 @@ Start the dev server (`npm run dev`) and drive the real game. Never touch the ow
 
 1. **Fresh profile → Forest tab**: six visible buttons in the action panel (Cut wood, Gather flint, Fill up bucket, Dig clay, Dig gravel, Dig dirt); the scene canvas shows the flint-shard cluster on the footpath at the left.
 2. **Riverbank grants (SC-001)**: press each riverbank button once — Inventory/steam stock rises exactly +1 Clay, +1 Gravel, +1 Dirt; the announcement area shows "Dug 1 clay." / "Collected 1 gravel." / "Dug 1 dirt."; each press plays its in-scene response (bucket scoop + ripples; shovel cut + crumbs; stone lift; shovel cut + dark clods).
-3. **Water gate (SC-003)**: pre-bronze, "Fill up bucket" shows the locked look and "Requires Alloy bronze." reason; pressing announces the prerequisite and gathers 0 Water. Alloy bronze (existing walkthrough), then one press adds exactly 5 Water with the bucket response. The Power tab "Draw water" row still works identically.
+3. **Water gate (SC-003)**: pre-bronze, "Fill up bucket" shows the locked look and "Alloy bronze to unlock this." reason; pressing announces the prerequisite and gathers 0 Water. Alloy bronze (existing walkthrough), then one press adds exactly 5 Water with the bucket response. The Power tab "Draw water" row still works identically.
 4. **Flint (SC-004)**: press "Gather flint" — +1 Flint, announcement "Gather flint accepted." unchanged, and the shard pop plays on the path.
 5. **Display-only canvas (SC-002)**: click/tap the scene canvas — nothing gathers, no animation starts.
 6. **Reduced motion**: enable `prefers-reduced-motion`, repeat 2 and 4 — static poses (no motion), grants and announcements identical.

@@ -1,16 +1,24 @@
 import { BARK, riverY, type PaintKit } from "./forestSceneArt";
 
 export const RIVERBANK = {
-  water: { label: "Collect water", x: Math.round(riverY(126) - 13), y: 126 },
-  clay: { label: "Dig clay", x: Math.round(riverY(219) - 58), y: 219 },
-  gravel: { label: "Collect gravel", x: Math.round(riverY(219) + 60), y: 219 },
-  dirt: { label: "Dig dirt", x: 32, y: 228 },
+  water: { x: Math.round(riverY(126) - 13), y: 126 },
+  clay: { x: Math.round(riverY(219) - 58), y: 219 },
+  gravel: { x: Math.round(riverY(219) + 60), y: 219 },
+  dirt: { x: 32, y: 228 },
 } as const;
 
 export type RiverbankAction = keyof typeof RIVERBANK;
+export type SceneAnimKey = RiverbankAction | "flint";
 export const RIVERBANK_ACTIONS = ["water", "clay", "gravel", "dirt"] as const;
 export const RIVERBANK_DURATION = 0.6;
 export const RIVERBANK_STILL = 0.35;
+export const FLINT_SPOT = { x: 90, y: 163 };
+
+const FLINT_SHARDS: readonly [number, number, number, number][] = [
+  [-6, 1, 5, 0.12],
+  [0, -2, 6, 0],
+  [5, 2, 4, 0.2],
+];
 
 export function paintClayPatch(paint: PaintKit): void {
   const { x, y } = RIVERBANK.clay;
@@ -92,6 +100,37 @@ export function paintRiverbankImpact(paint: PaintKit, action: RiverbankAction, e
       const clodY = y - lift * Math.sin(Math.PI * t / 0.4);
       paint.box(clodX, clodY, size, size, BARK[0]);
       paint.box(clodX + 1, clodY, size - 1, 1, BARK[2]);
+    }
+  }
+}
+
+export function paintFlint(paint: PaintKit, elapsed: number | null): void {
+  const { x, y } = FLINT_SPOT;
+  paint.oval(x, y + 3, 10, 3, "#17242788");
+  for (const [dx, dy, size, delay] of FLINT_SHARDS) {
+    const t = elapsed === null ? 0 : Math.max(0, elapsed - delay);
+    const lift = elapsed === null ? 0 : Math.round(7 * Math.max(0, Math.sin((Math.PI * t) / 0.36)));
+    const sy = y + dy - lift;
+    paint.poly(
+      [
+        [x + dx - size, sy],
+        [x + dx - size * 0.55, sy - size * 0.65],
+        [x + dx + size * 0.45, sy - size * 0.55],
+        [x + dx + size, sy],
+        [x + dx + size * 0.4, sy + 2],
+        [x + dx - size * 0.55, sy + 2],
+      ],
+      "#303e47",
+    );
+    paint.box(x + dx - size * 0.5, sy - size * 0.35, size * 0.7, 1, "#a7ac83");
+  }
+  if (elapsed !== null && elapsed > 0.05) {
+    const t = elapsed - 0.05;
+    for (const [dx, lift, size] of [[-13, 9, 2], [-3, 13, 2], [8, 11, 2]] as const) {
+      const clodX = x + dx * t * 2.4;
+      const clodY = y + 1 - lift * Math.max(0, Math.sin((Math.PI * t) / 0.5));
+      const faded = Math.max(1, size - Math.round(t * 2));
+      paint.box(clodX, clodY, faded, faded, "#556058");
     }
   }
 }
