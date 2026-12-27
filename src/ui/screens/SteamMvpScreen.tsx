@@ -10,7 +10,7 @@ import { spriteCell } from "../components/veinAtlas";
 import { cellMinable, equippedLevel } from "../../engine/vein";
 import { steamContent, veinContent } from "../../content";
 import { createInitialSteamState } from "../../engine/steam";
-import { VEIN_SAVE_KEY } from "../../engine/save/schema";
+import { SAVE_KEY, STEAM_BACKUP_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../../engine/save/schema";
 import { ZERO, d } from "../../lib/decimal";
 import { store } from "../../state/store";
 import {
@@ -272,11 +272,11 @@ export function SteamMvpScreen() {
   const [announcement, setAnnouncement] = useState("");
   const [offlineDismissed, setOfflineDismissed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [resetArmed, setResetArmed] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
   const pendingFocusRef = useRef<string | null>(null);
   const tabRefs = useRef(new Map<ScreenTab, HTMLButtonElement | null>());
   const settingsChipRef = useRef<HTMLButtonElement | null>(null);
+  const settingsWrapperRef = useRef<HTMLDivElement | null>(null);
   const prevFactsRef = useRef<Record<string, boolean> | null>(null);
   const prevCountersRef = useRef<Record<string, number> | null>(null);
   const prevBlockerSigRef = useRef<string | null>(null);
@@ -363,9 +363,9 @@ export function SteamMvpScreen() {
   useEffect(() => {
     if (!settingsOpen) return;
     const chip = settingsChipRef.current;
+    const wrapper = settingsWrapperRef.current;
     const close = (): void => {
       setSettingsOpen(false);
-      setResetArmed(false);
       chip?.focus();
     };
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -373,7 +373,7 @@ export function SteamMvpScreen() {
     };
     const onPointerDown = (event: PointerEvent): void => {
       const target = event.target;
-      if (chip !== null && target instanceof Node && chip.contains(target)) return;
+      if (wrapper !== null && target instanceof Node && wrapper.contains(target)) return;
       close();
     };
     document.addEventListener("keydown", onKeyDown);
@@ -619,20 +619,19 @@ export function SteamMvpScreen() {
   };
 
   const handleResetProgress = (): void => {
-    if (!resetArmed) {
-      setResetArmed(true);
-      return;
-    }
-    setResetArmed(false);
     setSettingsOpen(false);
     let storageOk = true;
     try {
       localStorage.removeItem(VEIN_SAVE_KEY);
+      localStorage.removeItem(SAVE_KEY);
+      localStorage.removeItem(STEAM_SAVE_KEY);
+      localStorage.removeItem(STEAM_BACKUP_KEY);
     } catch {
       storageOk = false;
     }
+    store.dispatch({ type: "reset" });
     store.reinitVein();
-    store.startNewSteamProfile();
+    store.reinitSteam();
     setTab("forest");
     document.getElementById("tab-forest")?.focus();
     setAnnouncement(storageOk ? "Progress reset." : "Storage unavailable — reset applies to this session only.");
@@ -1727,7 +1726,7 @@ export function SteamMvpScreen() {
           >
             Open quest book
           </button>
-          <div className="settings-chip">
+          <div className="settings-chip" ref={settingsWrapperRef}>
             <button
               className="button navigation settings-toggle"
               id="settings-toggle"
@@ -1735,7 +1734,6 @@ export function SteamMvpScreen() {
               aria-expanded={settingsOpen}
               aria-controls="settings-popover"
               onClick={() => {
-                setResetArmed(false);
                 setSettingsOpen(!settingsOpen);
               }}
             >
@@ -1759,7 +1757,7 @@ export function SteamMvpScreen() {
               </div>
               <div className="controls">
                 <button className="button reset-progress" id="reset-progress" onClick={handleResetProgress}>
-                  {resetArmed ? "Confirm reset?" : "Reset progress"}
+                  Reset progress
                 </button>
               </div>
               <p className="fallback" id="storage-status">

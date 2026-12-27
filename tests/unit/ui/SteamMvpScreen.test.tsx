@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { steamContent } from "../../../src/content/steam";
 import { advanceSteam, applySteamCommand } from "../../../src/engine/steam";
 import type { SteamState } from "../../../src/engine/model";
-import { STEAM_SAVE_KEY } from "../../../src/engine/save/schema";
+import { SAVE_KEY, STEAM_BACKUP_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../../../src/engine/save/schema";
 import { saveSteamGame, saveVeinGame } from "../../../src/engine/save/storage";
 import { selectSteamView } from "../../../src/state/steam-selectors";
 import { store } from "../../../src/state/store";
@@ -529,5 +529,116 @@ describe("Steam MVP shell — mine ore list growth invariance", () => {
     expect(controls).not.toBeNull();
     expect(within(controls!).getAllByRole("button")).toHaveLength(2);
     expect(list.contains(controls)).toBe(false);
+  });
+});
+
+describe("Steam MVP shell — settings popover and reset progress", () => {
+  const GAME_KEYS = [SAVE_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY, STEAM_BACKUP_KEY];
+
+  const seedProgress = (): void => {
+    const state = runSteamWalkthrough(steamContent, 87000);
+    saveSteamGame(state, 87000);
+    store.reinitSteam(87000);
+    const veinState = store.getVein().state;
+    const cells = veinState.cells.map((cell, index) => (index < 3 ? { ...cell, identified: true } : cell));
+    saveVeinGame({ ...veinState, cells }, 0);
+    store.reinitVein(0);
+    localStorage.setItem(SAVE_KEY, "coal placeholder");
+    localStorage.setItem(STEAM_BACKUP_KEY, "backup placeholder");
+  };
+
+  const openSettings = (): void => {
+    fireEvent.click(document.getElementById("settings-toggle")!);
+  };
+
+  const mouseClickReset = (): void => {
+    const reset = document.getElementById("reset-progress")!;
+    fireEvent.pointerDown(reset);
+    expect(document.getElementById("settings-popover")).not.toHaveAttribute("hidden");
+    fireEvent.click(reset);
+  };
+
+  const inventoryAllZero = (): boolean =>
+    Object.values(store.getSteam().state?.inventory ?? {}).every((qty) => qty.toString() === "0");
+
+  const noDiscoveredVeins = (): boolean => store.getVein().state.cells.every((cell) => !cell.identified);
+
+  const keysAbsent = (): void => {
+    GAME_KEYS.forEach((key) => expect(localStorage.getItem(key)).toBeNull());
+  };
+
+  it("wipes every key and resets all channels on a single mouse click, persisting the fresh profile across a reload", () => {
+    seedProgress();
+    render(<SteamMvpScreen />);
+    openSettings();
+    mouseClickReset();
+    expect(document.getElementById("feedback")?.textContent).toBe("Progress reset.");
+    expect(document.getElementById("settings-popover")).toHaveAttribute("hidden");
+    expect(document.activeElement?.id).toBe("tab-forest");
+    expect(inventoryAllZero()).toBe(true);
+    expect(noDiscoveredVeins()).toBe(true);
+    expect(Object.keys(store.getVein().state.stock)).toHaveLength(0);
+    expect(store.getSteam().storageProblem).toBeNull();
+    keysAbsent();
+    store.reinitSteam(0);
+    store.reinitVein(0);
+    expect(inventoryAllZero()).toBe(true);
+    expect(noDiscoveredVeins()).toBe(true);
+    keysAbsent();
+  });
+
+  it("resets identically from any tab because the popover lives in the shared header", () => {
+    seedProgress();
+    render(<SteamMvpScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Workshop" }));
+    openSettings();
+    mouseClickReset();
+    expect(document.getElementById("feedback")?.textContent).toBe("Progress reset.");
+    expect(screen.getByRole("tab", { name: "Forest" })).toHaveAttribute("aria-selected", "true");
+    expect(document.activeElement?.id).toBe("tab-forest");
+    expect(inventoryAllZero()).toBe(true);
+    keysAbsent();
+  });
+
+  it("announces the session-only variant when key deletion fails", () => {
+    seedProgress();
+    render(<SteamMvpScreen />);
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+      throw new Error("storage unavailable");
+    });
+    openSettings();
+    mouseClickReset();
+    expect(document.getElementById("feedback")?.textContent).toBe(
+      "Storage unavailable — reset applies to this session only.",
+    );
+    expect(document.getElementById("settings-popover")).toHaveAttribute("hidden");
+  });
+
+  it("keeps the popover open on an inner pointerdown and closes it on an outside pointerdown with focus back on the toggle", () => {
+    render(<SteamMvpScreen />);
+    openSettings();
+    fireEvent.pointerDown(document.getElementById("export-save")!);
+    expect(document.getElementById("settings-popover")).not.toHaveAttribute("hidden");
+    fireEvent.pointerDown(document.body);
+    expect(document.getElementById("settings-popover")).toHaveAttribute("hidden");
+    expect(document.activeElement?.id).toBe("settings-toggle");
+  });
+
+  it("closes the popover on Escape", () => {
+    render(<SteamMvpScreen />);
+    openSettings();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(document.getElementById("settings-popover")).toHaveAttribute("hidden");
+  });
+
+  it("never shows a confirm label across repeated open and close cycles", () => {
+    render(<SteamMvpScreen />);
+    for (let cycle = 0; cycle < 3; cycle += 1) {
+      openSettings();
+      expect(document.getElementById("reset-progress")?.textContent).toBe("Reset progress");
+      if (cycle % 2 === 0) fireEvent.keyDown(document.body, { key: "Escape" });
+      else fireEvent.pointerDown(document.body);
+    }
+    expect(document.getElementById("settings-popover")).toHaveAttribute("hidden");
   });
 });
