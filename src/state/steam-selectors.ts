@@ -115,17 +115,6 @@ export interface SteamLegacyRatesView {
   fleets: { oreId: string; owned: number; rate: Decimal }[];
 }
 
-export interface SteamOfflineSummaryView {
-  elapsedMs: number;
-  simulatedTicks: number;
-  repeatBatches: number;
-  totalBatches: number;
-  ingotDelta: Decimal;
-  otherDeltas: { resourceId: string; qty: Decimal }[];
-  won: boolean;
-  machineBlockers: { machineId: string; reason: BlockReason }[];
-}
-
 export interface SteamRecoveryView {
   reason: string;
 }
@@ -141,7 +130,6 @@ export interface SteamViewModel {
   proof: SteamProofView;
   machineViews: Record<string, SteamMachineView>;
   legacyRates: SteamLegacyRatesView | null;
-  offlineSummary: SteamOfflineSummaryView | null;
   recovery: SteamRecoveryView | null;
 }
 
@@ -891,7 +879,6 @@ export function selectSteamView(state: SteamState, content: SteamContent, tab: S
     proof,
     machineViews,
     legacyRates: legacyView,
-    offlineSummary: null,
     recovery: null,
   };
 }

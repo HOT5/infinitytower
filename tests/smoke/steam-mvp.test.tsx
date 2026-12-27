@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 describe("Steam MVP smoke — one-sitting mining loop through ordinary UI actions (SC-001)", () => {
-  it("opens on Crafting, supports keyboard recipe tabs, and routes the Forest shortcut back to Crafting", () => {
+  it("opens on Crafting, supports keyboard recipe tabs, and returns to Crafting through the Workshop tab", () => {
     render(<SteamMvpScreen />);
     fireEvent.click(screen.getByRole("tab", { name: "Workshop" }));
     const crafting = screen.getByRole("tab", { name: "Crafting" });
@@ -45,9 +45,10 @@ describe("Steam MVP smoke — one-sitting mining loop through ordinary UI action
     expect(document.getElementById("craft-pickaxe-1")).toBeNull();
 
     fireEvent.click(screen.getByRole("tab", { name: "Forest" }));
-    fireEvent.click(screen.getByRole("button", { name: "Go to Workshop" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Workshop" }));
+    fireEvent.click(crafting);
     expect(crafting).toHaveAttribute("aria-selected", "true");
-    expect(document.getElementById("craft-pickaxe-1")).toHaveFocus();
+    expect(document.getElementById("craft-pickaxe-1")).toBeVisible();
   });
 
   it("gathers flint and wood, crafts the flint pickaxe, prospects and identifies a vein, extracts from the row, and persists through reload", () => {
@@ -166,15 +167,22 @@ describe("Steam MVP smoke — quest book overlay", () => {
 });
 
 describe("Steam MVP smoke — keyboard focus routing", () => {
-  it("routes keyboard-activated Forest navigation onto the flint pickaxe row in the Workshop", () => {
+  it("routes keyboard-activated Workshop category navigation onto the flint pickaxe row", () => {
     render(<SteamMvpScreen />);
-    fireEvent.click(screen.getByRole("tab", { name: "Forest" }));
-    const goWorkshop = screen.getByRole("button", { name: "Go to Workshop" });
-    goWorkshop.focus();
-    expect(document.activeElement).toBe(goWorkshop);
-    fireEvent.click(goWorkshop);
+    fireEvent.click(screen.getByRole("tab", { name: "Workshop" }));
     expect(screen.getByRole("tab", { name: "Workshop" })).toHaveAttribute("aria-selected", "true");
-    expect(document.activeElement?.id).toBe("craft-pickaxe-1");
+    const crafting = screen.getByRole("tab", { name: "Crafting" });
+    const smelting = screen.getByRole("tab", { name: "Smelting" });
+    crafting.focus();
+    expect(document.activeElement).toBe(crafting);
+    fireEvent.keyDown(crafting, { key: "ArrowRight" });
+    expect(smelting).toHaveFocus();
+    fireEvent.keyDown(smelting, { key: "Home" });
+    expect(crafting).toHaveAttribute("aria-selected", "true");
+    const row = document.getElementById("craft-pickaxe-1");
+    expect(row).not.toBeNull();
+    row?.focus();
+    expect(document.activeElement).toBe(row);
   });
 });
 

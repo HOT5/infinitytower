@@ -11,11 +11,10 @@ import {
   setTapTarget,
   settleProducers,
 } from "../engine/power";
-import type { MiningState, ReplaySummary, SteamCommand, SteamState, VeinCommand, VeinState } from "../engine/model";
+import type { MiningState, SteamCommand, SteamState, VeinCommand, VeinState } from "../engine/model";
 import { createInitialMiningState } from "../engine/state";
 import { createInitialSteamState, applySteamCommand } from "../engine/steam";
 import { applyVeinCommand } from "../engine/vein";
-import { batchRecipeOf } from "../engine/utility";
 import {
   exportSave as exportSaveString,
   exportSteamSave,
@@ -32,8 +31,7 @@ import {
   startVeinAutosave,
 } from "../engine/save/storage";
 import { SAVE_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../engine/save/schema";
-import { ZERO } from "../lib/decimal";
-import type { SteamOfflineSummaryView, SteamRecoveryView } from "./steam-selectors";
+import type { SteamRecoveryView } from "./steam-selectors";
 
 const STORAGE_PROBLEM = "Browser storage unavailable. Export to save this session.";
 const NEW_PROFILE_NOTE = "New profile started. Original data is still available for export.";
@@ -85,38 +83,7 @@ export interface SteamRuntime {
   state: SteamState | null;
   recovery: SteamRecoveryView | null;
   originalRaw: string | null;
-  offlineSummary: SteamOfflineSummaryView | null;
   storageProblem: string | null;
-}
-
-function buildOfflineSummary(summary: ReplaySummary): SteamOfflineSummaryView | null {
-  if (summary.simulatedTicks <= 0 || summary.elapsedMs < 5000) return null;
-  const batchRecipeIds = new Set<string>();
-  for (const def of steamContent.machines) {
-    if (def.behavior !== "batch") continue;
-    const recipe = batchRecipeOf(steamContent, def);
-    if (recipe !== null) batchRecipeIds.add(recipe.id);
-  }
-  let repeatBatches = 0;
-  let totalBatches = 0;
-  for (const [recipeId, count] of Object.entries(summary.completedRecipeCounts)) {
-    totalBatches += count;
-    if (batchRecipeIds.has(recipeId)) repeatBatches += count;
-  }
-  return {
-    elapsedMs: summary.elapsedMs,
-    simulatedTicks: summary.simulatedTicks,
-    repeatBatches,
-    totalBatches,
-    ingotDelta: summary.inventoryDelta["copper-ingot"] ?? ZERO,
-    otherDeltas: Object.entries(summary.inventoryDelta)
-      .filter(([resourceId, qty]) => resourceId !== "copper-ingot" && (qty.gt(ZERO) || qty.lt(ZERO)))
-      .map(([resourceId, qty]) => ({ resourceId, qty })),
-    won: summary.wonDuringReplay,
-    machineBlockers: Object.entries(summary.machineBlockers).flatMap(([machineId, reason]) =>
-      reason !== null ? [{ machineId, reason }] : [],
-    ),
-  };
 }
 
 function initSteamRuntime(nowMs: number): SteamRuntime {
@@ -131,7 +98,6 @@ function initSteamRuntime(nowMs: number): SteamRuntime {
       state: null,
       recovery: { reason: "storage read failed" },
       originalRaw: null,
-      offlineSummary: null,
       storageProblem: STORAGE_PROBLEM,
     };
   }
@@ -142,7 +108,6 @@ function initSteamRuntime(nowMs: number): SteamRuntime {
       state: null,
       recovery: { reason: result.reason },
       originalRaw: typeof result.raw === "string" ? result.raw : (steamRaw ?? legacyRaw),
-      offlineSummary: null,
       storageProblem: result.raw === null ? STORAGE_PROBLEM : null,
     };
   }
@@ -152,7 +117,6 @@ function initSteamRuntime(nowMs: number): SteamRuntime {
     state: result.state,
     recovery: null,
     originalRaw: migrated ? legacyRaw : null,
-    offlineSummary: buildOfflineSummary(result.summary),
     storageProblem: null,
   };
 }
@@ -239,7 +203,6 @@ export function createStore(): Store {
       ...steamRuntime,
       state: result.state,
       recovery: null,
-      offlineSummary: buildOfflineSummary(result.summary),
       storageProblem: null,
     };
     emit();
@@ -254,14 +217,12 @@ export function createStore(): Store {
           ...steamRuntime,
           state: result.state,
           recovery: null,
-          offlineSummary: null,
           storageProblem: NEW_PROFILE_NOTE,
         }
       : {
           ...steamRuntime,
           state: fresh,
           recovery: null,
-          offlineSummary: null,
           storageProblem: STORAGE_PROBLEM,
         };
     emit();

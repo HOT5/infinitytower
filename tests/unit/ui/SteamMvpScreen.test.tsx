@@ -192,15 +192,13 @@ describe("Steam MVP shell — selector stages", () => {
     expect(view.machineViews["steam-processor"]?.runMode).toBe("repeat");
   });
 
-  it("summarizes the offline replay on return", () => {
+  it("applies the offline catch-up on return without an away report", () => {
     const state = runSteamWalkthrough(steamContent, 87000);
     saveSteamGame(state, 87000);
     store.reinitSteam(117000);
     render(<SteamMvpScreen />);
-    const text = "30 s simulated, 6 repeat batches, +12 copper ingots, Steam Age complete.";
-    expect(screen.getByText(text)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(document.getElementById("offline")).toHaveAttribute("hidden");
+    expect(document.getElementById("offline")).toBeNull();
+    expect(store.getSteam().state?.inventory["copper-ingot"]?.toString()).toBe("14");
   });
 });
 

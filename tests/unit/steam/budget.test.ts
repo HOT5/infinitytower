@@ -107,7 +107,7 @@ describe("steam replay notification", () => {
     localStorage.clear();
   });
 
-  it("delivers one store emission and one offline summary for the whole replay", () => {
+  it("delivers one store emission for the whole replay", () => {
     const state = mixedLegacyMvp();
     saveSteamGame(state, BASE_MS);
     let emissions = 0;
@@ -117,11 +117,6 @@ describe("steam replay notification", () => {
     store.reinitSteam(END_MS);
     unsubscribe();
     expect(emissions).toBe(1);
-    const summary = store.getSteam().offlineSummary;
-    expect(summary).not.toBeNull();
-    expect(summary?.simulatedTicks).toBe(REPLAY_TICKS);
-    expect(summary?.won).toBe(true);
-    expect(summary?.repeatBatches).toBeGreaterThanOrEqual(6);
     const state2 = store.getSteam().state;
     if (state2 === null) throw new Error("resumed state missing");
     expect(stock(state2, "copper-ingot")).toBe("14");
