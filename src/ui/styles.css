@@ -1112,7 +1112,6 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .controls .button, .steam-screen .routes button { touch-action: manipulation; }
 .steam-screen .progress { display: grid; gap: 3px; margin: 8px 0; }
 .steam-screen .progress progress { width: 100%; }
-.steam-screen .actions-feedback { min-height: 18px; color: var(--green); font-size: 13px; }
 .steam-screen #manual-current, .steam-screen #boiler-status, .steam-screen #processor-status { scroll-margin: 12px; }
 .steam-screen .fallback { color: var(--muted); }
 @media (max-width: 959px) {
@@ -1147,7 +1146,6 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen #boiler-jump, .steam-screen #boiler-fuel-jump, .steam-screen #processor-jump, .steam-screen .action-row .jump { min-height: 44px; }
 .steam-screen .controls { align-items: flex-start; }
 .steam-screen .action-row .button { min-height: 44px; }
-.steam-screen #feedback:empty { display: none; }
 @media (max-width: 470px) {
   .steam-screen .forest-gather { gap: 6px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 }
@@ -1195,12 +1193,21 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   .steam-screen #inventory .action-row small { font-size: 11px; }
 }
 .steam-screen .vein-field { background: #202529; border: 1px solid var(--border); border-radius: 0; }
-.steam-screen #mine-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
-.steam-screen #mine-controls .reason { flex-basis: 100%; }
-.steam-screen #vein-counter { margin: 6px 0; font-weight: 600; }
-.steam-screen #vein-list { max-height: 233px; overflow-y: auto; scrollbar-width: thin; }
-@media (min-width: 660px) {
-  .steam-screen #vein-list { max-height: 188px; }
+.steam-screen .mine-tools { display: grid; grid-template-columns: 1fr 1fr; }
+.steam-screen .mine-tools section { padding-right: 18px; align-content: start; }
+.steam-screen .mine-tools section + section { padding: 0 0 0 18px; border-left: 1px solid var(--border); }
+.steam-screen .mine-tools .compact-row { align-items: start; }
+.steam-screen #mine-controls .compact-row { grid-template-columns: minmax(0, 1fr) 152px; min-height: 87px; }
+.steam-screen #mine-controls .progress { margin: 0 0 3px; }
+.steam-screen #discover-vein { font-size: 14px; }
+.steam-screen #vein-counter { margin: 16px 0 6px; font-weight: 600; }
+.steam-screen #vein-list[tabindex] { overflow-y: auto; overflow-anchor: none; overscroll-behavior-y: contain; scrollbar-width: thin; padding-right: 6px; }
+@media (max-width: 800px) {
+  .steam-screen .mine-tools { grid-template-columns: 1fr; gap: 12px; }
+  .steam-screen .mine-tools section, .steam-screen .mine-tools section + section { padding: 0; border: 0; }
+}
+@media (max-width: 480px) {
+  .steam-screen #mine-controls .compact-row { min-height: 90px; }
 }
 .steam-screen .pixel-icon { display: inline-block; flex: none; vertical-align: middle; image-rendering: pixelated; }
 .steam-screen .routes button .pixel-icon, .steam-screen .mark .pixel-icon { width: 18px; height: 18px; }
@@ -1439,11 +1446,13 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   padding-block: 12px;
 }
 .steam-screen[data-compact-worksite] .work { grid-area: auto; gap: 12px; }
-.steam-screen .worksite-readouts { display: grid; gap: 12px; min-width: 0; }
-.steam-screen .worksite-readouts #feedback {
-  display: block;
-  min-height: 23px;
-  margin: 0;
+.steam-screen .action-result { display: block; color: var(--green); font-size: 13px; }
+.steam-screen .spoken-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .steam-screen .compact-worksite { display: grid; gap: 8px; min-width: 0; }
 .steam-screen .compact-worksite h2 { margin: 0; }
