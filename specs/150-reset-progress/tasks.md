@@ -28,7 +28,8 @@ Single web app (Vite + React): `src/`, `tests/` at repository root. Four-layer a
 
 **Purpose**: Confirm the workspace is ready and clear the mandatory UI gate.
 
-- [ ] T001 Confirm branch `HOT5/150-reset-progress` is checked out with a clean tracked tree (untracked `pnpm-lock.yaml` / `pnpm-workspace.yaml` stay untouched; npm only, never pnpm); then invoke `/frontend-design` (structural only — the design is frozen by the spec/plan: remove arm step, keep label/copy/announcement; no layout, no vision, no pixel work, `designs/` read-only) before any UI edit (FR-010 / Principle XII), and record its confirmation in this file
+- [X] T001 Confirm branch `HOT5/150-reset-progress` is checked out with a clean tracked tree (untracked `pnpm-lock.yaml` / `pnpm-workspace.yaml` stay untouched; npm only, never pnpm); then invoke `/frontend-design` (structural only — the design is frozen by the spec/plan: remove arm step, keep label/copy/announcement; no layout, no vision, no pixel work, `designs/` read-only) before any UI edit (FR-010 / Principle XII), and record its confirmation in this file
+  - Gate confirmation (2026-12-27, IMPLEMENT worker): branch checked out, tracked tree clean; `/frontend-design` invoked structural-only before any UI edit — frozen design passes (stable "Reset progress" label, matching "Progress reset." announcement, contract-118 close/focus behaviors preserved, no false preservation claims); no layout, pixel, or vision work added
 
 ---
 
@@ -38,7 +39,7 @@ Single web app (Vite + React): `src/`, `tests/` at repository root. Four-layer a
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T002 Add one `useRef<HTMLDivElement>` on the `div.settings-chip` wrapper (~:279) in `src/ui/screens/SteamMvpScreen.tsx` and change the document `pointerdown` inside-check (:374-378) to test the wrapper ref's `contains(target)`; keep `settingsChipRef` on the `#settings-toggle` button as the focus target per contract C1 / research D1 / FR-001. Zero code comments
+- [X] T002 Add one `useRef<HTMLDivElement>` on the `div.settings-chip` wrapper (~:279) in `src/ui/screens/SteamMvpScreen.tsx` and change the document `pointerdown` inside-check (:374-378) to test the wrapper ref's `contains(target)`; keep `settingsChipRef` on the `#settings-toggle` button as the focus target per contract C1 / research D1 / FR-001. Zero code comments
 
 **Checkpoint**: foundation ready — inner popover clicks no longer hide the popover mid-gesture; Export save is unblocked by the same edit
 
@@ -52,12 +53,12 @@ Single web app (Vite + React): `src/`, `tests/` at repository root. Four-layer a
 
 ### Implementation for User Story 1
 
-- [ ] T003 [US1] Rewrite `handleResetProgress` (:621-639) in `src/ui/screens/SteamMvpScreen.tsx` per contract C2 / data-model.md "Save keys" validation rule / research D3: import `SAVE_KEY`, `STEAM_SAVE_KEY`, `STEAM_BACKUP_KEY` from `src/engine/save/schema.ts` next to the existing `VEIN_SAVE_KEY` import (:13) (research D6); one try/catch deleting all four keys **before** any re-init; then `store.dispatch({type:"reset"})` → `store.reinitVein()` → `store.reinitSteam()` (research D2 — NOT `startNewSteamProfile()`; `#new-profile` keeps it untouched per FR-007); keep tab switch to forest + focus `#tab-forest` + announcement "Progress reset." with the session-only variant on storage failure (existing copy at :638). Zero code comments
-- [ ] T004 [US1] Delete the `resetArmed` arm state everywhere per FR-004 / data-model.md "State transitions removed" / research D4 in `src/ui/screens/SteamMvpScreen.tsx`: state (:275), arm branch (:622-625), label ternary (:1762 → always "Reset progress"), `setResetArmed(false)` in popover `close()` (:368) and toggle onClick (:1738)
+- [X] T003 [US1] Rewrite `handleResetProgress` (:621-639) in `src/ui/screens/SteamMvpScreen.tsx` per contract C2 / data-model.md "Save keys" validation rule / research D3: import `SAVE_KEY`, `STEAM_SAVE_KEY`, `STEAM_BACKUP_KEY` from `src/engine/save/schema.ts` next to the existing `VEIN_SAVE_KEY` import (:13) (research D6); one try/catch deleting all four keys **before** any re-init; then `store.dispatch({type:"reset"})` → `store.reinitVein()` → `store.reinitSteam()` (research D2 — NOT `startNewSteamProfile()`; `#new-profile` keeps it untouched per FR-007); keep tab switch to forest + focus `#tab-forest` + announcement "Progress reset." with the session-only variant on storage failure (existing copy at :638). Zero code comments
+- [X] T004 [US1] Delete the `resetArmed` arm state everywhere per FR-004 / data-model.md "State transitions removed" / research D4 in `src/ui/screens/SteamMvpScreen.tsx`: state (:275), arm branch (:622-625), label ternary (:1762 → always "Reset progress"), `setResetArmed(false)` in popover `close()` (:368) and toggle onClick (:1738)
 
 ### Tests for User Story 1 (CI-only — write, do not run locally)
 
-- [ ] T005 [US1] Add a reset `describe` block to `tests/unit/ui/SteamMvpScreen.test.tsx` per FR-009 / research D5: seed progress via the existing harness (steam via `saveSteamGame` + `reinitSteam`, veins via `saveVeinGame` + `reinitVein`; placeholder bytes under `SAVE_KEY` / `STEAM_BACKUP_KEY` — assertions are key absence); `fireEvent.pointerDown(#reset-progress)` then `fireEvent.click(...)`; assert the popover is **still open after pointerdown** (the jsdom gate that fails on the bug — jsdom 24.1.3 `pointerDown` falls back to a bubbling generic `Event`, sufficient because the handler reads only `event.target`), then `#feedback` = "Progress reset.", popover hidden, `#tab-forest` focused, steam inventory 0 / no discovered veins, all four `infinity-tower/*` keys absent, and reload persistence via `reinitSteam`/`reinitVein` re-run against wiped storage (SC-002); cover the any-tab case (US1 scenario 4 — popover is in the shared header) and the storage-failure announcement variant (scenario 5). Zero code comments
+- [X] T005 [US1] Add a reset `describe` block to `tests/unit/ui/SteamMvpScreen.test.tsx` per FR-009 / research D5: seed progress via the existing harness (steam via `saveSteamGame` + `reinitSteam`, veins via `saveVeinGame` + `reinitVein`; placeholder bytes under `SAVE_KEY` / `STEAM_BACKUP_KEY` — assertions are key absence); `fireEvent.pointerDown(#reset-progress)` then `fireEvent.click(...)`; assert the popover is **still open after pointerdown** (the jsdom gate that fails on the bug — jsdom 24.1.3 `pointerDown` falls back to a bubbling generic `Event`, sufficient because the handler reads only `event.target`), then `#feedback` = "Progress reset.", popover hidden, `#tab-forest` focused, steam inventory 0 / no discovered veins, all four `infinity-tower/*` keys absent, and reload persistence via `reinitSteam`/`reinitVein` re-run against wiped storage (SC-002); cover the any-tab case (US1 scenario 4 — popover is in the shared header) and the storage-failure announcement variant (scenario 5). Zero code comments
 
 **Checkpoint**: US1 fully functional — owner's repro (one mouse click) resolved; testable independently of US2/US3
 
@@ -71,7 +72,7 @@ Single web app (Vite + React): `src/`, `tests/` at repository root. Four-layer a
 
 ### Tests for User Story 2 (CI-only — write, do not run locally)
 
-- [ ] T006 [US2] Add contract-118 preservation tests to the same `describe` block in `tests/unit/ui/SteamMvpScreen.test.tsx` per FR-009(b) / research D5: pointerdown on `#export-save` inside the popover asserts open-state only (no click — no download side effects); pointerdown on `document.body` → hidden + focus on `#settings-toggle`; `keydown` Escape → hidden; after repeated open/close cycles the reset label always reads "Reset progress" (US2 scenario 5 — no stale arm state). Zero code comments
+- [X] T006 [US2] Add contract-118 preservation tests to the same `describe` block in `tests/unit/ui/SteamMvpScreen.test.tsx` per FR-009(b) / research D5: pointerdown on `#export-save` inside the popover asserts open-state only (no click — no download side effects); pointerdown on `document.body` → hidden + focus on `#settings-toggle`; `keydown` Escape → hidden; after repeated open/close cycles the reset label always reads "Reset progress" (US2 scenario 5 — no stale arm state). Zero code comments
 
 **Checkpoint**: US1 + US2 both independently verifiable — the shared header popover works by mouse for every action
 
@@ -83,8 +84,8 @@ Single web app (Vite + React): `src/`, `tests/` at repository root. Four-layer a
 
 **Independent Test**: scope-guard diff inspection + local gates; the sweep files must pass in CI **unedited**.
 
-- [ ] T007 [US3] Scope-guard check per quickstart §4 / SC-004 / FR-007: `git diff --stat main...HEAD -- src/engine/save src/content src/engine/mining` and `git diff main...HEAD -- src/engine/save/schema.ts | grep -i version` both empty; full diff touches only `src/ui/screens/SteamMvpScreen.tsx`, `tests/unit/ui/SteamMvpScreen.test.tsx`, and `specs/150-reset-progress/` documents; confirm the sweep files (`tests/unit/mining/save.storage.test.ts`, `vein-save.test.ts`, `tests/unit/steam/persistence.test.ts`, `legacy.test.ts`, `budget.test.ts`, `tests/smoke/steam-mvp.test.tsx`) carry zero edits (FR-009)
-- [ ] T008 [US3] Local gates per quickstart §1 / SC-005: `npm run typecheck`, `npm run lint`, `npm run build` — all green. Do NOT run `npm test` locally (CI is the counting authority); no screenshots or image reads anywhere
+- [X] T007 [US3] Scope-guard check per quickstart §4 / SC-004 / FR-007: `git diff --stat main...HEAD -- src/engine/save src/content src/engine/mining` and `git diff main...HEAD -- src/engine/save/schema.ts | grep -i version` both empty; full diff touches only `src/ui/screens/SteamMvpScreen.tsx`, `tests/unit/ui/SteamMvpScreen.test.tsx`, and `specs/150-reset-progress/` documents; confirm the sweep files (`tests/unit/mining/save.storage.test.ts`, `vein-save.test.ts`, `tests/unit/steam/persistence.test.ts`, `legacy.test.ts`, `budget.test.ts`, `tests/smoke/steam-mvp.test.tsx`) carry zero edits (FR-009)
+- [X] T008 [US3] Local gates per quickstart §1 / SC-005: `npm run typecheck`, `npm run lint`, `npm run build` — all green. Do NOT run `npm test` locally (CI is the counting authority); no screenshots or image reads anywhere
 
 **Checkpoint**: all stories complete and guard-railed
 
@@ -92,9 +93,11 @@ Single web app (Vite + React): `src/`, `tests/` at repository root. Four-layer a
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T009 [P] Run `/ponytail-debt` — expect zero introduced markers (FR-008 zero-comments rule supersedes the `ponytail:` marker convention per plan Constitution X; the fix is small enough that no shortcut needs deferring)
-- [ ] T010 Run quickstart §3 manual DOM verification on the dev server — programmatic/console assertions only (owner's repro 3b, wipe + persistence 3c, popover contract 3d, console hygiene 3e); no screenshots, no vision
-- [ ] T011 Update the Feature Ledger (`.specify/memory/roadmap.md`) with the feature 150 row, then commit the implementation locally on `HOT5/150-reset-progress` (this branch's artifacts stay local per dispatch; push only per the owner's normal speckit flow after implement)
+- [X] T009 [P] Run `/ponytail-debt` — expect zero introduced markers (FR-008 zero-comments rule supersedes the `ponytail:` marker convention per plan Constitution X; the fix is small enough that no shortcut needs deferring)
+- [X] T010 Run quickstart §3 manual DOM verification on the dev server — programmatic/console assertions only (owner's repro 3b, wipe + persistence 3c, popover contract 3d, console hygiene 3e); no screenshots, no vision
+  - Verification (2026-12-27, IMPLEMENT worker): DOM-only Playwright probe against the detached dev server (non-5173 temp port, killed after) — 29/29 PASS: owner's repro (one mouse click → "Progress reset.", popover hidden, focus on forest tab, vein counter/ledger/quest facts fresh), all four keys absent immediately after reset, reload persistence with inventory byte-identical to a fresh-install control (post-reload water=20/16-row ledger is the pre-existing coal→steam migration of fresh pagehide-written bytes; no old progress resurrects), Export download unblocked by mouse (RC-1), popover open/close/Escape contract, console hygiene clean. No vision anywhere
+- [X] T011 Update the Feature Ledger (`.specify/memory/roadmap.md`) with the feature 150 row, then commit the implementation locally on `HOT5/150-reset-progress` (this branch's artifacts stay local per dispatch; push only per the owner's normal speckit flow after implement)
+  - Done (2026-12-27, IMPLEMENT worker): ledger row appended to the decision log; implementation committed and branch pushed per dispatch (`git push -u origin HOT5/150-reset-progress`, no PR — coordinator routes). The forced `speckit.git.commit-push` hook was fulfilled by hand per dispatch instruction: its `git add -A` would stage the untracked `pnpm-lock.yaml` / `pnpm-workspace.yaml`, which the owner npm rule forbids committing; those two files remain untracked and untouched
 
 ---
 
