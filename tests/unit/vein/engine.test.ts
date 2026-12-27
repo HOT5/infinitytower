@@ -271,20 +271,28 @@ describe("identification safety — SC-004 full-field simulation at every tier",
   });
 
   it("the descend branch keeps the identified flag across layers", () => {
+    const threshold = veinContent.tuning.identificationThreshold;
     const base = createInitialVeinState(42, veinContent);
-    const cells = base.cells.map((cell, index) => (index === 0 ? mkCell("Coal") : cell));
+    const one = d(1);
+    const cells = base.cells.map((cell, index) =>
+      index === 0
+        ? mkCell("Coal", { remainders: [d(threshold), one, one, one] as VeinCell["remainders"] })
+        : cell,
+    );
     let state = { ...base, cells, pickaxesOwned: [1] };
-    for (let i = 0; i < 10; i += 1) {
-      state = applyVeinCommand(state, { kind: "mineBlock" }, veinContent).state;
+    for (let i = 0; i < threshold; i += 1) {
+      const result = applyVeinCommand(state, { kind: "mineBlock" }, veinContent);
+      expect(result.blockReason, `press ${i}`).toBeNull();
+      state = result.state;
     }
     expect(state.cells[0].identified).toBe(true);
     expect(state.cells[0].layerIndex).toBe(1);
-    for (let i = 0; i < 8; i += 1) {
-      state = applyVeinCommand(state, { kind: "mineBlock" }, veinContent).state;
-    }
+    const second = applyVeinCommand(state, { kind: "mineBlock" }, veinContent);
+    expect(second.blockReason).toBeNull();
+    state = second.state;
     expect(state.cells[0].layerIndex).toBe(2);
     expect(state.cells[0].identified).toBe(true);
-    expect(state.cells[0].discoveredProgress).toBe(10);
+    expect(state.cells[0].discoveredProgress).toBe(threshold);
   });
 
   it("depletion after identification respawns the cell fresh and the field keeps its 120 cap", () => {
@@ -486,7 +494,8 @@ describe("applyVeinCommand — discover, mineBlock, mineVein (US1 / US3 / SC-001
     expect(row.blockReason).toBeNull();
     expect(row.state.cells[0].discoveredProgress).toBe(10);
     expect(row.state.cells[0].identified).toBe(true);
-    expect(row.state.cells[0].remainders[1].toString()).toBe("45");
+    const coalMix = veinContent.mixes.find((entry) => entry.id === "Coal")!;
+    expect(row.state.cells[0].remainders[1].toString()).toBe(d(layerBlockBudget(coalMix)).toString());
     expect(yieldSum(row.state.stock)).toBe("11");
   });
 
