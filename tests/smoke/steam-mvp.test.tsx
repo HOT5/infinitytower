@@ -74,17 +74,17 @@ describe("Steam MVP smoke — one-sitting mining loop through ordinary UI action
     expect(store.getVein().state.stock["flint"]?.toString()).toBe("0");
 
     goTo("Mine");
-    expect(document.getElementById("vein-counter")?.textContent).toBe("prospected veins: 0 of max (120)");
+    expect(document.getElementById("vein-counter")?.textContent).toBe("Prospected veins: 0 of 120");
     fireEvent.click(document.getElementById("discover-vein")!);
     let rounds = 0;
     const identifiedCount = (): number =>
       store.getVein().state.cells.filter((cell) => cell.identified).length;
     while (identifiedCount() === 0 && rounds < 200) {
-      fireEvent.click(document.getElementById("mine-block")!);
+      fireEvent.click(document.getElementById("discover-vein")!);
       rounds += 1;
     }
     expect(identifiedCount(), `identified after ${rounds} rounds`).toBe(1);
-    expect(document.getElementById("vein-counter")?.textContent).toBe("prospected veins: 1 of max (120)");
+    expect(document.getElementById("vein-counter")?.textContent).toBe("Prospected veins: 1 of 120");
 
     const rowIndex = store.getVein().state.cells.findIndex((cell) => cell.identified);
     const rowButton = document.getElementById(`mine-vein-${rowIndex}`);
@@ -99,7 +99,7 @@ describe("Steam MVP smoke — one-sitting mining loop through ordinary UI action
     expect(store.getVein().state.pickaxesOwned).toEqual([1]);
     expect(store.getVein().state.cells[rowIndex].identified).toBe(true);
     expect(veinStockTotal()).toBe(before + 1);
-    expect(document.getElementById("vein-counter")?.textContent).toBe("prospected veins: 1 of max (120)");
+    expect(document.getElementById("vein-counter")?.textContent).toBe("Prospected veins: 1 of 120");
   });
 });
 
@@ -140,16 +140,8 @@ describe("Steam MVP smoke — layout reflow contracts", () => {
 
 describe("Steam MVP smoke — mine ore list bound", () => {
   it("declares the bounded scroll rules for the vein list with no smooth scrolling or motion", () => {
-    const base =
-      ".steam-screen #vein-list { max-height: 233px; overflow-y: auto; scrollbar-width: thin; }";
-    expect(steamStyles).toContain(base);
-    const override = ".steam-screen #vein-list { max-height: 188px; }";
-    expect(steamStyles).toContain(override);
-    const overrideIndex = steamStyles.indexOf(override);
-    expect(overrideIndex).toBeGreaterThan(steamStyles.indexOf(base));
-    expect(steamStyles.slice(steamStyles.indexOf(base), overrideIndex)).toContain(
-      "@media (min-width: 660px)",
-    );
+    expect(steamStyles).toContain("#vein-list[tabindex] { overflow-y: auto; overflow-anchor: none;");
+    expect(steamStyles).not.toContain("#vein-list { max-height:");
     expect(steamStyles).not.toContain("scroll-behavior: smooth");
     expect(steamStyles).not.toContain("#vein-list { animation");
     expect(steamStyles).not.toContain("#vein-list { transition");

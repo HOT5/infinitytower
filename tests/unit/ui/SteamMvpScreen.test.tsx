@@ -45,11 +45,10 @@ describe("Steam MVP shell — focus and tab routing", () => {
     const mineTab = screen.getByRole("tab", { name: "Mine" });
     expect(mineTab).toHaveAttribute("aria-selected", "true");
     expect(document.activeElement?.id).toBe("tab-mine");
-    expect(
-      screen.getByText(
-        "Walk the rock field to find veins and break blocks to identify them. Prospected veins can be mined from anywhere.",
-      ),
-    ).toBeInTheDocument();
+    const mine = within(screen.getByRole("tabpanel", { name: "Mine" }));
+    expect(mine.getByRole("heading", { name: "Prospecting" })).toBeInTheDocument();
+    expect(mine.getByRole("heading", { name: "Loose stone" })).toBeInTheDocument();
+    expect(mine.getByRole("button", { name: "Search for a vein" })).toHaveAttribute("aria-disabled", "true");
   });
 });
 
@@ -238,6 +237,8 @@ describe("Steam MVP shell — forest scene", () => {
     openForest();
     fireEvent.click(document.getElementById("vein-gather-wood")!);
     expect(store.getVein().state.stock["wood"]?.toString()).toBe("1");
+    expect(document.querySelector("#forest-actions .action-result")?.textContent).toBe("Cut wood accepted.");
+    expect(document.getElementById("feedback")).toHaveClass("spoken-only");
     expect(document.getElementById("feedback")?.textContent).toContain("Cut wood accepted.");
     fireEvent.click(document.getElementById("vein-gather-wood")!);
     expect(store.getVein().state.stock["wood"]?.toString()).toBe("2");
@@ -365,9 +366,20 @@ describe("Steam MVP shell — mine prospect lock and identification readout", ()
     const prospect = document.getElementById("discover-vein")!;
     expect(prospect).toHaveAttribute("aria-disabled", "false");
     expect(document.getElementById("discover-vein-reason")?.textContent).toBe("");
-    expect(document.getElementById("identifying-progress")?.textContent).toBe("Identifying: 0/10 blocks");
+    expect(document.getElementById("identifying-progress")?.textContent).toBe("0 / 10 samples");
+    expect(prospect.textContent).toBe("Search for a vein");
     fireEvent.click(prospect);
-    expect(document.getElementById("identifying-progress")?.textContent).toBe("Identifying: 0/10 blocks");
+    expect(prospect.textContent).toBe("Break sample");
+    expect(document.getElementById("identifying-progress")?.textContent).toBe("0 / 10 samples");
+    fireEvent.click(prospect);
+    fireEvent.click(document.getElementById("mine-stone")!);
+    expect(document.querySelector("#mine-actions .action-result")?.textContent).toBe("Dug 1 stone.");
+    expect(document.getElementById("identifying-progress")?.textContent).toBe("1 / 10 samples");
+    for (let i = 1; i < 10; i++) fireEvent.click(prospect);
+    expect(prospect.textContent).toBe("Search for a vein");
+    expect(document.querySelector("#mine-controls .action-result")?.textContent).toContain("Discovered");
+    fireEvent.click(screen.getByRole("tab", { name: "Workshop" }));
+    expect(document.getElementById("feedback")?.textContent).toBe("");
   });
 });
 
@@ -404,7 +416,7 @@ describe("Steam MVP shell — mine dig stone row", () => {
   const veinStock = (): string[][] =>
     Object.entries(store.getVein().state.stock).map(([id, qty]) => [id, qty.toString()]);
 
-  it("shows the Dig stone row enabled with an empty reason on a fresh profile", () => {
+  it("shows the Dig stone row enabled with its yield on a fresh profile", () => {
     openMine();
     const actions = document.getElementById("mine-actions");
     expect(actions).not.toBeNull();
@@ -412,7 +424,7 @@ describe("Steam MVP shell — mine dig stone row", () => {
     expect(digButton()).not.toHaveAttribute("aria-disabled", "true");
     expect(digButton()).toHaveAttribute("aria-label", "Dig stone");
     expect(digButton().textContent).toBe("Dig stone");
-    expect(document.getElementById("mine-stone-reason")?.textContent).toBe("");
+    expect(actions?.textContent).toContain("+1 Stone per dig");
   });
 
   it("grants one stone per press with the dug announcement and settles q-stone at two", () => {
@@ -456,8 +468,8 @@ describe("Steam MVP shell — mine dig stone row", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
     expect(document.getElementById("discover-vein")).toHaveAttribute("aria-disabled", "true");
     expect(document.getElementById("discover-vein-reason")?.textContent).toBe("Craft a pickaxe first in the Workshop.");
-    expect(document.getElementById("mine-block")).not.toBeNull();
-    expect(document.getElementById("vein-counter")?.textContent).toContain("prospected veins: 0");
+    expect(document.getElementById("mine-block")).toBeNull();
+    expect(document.getElementById("vein-counter")?.textContent).toContain("Prospected veins: 0");
   });
 });
 
@@ -502,12 +514,11 @@ describe("Steam MVP shell — mine ore list growth invariance", () => {
     expect(document.getElementById("vein-list")).not.toHaveAttribute("style");
   });
 
-  it("renders four identified rows in cell order with the container unchanged", () => {
+  it("renders four identified rows in cell order with keyboard scrolling", () => {
     seedIdentifiedVeins(4);
     openMine();
     expect(rowButtonIds()).toEqual(["mine-vein-0", "mine-vein-1", "mine-vein-2", "mine-vein-3"]);
-    expect(listAttributes()).toEqual(["id"]);
-    expect(document.getElementById("vein-list")).not.toHaveAttribute("style");
+    expect(document.getElementById("vein-list")).toHaveAttribute("tabindex", "0");
   });
 
   it("keeps ten rows reachable in order while the dig stone row and controls stay outside the list", () => {
@@ -516,8 +527,7 @@ describe("Steam MVP shell — mine ore list growth invariance", () => {
     const expected: string[] = [];
     for (let index = 0; index < 10; index += 1) expected.push(`mine-vein-${index}`);
     expect(rowButtonIds()).toEqual(expected);
-    expect(listAttributes()).toEqual(["id"]);
-    expect(document.getElementById("vein-list")).not.toHaveAttribute("style");
+    expect(document.getElementById("vein-list")).toHaveAttribute("tabindex", "0");
     const list = document.getElementById("vein-list") as HTMLElement;
     const actions = document.getElementById("mine-actions");
     expect(actions).not.toBeNull();
@@ -525,7 +535,7 @@ describe("Steam MVP shell — mine ore list growth invariance", () => {
     expect(list.contains(actions)).toBe(false);
     const controls = document.getElementById("mine-controls");
     expect(controls).not.toBeNull();
-    expect(within(controls!).getAllByRole("button")).toHaveLength(2);
+    expect(within(controls!).getAllByRole("button")).toHaveLength(1);
     expect(list.contains(controls)).toBe(false);
   });
 
