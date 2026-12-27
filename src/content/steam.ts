@@ -160,7 +160,7 @@ export const steamContent: SteamContent = {
       gain: { gold: d(1) },
       requirement: { kind: "legacy-access", oreId: "gold" },
     },
-    { id: "spring-water", tab: "Power", gain: { water: d(5) }, requirement: { kind: "fact", id: "q-bronze" } },
+    { id: "spring-water", tab: "Power", gain: { water: d(1) }, requirement: { kind: "fact", id: "q-bronze" } },
   ],
   recipes: [
     {

@@ -297,13 +297,13 @@ describe("Steam MVP shell — forest scene", () => {
     openForest();
     const water = document.getElementById("forest-water")!;
     expect(water).toHaveAttribute("aria-disabled", "true");
-    expect(document.getElementById("forest-water-reason")?.textContent).toBe("Alloy bronze to unlock the bucket.");
+    expect(document.getElementById("forest-water-reason")?.textContent).toBe("Requires a bucket.");
     fireEvent.click(water);
     expect(document.getElementById("feedback")?.textContent).toContain("Alloy bronze to unlock the bucket.");
     expect(store.getSteam().state?.inventory["water"]?.toString()).toBe("0");
   });
 
-  it("fills the bucket for exactly five water after bronze", () => {
+  it("fills the bucket for exactly one water after bronze", () => {
     const state = runSteamWalkthrough(steamContent, 87000);
     seedSteam(state, 87000);
     openForest();
@@ -311,8 +311,8 @@ describe("Steam MVP shell — forest scene", () => {
     expect(water).not.toHaveAttribute("aria-disabled", "true");
     const before = Number(store.getSteam().state?.inventory["water"]?.toString() ?? "0");
     fireEvent.click(water);
-    expect(Number(store.getSteam().state?.inventory["water"]?.toString() ?? "0")).toBe(before + 5);
-    expect(document.getElementById("feedback")?.textContent).toContain("Collected 5 water.");
+    expect(Number(store.getSteam().state?.inventory["water"]?.toString() ?? "0")).toBe(before + 1);
+    expect(document.getElementById("feedback")?.textContent).toContain("Collected 1 water.");
   });
 
   it("pulses the flint response once per gather press with the announcement unchanged", () => {

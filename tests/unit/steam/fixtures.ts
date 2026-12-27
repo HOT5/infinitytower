@@ -14,9 +14,9 @@ export interface WalkthroughStep {
   action: WalkthroughAction;
 }
 
-function gathers(sourceId: string, fromMs: number, count: number): WalkthroughStep[] {
+function gathers(sourceId: string, fromMs: number, count: number, spacingMs = 1000): WalkthroughStep[] {
   return Array.from({ length: count }, (_, i) => ({
-    nowMs: fromMs + i * 1000,
+    nowMs: fromMs + i * spacingMs,
     action: { kind: "gather" as const, sourceId },
   }));
 }
@@ -40,7 +40,7 @@ export const steamWalkthrough: readonly WalkthroughStep[] = [
   { nowMs: 68000, action: { kind: "startRecipe", recipeId: "alloy-bronze" } },
   { nowMs: 73000, action: { kind: "startRecipe", recipeId: "build-boiler" } },
   { nowMs: 74000, action: { kind: "startRecipe", recipeId: "build-processor" } },
-  ...gathers("spring-water", 75000, 7),
+  ...gathers("spring-water", 75000, 35, 100),
   { nowMs: 82000, action: { kind: "toggleMachine", machineId: "steam-boiler" } },
   { nowMs: 82000, action: { kind: "runMachine", machineId: "steam-processor", mode: "once" } },
   { nowMs: 87000, action: { kind: "runMachine", machineId: "steam-processor", mode: "repeat" } },
