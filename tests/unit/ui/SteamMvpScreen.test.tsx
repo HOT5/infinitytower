@@ -368,3 +368,93 @@ describe("Steam MVP shell — mine prospect lock and identification readout", ()
     expect(document.getElementById("identifying-progress")?.textContent).toBe("Identifying: 0/10 blocks");
   });
 });
+
+describe("Steam MVP shell — mine dig stone row", () => {
+  const openMine = (): void => {
+    render(<SteamMvpScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
+  };
+
+  const digButton = (): HTMLButtonElement => document.getElementById("mine-stone") as HTMLButtonElement;
+
+  const mineCanvas = (): HTMLCanvasElement => {
+    const canvas = document.querySelector("canvas.vein-field");
+    expect(canvas).not.toBeNull();
+    return canvas as HTMLCanvasElement;
+  };
+
+  const canvasAttributes = (): string[][] => {
+    const canvas = mineCanvas();
+    const attributes: string[][] = [];
+    for (let i = 0; i < canvas.attributes.length; i += 1) {
+      const attribute = canvas.attributes.item(i);
+      if (attribute !== null) attributes.push([attribute.name, attribute.value]);
+    }
+    return attributes;
+  };
+
+  const sceneInteractiveCount = (): number => {
+    const scene = document.querySelector(".scene-surface");
+    expect(scene).not.toBeNull();
+    return (scene as Element).querySelectorAll("button, a, input, select, textarea, [tabindex]").length;
+  };
+
+  const veinStock = (): string[][] =>
+    Object.entries(store.getVein().state.stock).map(([id, qty]) => [id, qty.toString()]);
+
+  it("shows the Dig stone row enabled with an empty reason on a fresh profile", () => {
+    openMine();
+    const actions = document.getElementById("mine-actions");
+    expect(actions).not.toBeNull();
+    expect(within(actions!).getAllByRole("button")).toHaveLength(1);
+    expect(digButton()).not.toHaveAttribute("aria-disabled", "true");
+    expect(digButton()).toHaveAttribute("aria-label", "Dig stone");
+    expect(digButton().textContent).toBe("Dig stone");
+    expect(document.getElementById("mine-stone-reason")?.textContent).toBe("");
+  });
+
+  it("grants one stone per press with the dug announcement and settles q-stone at two", () => {
+    openMine();
+    const stockBefore = veinStock();
+    expect(store.getSteam().state?.inventory["stone"]?.toString()).toBe("0");
+    fireEvent.click(digButton());
+    expect(store.getSteam().state?.inventory["stone"]?.toString()).toBe("1");
+    expect(document.getElementById("feedback")?.textContent).toContain("Dug 1 stone.");
+    fireEvent.click(digButton());
+    expect(store.getSteam().state?.inventory["stone"]?.toString()).toBe("2");
+    expect(store.getSteam().state?.facts["q-stone"]).toBe(true);
+    expect(veinStock()).toEqual(stockBefore);
+  });
+
+  it("keeps the vein-field scene display-only across digs", () => {
+    openMine();
+    const before = canvasAttributes();
+    expect(sceneInteractiveCount()).toBe(0);
+    fireEvent.click(digButton());
+    fireEvent.click(digButton());
+    expect(canvasAttributes()).toEqual(before);
+    expect(sceneInteractiveCount()).toBe(0);
+  });
+
+  it("leaves the forest buttons, the inventory stone row and the mine vein flow unchanged", () => {
+    render(<SteamMvpScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Forest" }));
+    const forest = document.getElementById("forest-actions");
+    expect(forest).not.toBeNull();
+    expect(within(forest!).getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Cut wood",
+      "Gather flint",
+      "Fill up bucket",
+      "Dig clay",
+      "Dig gravel",
+      "Dig dirt",
+    ]);
+    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
+    expect(document.getElementById("gather-mine-stone")).not.toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
+    expect(document.getElementById("discover-vein")).toHaveAttribute("aria-disabled", "true");
+    expect(document.getElementById("discover-vein-reason")?.textContent).toBe("Craft a pickaxe first in the Workshop.");
+    expect(document.getElementById("mine-block")).not.toBeNull();
+    expect(document.getElementById("vein-counter")?.textContent).toContain("prospected veins: 0");
+  });
+});
