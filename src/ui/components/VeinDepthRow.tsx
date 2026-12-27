@@ -92,6 +92,7 @@ export function VeinDepthRow({ cellIndex, cell, mixName, equippedTier, content, 
                 onClick={() => setPreview(layer === shown ? null : layer)}
               >
                 <span className="depth-mark__digit" aria-hidden="true">{layer + 1}</span>
+                <span className="depth-mark__diamond" aria-hidden="true" />
                 {locked ? <span className="depth-mark__lock" aria-hidden="true" /> : null}
               </button>
             );
