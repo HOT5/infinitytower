@@ -1484,11 +1484,15 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .compact-worksite { display: grid; gap: 8px; min-width: 0; }
 .steam-screen .compact-worksite h2 { margin: 0; }
 .steam-screen .compact-worksite .workshop-categories { margin: 4px 0; }
-.steam-screen .forest-frame,
+.steam-screen .forest-frame {
+  aspect-ratio: auto;
+  height: clamp(128px, 38vw, 230px);
+  overflow: hidden;
+}
 .steam-screen:has(#mine:not([hidden])) .scene-surface,
 .steam-screen[data-compact-worksite] .summary .scene-surface {
   aspect-ratio: auto;
-  height: clamp(128px, 38vw, 230px);
+  height: clamp(128px, 38vw, 280px);
   overflow: hidden;
 }
 .steam-screen .forest-frame canvas,

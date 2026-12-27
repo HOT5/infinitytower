@@ -133,3 +133,7 @@ The E3 consequence — Mine content column narrows (~1232px → ~948px at 1280px
 - All tasks [P]-free by design: one shared file.
 - Owner rules pinned in every task that writes code: no code comments (CSS included), npm only, no vision, `designs/` read-only, no new dependencies, minimal diff.
 - Commit after T010 only (local; no push from this branch state).
+
+## Follow-up F001 (owner decision, 2026-12-27)
+
+- [x] F001 [US1, US2] Split the E1 height rule in `src/ui/styles.css`: Forest frame stays `clamp(128px, 38vw, 230px)`; the Mine/Workshop scoped scene selectors use `clamp(128px, 38vw, 280px)` (taller scenes by owner request, width parity unchanged). Re-verified via headless DOM (1280x800: both scenes 948x280 vs Forest 948x230; zero console errors) and re-ran typecheck/lint/build. Spec/plan/tasks updated to record the decision.

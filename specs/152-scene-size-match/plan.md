@@ -141,3 +141,7 @@ Headless Playwright (installed devDependency, chromium present): dev server deta
 ## Constitution Check (post-design re-evaluation)
 
 Unchanged from pre-design: all gates pass, Principle XII gate noted for the implement step, Ponytail minimal diff holds (one file, three rule groups, no JS). No violations added by the design.
+
+## Owner follow-up (2026-12-27, post-implement)
+
+The owner reviewed the implemented stacked Forest-parity layout and decided: keep it exactly as implemented, but make the Mine and Workshop scenes taller than the Forest frame. Amendment to E1: the shared height rule is split — the Forest frame keeps `clamp(128px, 38vw, 230px)`, while the two per-tab scoped scene selectors (`.steam-screen:has(#mine:not([hidden])) .scene-surface` and `.steam-screen[data-compact-worksite] .summary .scene-surface`) use `clamp(128px, 38vw, 280px)` (up to +50px taller at wide viewports; identical below the 230px bound). Width parity (0–2px) and all other plan decisions (E2, E3) are unchanged. Height parity is intentionally broken by owner request; spec FR-002/FR-003 and SC-001–SC-003 reworded accordingly.
