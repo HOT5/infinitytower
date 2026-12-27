@@ -36,6 +36,15 @@ function openSettings(): void {
   fireEvent.click(document.getElementById("settings-toggle")!);
 }
 
+function readBlob(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
+}
+
 async function captureExports(run: () => void): Promise<string[]> {
   const blobs: Blob[] = [];
   URL.createObjectURL = vi.fn((blob: Blob) => {
@@ -45,7 +54,7 @@ async function captureExports(run: () => void): Promise<string[]> {
   URL.revokeObjectURL = vi.fn();
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   run();
-  return Promise.all(blobs.map((blob) => blob.text()));
+  return Promise.all(blobs.map(readBlob));
 }
 
 function feedImportFile(text: string): void {
