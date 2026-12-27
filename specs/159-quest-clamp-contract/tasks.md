@@ -84,7 +84,7 @@
 - [X] T012 Run `npm run typecheck`, `npm run lint`, and `npx vitest run tests/unit/ui/progress-meter.test.tsx tests/unit/steam/quest-book.test.ts tests/unit/content/steam-content.test.ts tests/smoke/steam-mvp.test.tsx`; grep the full diff for added code/CSS comments and remove any (owner rule).
 - [X] T013 Run quickstart.md playtest via the web-game-playtest skill: dev server detached (log %TEMP%\it-dev.log), 4/2 stone scenario at 1116 px and 390 px, proof-meter past-target check, console clean (SC-001, SC-005).
 - [X] T014 Run /ponytail-debt (resolve any `ponytail:` comments introduced — expected: none) and update the Feature Ledger row for item 169 in .specify/memory/roadmap.md.
-- [ ] T015 Commit + push via the speckit git hooks (after_implement forced hook), then open the PR to main (no merge; no confidence labels) and verify remote state by hand if the push wrapper trips on git stderr.
+- [X] T015 Commit + push via the speckit git hooks (after_implement forced hook), then open the PR to main (no merge; no confidence labels) and verify remote state by hand if the push wrapper trips on git stderr.
 
 ---
 
