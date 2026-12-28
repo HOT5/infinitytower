@@ -1323,29 +1323,25 @@ export function SteamMvpScreen() {
   const inInventory = tab === "inventory";
   const stockPanel = (
     <section className="panel stock-panel" id="stock" tabIndex={-1} data-requirements="M02 M04">
-      <details id="stock-details" open>
-        <summary>All resources</summary>
-        <small>Every resource · available, reserved and net rate</small>
-        <ul className="ledger" id="ledger">
-          {view.stockRows.map((row) => {
-            const materialSprite = spriteCell("material", row.resourceId);
-            return (
-              <li key={row.resourceId}>
-                <span className="pixel-ledger-name">
-                  {materialSprite !== null ? <OreSprite cell={materialSprite} /> : <PixelIcon name={row.resourceId} />}
-                  {row.name}
-                </span>
-                <div>
-                  <b>{row.available}</b>
-                  {(row.reserved !== "" || row.net !== "") && (
-                    <small>{[row.reserved, row.net].filter((part) => part !== "").join(" · ")}</small>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </details>
+      <ul className="ledger" id="ledger">
+        {view.stockRows.map((row) => {
+          const materialSprite = spriteCell("material", row.resourceId);
+          return (
+            <li key={row.resourceId}>
+              <span className="pixel-ledger-name">
+                {materialSprite !== null ? <OreSprite cell={materialSprite} /> : <PixelIcon name={row.resourceId} />}
+                {row.name}
+              </span>
+              <div>
+                <b>{row.available}</b>
+                {(row.reserved !== "" || row.net !== "") && (
+                  <small>{[row.reserved, row.net].filter((part) => part !== "").join(" · ")}</small>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 

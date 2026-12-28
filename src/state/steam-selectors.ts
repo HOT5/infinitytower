@@ -1,6 +1,7 @@
 import { installationFull } from "../engine/steam";
 import { ZERO, d, type Decimal } from "../lib/decimal";
 import { miningContent } from "../content/mining";
+import { veinContent } from "../content/veins";
 import type {
   GoalDef,
   GoalEvent,
@@ -243,6 +244,15 @@ const RECIPE_LABELS: Readonly<Record<string, string>> = {
   "craft-wood-axe": "Craft wooden axe",
 };
 
+
+const VEIN_MATERIAL_NAMES: ReadonlyMap<string, string> = new Map(
+  veinContent.materials.map((material) => [material.id, material.displayName]),
+);
+
+const VEIN_INGOT_LABELS: Readonly<Record<string, string>> = {
+  copperIngot: "Copper ingot",
+  ironIngot: "Iron ingot",
+};
 
 export function steamResourceName(resourceId: string): string {
   return RESOURCE_NAMES[resourceId] ?? resourceId;
@@ -850,15 +860,16 @@ export function selectSteamView(state: SteamState, content: SteamContent, tab: S
     addNet(legacyView.fuelOreId, legacyView.fuelBurned.neg());
     for (const fleet of legacyView.fleets) addNet(fleet.oreId, fleet.rate);
   }
-  const stockRows: SteamStockRow[] = content.resources
+  const stockRows: SteamStockRow[] = Object.keys(state.inventory)
     .filter((resourceId) => legacy !== undefined || (resourceId !== "gold" && resourceId !== "science"))
+    .filter((resourceId) => held(state, resourceId).gt(ZERO))
     .map((resourceId) => {
       const available = held(state, resourceId);
       const reserved = reserves[resourceId] ?? ZERO;
       const rate = net[resourceId] ?? ZERO;
       return {
         resourceId,
-        name: steamResourceName(resourceId),
+        name: VEIN_MATERIAL_NAMES.get(resourceId) ?? VEIN_INGOT_LABELS[resourceId] ?? steamResourceName(resourceId),
         available: available.toString(),
         reserved: reserved.gt(ZERO) ? `${reserved.toString()} reserved` : "",
         net: rate.gt(ZERO) || rate.lt(ZERO) ? `${rate.gt(ZERO) ? "+" : ""}${Number(rate.toFixed(2))}/s` : "",

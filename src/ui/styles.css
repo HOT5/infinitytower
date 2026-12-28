@@ -1091,7 +1091,6 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .kv div { padding: 8px; background: var(--tile); border: 1px solid var(--border); border-radius: 0; }
 .steam-screen .kv dt { color: var(--muted); font-size: 12px; }
 .steam-screen .kv dd { margin: 3px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
-.steam-screen summary { cursor: pointer; font-size: 15px; font-weight: 700; min-height: 30px; }
 .steam-screen .ledger { list-style: none; margin: 0; padding: 0; }
 .steam-screen .ledger li { display: flex; justify-content: space-between; align-items: baseline; gap: 7px; padding: 6px 0; border-top: 1px solid var(--border); }
 .steam-screen .ledger span:last-child { text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -1166,7 +1165,6 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .pixel-row-name > .pixel-icon { width: 18px; height: 18px; }
 .steam-screen .pixel-ledger-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .steam-screen .pixel-ledger-name > .pixel-icon { width: 18px; height: 18px; }
-.steam-screen .stock-panel summary { font: 700 23px/1.45 var(--excali); min-height: 44px; }
 .steam-screen #inventory .pixel-row-name small { display: none; }
 .steam-screen .progress progress { height: 9px; appearance: none; border: 0; border-radius: 0; background: #131d21; outline: 1px solid #5b6b6d; }
 .steam-screen .progress progress::-webkit-progress-bar { background: #131d21; }
