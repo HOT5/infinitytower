@@ -1238,6 +1238,10 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .quest-book .reward { border-left: 3px solid var(--amber); }
 .quest-book .prerequisite { color: var(--amber); margin-top: 12px; }
 .quest-book .back { display: inline-flex; align-items: center; margin-top: 8px; }
+.admin-book .mast-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.admin-book .group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 4px; }
+.admin-book .group-head .group-title { margin: 0; }
+.admin-book .grant-all.confirm { border-color: var(--amber); color: var(--amber); }
 @media (max-width: 950px) and (min-width: 721px) {
   .quest-book .spread { grid-template-columns: 150px minmax(240px, 0.9fr) minmax(0, 1fr); }
   .quest-book .detail { padding-inline: 14px; }

@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { QUEST_CHAPTERS } from "../../content/quest-book";
 import { steamContent } from "../../content";
 import { createInitialSteamState } from "../../engine/steam";
-import { selectAdminCatalog, type AdminCatalog, type AdminCatalogEntry, type AdminCategoryGroup } from "../../state/steam-selectors";
-import type { SteamRuntime, VeinRuntime } from "../../state/store";
+import { selectAdminCatalog, type AdminCatalog, type AdminCatalogEntry, type AdminCategory } from "../../state/steam-selectors";
+import { store, type SteamRuntime, type VeinRuntime } from "../../state/store";
 
 export interface AdminPanelProps {
   steam: SteamRuntime;
@@ -24,8 +24,10 @@ function chapterOrder(chapter: string | undefined): number {
 export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
   const [categorySel, setCategorySel] = useState(0);
   const [selectedId, setSelectedId] = useState("");
+  const [armed, setArmed] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const firstCategoryRef = useRef<HTMLButtonElement | null>(null);
+  const grantAllRef = useRef<HTMLButtonElement | null>(null);
 
   const catalog: AdminCatalog = selectAdminCatalog(
     steam.state ?? createInitialSteamState(Date.now(), steamContent),
@@ -40,8 +42,36 @@ export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
   }, []);
 
   const handleCategory = (index: number): void => {
+    setArmed(false);
     setCategorySel(index);
     setSelectedId("");
+  };
+
+  const craftPickaxes = (): void => {
+    for (const tier of [1, 2, 3]) store.dispatchVein({ kind: "craftPickaxe", tier });
+  };
+
+  const grantCategory = (id: AdminCategory): void => {
+    setArmed(false);
+    if (id === "pickaxes") craftPickaxes();
+    else store.dispatchSteam({ kind: "adminGrant", scope: id, nowMs: Date.now() });
+  };
+
+  const handleGrantAll = (): void => {
+    if (!armed) {
+      setArmed(true);
+      return;
+    }
+    setArmed(false);
+    store.dispatchSteam({ kind: "adminGrant", scope: "all", nowMs: Date.now() });
+    craftPickaxes();
+  };
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>): void => {
+    if (!armed) return;
+    const target = event.target;
+    if (target instanceof Node && grantAllRef.current?.contains(target)) return;
+    setArmed(false);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -69,21 +99,36 @@ export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
     }
   };
 
-  const groups: readonly AdminCategoryGroup[] =
-    group.id === "quests"
-      ? (() => {
-          const chapters = new Map<string, AdminCatalogEntry[]>();
-          for (const entry of entries) {
-            const name = entry.chapter ?? "";
-            const list = chapters.get(name);
-            if (list === undefined) chapters.set(name, [entry]);
-            else list.push(entry);
-          }
-          return [...chapters.entries()]
-            .sort((a, b) => chapterOrder(a[0]) - chapterOrder(b[0]))
-            .map(([name, list]) => ({ id: "quests", label: name, entries: list }));
-        })()
-      : [group];
+  const chapterGroups: readonly { name: string; list: readonly AdminCatalogEntry[] }[] = (() => {
+    const chapters = new Map<string, AdminCatalogEntry[]>();
+    for (const entry of entries) {
+      const name = entry.chapter ?? "";
+      const list = chapters.get(name);
+      if (list === undefined) chapters.set(name, [entry]);
+      else list.push(entry);
+    }
+    return [...chapters.entries()]
+      .sort((a, b) => chapterOrder(a[0]) - chapterOrder(b[0]))
+      .map(([name, list]) => ({ name, list }));
+  })();
+
+  const renderEntries = (list: readonly AdminCatalogEntry[]) => (
+    <ul className="quest-list">
+      {list.map((entry) => (
+        <li key={entry.id}>
+          <button
+            type="button"
+            className="quest"
+            aria-current={entry.id === selected?.id ? "true" : undefined}
+            onClick={() => setSelectedId(entry.id)}
+          >
+            <span className="quest-name">{entry.label}</span>
+            <span className={`state${ownedWord(entry) ? " completed" : ""}`}>{entry.owned}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <div
@@ -93,6 +138,7 @@ export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
       aria-labelledby="admin-panel-title"
       ref={rootRef}
       onKeyDown={handleKeyDown}
+      onPointerDown={handlePointerDown}
     >
       <main className="book">
         <header className="mast">
@@ -102,9 +148,20 @@ export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
               <h1 id="admin-panel-title">Admin Grants</h1>
             </div>
           </div>
-          <button type="button" className="quest-close" onClick={onClose}>
-            Close
-          </button>
+          <div className="mast-actions">
+            <button
+              type="button"
+              className={`button grant-all${armed ? " confirm" : ""}`}
+              ref={grantAllRef}
+              aria-pressed={armed}
+              onClick={handleGrantAll}
+            >
+              {armed ? "Confirm grant" : "Grant everything"}
+            </button>
+            <button type="button" className="quest-close" onClick={onClose}>
+              Close
+            </button>
+          </div>
         </header>
         <div className="spread">
           <nav className="chapters" aria-label="Categories">
@@ -134,26 +191,27 @@ export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
           <nav className="ledger" aria-label="Catalog">
             <h2 className="subhead">{group.label}</h2>
             <div>
-              {groups.map((entryGroup) => (
-                <section className="quest-group" key={entryGroup.label}>
-                  <h3 className="group-title">{entryGroup.label}</h3>
-                  <ul className="quest-list">
-                    {entryGroup.entries.map((entry) => (
-                      <li key={entry.id}>
-                        <button
-                          type="button"
-                          className="quest"
-                          aria-current={entry.id === selected?.id ? "true" : undefined}
-                          onClick={() => setSelectedId(entry.id)}
-                        >
-                          <span className="quest-name">{entry.label}</span>
-                          <span className={`state${ownedWord(entry) ? " completed" : ""}`}>{entry.owned}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
+              <section className="quest-group">
+                <div className="group-head">
+                  <h3 className="group-title">{group.label}</h3>
+                  <button
+                    type="button"
+                    className="button"
+                    aria-label={`Grant ${group.label}`}
+                    onClick={() => grantCategory(group.id)}
+                  >
+                    Grant
+                  </button>
+                </div>
+                {group.id === "quests"
+                  ? chapterGroups.map((chapterGroup) => (
+                      <section className="quest-group" key={chapterGroup.name}>
+                        <h3 className="group-title">{chapterGroup.name}</h3>
+                        {renderEntries(chapterGroup.list)}
+                      </section>
+                    ))
+                  : renderEntries(group.entries)}
+              </section>
             </div>
           </nav>
           <article className="detail">
