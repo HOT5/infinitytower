@@ -440,7 +440,7 @@ export function SteamMvpScreen() {
     pendingFocusRef.current = target.controlId;
     if (target.tab === "workshop") {
       const recipe = steamContent.recipes.find(r => "recipe-"+r.id === target.controlId);
-      const id = recipe?.stationId ?? "furnace";
+      const id = target.controlId.startsWith("craft-pickaxe-") ? "workbench" : recipe?.stationId ?? "furnace";
       const built = state.machines[id]?.installed;
       const install = steamContent.recipes.find(r => r.installsStationId === id);
       openStation(built ? id : "build", !built && install ? "recipe-"+install.id : target.controlId);
@@ -1599,10 +1599,10 @@ export function SteamMvpScreen() {
       {bookOpen ? (
         <QuestBook
           entries={selectQuestBook(state)}
-          onProduction={recipeId => {
+          onProduction={targetId => {
             setBookOpen(false);
-            const destination = rowHomePanel("recipe-"+recipeId);
-            jumpTo({tab: destination, controlId: "recipe-"+recipeId});
+            const controlId = targetId.startsWith("craft-pickaxe-") ? targetId : "recipe-" + targetId;
+            jumpTo({tab: rowHomePanel(controlId), controlId});
           }}
           onClose={() => {
             setBookOpen(false);

@@ -378,6 +378,10 @@ function eventJump(ctx: SelectorContext, goal: GoalDef, event: GoalEvent): Steam
     return { tab: tabOfControlId(ctx.content, controlId), controlId };
   }
   if (event.kind === "install") return installRecipeJump(ctx, event.stationId);
+  if (event.kind === "pickaxe") {
+    const controlId = `craft-pickaxe-${event.tier}`;
+    return { tab: tabOfControlId(ctx.content, controlId), controlId };
+  }
   if (event.kind === "recipe") {
     const recipe = ctx.content.recipes.find((r) => r.id === event.recipeId);
     if (recipe !== undefined) {
@@ -466,12 +470,15 @@ function recipeAction(ctx: SelectorContext, recipe: RecipeDef): SteamActionView 
   const inputsText = Object.entries(recipe.inputs)
     .map(([res, count]) => `${steamResourceName(res)} ${held(ctx.state, res).toString()}/${count.toString()}`)
     .join(" · ");
+  const outputQty = firstEntry(recipe.outputs)?.[1].toString();
   const outputsText =
     recipe.durationTicks > 0
-      ? `+${firstEntry(recipe.outputs)?.[1].toString() ?? "0"} · ${recipe.durationTicks} s`
-      : recipe.emitsFactIds !== undefined
-        ? "Permanent · instant"
-        : "Instant";
+      ? `+${outputQty ?? "0"} · ${recipe.durationTicks} s`
+      : outputQty !== undefined
+        ? `+${outputQty} · Instant`
+        : recipe.emitsFactIds !== undefined
+          ? "Permanent · instant"
+          : "Instant";
   const base = {
     id: `recipe-${recipe.id}`,
     kind: "row" as const,

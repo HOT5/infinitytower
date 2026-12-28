@@ -294,6 +294,14 @@ describe("validateSteamContent fixtures", () => {
     expect(problems).toContain('recipe "smelt-copper" durationTicks must be > 0');
   });
 
+  it("rejects a timed workbench recipe", () => {
+    const recipes = steamContent.recipes.map((r) =>
+      r.id === "craft-flint" ? { ...r, durationTicks: 1 } : r,
+    );
+    const problems = joined({ ...steamContent, recipes });
+    expect(problems).toContain('recipe "craft-flint" workbench recipes must have durationTicks 0');
+  });
+
   it("rejects a circular gate", () => {
     const goals = steamContent.goals.map((g) =>
       g.id === "q-t0-coke-oven" ? { ...g, prerequisite: { kind: "fact" as const, id: "q-t0-coke-fuel" } } : g,

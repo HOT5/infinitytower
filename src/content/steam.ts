@@ -70,6 +70,7 @@ export type GoalEvent =
   | { kind: "gather"; sourceId: SourceId; target: number }
   | { kind: "install"; stationId: StationId; target: number }
   | { kind: "recipe"; recipeId: RecipeId; target: number }
+  | { kind: "pickaxe"; tier: number; target: number }
   | { kind: "proof"; recipeId: RecipeId; batches: number; ticks: number; output: AmountMap };
 
 export interface GoalDef {
@@ -310,7 +311,7 @@ export const steamContent: SteamContent = {
       stationId: "workbench",
       inputs: { clay: d(2), sand: d(2) },
       outputs: { brick: d(6) },
-      durationTicks: 1,
+      durationTicks: 0,
       requirement: EMPTY,
     },
     {
@@ -326,7 +327,7 @@ export const steamContent: SteamContent = {
       stationId: "workbench",
       inputs: { coal: d(1) },
       outputs: { "coal-dust": d(1) },
-      durationTicks: 1,
+      durationTicks: 0,
       requirement: { kind: "installed", stationId: "mortar" },
     },
     {
@@ -334,7 +335,7 @@ export const steamContent: SteamContent = {
       stationId: "workbench",
       inputs: { gravel: d(3) },
       outputs: { "flint": d(1) },
-      durationTicks: 1,
+      durationTicks: 0,
       requirement: EMPTY,
     },
     {
@@ -351,7 +352,7 @@ export const steamContent: SteamContent = {
       stationId: "workbench",
       inputs: { clay: d(4) },
       outputs: { "clay-bucket-unfired": d(1) },
-      durationTicks: 1,
+      durationTicks: 0,
       requirement: EMPTY,
     },
     {
@@ -384,7 +385,7 @@ export const steamContent: SteamContent = {
       stationId: "workbench",
       inputs: { "wood-pulp": d(2) },
       outputs: { paper: d(1) },
-      durationTicks: 1,
+      durationTicks: 0,
       requirement: EMPTY,
     },
     {
@@ -392,7 +393,7 @@ export const steamContent: SteamContent = {
       stationId: "workbench",
       inputs: { leather: d(1), string: d(1) },
       outputs: { "oven-gloves": d(1) },
-      durationTicks: 1,
+      durationTicks: 0,
       requirement: EMPTY,
     },
     {
@@ -433,7 +434,7 @@ export const steamContent: SteamContent = {
       stationId: "workbench",
       inputs: { "iron-ingot": d(2), wood: d(2) },
       outputs: { hammer: d(1) },
-      durationTicks: 1,
+      durationTicks: 0,
       requirement: EMPTY,
     },
     {
@@ -441,7 +442,7 @@ export const steamContent: SteamContent = {
       stationId: "workbench",
       inputs: { "iron-ingot": d(2), wood: d(2) },
       outputs: { wrench: d(1) },
-      durationTicks: 1,
+      durationTicks: 0,
       requirement: EMPTY,
     },
     {
@@ -449,7 +450,7 @@ export const steamContent: SteamContent = {
       stationId: "workbench",
       inputs: { "iron-ingot": d(2), wood: d(2) },
       outputs: { file: d(1) },
-      durationTicks: 1,
+      durationTicks: 0,
       requirement: EMPTY,
     },
     {
@@ -457,7 +458,7 @@ export const steamContent: SteamContent = {
       stationId: "workbench",
       inputs: { "iron-ingot": d(2), wood: d(2) },
       outputs: { screwdriver: d(1) },
-      durationTicks: 1,
+      durationTicks: 0,
       requirement: EMPTY,
     },
     {
@@ -465,7 +466,7 @@ export const steamContent: SteamContent = {
       stationId: "workbench",
       inputs: { "iron-ingot": d(2), wood: d(2) },
       outputs: { saw: d(1) },
-      durationTicks: 1,
+      durationTicks: 0,
       requirement: EMPTY,
     },
     {
@@ -473,7 +474,7 @@ export const steamContent: SteamContent = {
       stationId: "workbench",
       inputs: { "iron-ingot": d(2), wood: d(2) },
       outputs: { crowbar: d(1) },
-      durationTicks: 1,
+      durationTicks: 0,
       requirement: EMPTY,
     },
     {
@@ -481,7 +482,7 @@ export const steamContent: SteamContent = {
       stationId: "workbench",
       inputs: { "redstone-ore": d(1) },
       outputs: { "redstone-dust": d(2) },
-      durationTicks: 1,
+      durationTicks: 0,
       requirement: { kind: "all", terms: [{ kind: "fact", id: "q-t0-tools" }, { kind: "installed", stationId: "mortar" }] },
     },
   ],
@@ -738,6 +739,8 @@ export function validateSteamContent(content: SteamContent): readonly string[] {
       problems.push(`${where} durationTicks must be an integer >= 0`);
     } else if (recipe.stationId === HAND_STATION_ID && recipe.durationTicks !== 0) {
       problems.push(`${where} ${HAND_STATION_ID} recipes must have durationTicks 0`);
+    } else if (recipe.stationId === "workbench" && recipe.durationTicks !== 0) {
+      problems.push(`${where} workbench recipes must have durationTicks 0`);
     } else if (recipe.installsStationId === undefined && recipe.emitsFactIds === undefined && recipe.durationTicks < 1) {
       problems.push(`${where} durationTicks must be > 0`);
     }
@@ -863,7 +866,7 @@ export function validateSteamContent(content: SteamContent): readonly string[] {
     for (const event of goal.events) {
       if (event.kind === "gather") addEdge(`goal:${goal.id}`, `source:${event.sourceId}`);
       else if (event.kind === "install") addEdge(`goal:${goal.id}`, `station:${event.stationId}`);
-      else addEdge(`goal:${goal.id}`, `recipe:${event.recipeId}`);
+      else if (event.kind !== "pickaxe") addEdge(`goal:${goal.id}`, `recipe:${event.recipeId}`);
     }
   }
   for (const source of content.sources) {
@@ -933,6 +936,8 @@ export function validateSteamContent(content: SteamContent): readonly string[] {
       case "recipe":
       case "proof":
         return runnableRecipes.has(event.recipeId);
+      case "pickaxe":
+        return true;
     }
   };
   let changed = true;

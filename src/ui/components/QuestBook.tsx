@@ -260,7 +260,9 @@ export function QuestBook({ entries, onClose, onProduction }: QuestBookProps) {
             </section>
             {quest.objectives.map(({event}, index) => {
               const id = event.kind === "install" ? steamContent.recipes.find(r => r.installsStationId === event.stationId)?.id
-                : event.kind === "recipe" ? event.recipeId : undefined;
+                : event.kind === "recipe" ? event.recipeId
+                : event.kind === "pickaxe" ? `craft-pickaxe-${event.tier}`
+                : undefined;
               return id && onProduction ? <button className="button" key={index} onClick={() => onProduction(id)}>
                 Open {id === "build-boiler" ? "Power" : id === "build-processor" ? "Tower" : "Production"} · {quest.objectives[index].label}
               </button> : null;
