@@ -1,3 +1,4 @@
+import { furnaceOres } from "../engine/furnace";
 import { furnaceFuelSpend, installationFull } from "../engine/steam";
 import { ZERO, d, type Decimal } from "../lib/decimal";
 import { miningContent } from "../content/mining";
@@ -213,7 +214,7 @@ const RECIPE_LABELS: Readonly<Record<string, string>> = {
   "build-workbench": "Build Crafting Table",
   "build-furnace": "Build furnace",
   "make-charcoal": "Make charcoal",
-  "smelt-batch": "Smelt batch",
+  "smelt-batch": "Smelting",
   "alloy-bronze": "Alloy bronze",
   "build-boiler": "Build boiler",
   "build-processor": "Build steam processor",
@@ -372,7 +373,7 @@ function eventJump(ctx: SelectorContext, goal: GoalDef, event: GoalEvent): Steam
     return { tab: tabOfControlId(ctx.content, controlId), controlId };
   }
   if (event.kind === "install") return installRecipeJump(ctx, event.stationId);
-  if (event.kind === "smelt") return { tab: "workshop", controlId: "smelt-batch" };
+  if (event.kind === "smelt") return { tab: "workshop", controlId: "furnace-start" };
   if (event.kind === "pickaxe") {
     const controlId = `craft-pickaxe-${event.tier}`;
     return { tab: tabOfControlId(ctx.content, controlId), controlId };
@@ -499,7 +500,7 @@ function recipeAction(ctx: SelectorContext, recipe: RecipeDef): SteamActionView 
     };
   }
   const busy = recipe.stationId === "furnace"
-    ? ctx.state.furnaces.includes(null) ? null : ctx.state.furnaces[0]
+    ? ctx.state.furnaces.some((slot, index) => !slot && !ctx.state.furnaceWork[index]?.fire) ? null : ctx.state.furnaces.find(slot => slot) ?? { ticksRemaining: 1 }
     : ctx.state.manualBatch;
   if (recipe.durationTicks > 0 && busy) {
     return {
@@ -839,6 +840,10 @@ export function selectSteamView(state: SteamState, content: SteamContent, tab: S
   const addNet = (resourceId: string, qty: Decimal): void => {
     net[resourceId] = (net[resourceId] ?? ZERO).add(qty);
   };
+  for (const load of Object.values(state.furnaceWork)) {
+    const ore = Object.keys(load.ores)[0];
+    if (load.fire && ore) addNet(furnaceOres[ore], d(1));
+  }
   for (const manual of [state.manualBatch, ...state.furnaces]) {
     if (!manual) continue;
     const recipe = content.recipes.find((r) => r.id === manual.recipeId);

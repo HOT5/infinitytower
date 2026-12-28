@@ -112,6 +112,8 @@ level-up toast per gain. XP is feedback-only — it touches no gameplay number
 
 ## 3. Feature Ledger
 
+- **196 — Furnace Workbench B** ([spec](../../specs/196-furnace-workbench/spec.md)). Production uses paged furnace cards and an inventory-backed fuel drawer. Individual fuel settings, shared defaults, ore loads, and per-item smelting persist in Steam save v28. Existing firing recipes remain accessible through their quest and recipe links.
+
 ### ⛏️ Mining (post-pivot — active design, Constitution v2.0.0)
 
 The roadmap mirrors the in-game progression arc. Each tier ships as a small

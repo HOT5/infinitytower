@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { d, ZERO } from "../../../src/lib/decimal";
+import { toSteamEnvelope } from "../../../src/engine/save/schema";
+import { resumeSteamSave } from "../../../src/engine/save/migrate";
 import { steamContent } from "../../../src/content/steam";
 import { applySteamCommand, advanceSteam, createInitialSteamState } from "../../../src/engine/steam";
 import type { SteamState } from "../../../src/engine/model";
@@ -313,5 +315,50 @@ describe("furnace fuel economy", () => {
     const done = advanceSteam(started.state, t + 2000, S);
     expect(stock(done.state, "coke")).toBe("1");
     expect(stock(done.state, "creosote")).toBe("1");
+  });
+});
+
+describe("Furnace Workbench", () => {
+  it("smelts one ore per tick, then lets the player take the remainder", () => {
+    let state = toFurnace();
+    const nowMs = state.cursorMs;
+    state = { ...state, inventory: { ...state.inventory, copper: d(10), charcoal: d(1) } };
+    state = applySteamCommand(state, { kind: "loadFurnaceOre", index: 0, oreId: "copper", amount: d(10), nowMs }, S).state;
+    expect(stock(state, "copper")).toBe("0");
+    const start = applySteamCommand(state, { kind: "startFurnace", index: 0, nowMs }, S);
+    expect(start.blockReason).toBeNull();
+    state = advanceSteam(start.state, nowMs + 1000, S).state;
+    expect(stock(state, "copperIngot")).toBe("1");
+    state = advanceSteam(state, nowMs + 8000, S).state;
+    expect(stock(state, "copperIngot")).toBe("8");
+    expect(state.furnaceWork[0].ores.copper.toString()).toBe("2");
+    expect(state.furnaceWork[0].fire).toBeNull();
+    expect(state.furnaceWork[0].exhausted).toBe(true);
+    state = applySteamCommand(state, { kind: "takeFurnaceOre", index: 0, oreId: "copper", nowMs: nowMs + 8000 }, S).state;
+    expect(stock(state, "copper")).toBe("2");
+    expect(state.furnaceWork[0].ores).toEqual({});
+  });
+
+  it("round-trips an active fuel reservation and preserves independent furnaces", () => {
+    let state = toFurnace();
+    const nowMs = state.cursorMs;
+    state = { ...state, furnaces: [null, null], inventory: { ...state.inventory, copper: d(2), iron: d(10), charcoal: d(1), creosote: d(1) } };
+    state = applySteamCommand(state, { kind: "loadFurnaceOre", index: 0, oreId: "copper", amount: d(2), nowMs }, S).state;
+    state = applySteamCommand(state, { kind: "loadFurnaceOre", index: 1, oreId: "iron", amount: d(10), nowMs }, S).state;
+    state = applySteamCommand(state, { kind: "setFurnaceFuel", index: 1, resourceId: "creosote", nowMs }, S).state;
+    state = applySteamCommand(state, { kind: "startFurnace", index: 0, nowMs }, S).state;
+    state = applySteamCommand(state, { kind: "startFurnace", index: 1, nowMs }, S).state;
+    expect(state.furnaceWork[1].fire?.reserved.toString()).toBe("0.3125");
+    const saved = toSteamEnvelope(state, nowMs);
+    const replay = resumeSteamSave(saved, nowMs+1000, S);
+    expect(replay.ok).toBe(true);
+    if (!replay.ok) return;
+    expect(stock(replay.state, "copperIngot")).toBe("1");
+    expect(stock(replay.state, "ironIngot")).toBe("1");
+    state = advanceSteam(replay.state, nowMs+10000, S).state;
+    expect(stock(state, "copperIngot")).toBe("2");
+    expect(stock(state, "ironIngot")).toBe("10");
+    expect(stock(state, "creosote")).toBe("0.6875");
+    expect(state.furnaceWork[1].fire).toBeNull();
   });
 });

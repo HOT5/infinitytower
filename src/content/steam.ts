@@ -44,6 +44,7 @@ export interface FuelAlternative {
   resourceId: ResourceId;
   amount: Decimal;
   paidTicks: number;
+  fractional?: boolean;
 }
 
 export interface UtilityConversion {
@@ -505,7 +506,7 @@ export const steamContent: SteamContent = {
       fuelAlternatives: [
         { resourceId: "charcoal", amount: d(1), paidTicks: 1 },
         { resourceId: "coal", amount: d(1), paidTicks: 1 },
-        { resourceId: "creosote", amount: d(0.25), paidTicks: 1 },
+        { resourceId: "creosote", amount: d(0.25), paidTicks: 1, fractional: true },
         { resourceId: "wood", amount: d(4), paidTicks: 1 },
       ],
     },

@@ -17,7 +17,7 @@ export const SAVE_KEY = "infinity-tower/070-save";
 export const CURRENT_SAVE_VERSION = 21;
 export const STEAM_SAVE_KEY = "infinity-tower/steam-save";
 export const STEAM_BACKUP_KEY = "infinity-tower/steam-save-backup";
-export const STEAM_SAVE_VERSION = 27;
+export const STEAM_SAVE_VERSION = 28;
 export const VEIN_SAVE_KEY = "infinity-tower/vein-save";
 export const VEIN_SAVE_VERSION = 4;
 
@@ -272,6 +272,13 @@ export interface SerializedSteamState {
   inventory: Record<string, string>;
   machines: Record<string, SteamMachineState>;
   furnaces: (ManualBatchState | null)[];
+  furnaceWork: Record<number, {
+    ores: Record<string, string>;
+    fuel: string | null;
+    limit: string;
+    fire: { resourceId: string; reserved: string; heat: string; smelted: string } | null;
+    exhausted: boolean;
+  }>;
   manualBatch: ManualBatchState | null;
   proof: { batches: number; ticks: number; output: Record<string, string> };
   facts: Record<string, boolean>;
@@ -294,6 +301,17 @@ export function serializeSteam(state: SteamState): SerializedSteamState {
     inventory: serializeDecimalMap(state.inventory),
     machines,
     furnaces: state.furnaces.map(batch => batch && { ...batch }),
+    furnaceWork: Object.fromEntries(Object.entries(state.furnaceWork).map(([index, load]) => [index, {
+      ...load,
+      ores: serializeDecimalMap(load.ores),
+      limit: load.limit.toString(),
+      fire: load.fire && {
+        resourceId: load.fire.resourceId,
+        reserved: load.fire.reserved.toString(),
+        heat: load.fire.heat.toString(),
+        smelted: load.fire.smelted.toString(),
+      },
+    }])),
     manualBatch: state.manualBatch === null ? null : { ...state.manualBatch },
     proof: {
       batches: state.proof.batches,

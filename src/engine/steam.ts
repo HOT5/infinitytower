@@ -10,6 +10,7 @@ import type {
   RecipeDef,
   SteamContent,
 } from "../content/steam";
+import { applyFurnaceCommand, furnaceFuels, smeltFurnaceItem } from "./furnace";
 import { settleLegacyTick } from "./legacy";
 import { PRODUCER_OFFLINE_CAP_MS } from "./power";
 import { allocateUtilities, batchRecipeOf, requirementMet } from "./utility";
@@ -52,6 +53,7 @@ export function createInitialSteamState(nowMs: number, content: SteamContent): S
     inventory,
     machines,
     furnaces: [],
+    furnaceWork: {},
     manualBatch: null,
     proof: { batches: 0, ticks: 0, output: {} },
     facts,
@@ -292,6 +294,9 @@ export function advanceSteam(state: SteamState, nowMs: number, content: SteamCon
   }
   let current = state;
   const slots = [state.manualBatch, ...state.furnaces];
+  const furnaceWork = { ...state.furnaceWork };
+  const burningFurnaces = new Set(Object.keys(furnaceWork).map(Number).filter(index => furnaceWork[index].fire));
+  const smeltingFuels = burningFurnaces.size ? furnaceFuels(content) : [];
   const active = new Set(slots.flatMap((batch, index) => batch ? [index] : []));
   const completedRecipeCounts: Record<string, number> = {};
   const firstBlockers: Record<string, BlockReason> = {};
@@ -327,6 +332,15 @@ export function advanceSteam(state: SteamState, nowMs: number, content: SteamCon
       }
       current = settleFacts(counted, content);
     }
+    for (const index of burningFurnaces) {
+      const result = smeltFurnaceItem(furnaceWork[index], smeltingFuels);
+      if (!result) continue;
+      furnaceWork[index] = result.next;
+      if (!result.next.fire) burningFurnaces.delete(index);
+      if (result.refund.gt(ZERO)) current = addOutputs(current, { [result.fuelId]: result.refund });
+      current = addOutputs(current, { [result.output]: d(1) });
+      current = settleFacts(bumpCounters(current, content, event => event.kind === "smelt" && event.ingotId === result.output), content);
+    }
     const machineTick = settleMachineTick(current, content);
     current = machineTick.state;
     for (const [recipeId, count] of Object.entries(machineTick.completedRecipeCounts)) {
@@ -341,6 +355,7 @@ export function advanceSteam(state: SteamState, nowMs: number, content: SteamCon
     ...current,
     manualBatch: slots[0],
     furnaces: slots.slice(1),
+    furnaceWork,
     cursorMs: capped ? nowMs : state.cursorMs + ticks * TICK_MS,
     remainderMs: capped ? 0 : totalMs % TICK_MS,
   };
@@ -445,7 +460,7 @@ function applyStartRecipe(state: SteamState, recipeId: string, content: SteamCon
   if (installId !== undefined && installationFull(state, content, installId)) {
     return { state, blockReason: "already-installed", facts: [] };
   }
-  const slot = stationId === "furnace" ? state.furnaces.indexOf(null) : undefined;
+  const slot = stationId === "furnace" ? state.furnaces.findIndex((legacy, index) => !legacy && !state.furnaceWork[index]?.fire) : undefined;
   if (recipe.durationTicks > 0 && (slot === undefined ? state.manualBatch !== null : slot < 0)) {
     return { state, blockReason: "busy", facts: [] };
   }
@@ -493,7 +508,7 @@ function applySmeltBatch(
   if (state.machines.furnace?.installed !== true) {
     return { state, blockReason: "locked", facts: [] };
   }
-  const slot = state.furnaces.indexOf(null);
+  const slot = state.furnaces.findIndex((legacy, index) => !legacy && !state.furnaceWork[index]?.fire);
   if (slot < 0) return { state, blockReason: "busy", facts: [] };
   const entries = Object.entries(command.ores);
   if (entries.length === 0) return { state, blockReason: "invalid-command", facts: [] };
@@ -620,6 +635,10 @@ export function applySteamCommand(state: SteamState, command: SteamCommand, cont
     applied = applyStartRecipe(settled, command.recipeId, content);
   } else if (command.kind === "startSmeltBatch") {
     applied = applySmeltBatch(settled, command, content);
+  } else if (command.kind === "loadFurnaceOre" || command.kind === "takeFurnaceOre" ||
+    command.kind === "setFurnaceFuel" || command.kind === "setFurnaceFuelLimit" ||
+    command.kind === "startFurnace" || command.kind === "setAllFurnaceFuel") {
+    applied = applyFurnaceCommand(settled, command, content);
   } else if (command.kind === "runMachine") {
     applied = applyRunMachine(settled, command, content);
   } else if (command.kind === "stopRepeat") {

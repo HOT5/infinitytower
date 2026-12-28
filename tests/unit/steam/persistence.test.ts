@@ -281,7 +281,7 @@ describe("v25 slot lifecycle", () => {
   });
 
   it("loads a pre-tutorial v23 save losslessly with tutorial facts defaulting false", () => {
-    expect(STEAM_SAVE_VERSION).toBe(27);
+    expect(STEAM_SAVE_VERSION).toBe(28);
     let seeded = createInitialSteamState(60000, steamContent);
     seeded = {
       ...seeded,
