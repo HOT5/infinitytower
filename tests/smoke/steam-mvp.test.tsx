@@ -65,6 +65,7 @@ describe("Steam MVP smoke — one-sitting mining loop through ordinary UI action
     expect(document.getElementById("craft-pickaxe-1")?.textContent).toBe("Crafted");
     expect(store.getVein().state.stock["flint"]?.toString()).toBe("0");
 
+    goTo("Gathering");
     goTo("Mine");
     expect(document.getElementById("vein-counter")?.textContent).toBe("Prospected veins: 0 of 120");
     fireEvent.click(document.getElementById("discover-vein")!);

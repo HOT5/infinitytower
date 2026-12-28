@@ -34,9 +34,15 @@ import {
 
 type ScreenTab = SteamTabId | "inventory";
 
-const SCREEN_TABS: readonly { id: ScreenTab; label: string }[] = [
+const LOCATIONS = [
   { id: "forest", label: "Forest" },
   { id: "mine", label: "Mine" },
+] as const;
+type LocationId = typeof LOCATIONS[number]["id"];
+type TopTab = Exclude<ScreenTab, LocationId> | "gathering";
+
+const SCREEN_TABS: readonly { id: TopTab; label: string }[] = [
+  { id: "gathering", label: "Gathering" },
   { id: "workshop", label: "Production" },
   { id: "power", label: "Power" },
   { id: "tower", label: "Tower" },
@@ -276,7 +282,15 @@ function CompactAction({ id, state, icon, noun, measure, stateText, detail, acti
 export function SteamMvpScreen() {
   const runtime = useSyncExternalStore(store.subscribe, store.getSteam);
   const veinRuntime = useSyncExternalStore(store.subscribe, store.getVein);
-  const [tab, setTab] = useState<ScreenTab>("forest");
+  const [topTab, setTopTab] = useState<TopTab>("gathering");
+  const [location, setLocation] = useState<LocationId>("forest");
+  const tab = topTab === "gathering" ? location : topTab;
+  const setTab = (id: ScreenTab) => {
+    if (id === "forest" || id === "mine") {
+      setLocation(id);
+      setTopTab("gathering");
+    } else setTopTab(id);
+  };
   const [stockOnly, setStockOnly] = useState(false);
   const [budget, setBudget] = useState(false);
   const [stationId, setStation] = useState("build");
@@ -298,7 +312,7 @@ export function SteamMvpScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
   const pendingFocusRef = useRef<string | null>(null);
-  const tabRefs = useRef(new Map<ScreenTab, HTMLButtonElement | null>());
+  const tabRefs = useRef(new Map<TopTab, HTMLButtonElement | null>());
   const settingsChipRef = useRef<HTMLButtonElement | null>(null);
   const settingsWrapperRef = useRef<HTMLDivElement | null>(null);
   const prevFactsRef = useRef<Record<string, boolean> | null>(null);
@@ -409,8 +423,8 @@ export function SteamMvpScreen() {
     };
   }, [settingsOpen]);
 
-  const selectTab = (id: ScreenTab, moveFocus: boolean): void => {
-    setTab(id);
+  const selectTab = (id: TopTab, moveFocus: boolean): void => {
+    setTopTab(id);
     if (moveFocus) tabRefs.current.get(id)?.focus();
   };
 
@@ -626,7 +640,7 @@ export function SteamMvpScreen() {
       const result = store.importSteam(String(reader.result ?? ""));
       if (result.ok) {
         announce("system", "Save imported.");
-        document.getElementById(`tab-${tab}`)?.focus();
+        document.getElementById(`tab-${topTab}`)?.focus();
       } else {
         announce("system", result.reason);
       }
@@ -636,7 +650,7 @@ export function SteamMvpScreen() {
 
   const handleNewProfile = (): void => {
     store.startNewSteamProfile();
-    document.getElementById("tab-forest")?.focus();
+    document.getElementById("tab-gathering")?.focus();
   };
 
   const handleResetProgress = (): void => {
@@ -656,7 +670,7 @@ export function SteamMvpScreen() {
     setDiscovery(null);
     store.reinitSteam();
     setTab("forest");
-    document.getElementById("tab-forest")?.focus();
+    document.getElementById("tab-gathering")?.focus();
     announce("system", storageOk ? "Progress reset." : "Storage unavailable — reset applies to this session only.");
   };
 
@@ -1491,83 +1505,107 @@ export function SteamMvpScreen() {
       <div role="status" id="feedback" className={message.owner === "system" ? "action-result" : "spoken-only"}>
         <span key={message.sequence}>{message.text}</span>
       </div>
-      <section className="compact-worksite" id="forest" role="tabpanel" aria-labelledby="tab-forest" data-requirements="M01 M02" hidden={tab !== "forest"}>
-        <h2>Forest</h2>
-        {tab === "forest" ? <div className="scene-surface">{sceneSurface}</div> : null}
-        <div id="forest-actions" className="panel compact-actions" aria-label="Available actions">
-          {tab === "forest" ? [
-            renderActionGroup("Forest edge", forestEdgeRows),
-            renderActionGroup("Riverbank", riverbankVeinRows),
-          ] : null}
-        </div>
-      </section>
-      <section className="compact-worksite" id="mine" role="tabpanel" aria-labelledby="tab-mine" hidden={tab !== "mine"} data-requirements="M01 M03 M08">
-        <div className="heading">
-          <h2>Mine</h2>
-          <small id="tool-state">{equippedPick !== undefined ? equippedPick.name : "Bare hands"}</small>
-        </div>
-        {tab === "mine" ? <div className="scene-surface">{sceneSurface}</div> : null}
-        <div className="panel">
-          <div className="mine-tools">
-            <section id="mine-controls" className="compact-group">
-              <h3>Prospecting</h3>
-              <div className="compact-row">
-                <div>
-                  {equippedTier > 0 && (
-                    <div className="progress">
-                      <div className="compact-measure" id="identifying-progress">{samples} / {threshold} samples</div>
-                      <progress aria-label="Samples" value={samples} max={threshold} />
-                    </div>
-                  )}
-                  <small id="discover-vein-reason" className="compact-reason">{prospectReason}</small>
-                  {result("prospect", prospectReason)}
-                  {!prospectReason && message.owner !== "prospect" && (
-                    <small>{breaking ? "Break samples to identify the vein."
-                      : justIdentified ? discoveryText(targetCell.mixId) : "Search the rock field."}</small>
-                  )}
+      <section id="gathering" role="tabpanel" aria-labelledby="tab-gathering" hidden={topTab !== "gathering"}>
+        <nav className="rail" role="tablist" aria-label="Gathering locations" aria-orientation="vertical"
+          onKeyDown={(event) => {
+            let next: LocationId;
+            if (event.key === "Home") next = "forest";
+            else if (event.key === "End") next = "mine";
+            else if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+              next = location === "forest" ? "mine" : "forest";
+            } else return;
+            event.preventDefault();
+            setLocation(next);
+            document.getElementById(`tab-${next}`)?.focus();
+          }}
+        >
+          {LOCATIONS.map(({ id, label }) => (
+            <button key={id} className="plate" role="tab" id={`tab-${id}`} title={label}
+              aria-controls={id} aria-selected={location === id} tabIndex={location === id ? 0 : -1}
+              onClick={() => setLocation(id)}
+            >
+              <PixelIcon name={id} /><span className="caption">{label}</span>
+            </button>
+          ))}
+        </nav>
+        <section className="compact-worksite" id="forest" role="tabpanel" aria-labelledby="tab-forest" data-requirements="M01 M02" hidden={tab !== "forest"}>
+          <h2 className="screen-title">Forest</h2>
+          {tab === "forest" ? <div className="scene-surface">{sceneSurface}</div> : null}
+          <div id="forest-actions" className="panel compact-actions" aria-label="Available actions">
+            {tab === "forest" ? [
+              renderActionGroup("Forest edge", forestEdgeRows),
+              renderActionGroup("Riverbank", riverbankVeinRows),
+            ] : null}
+          </div>
+        </section>
+        <section className="compact-worksite" id="mine" role="tabpanel" aria-labelledby="tab-mine" hidden={tab !== "mine"} data-requirements="M01 M03 M08">
+          <div className="heading">
+            <h2 className="screen-title">Mine</h2>
+            <small id="tool-state">{equippedPick !== undefined ? equippedPick.name : "Bare hands"}</small>
+          </div>
+          {tab === "mine" ? <div className="scene-surface">{sceneSurface}</div> : null}
+          <div className="panel">
+            <div className="mine-tools">
+              <section id="mine-controls" className="compact-group">
+                <h3>Prospecting</h3>
+                <div className="compact-row">
+                  <div>
+                    {equippedTier > 0 && (
+                      <div className="progress">
+                        <div className="compact-measure" id="identifying-progress">{samples} / {threshold} samples</div>
+                        <progress aria-label="Samples" value={samples} max={threshold} />
+                      </div>
+                    )}
+                    <small id="discover-vein-reason" className="compact-reason">{prospectReason}</small>
+                    {result("prospect", prospectReason)}
+                    {!prospectReason && message.owner !== "prospect" && (
+                      <small>{breaking ? "Break samples to identify the vein."
+                        : justIdentified ? discoveryText(targetCell.mixId) : "Search the rock field."}</small>
+                    )}
+                  </div>
+                  <button className="button primary" id="discover-vein" aria-disabled={!!prospectReason}
+                    aria-describedby={prospectReason ? "discover-vein-reason" : "identifying-progress"} onClick={prospect}>
+                    {breaking ? "Break sample" : "Search for a vein"}
+                  </button>
                 </div>
-                <button className="button primary" id="discover-vein" aria-disabled={!!prospectReason}
-                  aria-describedby={prospectReason ? "discover-vein-reason" : "identifying-progress"} onClick={prospect}>
-                  {breaking ? "Break sample" : "Search for a vein"}
-                </button>
-              </div>
-            </section>
-            <section id="mine-actions" className="compact-group">
-              <h3>Loose stone</h3>
-              <div className="compact-row">
-                <div>
-                  <div className="pixel-row-name"><PixelIcon name="stone" /><b>{(state.inventory["stone"] ?? ZERO).toString()} Stone</b></div>
-                  {result("mine-stone")}
-                  {message.owner !== "mine-stone" && <small>+1 Stone per dig</small>}
+              </section>
+              <section id="mine-actions" className="compact-group">
+                <h3>Loose stone</h3>
+                <div className="compact-row">
+                  <div>
+                    <div className="pixel-row-name"><PixelIcon name="stone" /><b>{(state.inventory["stone"] ?? ZERO).toString()} Stone</b></div>
+                    {result("mine-stone")}
+                    {message.owner !== "mine-stone" && <small>+1 Stone per dig</small>}
+                  </div>
+                  <button className="button" id="mine-stone" aria-label="Dig stone" onClick={onMineStonePress}>Dig stone</button>
                 </div>
-                <button className="button" id="mine-stone" aria-label="Dig stone" onClick={onMineStonePress}>Dig stone</button>
-              </div>
-            </section>
+              </section>
+            </div>
+            <div className="vein-heading">
+              <p id="vein-counter">Prospected veins: {identifiedCount} of {veinContent.tuning.gridCells}</p>
+              <small id="equipped-pickaxe-level">Equipped pickaxe · Level {equippedTier}</small>
+            </div>
+            {result("veins")}
+            <div id="vein-list" ref={listRef} tabIndex={identifiedCount > 3 ? 0 : undefined}>
+              {tab === "mine" ? discoveredVeinCells.map(({ index, cell }) => {
+                const mix = veinContent.mixes.find((entry) => entry.id === cell.mixId);
+                const mixName = mix?.displayName ?? cell.mixId;
+                return (
+                  <VeinDepthRow
+                    key={`mine-vein-${index}`}
+                    cellIndex={index}
+                    cell={cell}
+                    mixName={mixName}
+                    equippedTier={equippedTier}
+                    content={veinContent}
+                    actionResult={veinActionResult(index)}
+                    onAction={(blockedNote) => onVeinRowAction(index, mixName, blockedNote)}
+                  />
+                );
+              }) : null}
+            </div>
           </div>
-          <div className="vein-heading">
-            <p id="vein-counter">Prospected veins: {identifiedCount} of {veinContent.tuning.gridCells}</p>
-            <small id="equipped-pickaxe-level">Equipped pickaxe · Level {equippedTier}</small>
-          </div>
-          {result("veins")}
-          <div id="vein-list" ref={listRef} tabIndex={identifiedCount > 3 ? 0 : undefined}>
-            {tab === "mine" ? discoveredVeinCells.map(({ index, cell }) => {
-              const mix = veinContent.mixes.find((entry) => entry.id === cell.mixId);
-              const mixName = mix?.displayName ?? cell.mixId;
-              return (
-                <VeinDepthRow
-                  key={`mine-vein-${index}`}
-                  cellIndex={index}
-                  cell={cell}
-                  mixName={mixName}
-                  equippedTier={equippedTier}
-                  content={veinContent}
-                  actionResult={veinActionResult(index)}
-                  onAction={(blockedNote) => onVeinRowAction(index, mixName, blockedNote)}
-                />
-              );
-            }) : null}
-          </div>
-        </div>
+        </section>
       </section>
       <section className="compact-worksite" id="workshop" role="tabpanel" aria-labelledby="tab-workshop" hidden={tab !== "workshop"} data-requirements="M01 M02 M03">
         {tab === "workshop" && <Production key={revision} state={state} stations={STATION_ROW_NAMES} rows={productionRows} station={station} focus={pendingFocusRef.current} open={openStation} product={product} />}
@@ -1680,7 +1718,7 @@ export function SteamMvpScreen() {
           aria-label="Worksites"
           onKeyDown={(event) => {
             const target = event.target as HTMLElement;
-            const fromId = SCREEN_TABS.find((t) => target.id === `tab-${t.id}`)?.id ?? tab;
+            const fromId = SCREEN_TABS.find((t) => target.id === `tab-${t.id}`)?.id ?? topTab;
             const index = SCREEN_TABS.findIndex((t) => t.id === fromId);
             let next = -1;
             if (event.key === "ArrowRight") next = (index + 1) % SCREEN_TABS.length;
@@ -1698,8 +1736,8 @@ export function SteamMvpScreen() {
               role="tab"
               id={`tab-${t.id}`}
               aria-controls={t.id}
-              aria-selected={tab === t.id}
-              tabIndex={tab === t.id ? 0 : -1}
+              aria-selected={topTab === t.id}
+              tabIndex={topTab === t.id ? 0 : -1}
               ref={(el) => {
                 tabRefs.current.set(t.id, el);
               }}

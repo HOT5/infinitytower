@@ -1080,7 +1080,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen p { margin: 0 0 10px; }
 .steam-screen p:last-child { margin-bottom: 0; }
 .steam-screen > main { align-items: start; }
-.steam-screen .routes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 6px 24px 5px; max-width: 1320px; margin: auto; }
+.steam-screen .routes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 6px 24px 5px; max-width: 1320px; margin: auto; }
 .steam-screen .routes button { display: flex; align-items: center; justify-content: center; gap: 8px; padding-inline: 2px; }
 .steam-screen .work { min-width: 0; }
 .steam-screen .jump { border: 0; background: none; color: var(--blue); text-decoration: underline; padding: 4px 0; text-align: left; overflow-wrap: anywhere; min-height: 28px; }
