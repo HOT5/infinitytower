@@ -545,7 +545,6 @@ export function SteamMvpScreen() {
     }
     if (action.command === null) return;
     const command = action.command;
-    if (action.id === "gather-forest-wood") forestSceneRef.current?.fell();
     store.dispatchSteam({ ...command, nowMs: Date.now() });
     announce(
       owner,

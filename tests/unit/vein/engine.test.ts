@@ -514,7 +514,11 @@ describe("applyVeinCommand — discover, mineBlock, mineVein (US1 / US3 / SC-001
     expect(row.state.cells[0].identified).toBe(true);
     const coalMix = veinContent.mixes.find((entry) => entry.id === "Coal")!;
     expect(row.state.cells[0].remainders[1].toString()).toBe(d(layerBlockBudget(coalMix)).toString());
-    expect(yieldSum({ ...mined.gained, ...(row.gain ?? {}) })).toBe("11");
+    const combined: Record<string, Decimal> = { ...mined.gained };
+    for (const [id, qty] of Object.entries(row.gain ?? {})) {
+      combined[id] = (combined[id] ?? d(0)).add(qty);
+    }
+    expect(yieldSum(combined)).toBe("11");
   });
 
   it("every discover → ten mine-block presses identifies a new vein row at any tier (SC-001)", () => {

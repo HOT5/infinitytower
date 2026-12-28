@@ -110,7 +110,7 @@ describe("Steam MVP shell — machine states", () => {
 });
 
 describe("Steam MVP shell — inventory composition", () => {
-  it("opens on the Forest tab with the five top tabs and gates stages that await tools in the Inventory ledger", () => {
+  it("opens on the Forest tab with the five top tabs and an Inventory that is ledger-only", () => {
     render(<SteamMvpScreen />);
     expect(within(screen.getByRole("tablist", { name: "Worksites" })).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
       "Gathering",
@@ -122,17 +122,14 @@ describe("Steam MVP shell — inventory composition", () => {
     expect(screen.getByRole("tab", { name: "Forest" })).toHaveAttribute("aria-selected", "true");
     expect(document.getElementById("settings-toggle")).not.toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
-    expect(document.getElementById("gather-forest-wood")).not.toBeNull();
-    expect(document.getElementById("gather-mine-stone")).not.toBeNull();
-    expect(document.getElementById("gather-mine-copper")?.closest(".row")).toHaveClass("awaiting-stage");
-    expect(document.getElementById("gather-mine-iron")?.closest(".row")).toHaveClass("awaiting-stage");
+    expect(document.getElementById("stock")).not.toBeNull();
+    expect(document.querySelector("#inventory button[id^=gather-]")).toBeNull();
     expect(document.querySelector("#inventory [id^=recipe-]")).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Production" }));
     expect(document.getElementById("recipe-build-workbench")).not.toBeNull();
-    expect(document.getElementById("recipe-build-furnace")?.closest(".recipe")).not.toHaveClass("awaiting-stage");
   });
 
-  it("keeps gathering in Inventory without duplicate production controls", () => {
+  it("keeps the Inventory ledger free of gather and production controls", () => {
     const state = runSteamWalkthrough(steamContent, 637000);
     seedSteam(state, 637000);
     render(<SteamMvpScreen />);
@@ -140,7 +137,6 @@ describe("Steam MVP shell — inventory composition", () => {
     expect(document.querySelector("#inventory #gather-spring-water")).toBeNull();
     expect(document.querySelector("#inventory #recipe-build-processor")).toBeNull();
     expect(document.querySelector("#inventory #recipe-smelt-copper")).toBeNull();
-    expect(document.getElementById("gather-mine-copper")?.closest(".row")).not.toHaveClass("awaiting-stage");
   });
 
   it("drops the outpost panel from the shell", () => {
@@ -650,7 +646,7 @@ describe("Steam MVP shell — mine row strike feedback", () => {
     expect(after.cells[0].remainders.map(String)).toEqual(before.cells[0].remainders.map(String));
     expect(after.cells[0].layerIndex).toBe(2);
     expect(after.cells[0].identified).toBe(true);
-    expect(store.getSteam().state?.inventory["copper"]).toBeUndefined();
+    expect(store.getSteam().state?.inventory["copper"]?.toString()).toBe("0");
     expect(after.rng).not.toEqual(before.rng);
   });
 

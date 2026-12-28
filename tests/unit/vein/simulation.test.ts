@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { d, ZERO } from "../../../src/lib/decimal";
+import { d, ZERO, type Decimal } from "../../../src/lib/decimal";
 import { layerBlockBudget, VEIN_LAYER_COUNT, veinContent } from "../../../src/content/veins";
 import {
   applyVeinCommand,
@@ -75,13 +75,20 @@ describe("vein field simulation — the active layer is never empty and respawns
   it("a 20k-command random session keeps every cell invariant after every command", () => {
     let rng = createRng("sim-175");
     let state = createInitialVeinState(0, veinContent);
+    let inventory: Record<string, Decimal> = { wood: d(10), flint: d(5), copperIngot: d(5), ironIngot: d(8) };
     assertFieldInvariants(state, "seed");
     for (let step = 0; step < 20_000; step += 1) {
       const picked = pickCommand(rng, state);
       rng = picked.rng;
       const before = state.cells;
-      const transition = applyVeinCommand(state, picked.command, veinContent, {});
+      const transition = applyVeinCommand(state, picked.command, veinContent, inventory);
       state = transition.state;
+      for (const [id, qty] of Object.entries(transition.gain ?? {})) {
+        inventory = { ...inventory, [id]: (inventory[id] ?? ZERO).add(qty) };
+      }
+      for (const [id, qty] of Object.entries(transition.spend ?? {})) {
+        inventory = { ...inventory, [id]: (inventory[id] ?? ZERO).sub(qty) };
+      }
       assertFieldInvariants(state, `step ${step} (${picked.command.kind})`);
       assertRespawnFresh(before, state.cells, `step ${step}`);
     }
