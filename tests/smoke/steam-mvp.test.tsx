@@ -38,6 +38,14 @@ describe("Steam MVP smoke — one-sitting mining loop through ordinary UI action
     fireEvent.change(search, { target: { value: "mortar" } });
     expect(document.getElementById("recipe-craft-mortar")).toBeVisible();
     expect(document.getElementById("craft-pickaxe-1")).toBeNull();
+    fireEvent.click(screen.getByText("Materials", { selector: ".recipe-filters button" }));
+    expect(document.querySelector(".book-card")).toBeNull();
+    fireEvent.click(screen.getByText("Clear filters"));
+    expect(search).toHaveValue("");
+    fireEvent.click(screen.getByText("Coal Dust", { selector: ".book-list button" }));
+    expect(document.querySelector(".book-card")).toHaveTextContent("1 short");
+    expect(document.querySelector(".book-card")).toHaveTextContent("Tool required");
+    expect(document.getElementById("recipe-crush-coal")).toHaveAttribute("aria-disabled", "true");
   });
 
   it("digs gravel and wood, crafts flint and the flint pickaxe, prospects and identifies a vein, extracts from the row, and persists through reload", () => {
@@ -60,12 +68,14 @@ describe("Steam MVP smoke — one-sitting mining loop through ordinary UI action
     goTo("Production");
     fireEvent.click(document.getElementById("recipe-build-workbench")!);
     fireEvent.click(screen.getByTitle("Crafting Table"));
+    fireEvent.click(screen.getByText("Flint", { selector: ".book-list button" }));
     for (let i = 0; i < 5; i += 1) {
       fireEvent.click(document.getElementById("recipe-craft-flint")!);
     }
     expect(store.getSteam().state?.inventory["flint"]?.toString()).toBe("5");
     expect(store.getSteam().state?.inventory["gravel"]?.toString()).toBe("0");
 
+    fireEvent.click(screen.getByText("Flint Pickaxe", { selector: ".book-list button" }));
     expect(document.getElementById("craft-pickaxe-1")).not.toHaveAttribute("aria-disabled", "true");
     fireEvent.click(document.getElementById("craft-pickaxe-1")!);
     expect(store.getVein().state.pickaxesOwned).toEqual([1]);
