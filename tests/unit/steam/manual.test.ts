@@ -90,6 +90,7 @@ describe("gather gating", () => {
 describe("fixture schedule to the coke-oven opening", () => {
   it("the compressed opening yields the catalog figures with gates open", () => {
     let state = fresh();
+    state = { ...state, facts: { ...state.facts, "q-tut-fire": true } };
     for (let i = 0; i < 82; i++) {
       state = gather(state, "forest-sand", i * 1000);
     }

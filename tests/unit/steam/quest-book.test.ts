@@ -53,18 +53,18 @@ function eventShape(event: { kind: string; [key: string]: unknown }): readonly [
 }
 
 describe("selectQuestBook", () => {
-  it("returns entries for all 28 quests in registry order", () => {
+  it("returns entries for all 35 quests in registry order", () => {
     const entries = selectQuestBook(fresh());
-    expect(entries).toHaveLength(28);
+    expect(entries).toHaveLength(35);
     expect(entries.map((e) => e.id)).toEqual(QUESTS.map((q) => q.id));
   });
 
-  it("marks a fresh profile as 2 available and 26 locked with zero progress", () => {
+  it("marks a fresh profile as 1 available and 34 locked with zero progress", () => {
     const entries = selectQuestBook(fresh());
     const available = entries.filter((e) => e.status === "available");
     const locked = entries.filter((e) => e.status === "locked");
-    expect(available.map((e) => e.id)).toEqual(["q-t0-sand", "q-t0-clay"]);
-    expect(locked).toHaveLength(26);
+    expect(available.map((e) => e.id)).toEqual(["q-tut-flint"]);
+    expect(locked).toHaveLength(34);
     for (const entry of entries) {
       for (const objective of entry.objectives) {
         expect(objective.current).toBe(0);
@@ -75,6 +75,8 @@ describe("selectQuestBook", () => {
 
   it("lists unmet prerequisite titles for locked quests", () => {
     const entries = selectQuestBook(fresh());
+    expect(entryOf(entries, "q-t0-sand").requiredTitles).toEqual(["Fire, Fire, Grandpa!"]);
+    expect(entryOf(entries, "q-t0-clay").requiredTitles).toEqual(["Fire, Fire, Grandpa!"]);
     expect(entryOf(entries, "q-t0-coke-oven").requiredTitles).toEqual(["Sand: The Gathering"]);
     expect(entryOf(entries, "q-t0-coke-fuel").requiredTitles).toEqual(["Getting (Char)coal"]);
     expect(entryOf(entries, "q-t0-copper-sky").requiredTitles).toEqual(["Finally, Some Powerful Fuel"]);
@@ -96,7 +98,7 @@ describe("selectQuestBook", () => {
   });
 
   it("marks completed facts and keeps Stone Age counting at 1 of 24", () => {
-    let state = fresh();
+    let state = withFact(fresh(), "q-tut-fire");
     for (let i = 0; i < 64; i += 1) {
       const gathered = applySteamCommand(state, { kind: "gather", sourceId: "forest-sand", nowMs: 0 }, S);
       expect(gathered.blockReason).toBeNull();
@@ -105,10 +107,11 @@ describe("selectQuestBook", () => {
     expect(state.facts["q-t0-sand"]).toBe(true);
     const entries = selectQuestBook(state);
     expect(entryOf(entries, "q-t0-sand").status).toBe("completed");
-    const stoneAge = QUEST_CHAPTERS[0];
-    const completedInStoneAge = stoneAge.goalIds.filter((id) => entryOf(entries, id).status === "completed");
+    const stoneAge = QUEST_CHAPTERS.find((chapter) => chapter.name === "Stone Age");
+    expect(stoneAge).toBeDefined();
+    const completedInStoneAge = stoneAge!.goalIds.filter((id) => entryOf(entries, id).status === "completed");
     expect(completedInStoneAge).toEqual(["q-t0-sand"]);
-    expect(stoneAge.goalIds).toHaveLength(24);
+    expect(stoneAge!.goalIds).toHaveLength(24);
   });
 
   it("binds each objective row to its registry label", () => {
@@ -146,11 +149,31 @@ describe("selectQuestBook", () => {
 });
 
 describe("Stone Age registry", () => {
-  it("splits 28 quests across 2 chapters in derivation order", () => {
-    expect(QUEST_CHAPTERS.map((c) => c.name)).toEqual(["Stone Age", "Steam Power"]);
-    expect(QUEST_CHAPTERS[0].goalIds).toHaveLength(24);
-    expect(QUEST_CHAPTERS[1].goalIds).toHaveLength(4);
+  it("splits 35 quests across 3 chapters in derivation order", () => {
+    expect(QUEST_CHAPTERS.map((c) => c.name)).toEqual(["Tutorial", "Stone Age", "Steam Power"]);
+    expect(QUEST_CHAPTERS[0].goalIds).toHaveLength(7);
+    expect(QUEST_CHAPTERS[1].goalIds).toHaveLength(24);
+    expect(QUEST_CHAPTERS[2].goalIds).toHaveLength(4);
     expect(QUEST_CHAPTERS.flatMap((c) => c.goalIds)).toEqual(QUESTS.map((q) => q.id));
+  });
+
+  it("chains the tutorial linearly and gates the Stone Age roots on q-tut-fire", () => {
+    const tutorialIds = ["q-tut-flint", "q-tut-table", "q-tut-tools", "q-tut-stone", "q-tut-leather", "q-tut-wool", "q-tut-fire"];
+    expect(QUEST_CHAPTERS[0].goalIds).toEqual(tutorialIds);
+    const tutorial = QUESTS.filter((q) => q.chapter === "Tutorial");
+    expect(tutorial.map((q) => q.prerequisite)).toEqual([
+      { kind: "all", terms: [] },
+      { kind: "fact", id: "q-tut-flint" },
+      { kind: "fact", id: "q-tut-table" },
+      { kind: "fact", id: "q-tut-tools" },
+      { kind: "fact", id: "q-tut-stone" },
+      { kind: "fact", id: "q-tut-leather" },
+      { kind: "fact", id: "q-tut-wool" },
+    ]);
+    for (const rootId of ["q-t0-sand", "q-t0-clay"]) {
+      const root = QUESTS.find((q) => q.id === rootId) as QuestDef;
+      expect(root.prerequisite).toEqual({ kind: "fact", id: "q-tut-fire" });
+    }
   });
 
   it("keeps every removed goal id out of the registry", () => {
@@ -269,10 +292,10 @@ describe("quest registry", () => {
     }
   });
 
-  it("partitions the 28 goal ids across chapters with no duplicates", () => {
+  it("partitions the 35 goal ids across chapters with no duplicates", () => {
     const ids = QUEST_CHAPTERS.flatMap((chapter) => chapter.goalIds);
-    expect(ids).toHaveLength(28);
-    expect(new Set(ids).size).toBe(28);
+    expect(ids).toHaveLength(35);
+    expect(new Set(ids).size).toBe(35);
     expect([...ids].sort()).toEqual([...QUESTS.map((q) => q.id)].sort());
   });
 

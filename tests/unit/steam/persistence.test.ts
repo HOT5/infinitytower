@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { d } from "../../../src/lib/decimal";
 import { steamContent } from "../../../src/content/steam";
-import { REMOVED_GOAL_IDS } from "../../../src/content/quest-book";
+import { QUESTS, REMOVED_GOAL_IDS } from "../../../src/content/quest-book";
 import { veinContent } from "../../../src/content/veins";
 import { advanceSteam, applySteamCommand, createInitialSteamState } from "../../../src/engine/steam";
+import type { SteamState } from "../../../src/engine/model";
 import {
   exportSteamSave,
   importSteamSave,
@@ -278,6 +280,43 @@ describe("v23 slot lifecycle", () => {
     if (!result.ok) expect(result.reason).toBe("invalid save text");
     expect(localStorage.getItem(STEAM_SAVE_KEY)).toBe("keep-me");
   });
+
+  it("loads a pre-tutorial v23 save losslessly with tutorial facts defaulting false", () => {
+    expect(STEAM_SAVE_VERSION).toBe(23);
+    let seeded = createInitialSteamState(60000, steamContent);
+    seeded = {
+      ...seeded,
+      facts: { ...seeded.facts, "q-t0-sand": true, "q-t0-clay": true },
+      inventory: { ...seeded.inventory, wood: d(7), sand: d(20) },
+    };
+    const envelope = toSteamEnvelope(seeded, 60000);
+    const facts = { ...envelope.state.facts };
+    for (const quest of QUESTS) {
+      if (quest.chapter === "Tutorial") delete facts[quest.id];
+    }
+    const inventory = { ...envelope.state.inventory };
+    delete inventory["wool"];
+    delete inventory["wooden-pickaxe"];
+    delete inventory["wooden-axe"];
+    localStorage.setItem(
+      STEAM_SAVE_KEY,
+      JSON.stringify({ ...envelope, state: { ...envelope.state, facts, inventory } }),
+    );
+    const loaded = loadSteamGame(60000, steamContent);
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(loaded.state.facts["q-t0-sand"]).toBe(true);
+    expect(loaded.state.facts["q-t0-clay"]).toBe(true);
+    for (const quest of QUESTS) {
+      if (quest.chapter !== "Tutorial") continue;
+      expect(loaded.state.facts[quest.id]).toBe(false);
+    }
+    expect(stock(loaded.state, "wood")).toBe("7");
+    expect(stock(loaded.state, "sand")).toBe("20");
+    expect(stock(loaded.state, "wool")).toBe("0");
+    expect(stock(loaded.state, "wooden-pickaxe")).toBe("0");
+    expect(stock(loaded.state, "wooden-axe")).toBe("0");
+  });
 });
 
 describe("v22 to v23 migration", () => {
@@ -356,7 +395,7 @@ describe("v22 to v23 migration", () => {
     const migrated = resumeSteamSave(v22Raw(), 50000, steamContent);
     expect(migrated.ok).toBe(true);
     if (!migrated.ok) return;
-    let state = migrated.state;
+    let state: SteamState = { ...migrated.state, facts: { ...migrated.state.facts, "q-tut-fire": true } };
     for (let i = 0; i < 64; i += 1) {
       const gathered = applySteamCommand(state, { kind: "gather", sourceId: "forest-sand", nowMs: 50000 }, steamContent);
       expect(gathered.blockReason).toBeNull();

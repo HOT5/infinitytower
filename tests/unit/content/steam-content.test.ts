@@ -167,6 +167,8 @@ describe("steamContent", () => {
       "grind-redstone",
       "craft-flint-pick",
       "craft-copper-pick",
+      "craft-wood-pick",
+      "craft-wood-axe",
     ]);
     expect(steamContent.machines.map((m) => m.id)).toEqual([
       "workbench",
@@ -180,7 +182,7 @@ describe("steamContent", () => {
     ]);
     expect(steamContent.utilities).toEqual(["steam"]);
     expect(steamContent.goals.map((g) => g.id)).toEqual(QUESTS.map((q) => q.id));
-    expect(steamContent.goals).toHaveLength(28);
+    expect(steamContent.goals).toHaveLength(35);
   });
 
   it("ships the authored figures from the catalog document", () => {
@@ -411,7 +413,7 @@ describe("gate map", () => {
   });
 
   it("locks the gated recipes until their quest facts settle", () => {
-    expect(blockedOnFresh({ kind: "startRecipe", recipeId: "build-furnace", nowMs: 0 })).toBe("locked");
+    expect(blockedOnFresh({ kind: "startRecipe", recipeId: "build-furnace", nowMs: 0 })).toBeNull();
     expect(blockedOnFresh({ kind: "startRecipe", recipeId: "build-lathe", nowMs: 0 })).toBe("locked");
     expect(blockedOnFresh({ kind: "startRecipe", recipeId: "build-boiler", nowMs: 0 })).toBe("locked");
     expect(blockedOnFresh({ kind: "startRecipe", recipeId: "build-processor", nowMs: 0 })).toBe("locked");
@@ -425,7 +427,6 @@ describe("gate map", () => {
     expect(grindLocked.blockReason).toBe("locked");
 
     for (const [factId, recipeId] of [
-      ["q-t0-coke-oven", "build-furnace"],
       ["q-t0-barrel", "build-lathe"],
       ["q-t0-bronze", "build-boiler"],
       ["q-t0-bronze", "build-processor"],

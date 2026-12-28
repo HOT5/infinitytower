@@ -1,5 +1,6 @@
 import { d, ZERO } from "../../../src/lib/decimal";
 import { steamContent, type SteamContent } from "../../../src/content/steam";
+import { QUESTS } from "../../../src/content/quest-book";
 import { advanceSteam, applySteamCommand, createInitialSteamState } from "../../../src/engine/steam";
 import type { SteamState } from "../../../src/engine/model";
 
@@ -83,8 +84,16 @@ export function applyWalkthroughStep(state: SteamState, step: WalkthroughStep, c
   return transition.state;
 }
 
+function withTutorialDone(state: SteamState): SteamState {
+  const facts = { ...state.facts };
+  for (const quest of QUESTS) {
+    if (quest.chapter === "Tutorial") facts[quest.id] = true;
+  }
+  return { ...state, facts };
+}
+
 export function runSteamWalkthrough(content: SteamContent = steamContent, upToMs?: number): SteamState {
-  let state = createInitialSteamState(0, content);
+  let state = withTutorialDone(createInitialSteamState(0, content));
   for (const step of steamWalkthrough) {
     if (upToMs !== undefined && step.nowMs > upToMs) break;
     state = applyWalkthroughStep(state, step, content);

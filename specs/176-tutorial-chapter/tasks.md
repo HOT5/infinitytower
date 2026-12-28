@@ -31,7 +31,7 @@ Single project: `src/`, `tests/` at repository root (plan.md Structure Decision)
 **Purpose**: the `/frontend-design` gate that binds every UI-affecting decision before
 implementation begins (Constitution XII / FR-009).
 
-- [ ] T001 Invoke the `/frontend-design` skill gate for the quest-book sidebar delta: a third
+- [x] T001 Invoke the `/frontend-design` skill gate for the quest-book sidebar delta: a third
       chapter row (Tutorial) and a shifted default selection (`q-tut-flint` becomes
       `QUEST_CHAPTERS[0].goalIds[0]`). Expected outcome per plan.md Phase B: "no component
       change — `src/ui/components/QuestBook.tsx` renders generically and needs no edit" or a
@@ -47,7 +47,7 @@ implementation begins (Constitution XII / FR-009).
 **Purpose**: the `src/content/steam.ts` + label deltas both stories consume. All tutorial
 objectives reference these resources/recipes; no story can complete without them.
 
-- [ ] T002 Apply the steam content deltas in `src/content/steam.ts` per `data-model.md` §3:
+- [x] T002 Apply the steam content deltas in `src/content/steam.ts` per `data-model.md` §3:
       (a) resources `wool`, `wooden-pickaxe`, `wooden-axe` added (Decimal via `d()`);
       (b) `data-model.md` §3 `sources.field-scavenge.gain` becomes
       `{ cotton: d(1), leather: d(1), string: d(1), wool: d(1) }`;
@@ -60,7 +60,7 @@ objectives reference these resources/recipes; no story can complete without them
       recipe/machine/source requirement is touched);
       (e) `data-model.md` §3 `machines.workbench.allowedRecipeIds` += `craft-wood-pick`,
       `craft-wood-axe`. No code comments.
-- [ ] T003 [P] Add display labels in `src/state/steam-selectors.ts` per `data-model.md` §4:
+- [x] T003 [P] Add display labels in `src/state/steam-selectors.ts` per `data-model.md` §4:
       `RESOURCE_NAMES` entries `wool: "Wool"`, `"wooden-pickaxe": "Wooden pickaxe"`,
       `"wooden-axe": "Wooden axe"`; `RECIPE_LABELS` entries `"craft-wood-pick": "Craft wooden
       pickaxe"`, `"craft-wood-axe": "Craft wooden axe"` (display only — `data-model.md` §4).
@@ -80,7 +80,7 @@ reaches 7/7.
 
 ### Implementation for User Story 1
 
-- [ ] T004 Prepend 7 `QuestDef` entries to `QUESTS` in `src/content/quest-book.ts` (before
+- [x] T004 Prepend 7 `QuestDef` entries to `QUESTS` in `src/content/quest-book.ts` (before
       `q-t0-sand`, so chapter "Tutorial" derives first via `QUEST_CHAPTERS`), exactly per
       `data-model.md` §1: ids `q-tut-flint`, `q-tut-table`, `q-tut-tools`, `q-tut-stone`,
       `q-tut-leather`, `q-tut-wool`, `q-tut-fire`; glyph and objective events per the §1 table
@@ -89,12 +89,12 @@ reaches 7/7.
       §1 authoring table (Cotton-quest tone; `q-tut-leather`/`q-tut-wool` carry the §1
       placeholder wording — mock quests, no combat/mob wording per FR-010; halved counts per
       FR-005). No Tinkers content, no code comments.
-- [ ] T005 [P] [US1] In `tests/unit/content/steam-content.test.ts`, ensure the
+- [x] T005 [P] [US1] In `tests/unit/content/steam-content.test.ts`, ensure the
       `validateSteamContent` assertion still expects `[]` with the tutorial content included
       (contract `contracts/quest-content.md` §Gate invariants rule 2: all 35 goals reachable,
       workbench allows both new recipes, no gate cycle); update any count/order assumptions to
       the new content. CI-only — do not run locally.
-- [ ] T006 [P] [US1] In `tests/unit/steam/quest-book.test.ts`, update any hard-coded QUESTS
+- [x] T006 [P] [US1] In `tests/unit/steam/quest-book.test.ts`, update any hard-coded QUESTS
       length / chapter-list / order assumptions (plan risk "CI tests hard-code QUESTS
       length/order") so registry validation covers 7 tutorial + 24 Stone Age + 4 Steam goals
       with Tutorial first; `validateQuestRegistry` must return `[]` (contract rule 1). CI-only.
@@ -114,11 +114,11 @@ progress intact and tutorial facts false.
 
 ### Implementation for User Story 2
 
-- [ ] T007 Re-point the Stone Age roots in `src/content/quest-book.ts` per `data-model.md` §2:
+- [x] T007 Re-point the Stone Age roots in `src/content/quest-book.ts` per `data-model.md` §2:
       `q-t0-sand.prerequisite` and `q-t0-clay.prerequisite` from `EMPTY` to `{ kind: "fact",
       id: "q-tut-fire" }`. Locked-state UI already names the gate via `requiredTitles` — no
       component change. (Depends on T004 — same file.)
-- [ ] T008 [P] [US2] Old-save seeding verification in
+- [x] T008 [P] [US2] Old-save seeding verification in
       `tests/unit/steam/persistence.test.ts`: assert a pre-176 v23 save (with completed Stone
       Age facts and inventory) deserializes with (a) `STEAM_SAVE_VERSION` still **23** — no
       migration path added or changed in `src/engine/save/` (contract
@@ -141,7 +141,7 @@ version bump.
 
 ### Verification for User Story 3
 
-- [ ] T009 [US3] Visual fidelity check (after T004 and the T001 gate): open the quest book at
+- [x] T009 [US3] Visual fidelity check (after T004 and the T001 gate): open the quest book at
       1280×720 (`npm run dev`) and verify the sidebar matches `designs/quest-book.html` —
       rows `["All chapters", Tutorial, Stone Age, Steam Power]` with counts 0/7, 0/24, 0/4
       (SC-002), selected quest `q-tut-flint`, tutorial rows styled identically to Stone Age
@@ -156,20 +156,20 @@ version bump.
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T010 Run local gates in order (`run-gates`): `npm run typecheck` then
+- [x] T010 Run local gates in order (`run-gates`): `npm run typecheck` then
       `npm run lint` — both green with the tutorial content included (SC-005). No local test
       runs (owner policy; CI is the suite authority).
-- [ ] T011 [P] In-browser validation via `/web-game-playtest` of quickstart Scenarios 1–3:
+- [x] T011 [P] In-browser validation via `/web-game-playtest` of quickstart Scenarios 1–3:
       fresh-game tutorial playthrough (SC-001/SC-004), Stone Age gate lock/unlock, and
       old-save reload with zero console errors/warnings; save envelope still reports version
       23. Console must stay error-free.
-- [ ] T012 Run `/ponytail-debt`: resolve every `ponytail:` comment introduced (owner rule
+- [x] T012 Run `/ponytail-debt`: resolve every `ponytail:` comment introduced (owner rule
       forbids code comments anyway — verify the diff contains none) and confirm reuse-only
       (no new modules, no new event kinds, no engine edit).
-- [ ] T013 Update the Feature Ledger row in `.specify/memory/roadmap.md` (tutorial chapter
+- [x] T013 Update the Feature Ledger row in `.specify/memory/roadmap.md` (tutorial chapter
       entry: content-only diff, no save migration, v23 unchanged) and refresh
       `.specify/feature.json` if it tracks the active step.
-- [ ] T014 Commit the feature on `HOT5/tutorial-before-stone-age` with explicit `git add` of
+- [x] T014 Commit the feature on `HOT5/tutorial-before-stone-age` with explicit `git add` of
       touched paths (no `-A`); do NOT push — the coordinator handles the PR flow.
 
 ---

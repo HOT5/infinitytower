@@ -122,6 +122,8 @@ const OVERVIEW_WORKSHOP_IDS: readonly string[] = [
   "recipe-craft-oven-gloves",
   "recipe-craft-flint-pick",
   "recipe-craft-copper-pick",
+  "recipe-craft-wood-pick",
+  "recipe-craft-wood-axe",
   "recipe-craft-hammer",
   "recipe-craft-wrench",
   "recipe-craft-file",
@@ -152,7 +154,6 @@ const AWAITING_ROWS: Readonly<Record<string, string>> = {
   "gather-mine-redstone": "q-t0-upgrade",
   "gather-mine-cinnabar": "q-t0-upgrade",
   "gather-mine-ruby": "q-t0-upgrade",
-  "recipe-build-furnace": "q-t0-coke-oven",
   "gather-mine-iron": "q-t0-copper",
 };
 

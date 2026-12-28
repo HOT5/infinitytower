@@ -136,6 +136,9 @@ export const steamContent: SteamContent = {
     "cotton",
     "leather",
     "string",
+    "wool",
+    "wooden-pickaxe",
+    "wooden-axe",
   ],
   sources: [
     { id: "forest-wood", tab: "Forest", gain: { wood: d(1) }, requirement: EMPTY },
@@ -147,7 +150,7 @@ export const steamContent: SteamContent = {
     {
       id: "field-scavenge",
       tab: "Forest",
-      gain: { cotton: d(1), leather: d(1), string: d(1) },
+      gain: { cotton: d(1), leather: d(1), string: d(1), wool: d(1) },
       requirement: EMPTY,
     },
     { id: "mine-stone", tab: "Mine", gain: { stone: d(1) }, requirement: EMPTY },
@@ -230,7 +233,7 @@ export const steamContent: SteamContent = {
       inputs: { stone: d(8) },
       outputs: {},
       durationTicks: 0,
-      requirement: { kind: "fact", id: "q-t0-coke-oven" },
+      requirement: EMPTY,
       installsStationId: "furnace",
     },
     {
@@ -485,6 +488,22 @@ export const steamContent: SteamContent = {
       durationTicks: 1,
       requirement: EMPTY,
     },
+    {
+      id: "craft-wood-pick",
+      stationId: "workbench",
+      inputs: { wood: d(3) },
+      outputs: { "wooden-pickaxe": d(1) },
+      durationTicks: 1,
+      requirement: EMPTY,
+    },
+    {
+      id: "craft-wood-axe",
+      stationId: "workbench",
+      inputs: { wood: d(3) },
+      outputs: { "wooden-axe": d(1) },
+      durationTicks: 1,
+      requirement: EMPTY,
+    },
   ],
   machines: [
     {
@@ -505,6 +524,8 @@ export const steamContent: SteamContent = {
         "grind-redstone",
         "craft-flint-pick",
         "craft-copper-pick",
+        "craft-wood-pick",
+        "craft-wood-axe",
       ],
       requirement: EMPTY,
       maxCount: 1,
