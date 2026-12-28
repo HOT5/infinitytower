@@ -119,7 +119,7 @@ describe("Steam MVP shell — inventory composition", () => {
     expect(document.getElementById("gather-mine-copper")?.closest(".row")).toHaveClass("awaiting-stage");
     expect(document.getElementById("gather-mine-iron")?.closest(".row")).toHaveClass("awaiting-stage");
     expect(document.getElementById("recipe-build-workbench")).not.toBeNull();
-    expect(document.getElementById("recipe-build-furnace")?.closest(".row")).toHaveClass("awaiting-stage");
+    expect(document.getElementById("recipe-build-furnace")?.closest(".row")).not.toHaveClass("awaiting-stage");
   });
 
   it("reveals the steam line rows in the Inventory ledger once bronze unlocks them", () => {

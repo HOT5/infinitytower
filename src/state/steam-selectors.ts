@@ -183,6 +183,9 @@ const RESOURCE_NAMES: Readonly<Record<string, string>> = {
   cotton: "Cotton",
   leather: "Leather",
   string: "String",
+  wool: "Wool",
+  "wooden-pickaxe": "Wooden pickaxe",
+  "wooden-axe": "Wooden axe",
 };
 
 const SOURCE_LABELS: Readonly<Record<string, string>> = {
@@ -238,6 +241,8 @@ const RECIPE_LABELS: Readonly<Record<string, string>> = {
   "grind-redstone": "Grind redstone",
   "craft-flint-pick": "Craft flint pickaxe",
   "craft-copper-pick": "Craft copper pickaxe",
+  "craft-wood-pick": "Craft wooden pickaxe",
+  "craft-wood-axe": "Craft wooden axe",
 };
 
 
