@@ -1448,7 +1448,7 @@ export function SteamMvpScreen() {
                 <h3>Loose stone</h3>
                 <div className="compact-row">
                   <div>
-                    <div className="pixel-row-name"><PixelIcon name="stone" /><b>{(state.inventory["stone"] ?? ZERO).toString()} Stone</b></div>
+                    <div className="pixel-row-name"><PixelIcon name="stone" /><b>Stone</b></div>
                     {result("mine-stone")}
                     {message.owner !== "mine-stone" && <small>+1 Stone per dig</small>}
                   </div>
