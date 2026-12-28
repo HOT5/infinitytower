@@ -50,6 +50,7 @@ export function createInitialSteamState(nowMs: number, content: SteamContent): S
   return {
     inventory,
     machines,
+    furnaces: [],
     manualBatch: null,
     proof: { batches: 0, ticks: 0, output: {} },
     facts,
@@ -289,35 +290,32 @@ export function advanceSteam(state: SteamState, nowMs: number, content: SteamCon
     return { state, summary: zeroSummary(state, content, 0) };
   }
   let current = state;
-  let batch = current.manualBatch;
+  const slots = [state.manualBatch, ...state.furnaces];
+  const active = new Set(slots.flatMap((batch, index) => batch ? [index] : []));
   const completedRecipeCounts: Record<string, number> = {};
   const firstBlockers: Record<string, BlockReason> = {};
   for (let i = 0; i < ticks; i++) {
-    if (batch !== null) {
-      const ticksRemaining = batch.ticksRemaining - 1;
-      if (ticksRemaining > 0) {
-        batch = { ...batch, ticksRemaining };
-        current = { ...current, manualBatch: batch };
-      } else {
-        const pendingRecipeId = batch.recipeId;
-        const recipe = content.recipes.find((r) => r.id === pendingRecipeId);
-        if (recipe === undefined) {
-          current = { ...current, manualBatch: null };
-        } else {
-          let inventory = current.inventory;
-          for (const [resourceId, qty] of Object.entries(recipe.outputs)) {
-            inventory = { ...inventory, [resourceId]: (inventory[resourceId] ?? ZERO).add(qty) };
-          }
-          current = { ...current, inventory, manualBatch: null };
-          completedRecipeCounts[recipe.id] = (completedRecipeCounts[recipe.id] ?? 0) + 1;
-          for (const factId of recipe.emitsFactIds ?? []) {
-            current = { ...current, facts: { ...current.facts, [factId]: true } };
-          }
-          current = bumpCounters(current, content, (event) => event.kind === "recipe" && event.recipeId === recipe.id);
-          current = settleFacts(current, content);
-        }
-        batch = null;
+    for (const index of active) {
+      const batch = slots[index];
+      if (!batch) continue;
+      if (batch.ticksRemaining > 1) {
+        slots[index] = { ...batch, ticksRemaining: batch.ticksRemaining - 1 };
+        continue;
       }
+      active.delete(index);
+      slots[index] = null;
+      const recipe = content.recipes.find(r => r.id === batch.recipeId);
+      if (!recipe) continue;
+      const inventory = { ...current.inventory };
+      for (const [id, qty] of Object.entries(recipe.outputs)) {
+        inventory[id] = (inventory[id] ?? ZERO).add(qty);
+      }
+      current = { ...current, inventory };
+      completedRecipeCounts[recipe.id] = (completedRecipeCounts[recipe.id] ?? 0) + 1;
+      for (const factId of recipe.emitsFactIds ?? []) {
+        current = { ...current, facts: { ...current.facts, [factId]: true } };
+      }
+      current = settleFacts(bumpCounters(current, content, event => event.kind === "recipe" && event.recipeId === recipe.id), content);
     }
     const machineTick = settleMachineTick(current, content);
     current = machineTick.state;
@@ -331,6 +329,8 @@ export function advanceSteam(state: SteamState, nowMs: number, content: SteamCon
   }
   current = {
     ...current,
+    manualBatch: slots[0],
+    furnaces: slots.slice(1),
     cursorMs: capped ? nowMs : state.cursorMs + ticks * TICK_MS,
     remainderMs: capped ? 0 : totalMs % TICK_MS,
   };
@@ -378,6 +378,11 @@ function applyGather(state: SteamState, sourceId: string, content: SteamContent)
   return { state: settleFacts(gathered, content), blockReason: null, facts: [] };
 }
 
+export function installationFull(state: SteamState, content: SteamContent, id: string): boolean {
+  if (id !== "furnace") return state.machines[id]?.installed === true;
+  return state.furnaces.length >= (content.machines.find(m => m.id === id)?.maxCount ?? 1);
+}
+
 function applyStartRecipe(state: SteamState, recipeId: string, content: SteamContent): Transition {
   const recipe = content.recipes.find((r) => r.id === recipeId);
   if (!recipe) return { state, blockReason: "invalid-command", facts: [] };
@@ -390,10 +395,11 @@ function applyStartRecipe(state: SteamState, recipeId: string, content: SteamCon
     return { state, blockReason: "locked", facts: [] };
   }
   const installId = recipe.installsStationId;
-  if (installId !== undefined && state.machines[installId]?.installed === true) {
+  if (installId !== undefined && installationFull(state, content, installId)) {
     return { state, blockReason: "already-installed", facts: [] };
   }
-  if (recipe.durationTicks > 0 && state.manualBatch !== null) {
+  const slot = stationId === "furnace" ? state.furnaces.indexOf(null) : undefined;
+  if (recipe.durationTicks > 0 && (slot === undefined ? state.manualBatch !== null : slot < 0)) {
     return { state, blockReason: "busy", facts: [] };
   }
   for (const [resourceId, qty] of Object.entries(recipe.inputs)) {
@@ -402,11 +408,12 @@ function applyStartRecipe(state: SteamState, recipeId: string, content: SteamCon
   let next = subtractInputs(state, recipe.inputs);
   if (recipe.durationTicks === 0) {
     if (installId !== undefined) {
+      if (installId === "furnace") next = { ...next, furnaces: [...next.furnaces, null] };
       const installDef = content.machines.find((m) => m.id === installId);
       const placement = 1 + Math.max(0, ...Object.values(next.machines).map((ms) => ms.placement));
       next = {
         ...next,
-        machines: { ...next.machines, [installId]: { ...machineDefaults(installDef), installed: true, placement } },
+        machines: next.machines[installId]?.installed ? next.machines : { ...next.machines, [installId]: { ...machineDefaults(installDef), installed: true, placement } },
       };
       next = bumpCounters(next, content, (event) => event.kind === "install" && event.stationId === installId);
     }
@@ -416,7 +423,13 @@ function applyStartRecipe(state: SteamState, recipeId: string, content: SteamCon
     next = bumpCounters(next, content, (event) => event.kind === "recipe" && event.recipeId === recipe.id);
     return { state: settleFacts(next, content), blockReason: null, facts: [] };
   }
-  next = { ...next, manualBatch: { recipeId: recipe.id, ticksRemaining: recipe.durationTicks } };
+  const batch = { recipeId: recipe.id, ticksRemaining: recipe.durationTicks };
+  if (slot === undefined) next = { ...next, manualBatch: batch };
+  else {
+    const furnaces = [...next.furnaces];
+    furnaces[slot] = batch;
+    next = { ...next, furnaces };
+  }
   return { state: next, blockReason: null, facts: [] };
 }
 

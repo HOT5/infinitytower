@@ -1350,7 +1350,6 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   box-shadow: 0 2px #10181b;
 }
 .steam-screen :is(#forest-scene, .vein-field) { border: 0; }
-.steam-screen .workshop-categories { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
 .steam-screen :is(.button, [role="tab"], .quest-book button) {
   position: relative;
   isolation: isolate;
@@ -1364,7 +1363,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.steam-screen :is(.button, .workshop-categories button, .quest-book button) { padding: 6px 10px; }
+.steam-screen :is(.button, .quest-book button) { padding: 6px 10px; }
 .steam-screen :is(.button, [role="tab"], .quest-book button)::before {
   content: "";
   position: absolute;
@@ -1458,7 +1457,6 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 }
 .steam-screen .compact-worksite { display: grid; gap: 8px; min-width: 0; }
 .steam-screen .compact-worksite h2 { margin: 0; }
-.steam-screen .compact-worksite .workshop-categories { margin: 4px 0; }
 .steam-screen .compact-actions { display: grid; gap: 8px; padding: 10px; }
 .steam-screen .compact-group { display: grid; gap: 8px; min-width: 0; }
 .steam-screen .compact-group h3 { margin: 0; font: 700 14px/1.45 var(--excali); color: var(--muted); }

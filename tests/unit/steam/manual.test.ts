@@ -206,7 +206,7 @@ describe("installs and manual slots", () => {
     state = first.state;
     expect(stock(state, "copper")).toBe("0");
     expect(stock(state, "charcoal")).toBe("1");
-    expect(state.manualBatch).toEqual({ recipeId: "smelt-copper", ticksRemaining: 4 });
+    expect(state.furnaces[0]).toEqual({ recipeId: "smelt-copper", ticksRemaining: 4 });
 
     const second = start(state, "smelt-copper", t + 4000);
     expect(second.blockReason).toBe("busy");
@@ -225,20 +225,35 @@ describe("installs and manual slots", () => {
     state = started.state;
     expect(stock(state, "wood")).toBe("0");
     expect(stock(state, "charcoal")).toBe("0");
-    expect(state.manualBatch).toEqual({ recipeId: "make-charcoal", ticksRemaining: 3 });
+    expect(state.furnaces[0]).toEqual({ recipeId: "make-charcoal", ticksRemaining: 3 });
 
     const mid = advanceSteam(state, t + 3000, S);
     expect(mid.summary.simulatedTicks).toBe(2);
-    expect(mid.state.manualBatch).toEqual({ recipeId: "make-charcoal", ticksRemaining: 1 });
+    expect(mid.state.furnaces[0]).toEqual({ recipeId: "make-charcoal", ticksRemaining: 1 });
     expect(stock(mid.state, "charcoal")).toBe("0");
 
     const done = advanceSteam(mid.state, t + 4000, S);
     expect(done.summary.simulatedTicks).toBe(1);
     expect(done.summary.completedRecipeCounts["make-charcoal"]).toBe(1);
     expect(done.summary.inventoryDelta["charcoal"]?.toString()).toBe("2");
-    expect(done.state.manualBatch).toBeNull();
+    expect(done.state.furnaces[0]).toBeNull();
     expect(stock(done.state, "charcoal")).toBe("2");
     expect(done.state.facts["q-t0-coke-fuel"]).toBe(true);
     expect(done.summary.wonDuringReplay).toBe(false);
   });
+});
+it("reuses the first idle furnace without resetting a later job", () => {
+  let state = toFurnace();
+  const t = state.cursorMs;
+  for (let i = 0; i < 8; i++) state = gather(state, "mine-stone", t);
+  for (let i = 0; i < 3; i++) state = gather(state, "forest-wood", t);
+  state = start(state, "build-furnace", t).state;
+  state = start(state, "make-charcoal", t).state;
+  state = start(state, "make-charcoal", t + 1000).state;
+  state = start(state, "make-charcoal", t + 3000).state;
+  expect(state.furnaces.map(slot => slot?.ticksRemaining)).toEqual([3, 1]);
+  expect(stock(state, "charcoal")).toBe("2");
+  const done = advanceSteam(state, t + 6000, S);
+  expect(done.state.furnaces).toEqual([null, null]);
+  expect(stock(done.state, "charcoal")).toBe("6");
 });

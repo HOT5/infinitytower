@@ -1,3 +1,4 @@
+import { steamContent } from "../../content";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import {
   QUEST_CHAPTERS,
@@ -67,10 +68,11 @@ function Stamp({ status }: { status: QuestBookEntry["status"] }) {
 
 export interface QuestBookProps {
   entries: readonly QuestBookEntry[];
+  onProduction?: (recipeId: string) => void;
   onClose: () => void;
 }
 
-export function QuestBook({ entries, onClose }: QuestBookProps) {
+export function QuestBook({ entries, onClose, onProduction }: QuestBookProps) {
   const [chapterSel, setChapterSel] = useState(-1);
   const [selectedId, setSelectedId] = useState(QUEST_CHAPTERS[0].goalIds[0]);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -256,6 +258,13 @@ export function QuestBook({ entries, onClose }: QuestBookProps) {
               <h3 className="subhead">Rewards</h3>
               <p className="reward">{quest.reward}</p>
             </section>
+            {quest.objectives.map(({event}, index) => {
+              const id = event.kind === "install" ? steamContent.recipes.find(r => r.installsStationId === event.stationId)?.id
+                : event.kind === "recipe" ? event.recipeId : undefined;
+              return id && onProduction ? <button className="button" key={index} onClick={() => onProduction(id)}>
+                Open {id === "build-boiler" ? "Power" : id === "build-processor" ? "Tower" : "Production"} · {quest.objectives[index].label}
+              </button> : null;
+            })}
             <button type="button" className="back" onClick={handleBack}>
               Back to quests
             </button>

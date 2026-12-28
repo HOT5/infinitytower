@@ -104,6 +104,7 @@ export const steamContent: SteamContent = {
     "water",
     "clay",
     "gravel",
+    "coal-dust",
     "dirt",
     "charcoal",
     "copper-ingot",
@@ -326,6 +327,22 @@ export const steamContent: SteamContent = {
       requirement: { kind: "installed", stationId: "coke-oven" },
     },
     {
+      id: "crush-coal",
+      stationId: "workbench",
+      inputs: { coal: d(1) },
+      outputs: { "coal-dust": d(1) },
+      durationTicks: 1,
+      requirement: { kind: "installed", stationId: "mortar" },
+    },
+    {
+      id: "crush-gravel",
+      stationId: "workbench",
+      inputs: { gravel: d(1) },
+      outputs: { "flint": d(1) },
+      durationTicks: 1,
+      requirement: { kind: "installed", stationId: "mortar" },
+    },
+    {
       id: "craft-mortar",
       stationId: "workbench",
       inputs: { stone: d(8), flint: d(1) },
@@ -470,7 +487,7 @@ export const steamContent: SteamContent = {
       inputs: { "redstone-ore": d(1) },
       outputs: { "redstone-dust": d(2) },
       durationTicks: 1,
-      requirement: { kind: "fact", id: "q-t0-tools" },
+      requirement: { kind: "all", terms: [{ kind: "fact", id: "q-t0-tools" }, { kind: "installed", stationId: "mortar" }] },
     },
     {
       id: "craft-flint-pick",
@@ -512,6 +529,8 @@ export const steamContent: SteamContent = {
       allowedRecipeIds: [
         "craft-coke-oven-brick",
         "craft-mortar",
+        "crush-gravel",
+        "crush-coal",
         "craft-clay-bucket",
         "craft-paper",
         "craft-oven-gloves",
@@ -535,7 +554,7 @@ export const steamContent: SteamContent = {
       behavior: "manual",
       allowedRecipeIds: ["make-charcoal", "smelt-copper", "smelt-tin", "alloy-bronze", "fire-clay-bucket", "smelt-iron", "fire-brick"],
       requirement: EMPTY,
-      maxCount: 1,
+      maxCount: Number.MAX_SAFE_INTEGER,
     },
     {
       id: "steam-boiler",

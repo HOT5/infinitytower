@@ -212,17 +212,22 @@ function deserializeSteamState(raw: unknown, content: SteamContent): SteamState 
     machines[machineId] = parseMachineState(machineId, value, content);
   }
 
-  let manualBatch: ManualBatchState | null = null;
-  if (raw.manualBatch !== undefined && raw.manualBatch !== null) {
-    if (!isPlainObject(raw.manualBatch)) throw new Error("invalid manualBatch");
-    const recipeId = raw.manualBatch.recipeId;
-    if (typeof recipeId !== "string" || !content.recipes.some((r) => r.id === recipeId)) {
-      throw new Error(`unknown active recipe "${String(recipeId)}"`);
+  function parseBatch(value: unknown, furnace: boolean): ManualBatchState | null {
+    if (value === null) return null;
+    if (!isPlainObject(value)) throw new Error("invalid batch");
+    const recipe = content.recipes.find(r => r.id === value.recipeId);
+    const ticksRemaining = requireCount(value.ticksRemaining, "batch.ticksRemaining");
+    if (!recipe || (recipe.stationId === "furnace") !== furnace || ticksRemaining < 1 ||
+        ticksRemaining > recipe.durationTicks || !machines[recipe.stationId]?.installed || content.machines.find(m => m.id === recipe.stationId)?.behavior !== "manual") {
+      throw new Error(`invalid active recipe "${String(value.recipeId)}"`);
     }
-    const ticksRemaining = requireCount(raw.manualBatch.ticksRemaining, "manualBatch.ticksRemaining");
-    if (ticksRemaining < 1) throw new Error("manualBatch.ticksRemaining must be >= 1");
-    manualBatch = { recipeId, ticksRemaining };
+    return { recipeId: recipe.id, ticksRemaining };
   }
+  const manualBatch = parseBatch(raw.manualBatch ?? null, false);
+  if (!Array.isArray(raw.furnaces) || Boolean(machines.furnace?.installed) !== (raw.furnaces.length > 0)) {
+    throw new Error("invalid furnace count");
+  }
+  const furnaces = raw.furnaces.map(value => parseBatch(value, true));
 
   if (!isPlainObject(raw.proof)) throw new Error("invalid proof");
   const batches = requireCount(raw.proof.batches, "proof.batches");
@@ -266,6 +271,7 @@ function deserializeSteamState(raw: unknown, content: SteamContent): SteamState 
     ...base,
     inventory,
     machines,
+    furnaces,
     manualBatch,
     proof: { batches, ticks: proofTicks, output: proofOutput },
     facts: { ...base.facts, ...facts },
@@ -315,14 +321,17 @@ export function resumeSteamSave(raw: unknown, nowMs: number, content: SteamConte
       return { ok: false, raw, reason: err instanceof Error ? err.message : String(err) };
     }
   }
-  if (raw.version === STEAM_PREVIOUS_SAVE_VERSION) {
+  if (raw.version === STEAM_PREVIOUS_SAVE_VERSION || raw.version === 23) {
     try {
-      const migrated = {
-        ...raw,
-        version: STEAM_SAVE_VERSION,
-        state: stripRemovedGoalTracking(raw.state),
-      };
-      const state = deserializeSteamState(migrated.state, content);
+      const old = raw.version === 23 ? raw.state : stripRemovedGoalTracking(raw.state);
+      const batch = old.manualBatch;
+      const smelting = isPlainObject(batch) && content.recipes.some(r => r.id === batch.recipeId && r.stationId === "furnace");
+      const installed = isPlainObject(old.machines) && isPlainObject(old.machines.furnace) && old.machines.furnace.installed === true;
+      const state = deserializeSteamState({
+        ...old,
+        manualBatch: smelting ? null : batch,
+        furnaces: installed || smelting ? [smelting ? batch : null] : [],
+      }, content);
       const replay = advanceSteam(state, nowMs, content);
       return { ok: true, state: replay.state, summary: replay.summary };
     } catch (err) {
@@ -400,7 +409,7 @@ export function carriedStockFromLegacy(coalRaw: unknown, steamRaw: unknown, cont
   const coalInventory = legacyInventoryMap(coalRaw, [CURRENT_SAVE_VERSION], (state) =>
     isPlainObject(state.mine) ? state.mine.inventory : undefined,
   );
-  const steamInventory = legacyInventoryMap(steamRaw, [STEAM_PREVIOUS_SAVE_VERSION, STEAM_SAVE_VERSION], (state) => state.inventory);
+  const steamInventory = legacyInventoryMap(steamRaw, [STEAM_PREVIOUS_SAVE_VERSION, 23, STEAM_SAVE_VERSION], (state) => state.inventory);
   carryInto(stock, coalInventory, COAL_CARRY_IDS, known);
   carryInto(stock, steamInventory, STEAM_CARRY_IDS, known);
   return stock;

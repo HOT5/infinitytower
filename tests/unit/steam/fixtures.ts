@@ -108,6 +108,7 @@ export function snapshotState(state: SteamState): string {
       Object.entries(state.inventory).map(([resourceId, qty]) => [resourceId, qty.toString()]),
     ),
     machines: state.machines,
+    furnaces: state.furnaces,
     manualBatch: state.manualBatch,
     proof: {
       batches: state.proof.batches,
