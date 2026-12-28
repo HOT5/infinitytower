@@ -978,7 +978,7 @@ export function SteamMvpScreen() {
         owned: !!state.machines[installed.stationId]?.installed,
       },
       inputsText: action.inputsText, outputsText: action.outputsText,
-      verb: station === "build" ? "Build" : station === "furnace" ? "Smelt" : "Craft",
+      verb: station === "build" ? "Build" : station === "furnace" ? "Smelt" : recipe.id === "make-charcoal" ? "Make" : "Craft",
       complete: action.state === "complete", completeLabel: station === "build" ? "Built" : "Crafted",
       reason,
       note: action.state === "busy" || (action.blocker?.reason === "locked" && action.blocker.jump?.controlId !== "recipe-craft-mortar") ? reason : undefined,

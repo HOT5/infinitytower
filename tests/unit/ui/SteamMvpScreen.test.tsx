@@ -74,7 +74,7 @@ describe("Steam MVP shell — machine states", () => {
 
   it("shows furnace-busy reasons and manual slot progress", () => {
     const state = runSteamWalkthrough(steamContent, 140000);
-    state.furnaces[0] = { recipeId: "make-charcoal", ticksRemaining: 2 };
+    state.furnaces[0] = { recipeId: "alloy-bronze", ticksRemaining: 2 };
     seedSteam(state, 140000);
     render(<SteamMvpScreen />);
     fireEvent.click(screen.getByRole("tab", { name: "Production" }));

@@ -281,7 +281,7 @@ describe("v25 slot lifecycle", () => {
   });
 
   it("loads a pre-tutorial v23 save losslessly with tutorial facts defaulting false", () => {
-    expect(STEAM_SAVE_VERSION).toBe(25);
+    expect(STEAM_SAVE_VERSION).toBe(26);
     let seeded = createInitialSteamState(60000, steamContent);
     seeded = {
       ...seeded,
@@ -314,7 +314,7 @@ describe("v25 slot lifecycle", () => {
   });
 });
 
-describe("v22 to v25 migration", () => {
+describe("v22 to v26 migration", () => {
   beforeEach(() => {
     localStorage.clear();
     loadSteamGame(0, steamContent);
@@ -422,7 +422,7 @@ describe("v22 to v25 migration", () => {
     expect(warn).toHaveBeenCalled();
   });
 });
-it("migrates a running furnace, fills the next slot and replays both exactly once", () => {
+it("completes an in-flight v23 charcoal batch and replays the coke oven slot exactly once", () => {
   const state = runSteamWalkthrough(steamContent, 140000);
   const old = toSteamEnvelope(state, 140000);
   const legacy = { ...old, version: 23, state: { ...old.state, furnaces: undefined,
@@ -430,22 +430,43 @@ it("migrates a running furnace, fills the next slot and replays both exactly onc
     manualBatch: { recipeId: "make-charcoal", ticksRemaining: 3 } } };
   const migrated = resumeSteamSave(legacy, 140000, steamContent);
   if (!migrated.ok) throw new Error(migrated.reason);
-  expect(migrated.state.furnaces).toEqual([legacy.state.manualBatch]);
+  expect(migrated.state.furnaces).toEqual([null]);
   expect(migrated.state.manualBatch).toBeNull();
+  expect(stock(migrated.state, "charcoal")).toBe("2");
   const start = (s: SteamState, recipeId: string) => applySteamCommand(s, { kind: "startRecipe", recipeId, nowMs: 140000 }, steamContent);
   const built = start(migrated.state, "build-furnace").state;
   expect(stock(built, "stone")).toBe("0");
-  const busy = start(built, "make-charcoal").state;
-  expect(start(busy, "make-charcoal").blockReason).toBe("busy");
-  expect(stock(busy, "wood")).toBe("1");
-  const loaded = resumeSteamSave(toSteamEnvelope(busy, 140000), 143000, steamContent);
+  const started = start(built, "make-charcoal");
+  expect(started.blockReason).toBeNull();
+  const busy = start(started.state, "make-charcoal");
+  expect(busy.blockReason).toBe("busy");
+  expect(stock(busy.state, "wood")).toBe("1");
+  const loaded = resumeSteamSave(toSteamEnvelope(busy.state, 140000), 143000, steamContent);
   if (!loaded.ok) throw new Error(loaded.reason);
   expect(loaded.state.furnaces).toEqual([null, null]);
+  expect(loaded.state.manualBatch).toBeNull();
   expect(stock(loaded.state, "charcoal")).toBe("4");
   const again = resumeSteamSave(toSteamEnvelope(loaded.state, 143000), 145000, steamContent);
   if (!again.ok) throw new Error(again.reason);
   expect(stock(again.state, "charcoal")).toBe("4");
-  const invalid = toSteamEnvelope(busy, 140000);
+  const invalid = toSteamEnvelope(busy.state, 140000);
   invalid.state.furnaces[0] = { recipeId: "craft-paper", ticksRemaining: 1 };
   expect(resumeSteamSave(invalid, 140000, steamContent).ok).toBe(false);
+});
+
+it("completes in-flight furnace charcoal batches when a v25 save migrates to v26", () => {
+  const envelope = toSteamEnvelope(createInitialSteamState(50000, steamContent), 50000);
+  const base = { ...envelope.state,
+    machines: { ...envelope.state.machines, furnace: { ...envelope.state.machines.furnace, installed: true } },
+    inventory: { ...envelope.state.inventory, charcoal: "0" } };
+  const v25 = { ...envelope, version: 25, state: { ...base, furnaces: [{ recipeId: "make-charcoal", ticksRemaining: 2 }, null] } };
+  const migrated = resumeSteamSave(v25, 50000, steamContent);
+  if (!migrated.ok) throw new Error(migrated.reason);
+  expect(migrated.state.furnaces).toEqual([null, null]);
+  expect(stock(migrated.state, "charcoal")).toBe("2");
+  const doubled = resumeSteamSave({ ...v25, state: { ...base,
+    inventory: { ...base.inventory, charcoal: "1" },
+    furnaces: [{ recipeId: "make-charcoal", ticksRemaining: 2 }, { recipeId: "make-charcoal", ticksRemaining: 1 }] } }, 50000, steamContent);
+  if (!doubled.ok) throw new Error(doubled.reason);
+  expect(stock(doubled.state, "charcoal")).toBe("5");
 });
