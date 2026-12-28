@@ -1,0 +1,1 @@
+- [x] Empty, gathered, spent and mined stock, large counts, narrow and wide layouts, pointer, touch and keyboard have observable outcomes.

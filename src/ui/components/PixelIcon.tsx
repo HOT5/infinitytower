@@ -68,9 +68,10 @@ const pixelShades: Readonly<Record<string, Readonly<Record<string, string>>>> = 
 export interface PixelIconProps {
   name: string;
   className?: string;
+  pixels?: string;
 }
 
-export function PixelIcon({ name, className }: PixelIconProps) {
+export function PixelIcon({ name, className, pixels }: PixelIconProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -81,15 +82,18 @@ export function PixelIcon({ name, className }: PixelIconProps) {
     const alias = pixelAliases[name];
     const mask = pixelMasks[name] ?? (alias !== undefined ? pixelMasks[alias] : undefined) ?? pixelMasks.stone;
     const shades = pixelShades[name];
-    mask.forEach((row, y) =>
+    const rows = pixels ? pixels.split("/") : mask;
+    const offset = pixels ? 0 : 1;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    rows.forEach((row, y) =>
       Array.from(row).forEach((ch, x) => {
         const color = (shades !== undefined ? shades[ch] : undefined) ?? pixelPalette[ch];
         if (color === undefined) return;
         ctx.fillStyle = color;
-        ctx.fillRect(x - 1, y - 1, 1, 1);
+        ctx.fillRect(x - offset, y - offset, 1, 1);
       }),
     );
-  }, [name]);
+  }, [name, pixels]);
 
   return (
     <canvas
