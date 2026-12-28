@@ -13,9 +13,10 @@
   display:grid; grid-template-columns:151px minmax(0,1fr); align-items:start; gap:8px;
   font:14px/1.4 var(--excali);
   & button { font:inherit; cursor:pointer; }
+  & .rail-stations { position:relative; }
   & .rail button { height:40px; }
   & .panel { overflow:visible; }
-  & .recipe .details { line-height:1.24; overflow-wrap:anywhere; }
+  & .recipe .details { line-height:1.24; }
   & .recipe .constraint { color:var(--warning); }
   & .bounded { overflow-anchor:none; }
   & .plate canvas { width:14px; height:14px; }
@@ -194,4 +195,26 @@
     & .work-switch button { min-height:30px; }
     & .work-switch [aria-pressed=true] { border-bottom:3px solid var(--active); }
   }
+}
+
+@media(min-width:901px) {
+  .steam-screen #workshop .split-work .recipe {
+    grid-template-columns:minmax(0,1fr) minmax(0,1.55fr) 70px;
+    gap:6px;
+    padding-block:5px;
+    font-size:12px;
+    & .craft { min-width:70px; }
+    & .meta { font-size:12px; line-height:1.15; padding-top:2px; }
+    & .name { gap:3px; }
+  }
+}
+.steam-screen #workshop .recipe .details { overflow-wrap:anywhere; }
+.steam-screen #workshop .recipe .constraint:empty { display:none; }
+.steam-screen #power .power-split > .panel { margin:0; }
+.steam-screen #workshop .rail-stations { grid-auto-rows:40px; }
+.steam-screen #workshop .rail-stations .plate { font-size:12px; line-height:1.1; }
+.steam-screen #workshop .rail-stations .plate .caption { overflow-wrap:anywhere; }
+@media(max-width:699px) {
+  .steam-screen #workshop .recipe-filters { font-size:14px; }
+  .steam-screen #workshop .recipe-count { flex-basis:100%; }
 }

@@ -554,7 +554,7 @@ export const steamContent: SteamContent = {
       behavior: "manual",
       allowedRecipeIds: ["make-charcoal", "smelt-copper", "smelt-tin", "alloy-bronze", "fire-clay-bucket", "smelt-iron", "fire-brick"],
       requirement: EMPTY,
-      maxCount: 1,
+      maxCount: Number.MAX_SAFE_INTEGER,
     },
     {
       id: "steam-boiler",

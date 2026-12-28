@@ -218,8 +218,8 @@ function deserializeSteamState(raw: unknown, content: SteamContent): SteamState 
     const recipe = content.recipes.find(r => r.id === value.recipeId);
     const ticksRemaining = requireCount(value.ticksRemaining, "batch.ticksRemaining");
     if (!recipe || (recipe.stationId === "furnace") !== furnace || ticksRemaining < 1 ||
-        ticksRemaining > recipe.durationTicks || !machines[recipe.stationId]?.installed || recipe.stationId === "steam-processor") {
-      throw new Error("invalid active recipe");
+        ticksRemaining > recipe.durationTicks || !machines[recipe.stationId]?.installed || content.machines.find(m => m.id === recipe.stationId)?.behavior !== "manual") {
+      throw new Error(`invalid active recipe "${String(value.recipeId)}"`);
     }
     return { recipeId: recipe.id, ticksRemaining };
   }

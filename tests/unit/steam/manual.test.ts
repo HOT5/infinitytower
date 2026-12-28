@@ -242,3 +242,18 @@ describe("installs and manual slots", () => {
     expect(done.summary.wonDuringReplay).toBe(false);
   });
 });
+it("reuses the first idle furnace without resetting a later job", () => {
+  let state = toFurnace();
+  const t = state.cursorMs;
+  for (let i = 0; i < 8; i++) state = gather(state, "mine-stone", t);
+  for (let i = 0; i < 3; i++) state = gather(state, "forest-wood", t);
+  state = start(state, "build-furnace", t).state;
+  state = start(state, "make-charcoal", t).state;
+  state = start(state, "make-charcoal", t + 1000).state;
+  state = start(state, "make-charcoal", t + 3000).state;
+  expect(state.furnaces.map(slot => slot?.ticksRemaining)).toEqual([3, 1]);
+  expect(stock(state, "charcoal")).toBe("2");
+  const done = advanceSteam(state, t + 6000, S);
+  expect(done.state.furnaces).toEqual([null, null]);
+  expect(stock(done.state, "charcoal")).toBe("6");
+});

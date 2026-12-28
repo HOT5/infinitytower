@@ -845,7 +845,7 @@ export function SteamMvpScreen() {
     announce(id, `${label} accepted.`);
   };
 
-  const renderVeinRow = (row: VeinRow, showReady = false) => {
+  const renderVeinRow = (row: VeinRow) => {
     const complete = row.complete === true;
     const reasonText = complete ? "Already crafted." : row.reason ?? "";
     const sprite = row.spriteId !== undefined
@@ -868,7 +868,7 @@ export function SteamMvpScreen() {
           id={row.id}
           aria-describedby={`${row.id}-reason`}
           aria-disabled={reasonText !== ""}
-          aria-label={showReady && tab === "workshop" ? `${row.verb} ${row.noun}${complete ? " — complete" : ""}` : row.verb}
+          aria-label={row.verb}
           onClick={row.onClick}
         >
           {complete && row.completeLabel != null ? row.completeLabel : row.verb}
@@ -880,7 +880,7 @@ export function SteamMvpScreen() {
   const renderActionGroup = (name: string, actions: readonly VeinRow[]) => (
     <section className="compact-group" key={name}>
       <h3>{name}</h3>
-      {actions.map((action) => renderVeinRow(action, true))}
+      {actions.map((action) => renderVeinRow(action))}
     </section>
   );
 
@@ -1072,7 +1072,7 @@ export function SteamMvpScreen() {
   if (station === "build" && !state.machines.workbench?.installed) productionRows.push(craftingRows[0]);
   if (station === "furnace") {
     for (const group of smeltingGroups) {
-      productionRows.push(...group.actions.map(row => ({ ...row, noun: group.name + " (Mine)", outputsText: "Instant", icon: "ingot" })));
+      productionRows.push(...group.actions.map(row => ({ ...row, noun: group.name + " (Mine)", outputsText: "+1 · Instant", icon: "ingot" })));
     }
   }
 

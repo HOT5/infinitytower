@@ -38,6 +38,17 @@ export function Production({state,station,stations,focus,open,rows,product}: Pro
   const [filter,setFilter] = useState("All");
   const [pane,setPane] = useState(focus?.startsWith("recipe-") ? "Recipes" : "Furnaces");
   const search = useRef<HTMLInputElement>(null);
+  const rail = useRef<HTMLDivElement>(null);
+  const installed = Object.keys(stations).filter(id => state.machines[id]?.installed);
+  const previous = useRef(installed);
+  useEffect(() => {
+    const added = installed.find(id => !previous.current.includes(id));
+    previous.current = installed;
+    if (added && rail.current) {
+      const row = rail.current.children[installed.indexOf(added)];
+      if (row instanceof HTMLElement) rail.current.scrollTop = row.offsetTop + row.offsetHeight - rail.current.clientHeight;
+    }
+  });
   const table = station === "workbench";
   const furnace = station === "furnace";
   const build = station === "build";
@@ -69,9 +80,10 @@ export function Production({state,station,stations,focus,open,rows,product}: Pro
       </label></div>
       <div className="recipe-filters">{["All","Tools","Materials","Equipment"].map(key =>
         <button key={key} className="filter" aria-pressed={key === filter} onClick={() => setFilter(key)}>{key}</button>)}
-        <span className="recipe-count">{visible.length} recipes</span>
+        <span className="recipe-count">{state.manualBatch ? product(state.manualBatch.recipeId)+" · "+state.manualBatch.ticksRemaining+" s" : visible.length+" recipes"}</span>
       </div>
     </> : <h2>{build ? "Available to build" : "Recipes"}</h2>}
+    {!table && !furnace && state.manualBatch && <div className="meta" role="status">{product(state.manualBatch.recipeId)} · {state.manualBatch.ticksRemaining} s</div>}
     {full && <div role="status" className="meta warn">All furnaces are busy</div>}
     <div key={query+filter} className={visible.length > 4 ? "bounded scrollable" : "bounded"}>
       {visible.map(row => {
@@ -94,7 +106,7 @@ export function Production({state,station,stations,focus,open,rows,product}: Pro
   return <>
     <nav className="rail production-rail" aria-label="Production stations">
       {plate("build")}
-      <div className="rail-stations">{Object.keys(stations).filter(id => state.machines[id]?.installed).map(plate)}</div>
+      <div ref={rail} className="rail-stations">{installed.map(plate)}</div>
     </nav>
     <div className="content">
       <h2 className="screen-title">{stations[station]}</h2>
@@ -122,7 +134,6 @@ export function Production({state,station,stations,focus,open,rows,product}: Pro
           {recipes}
         </div> : recipes}
       </div>
-      {state.manualBatch && <div id="manual-current" role="status">{product(state.manualBatch.recipeId)} · {state.manualBatch.ticksRemaining} s</div>}
     </div>
   </>;
 }

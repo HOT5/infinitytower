@@ -1,3 +1,4 @@
+import { installationFull } from "../engine/steam";
 import { ZERO, d, type Decimal } from "../lib/decimal";
 import { miningContent } from "../content/mining";
 import type {
@@ -459,7 +460,7 @@ function sourceAction(ctx: SelectorContext, source: SourceDef): SteamActionView 
 function recipeAction(ctx: SelectorContext, recipe: RecipeDef): SteamActionView {
   const installId = recipe.installsStationId;
   const complete =
-    (installId !== undefined && installId !== "furnace" && ctx.state.machines[installId]?.installed === true) ||
+    (installId !== undefined && installationFull(ctx.state, ctx.content, installId)) ||
     (recipe.oneTime === true && (recipe.emitsFactIds ?? []).some((id) => ctx.state.facts[id] === true));
   const inputsText = Object.entries(recipe.inputs)
     .map(([res, count]) => `${steamResourceName(res)} ${held(ctx.state, res).toString()}/${count.toString()}`)

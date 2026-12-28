@@ -378,6 +378,11 @@ function applyGather(state: SteamState, sourceId: string, content: SteamContent)
   return { state: settleFacts(gathered, content), blockReason: null, facts: [] };
 }
 
+export function installationFull(state: SteamState, content: SteamContent, id: string): boolean {
+  if (id !== "furnace") return state.machines[id]?.installed === true;
+  return state.furnaces.length >= (content.machines.find(m => m.id === id)?.maxCount ?? 1);
+}
+
 function applyStartRecipe(state: SteamState, recipeId: string, content: SteamContent): Transition {
   const recipe = content.recipes.find((r) => r.id === recipeId);
   if (!recipe) return { state, blockReason: "invalid-command", facts: [] };
@@ -390,7 +395,7 @@ function applyStartRecipe(state: SteamState, recipeId: string, content: SteamCon
     return { state, blockReason: "locked", facts: [] };
   }
   const installId = recipe.installsStationId;
-  if (installId !== undefined && installId !== "furnace" && state.machines[installId]?.installed === true) {
+  if (installId !== undefined && installationFull(state, content, installId)) {
     return { state, blockReason: "already-installed", facts: [] };
   }
   const slot = stationId === "furnace" ? state.furnaces.indexOf(null) : undefined;
@@ -408,7 +413,7 @@ function applyStartRecipe(state: SteamState, recipeId: string, content: SteamCon
       const placement = 1 + Math.max(0, ...Object.values(next.machines).map((ms) => ms.placement));
       next = {
         ...next,
-        machines: { ...next.machines, [installId]: { ...machineDefaults(installDef), installed: true, placement } },
+        machines: next.machines[installId]?.installed ? next.machines : { ...next.machines, [installId]: { ...machineDefaults(installDef), installed: true, placement } },
       };
       next = bumpCounters(next, content, (event) => event.kind === "install" && event.stationId === installId);
     }
