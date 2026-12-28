@@ -47,6 +47,13 @@ describe("Steam MVP shell — focus and tab routing", () => {
     render(<SteamMvpScreen />);
     fireEvent.keyDown(screen.getByRole("tab", { name: "Forest" }), { key: "ArrowRight" });
     const mineTab = screen.getByRole("tab", { name: "Mine" });
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Gathering" }), { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: "Production" })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+    expect(screen.getByRole("tab", { name: "Gathering" })).toHaveFocus();
+    expect(mineTab).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(mineTab, { key: "Home" });
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Forest" }), { key: "End" });
     expect(mineTab).toHaveAttribute("aria-selected", "true");
     expect(document.activeElement?.id).toBe("tab-mine");
     const mine = within(screen.getByRole("tabpanel", { name: "Mine" }));
@@ -103,11 +110,10 @@ describe("Steam MVP shell — machine states", () => {
 });
 
 describe("Steam MVP shell — inventory composition", () => {
-  it("opens on the Forest tab with the six-tab rail and gates stages that await tools in the Inventory ledger", () => {
+  it("opens on the Forest tab with the five top tabs and gates stages that await tools in the Inventory ledger", () => {
     render(<SteamMvpScreen />);
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "Forest",
-      "Mine",
+    expect(within(screen.getByRole("tablist", { name: "Worksites" })).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Gathering",
       "Production",
       "Power",
       "Tower",
@@ -370,6 +376,7 @@ describe("Steam MVP shell — mine prospect lock and identification readout", ()
     }
     fireEvent.click(screen.getByRole("tab", { name: "Production" }));
     fireEvent.click(document.getElementById("craft-pickaxe-1")!);
+    fireEvent.click(screen.getByRole("tab", { name: "Gathering" }));
     fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
     const prospect = document.getElementById("discover-vein")!;
     expect(prospect).toHaveAttribute("aria-disabled", "false");
@@ -473,6 +480,7 @@ describe("Steam MVP shell — mine dig stone row", () => {
     ]);
     fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
     expect(document.getElementById("gather-mine-stone")).not.toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Gathering" }));
     fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
     expect(document.getElementById("discover-vein")).toHaveAttribute("aria-disabled", "true");
     expect(document.getElementById("discover-vein-reason")?.textContent).toBe("Craft a pickaxe first in Production.");
@@ -706,7 +714,7 @@ describe("Steam MVP shell — settings popover and reset progress", () => {
     mouseClickReset();
     expect(document.getElementById("feedback")?.textContent).toBe("Progress reset.");
     expect(document.getElementById("settings-popover")).toHaveAttribute("hidden");
-    expect(document.activeElement?.id).toBe("tab-forest");
+    expect(document.activeElement?.id).toBe("tab-gathering");
     expect(inventoryAllZero()).toBe(true);
     expect(noDiscoveredVeins()).toBe(true);
     expect(Object.keys(store.getVein().state.stock)).toHaveLength(0);
@@ -727,7 +735,7 @@ describe("Steam MVP shell — settings popover and reset progress", () => {
     mouseClickReset();
     expect(document.getElementById("feedback")?.textContent).toBe("Progress reset.");
     expect(screen.getByRole("tab", { name: "Forest" })).toHaveAttribute("aria-selected", "true");
-    expect(document.activeElement?.id).toBe("tab-forest");
+    expect(document.activeElement?.id).toBe("tab-gathering");
     expect(inventoryAllZero()).toBe(true);
     keysAbsent();
   });

@@ -52,6 +52,7 @@ const pixelAliases: Readonly<Record<string, string>> = {
   workbench: "bench",
   workshop: "bench",
   mine: "pick",
+  gathering: "forest",
   power: "steam",
   inventory: "inventory-grid",
 };
