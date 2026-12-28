@@ -42,10 +42,10 @@ TypeScript + React project (plan.md Project Structure). Nothing to set up.
 **Purpose**: The pure engine handler, command variant, content constant, and
 catalog selector. ALL UI tasks below depend on this phase completing.
 
-- [ ] T001 Add `ADMIN_GRANT_AMOUNT` exported const (`Decimal`, value `d(100)`) to src/content/steam.ts per contracts/admin-grant.md C4 and data-model.md `ADMIN_GRANT_AMOUNT`. No code comment.
-- [ ] T002 [P] Add `AdminGrantScope` type alias (`"resources" | "materials" | "stations" | "quests" | "all"`) and the `{ kind: "adminGrant"; scope; nowMs }` `SteamCommand` union variant to src/engine/model.ts per contracts/admin-grant.md C1 and data-model.md `AdminGrantScope` / `SteamCommand` variant. No code comment.
-- [ ] T003 Implement pure `applyAdminGrant(state, scope, content) → Transition` in src/engine/steam.ts and wire it into `applySteamCommand`'s dispatch chain, per data-model.md `applyAdminGrant` (scope-by-scope rules: resources/materials add `ADMIN_GRANT_AMOUNT` to inventory; stations install via `machineDefaults` with installed-skip and furnace `null`-slot push under `maxCount`; quests set `facts[quest.id] = true`, raise `counterKey(goal.id, index)` to `event.target` (max, never reset), raise `proof.batches`/`proof.ticks`/`proof.output[resourceId]` to required values; finish with existing `settleFacts`). Never writes `state.legacy`, `state.manualBatch`, `state.furnaceWork`, or vein cells. Deterministic: no RNG, no clock reads. No code comment.
-- [ ] T004 [P] Write CI-only unit tests in tests/unit/steam/admin-grant.test.ts covering: grant-all from fresh state (inventory, stations, facts/counters/proof); idempotency on stations/quests (second grant changes nothing); proof-quest (`q-first-steam`) consistency (objective state and proof counters agree); legacy coal state untouched. DO NOT run the suite locally — CI is the verification authority (owner policy).
+- [X] T001 Add `ADMIN_GRANT_AMOUNT` exported const (`Decimal`, value `d(100)`) to src/content/steam.ts per contracts/admin-grant.md C4 and data-model.md `ADMIN_GRANT_AMOUNT`. No code comment.
+- [X] T002 [P] Add `AdminGrantScope` type alias (`"resources" | "materials" | "stations" | "quests" | "all"`) and the `{ kind: "adminGrant"; scope; nowMs }` `SteamCommand` union variant to src/engine/model.ts per contracts/admin-grant.md C1 and data-model.md `AdminGrantScope` / `SteamCommand` variant. No code comment.
+- [X] T003 Implement pure `applyAdminGrant(state, scope, content) → Transition` in src/engine/steam.ts and wire it into `applySteamCommand`'s dispatch chain, per data-model.md `applyAdminGrant` (scope-by-scope rules: resources/materials add `ADMIN_GRANT_AMOUNT` to inventory; stations install via `machineDefaults` with installed-skip and furnace `null`-slot push under `maxCount`; quests set `facts[quest.id] = true`, raise `counterKey(goal.id, index)` to `event.target` (max, never reset), raise `proof.batches`/`proof.ticks`/`proof.output[resourceId]` to required values; finish with existing `settleFacts`). Never writes `state.legacy`, `state.manualBatch`, `state.furnaceWork`, or vein cells. Deterministic: no RNG, no clock reads. No code comment.
+- [X] T004 [P] Write CI-only unit tests in tests/unit/steam/admin-grant.test.ts covering: grant-all from fresh state (inventory, stations, facts/counters/proof); idempotency on stations/quests (second grant changes nothing); proof-quest (`q-first-steam`) consistency (objective state and proof counters agree); legacy coal state untouched. DO NOT run the suite locally — CI is the verification authority (owner policy).
 
 **Checkpoint**: Foundation ready — engine handler callable via `dispatchSteam({ kind: "adminGrant", ... })`; UI work may now begin.
 
@@ -61,10 +61,10 @@ owned/held state, reachable from the Settings popover on the routed Steam Age sc
 
 ### Implementation for User Story 1
 
-- [ ] T005 [US1] Add `selectAdminCatalog(steam, vein) → AdminCatalog` selector plus `AdminCatalog` / `AdminCategory` / `AdminCatalogEntry` view-model types to src/state/steam-selectors.ts per data-model.md UI view model section (`AdminCatalogEntry.id/label/category/owned` display strings; quests carry `chapter` from `QUEST_CHAPTERS`). Pure derivation from `steamContent.resources`, `veinContent.materials`, `steamContent.machines`, `veinContent.pickaxes`, `QUESTS` + live `SteamState`/`VeinState` — content additions appear automatically (FR-014, SC-003). No hardcoded catalog contents. No code comment.
-- [ ] T006 [US1] Invoke the `/frontend-design` skill (MANDATORY Constitution XII gate) BEFORE touching src/ui/components/AdminPanel.tsx: feed it the quest-book visual language requirement (FR-011, SC-006, existing `.quest-book`/`.mast`/`.spread`/`.chapters`/`.ledger` CSS families in src/ui/styles.css, fixed 1280×720 viewport) and record its design decisions as the brief for T007.
-- [ ] T007 [US1] Create src/ui/components/AdminPanel.tsx (display-only for this story): quest-book-style category nav (Resources, Vein Materials, Stations, Pickaxes, Quests grouped by chapter), entry list with owned state from `selectAdminCatalog`, detail pane for the selected entry, Escape closes (contracts/admin-grant.md C3). Props `{ steam, vein, onClose }` per C3. Grant buttons are NOT wired yet. No new dependency. No code comment.
-- [ ] T008 [US1] Wire the entry point in src/ui/screens/SteamMvpScreen.tsx: Settings popover gains button `#admin-grants` ("Admin grants"), `adminOpen` state mirroring the existing `bookOpen` pattern, and `AdminPanel` mount (contracts/admin-grant.md C3, FR-001, FR-012 — Steam Age screen only; dormant coal `MineScreen` untouched). No code comment.
+- [X] T005 [US1] Add `selectAdminCatalog(steam, vein) → AdminCatalog` selector plus `AdminCatalog` / `AdminCategory` / `AdminCatalogEntry` view-model types to src/state/steam-selectors.ts per data-model.md UI view model section (`AdminCatalogEntry.id/label/category/owned` display strings; quests carry `chapter` from `QUEST_CHAPTERS`). Pure derivation from `steamContent.resources`, `veinContent.materials`, `steamContent.machines`, `veinContent.pickaxes`, `QUESTS` + live `SteamState`/`VeinState` — content additions appear automatically (FR-014, SC-003). No hardcoded catalog contents. No code comment.
+- [X] T006 [US1] Invoke the `/frontend-design` skill (MANDATORY Constitution XII gate) BEFORE touching src/ui/components/AdminPanel.tsx: feed it the quest-book visual language requirement (FR-011, SC-006, existing `.quest-book`/`.mast`/`.spread`/`.chapters`/`.ledger` CSS families in src/ui/styles.css, fixed 1280×720 viewport) and record its design decisions as the brief for T007.
+- [X] T007 [US1] Create src/ui/components/AdminPanel.tsx (display-only for this story): quest-book-style category nav (Resources, Vein Materials, Stations, Pickaxes, Quests grouped by chapter), entry list with owned state from `selectAdminCatalog`, detail pane for the selected entry, Escape closes (contracts/admin-grant.md C3). Props `{ steam, vein, onClose }` per C3. Grant buttons are NOT wired yet. No new dependency. No code comment.
+- [X] T008 [US1] Wire the entry point in src/ui/screens/SteamMvpScreen.tsx: Settings popover gains button `#admin-grants` ("Admin grants"), `adminOpen` state mirroring the existing `bookOpen` pattern, and `AdminPanel` mount (contracts/admin-grant.md C3, FR-001, FR-012 — Steam Age screen only; dormant coal `MineScreen` untouched). No code comment.
 
 **Checkpoint**: US1 complete — catalog browsable end-to-end with no grants working. MVP shippable.
 
@@ -81,9 +81,9 @@ existing `craftPickaxe` vein command.
 
 ### Implementation for User Story 2
 
-- [ ] T009 [US2] Implement pickaxe grant orchestration: dispatch the existing `{ kind: "craftPickaxe"; tier }` vein command via `store.dispatchVein` for tiers 1 → 2 → 3 in order (contracts/admin-grant.md C2, research.md R4 — zero new engine code; prerequisite chain, owned-skip, input spend and `pickaxeCrafted` mirroring already live in src/engine/vein.ts + src/state/store.ts). Reached from the Pickaxes category grant path wired in T010/T011. No code comment.
-- [ ] T010 [US2] Add per-category "Grant" action (no confirmation, D7) to src/ui/components/AdminPanel.tsx: Resources / Vein Materials / Stations / Quests dispatch one `dispatchSteam({ kind: "adminGrant", scope, nowMs })`; Pickaxes run the T009 orchestration. `nowMs` integer per contracts/admin-grant.md C1. No code comment.
-- [ ] T011 [US2] Connect the grant dispatches through src/ui/screens/SteamMvpScreen.tsx (store dispatch plumbing for the `AdminPanel` category actions, mirroring the existing `bookOpen`-era dispatch patterns). No code comment.
+- [X] T009 [US2] Implement pickaxe grant orchestration: dispatch the existing `{ kind: "craftPickaxe"; tier }` vein command via `store.dispatchVein` for tiers 1 → 2 → 3 in order (contracts/admin-grant.md C2, research.md R4 — zero new engine code; prerequisite chain, owned-skip, input spend and `pickaxeCrafted` mirroring already live in src/engine/vein.ts + src/state/store.ts). Reached from the Pickaxes category grant path wired in T010/T011. No code comment.
+- [X] T010 [US2] Add per-category "Grant" action (no confirmation, D7) to src/ui/components/AdminPanel.tsx: Resources / Vein Materials / Stations / Quests dispatch one `dispatchSteam({ kind: "adminGrant", scope, nowMs })`; Pickaxes run the T009 orchestration. `nowMs` integer per contracts/admin-grant.md C1. No code comment.
+- [X] T011 [US2] Connect the grant dispatches through src/ui/screens/SteamMvpScreen.tsx (store dispatch plumbing for the `AdminPanel` category actions, mirroring the existing `bookOpen`-era dispatch patterns). No code comment.
 
 **Checkpoint**: US2 complete — every category grants independently and idempotently (SC-005).
 
@@ -99,7 +99,7 @@ confirmation.
 
 ### Implementation for User Story 3
 
-- [ ] T012 [US3] Add the "Grant everything" button to src/ui/components/AdminPanel.tsx with inline two-click confirmation (first click arms, second confirms, any other interaction cancels — no dialog library, research.md R6) dispatching `adminGrant(scope: "all")` then `craftPickaxe` tiers 1 → 3 (FR-005, D5, D7; reuses T009/T010 dispatch paths). No code comment.
+- [X] T012 [US3] Add the "Grant everything" button to src/ui/components/AdminPanel.tsx with inline two-click confirmation (first click arms, second confirms, any other interaction cancels — no dialog library, research.md R6) dispatching `adminGrant(scope: "all")` then `craftPickaxe` tiers 1 → 3 (FR-005, D5, D7; reuses T009/T010 dispatch paths). No code comment.
 
 **Checkpoint**: All three stories functional.
 
@@ -110,11 +110,11 @@ confirmation.
 **Purpose**: Local gates, in-game validation, post-implementation chores, and
 final spec conformance check.
 
-- [ ] T013 Run local gates `npm run typecheck` and `npm run lint` (quickstart.md) — both must be green. Do NOT run `npm run test` locally (CI-only owner policy).
-- [ ] T014 [P] Run `/ponytail-debt` to resolve any `ponytail:` comments introduced during implementation (they must all be removed; feature ships comment-free anyway).
-- [ ] T015 [P] Update the Feature Ledger in .specify/memory/roadmap.md with the shipped feature row per the SDD workflow.
-- [ ] T016 Validate with `/web-game-playtest` against quickstart.md scenarios 1–7: entry point, catalog completeness (42/60/8/3/35 counts), category grant, grant everything, idempotency (run twice), persistence (export → reload → import + plain reload), visual consistency inside the fixed 1280×720 viewport; zero console errors (SC-002).
-- [ ] T017 FINAL — Verify the implementation matches spec.md: quest-book-style layout (FR-011, SC-006), grant per category working for all five categories (FR-004, US2 scenarios), Grant everything with confirmation (FR-005, US3 scenarios), admin section reachable from the Settings popover only (FR-001, FR-012 — absent from coal `MineScreen`), catalog fully content-derived (FR-014, SC-003), grants persist through save round-trip with no schema change (FR-010, SC-004). Walk each acceptance scenario in spec.md against the built app and fix any mismatch.
+- [X] T013 Run local gates `npm run typecheck` and `npm run lint` (quickstart.md) — both must be green. Do NOT run `npm run test` locally (CI-only owner policy).
+- [X] T014 [P] Run `/ponytail-debt` to resolve any `ponytail:` comments introduced during implementation (they must all be removed; feature ships comment-free anyway).
+- [X] T015 [P] Update the Feature Ledger in .specify/memory/roadmap.md with the shipped feature row per the SDD workflow.
+- [X] T016 Validate with `/web-game-playtest` against quickstart.md scenarios 1–7: entry point, catalog completeness (42/60/8/3/35 counts), category grant, grant everything, idempotency (run twice), persistence (export → reload → import + plain reload), visual consistency inside the fixed 1280×720 viewport; zero console errors (SC-002).
+- [X] T017 FINAL — Verify the implementation matches spec.md: quest-book-style layout (FR-011, SC-006), grant per category working for all five categories (FR-004, US2 scenarios), Grant everything with confirmation (FR-005, US3 scenarios), admin section reachable from the Settings popover only (FR-001, FR-012 — absent from coal `MineScreen`), catalog fully content-derived (FR-014, SC-003), grants persist through save round-trip with no schema change (FR-010, SC-004). Walk each acceptance scenario in spec.md against the built app and fix any mismatch.
 
 ---
 
