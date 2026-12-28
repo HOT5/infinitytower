@@ -60,11 +60,11 @@ export const QUESTS: readonly QuestDef[] = [
     id: "q-tut-table",
     title: "Crafting Time",
     description: "A flat surface turns scavenged material into tools.",
-    reward: "Workbench installed.",
+    reward: "Crafting Table installed.",
     glyph: "bench",
     chapter: "Tutorial",
     prerequisite: { kind: "fact", id: "q-tut-flint" },
-    objectives: [{ label: "Install the workbench", event: { kind: "install", stationId: "workbench", target: 1 } }],
+    objectives: [{ label: "Install the Crafting Table", event: { kind: "install", stationId: "workbench", target: 1 } }],
   },
   {
     id: "q-tut-tools",

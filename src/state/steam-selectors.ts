@@ -160,7 +160,8 @@ const RESOURCE_NAMES: Readonly<Record<string, string>> = {
   science: "Science",
   sand: "Sand",
   flint: "Flint",
-  coke: "Coke",
+  coke: "Coal Coke",
+  "coal-dust": "Coal Dust",
   "wood-pulp": "Wood pulp",
   paper: "Paper",
   "clay-bucket-unfired": "Unfired clay bucket",
@@ -209,7 +210,9 @@ const SOURCE_LABELS: Readonly<Record<string, string>> = {
 };
 
 const RECIPE_LABELS: Readonly<Record<string, string>> = {
-  "build-workbench": "Build workbench",
+  "crush-coal": "Crush Coal",
+  "crush-gravel": "Crush Gravel",
+  "build-workbench": "Build Crafting Table",
   "build-furnace": "Build furnace",
   "make-charcoal": "Make charcoal",
   "smelt-copper": "Smelt copper",
@@ -224,7 +227,7 @@ const RECIPE_LABELS: Readonly<Record<string, string>> = {
   "craft-mortar": "Craft mortar",
   "craft-clay-bucket": "Craft clay bucket",
   "fire-clay-bucket": "Fire clay bucket",
-  "build-lathe": "Build lathe",
+  "build-lathe": "Build Basic Lathe",
   "lathe-pulp": "Turn wood pulp",
   "craft-paper": "Craft paper",
   "craft-oven-gloves": "Craft oven gloves",
@@ -456,7 +459,7 @@ function sourceAction(ctx: SelectorContext, source: SourceDef): SteamActionView 
 function recipeAction(ctx: SelectorContext, recipe: RecipeDef): SteamActionView {
   const installId = recipe.installsStationId;
   const complete =
-    (installId !== undefined && ctx.state.machines[installId]?.installed === true) ||
+    (installId !== undefined && installId !== "furnace" && ctx.state.machines[installId]?.installed === true) ||
     (recipe.oneTime === true && (recipe.emitsFactIds ?? []).some((id) => ctx.state.facts[id] === true));
   const inputsText = Object.entries(recipe.inputs)
     .map(([res, count]) => `${steamResourceName(res)} ${held(ctx.state, res).toString()}/${count.toString()}`)
@@ -489,13 +492,16 @@ function recipeAction(ctx: SelectorContext, recipe: RecipeDef): SteamActionView 
       blocker: { reason: "locked", args: { gateLabel: gate.gateLabel }, jump: gate.gateJump },
     };
   }
-  if (recipe.durationTicks > 0 && ctx.state.manualBatch !== null) {
+  const busy = recipe.stationId === "furnace"
+    ? ctx.state.furnaces.includes(null) ? null : ctx.state.furnaces[0]
+    : ctx.state.manualBatch;
+  if (recipe.durationTicks > 0 && busy) {
     return {
       ...base,
       state: "busy",
       blocker: {
         reason: "busy",
-        args: { scope: "furnace", ticksRemaining: ctx.state.manualBatch.ticksRemaining },
+        args: { scope: "furnace", ticksRemaining: busy.ticksRemaining },
         jump: { tab: "workshop", controlId: "manual-current" },
       },
     };
@@ -812,8 +818,8 @@ export function selectSteamView(state: SteamState, content: SteamContent, tab: S
   const addNet = (resourceId: string, qty: Decimal): void => {
     net[resourceId] = (net[resourceId] ?? ZERO).add(qty);
   };
-  const manual = state.manualBatch;
-  if (manual !== null) {
+  for (const manual of [state.manualBatch, ...state.furnaces]) {
+    if (!manual) continue;
     const recipe = content.recipes.find((r) => r.id === manual.recipeId);
     if (recipe !== undefined && recipe.durationTicks > 0) {
       for (const [resourceId, qty] of Object.entries(recipe.outputs)) {
@@ -881,8 +887,8 @@ export function selectSteamView(state: SteamState, content: SteamContent, tab: S
   }
 
   const activeBatches: SteamBatchView[] = [];
-  const manualSlot = state.manualBatch;
-  if (manualSlot !== null) {
+  for (const manualSlot of [state.manualBatch, ...state.furnaces]) {
+    if (!manualSlot) continue;
     const recipe = content.recipes.find((r) => r.id === manualSlot.recipeId);
     if (recipe !== undefined) {
       activeBatches.push({

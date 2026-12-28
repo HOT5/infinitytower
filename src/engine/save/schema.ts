@@ -17,7 +17,7 @@ export const SAVE_KEY = "infinity-tower/070-save";
 export const CURRENT_SAVE_VERSION = 21;
 export const STEAM_SAVE_KEY = "infinity-tower/steam-save";
 export const STEAM_BACKUP_KEY = "infinity-tower/steam-save-backup";
-export const STEAM_SAVE_VERSION = 23;
+export const STEAM_SAVE_VERSION = 24;
 export const VEIN_SAVE_KEY = "infinity-tower/vein-save";
 export const VEIN_SAVE_VERSION = 3;
 
@@ -271,6 +271,7 @@ export interface SerializedSteamLegacyState {
 export interface SerializedSteamState {
   inventory: Record<string, string>;
   machines: Record<string, SteamMachineState>;
+  furnaces: (ManualBatchState | null)[];
   manualBatch: ManualBatchState | null;
   proof: { batches: number; ticks: number; output: Record<string, string> };
   facts: Record<string, boolean>;
@@ -292,6 +293,7 @@ export function serializeSteam(state: SteamState): SerializedSteamState {
   const serialized: SerializedSteamState = {
     inventory: serializeDecimalMap(state.inventory),
     machines,
+    furnaces: state.furnaces.map(batch => batch && { ...batch }),
     manualBatch: state.manualBatch === null ? null : { ...state.manualBatch },
     proof: {
       batches: state.proof.batches,

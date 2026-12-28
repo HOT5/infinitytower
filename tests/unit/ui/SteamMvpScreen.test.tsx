@@ -68,12 +68,14 @@ describe("Steam MVP shell — machine states", () => {
 
   it("shows furnace-busy reasons and manual slot progress", () => {
     const state = runSteamWalkthrough(steamContent, 140000);
-    state.manualBatch = { recipeId: "make-charcoal", ticksRemaining: 2 };
+    state.furnaces[0] = { recipeId: "make-charcoal", ticksRemaining: 2 };
     seedSteam(state, 140000);
     render(<SteamMvpScreen />);
-    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
-    expect(document.getElementById("recipe-smelt-copper-reason")?.textContent).toBe("Furnace busy, 2 s remaining.");
-    expect(screen.getByText("Make charcoal · 2 s remaining")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Production" }));
+    fireEvent.click(screen.getByTitle("Furnace"));
+    expect(screen.getByText("All furnaces are busy")).toBeVisible();
+    expect(screen.getByText("2 s")).toBeVisible();
+    expect(document.getElementById("recipe-smelt-copper")).toHaveAttribute("aria-disabled", "true");
   });
 
   it("shows the paused processor with the boiler cause", () => {
@@ -106,7 +108,7 @@ describe("Steam MVP shell — inventory composition", () => {
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
       "Forest",
       "Mine",
-      "Workshop",
+      "Production",
       "Power",
       "Tower",
       "Inventory",
@@ -118,18 +120,20 @@ describe("Steam MVP shell — inventory composition", () => {
     expect(document.getElementById("gather-mine-stone")).not.toBeNull();
     expect(document.getElementById("gather-mine-copper")?.closest(".row")).toHaveClass("awaiting-stage");
     expect(document.getElementById("gather-mine-iron")?.closest(".row")).toHaveClass("awaiting-stage");
+    expect(document.querySelector("#inventory [id^=recipe-]")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Production" }));
     expect(document.getElementById("recipe-build-workbench")).not.toBeNull();
-    expect(document.getElementById("recipe-build-furnace")?.closest(".row")).not.toHaveClass("awaiting-stage");
+    expect(document.getElementById("recipe-build-furnace")?.closest(".recipe")).not.toHaveClass("awaiting-stage");
   });
 
-  it("reveals the steam line rows in the Inventory ledger once bronze unlocks them", () => {
+  it("keeps gathering in Inventory without duplicate production controls", () => {
     const state = runSteamWalkthrough(steamContent, 637000);
     seedSteam(state, 637000);
     render(<SteamMvpScreen />);
     fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
-    expect(document.getElementById("gather-spring-water")).not.toBeNull();
-    expect(document.getElementById("recipe-build-processor")).not.toBeNull();
-    expect(document.getElementById("recipe-smelt-copper")).not.toBeNull();
+    expect(document.querySelector("#inventory #gather-spring-water")).toBeNull();
+    expect(document.querySelector("#inventory #recipe-build-processor")).toBeNull();
+    expect(document.querySelector("#inventory #recipe-smelt-copper")).toBeNull();
     expect(document.getElementById("gather-mine-copper")?.closest(".row")).not.toHaveClass("awaiting-stage");
   });
 
@@ -225,7 +229,7 @@ describe("Steam MVP shell — forest scene", () => {
     expect(document.querySelector("canvas.vein-field")).not.toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
     expect(document.getElementById("forest-scene")).toBeNull();
-    expect(document.querySelector('canvas[width="192"]')).not.toBeNull();
+    expect(document.querySelector('canvas[width="432"]')).not.toBeNull();
   });
 
   it("ignores clicks on the display-only scene canvas", () => {
@@ -346,12 +350,12 @@ describe("Steam MVP shell — mine prospect lock and identification readout", ()
     const prospect = document.getElementById("discover-vein")!;
     expect(prospect).toHaveAttribute("aria-disabled", "true");
     expect(document.getElementById("discover-vein-reason")?.textContent).toBe(
-      "Craft a pickaxe first in the Workshop.",
+      "Craft a pickaxe first in Production.",
     );
     expect(document.getElementById("identifying-progress")).toBeNull();
     const before = store.getVein().state;
     fireEvent.click(prospect);
-    expect(document.getElementById("feedback")?.textContent).toBe("Craft a pickaxe first in the Workshop.");
+    expect(document.getElementById("feedback")?.textContent).toBe("Craft a pickaxe first in Production.");
     expect(store.getVein().state).toBe(before);
   });
 
@@ -364,7 +368,7 @@ describe("Steam MVP shell — mine prospect lock and identification readout", ()
     for (let i = 0; i < 2; i += 1) {
       fireEvent.click(document.getElementById("vein-gather-wood")!);
     }
-    fireEvent.click(screen.getByRole("tab", { name: "Workshop" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Production" }));
     fireEvent.click(document.getElementById("craft-pickaxe-1")!);
     fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
     const prospect = document.getElementById("discover-vein")!;
@@ -382,7 +386,7 @@ describe("Steam MVP shell — mine prospect lock and identification readout", ()
     for (let i = 1; i < 10; i++) fireEvent.click(prospect);
     expect(prospect.textContent).toBe("Search for a vein");
     expect(document.querySelector("#mine-controls .action-result")?.textContent).toContain("Discovered");
-    fireEvent.click(screen.getByRole("tab", { name: "Workshop" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Production" }));
     expect(document.getElementById("feedback")?.textContent).toBe("");
   });
 });
@@ -471,7 +475,7 @@ describe("Steam MVP shell — mine dig stone row", () => {
     expect(document.getElementById("gather-mine-stone")).not.toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
     expect(document.getElementById("discover-vein")).toHaveAttribute("aria-disabled", "true");
-    expect(document.getElementById("discover-vein-reason")?.textContent).toBe("Craft a pickaxe first in the Workshop.");
+    expect(document.getElementById("discover-vein-reason")?.textContent).toBe("Craft a pickaxe first in Production.");
     expect(document.getElementById("mine-block")).toBeNull();
     expect(document.getElementById("vein-counter")?.textContent).toContain("Prospected veins: 0");
   });
@@ -718,7 +722,7 @@ describe("Steam MVP shell — settings popover and reset progress", () => {
   it("resets identically from any tab because the popover lives in the shared header", () => {
     seedProgress();
     render(<SteamMvpScreen />);
-    fireEvent.click(screen.getByRole("tab", { name: "Workshop" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Production" }));
     openSettings();
     mouseClickReset();
     expect(document.getElementById("feedback")?.textContent).toBe("Progress reset.");

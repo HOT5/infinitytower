@@ -99,6 +99,7 @@ export interface SteamLegacyState {
 export interface SteamState {
   inventory: Record<string, Decimal>;
   machines: Record<StationId, SteamMachineState>;
+  furnaces: (ManualBatchState | null)[];
   manualBatch: ManualBatchState | null;
   proof: SteamProofState;
   facts: Record<string, boolean>;

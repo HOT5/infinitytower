@@ -21,7 +21,7 @@ import {
 } from "../../../src/engine/save/schema";
 import { runSteamWalkthrough, snapshotState, stock, v21SteamFixture } from "./fixtures";
 
-describe("v23 slot lifecycle", () => {
+describe("v24 slot lifecycle", () => {
   beforeEach(() => {
     localStorage.clear();
     loadSteamGame(0, steamContent);
@@ -65,17 +65,17 @@ describe("v23 slot lifecycle", () => {
     expect(ticked.summary.machineBlockers["steam-boiler"]).toBe("no-order");
   });
 
-  it("round-trips a mid-game v23 save through the slot", () => {
+  it("round-trips a mid-game v24 save through the slot", () => {
     const state = runSteamWalkthrough(steamContent, 435000);
     expect(saveSteamGame(state, 435000)).toBe(true);
     const loaded = loadSteamGame(435000, steamContent);
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
     expect(snapshotState(loaded.state)).toBe(snapshotState(state));
-    expect(loaded.state.manualBatch).toEqual({ recipeId: "alloy-bronze", ticksRemaining: 5 });
+    expect(loaded.state.furnaces[0]).toEqual({ recipeId: "alloy-bronze", ticksRemaining: 5 });
   });
 
-  it("prefers the v23 slot over the v21 slot and never re-runs migration", () => {
+  it("prefers the v24 slot over the v21 slot and never re-runs migration", () => {
     const v21Bytes = JSON.stringify(v21SteamFixture());
     localStorage.setItem(SAVE_KEY, v21Bytes);
     const first = loadSteamGame(61000, steamContent);
@@ -282,7 +282,7 @@ describe("v23 slot lifecycle", () => {
   });
 
   it("loads a pre-tutorial v23 save losslessly with tutorial facts defaulting false", () => {
-    expect(STEAM_SAVE_VERSION).toBe(23);
+    expect(STEAM_SAVE_VERSION).toBe(24);
     let seeded = createInitialSteamState(60000, steamContent);
     seeded = {
       ...seeded,
@@ -300,7 +300,7 @@ describe("v23 slot lifecycle", () => {
     delete inventory["wooden-axe"];
     localStorage.setItem(
       STEAM_SAVE_KEY,
-      JSON.stringify({ ...envelope, state: { ...envelope.state, facts, inventory } }),
+      JSON.stringify({ ...envelope, version: 23, state: { ...envelope.state, facts, inventory } }),
     );
     const loaded = loadSteamGame(60000, steamContent);
     expect(loaded.ok).toBe(true);
@@ -319,7 +319,7 @@ describe("v23 slot lifecycle", () => {
   });
 });
 
-describe("v22 to v23 migration", () => {
+describe("v22 to v24 migration", () => {
   beforeEach(() => {
     localStorage.clear();
     loadSteamGame(0, steamContent);
@@ -433,4 +433,31 @@ describe("v22 to v23 migration", () => {
     expect(localStorage.getItem(STEAM_SAVE_KEY)).toBe(corruptBytes);
     expect(warn).toHaveBeenCalled();
   });
+});
+it("migrates a running furnace, fills the next slot and replays both exactly once", () => {
+  const state = runSteamWalkthrough(steamContent, 140000);
+  const old = toSteamEnvelope(state, 140000);
+  const legacy = { ...old, version: 23, state: { ...old.state, furnaces: undefined,
+    inventory: { ...old.state.inventory, wood: "2", stone: "8", charcoal: "0" },
+    manualBatch: { recipeId: "make-charcoal", ticksRemaining: 3 } } };
+  const migrated = resumeSteamSave(legacy, 140000, steamContent);
+  if (!migrated.ok) throw new Error(migrated.reason);
+  expect(migrated.state.furnaces).toEqual([legacy.state.manualBatch]);
+  expect(migrated.state.manualBatch).toBeNull();
+  const start = (s: SteamState, recipeId: string) => applySteamCommand(s, { kind: "startRecipe", recipeId, nowMs: 140000 }, steamContent);
+  const built = start(migrated.state, "build-furnace").state;
+  expect(stock(built, "stone")).toBe("0");
+  const busy = start(built, "make-charcoal").state;
+  expect(start(busy, "make-charcoal").blockReason).toBe("busy");
+  expect(stock(busy, "wood")).toBe("1");
+  const loaded = resumeSteamSave(toSteamEnvelope(busy, 140000), 143000, steamContent);
+  if (!loaded.ok) throw new Error(loaded.reason);
+  expect(loaded.state.furnaces).toEqual([null, null]);
+  expect(stock(loaded.state, "charcoal")).toBe("4");
+  const again = resumeSteamSave(toSteamEnvelope(loaded.state, 143000), 145000, steamContent);
+  if (!again.ok) throw new Error(again.reason);
+  expect(stock(again.state, "charcoal")).toBe("4");
+  const invalid = toSteamEnvelope(busy, 140000);
+  invalid.state.furnaces[0] = { recipeId: "craft-paper", ticksRemaining: 1 };
+  expect(resumeSteamSave(invalid, 140000, steamContent).ok).toBe(false);
 });

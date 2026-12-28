@@ -147,6 +147,8 @@ describe("steamContent", () => {
       "build-coke-oven",
       "craft-coke-oven-brick",
       "coke-oven-coke",
+      "crush-coal",
+      "crush-gravel",
       "craft-mortar",
       "craft-clay-bucket",
       "fire-clay-bucket",
@@ -433,6 +435,7 @@ describe("gate map", () => {
       ["q-t0-tools", "grind-redstone"],
     ] as const) {
       const opened = withFact(benchState, factId);
+      if (recipeId === "grind-redstone") opened.machines.mortar = { ...opened.machines.mortar, installed: true };
       const attempt = applySteamCommand(opened, { kind: "startRecipe", recipeId, nowMs: 0 }, steamContent);
       expect(attempt.blockReason, `${recipeId} behind ${factId}`).not.toBe("locked");
     }
