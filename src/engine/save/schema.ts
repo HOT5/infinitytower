@@ -17,7 +17,7 @@ export const SAVE_KEY = "infinity-tower/070-save";
 export const CURRENT_SAVE_VERSION = 21;
 export const STEAM_SAVE_KEY = "infinity-tower/steam-save";
 export const STEAM_BACKUP_KEY = "infinity-tower/steam-save-backup";
-export const STEAM_SAVE_VERSION = 24;
+export const STEAM_SAVE_VERSION = 25;
 export const VEIN_SAVE_KEY = "infinity-tower/vein-save";
 export const VEIN_SAVE_VERSION = 4;
 

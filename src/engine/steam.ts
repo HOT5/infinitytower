@@ -1,5 +1,6 @@
-import { ZERO, type Decimal } from "../lib/decimal";
-import { HAND_STATION_ID } from "../content/steam";
+import { ZERO, d, type Decimal } from "../lib/decimal";
+import { HAND_STATION_ID, SMELT_BATCH_SIZE } from "../content/steam";
+import { veinContent } from "../content/veins";
 import type {
   AmountMap,
   GoalDef,
@@ -310,12 +311,21 @@ export function advanceSteam(state: SteamState, nowMs: number, content: SteamCon
       for (const [id, qty] of Object.entries(recipe.outputs)) {
         inventory[id] = (inventory[id] ?? ZERO).add(qty);
       }
+      for (const [id, qty] of Object.entries(batch.gain ?? {})) {
+        inventory[id] = (inventory[id] ?? ZERO).add(d(qty));
+      }
       current = { ...current, inventory };
       completedRecipeCounts[recipe.id] = (completedRecipeCounts[recipe.id] ?? 0) + 1;
       for (const factId of recipe.emitsFactIds ?? []) {
         current = { ...current, facts: { ...current.facts, [factId]: true } };
       }
-      current = settleFacts(bumpCounters(current, content, event => event.kind === "recipe" && event.recipeId === recipe.id), content);
+      let counted = bumpCounters(current, content, event => event.kind === "recipe" && event.recipeId === recipe.id);
+      for (const [ingotId, qty] of Object.entries(batch.gain ?? {})) {
+        for (let i = 0; i < qty; i++) {
+          counted = bumpCounters(counted, content, event => event.kind === "smelt" && event.ingotId === ingotId);
+        }
+      }
+      current = settleFacts(counted, content);
     }
     const machineTick = settleMachineTick(current, content);
     current = machineTick.state;
@@ -409,6 +419,7 @@ export function installationFull(state: SteamState, content: SteamContent, id: s
 }
 
 function applyStartRecipe(state: SteamState, recipeId: string, content: SteamContent): Transition {
+  if (recipeId === "smelt-batch") return { state, blockReason: "invalid-command", facts: [] };
   const recipe = content.recipes.find((r) => r.id === recipeId);
   if (!recipe) return { state, blockReason: "invalid-command", facts: [] };
   const stationId = recipe.stationId;
@@ -455,6 +466,39 @@ function applyStartRecipe(state: SteamState, recipeId: string, content: SteamCon
     furnaces[slot] = batch;
     next = { ...next, furnaces };
   }
+  return { state: next, blockReason: null, facts: [] };
+}
+
+function applySmeltBatch(
+  state: SteamState,
+  command: Extract<SteamCommand, { kind: "startSmeltBatch" }>,
+): Transition {
+  if (state.machines.furnace?.installed !== true) {
+    return { state, blockReason: "locked", facts: [] };
+  }
+  const slot = state.furnaces.indexOf(null);
+  if (slot < 0) return { state, blockReason: "busy", facts: [] };
+  const entries = Object.entries(command.ores);
+  if (entries.length === 0) return { state, blockReason: "invalid-command", facts: [] };
+  let total = 0;
+  const gain: Record<string, number> = {};
+  const spend: Record<string, Decimal> = {};
+  for (const [oreId, qty] of entries) {
+    if (!Number.isSafeInteger(qty) || qty < 1) return { state, blockReason: "invalid-command", facts: [] };
+    const recipe = veinContent.smeltRecipes.find((entry) => entry.sources.includes(oreId));
+    if (recipe === undefined) return { state, blockReason: "invalid-command", facts: [] };
+    total += qty;
+    if (total > SMELT_BATCH_SIZE) return { state, blockReason: "invalid-command", facts: [] };
+    gain[recipe.ingotId] = (gain[recipe.ingotId] ?? 0) + qty;
+    spend[oreId] = d(qty);
+  }
+  spend.charcoal = d(1);
+  for (const [resourceId, qty] of Object.entries(spend)) {
+    if ((state.inventory[resourceId] ?? ZERO).lt(qty)) return { state, blockReason: "missing-input", facts: [] };
+  }
+  const furnaces = [...state.furnaces];
+  furnaces[slot] = { recipeId: "smelt-batch", ticksRemaining: total, gain };
+  const next = subtractInputs({ ...state, furnaces }, spend);
   return { state: next, blockReason: null, facts: [] };
 }
 
@@ -555,6 +599,8 @@ export function applySteamCommand(state: SteamState, command: SteamCommand, cont
     applied = applyAdjust(settled, command.gain, command.spend);
   } else if (command.kind === "startRecipe") {
     applied = applyStartRecipe(settled, command.recipeId, content);
+  } else if (command.kind === "startSmeltBatch") {
+    applied = applySmeltBatch(settled, command);
   } else if (command.kind === "runMachine") {
     applied = applyRunMachine(settled, command, content);
   } else if (command.kind === "stopRepeat") {

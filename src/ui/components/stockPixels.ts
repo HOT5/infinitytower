@@ -3,10 +3,8 @@ const iron = "........../.....hh.../...hhlls../.hhlllss../.hllllsbs./.slssbbba./
 
 export const stockPixels: Record<string, string> = {
   copperIngot: copper,
+  tinIngot: "........../.....hh.../...hhddc../.hhdddcc../.hddddccc./.cddcccbs./.cccbss.../.ssss.....",
   ironIngot: iron,
-  "copper-ingot": copper,
-  "iron-ingot": iron,
-  "tin-ingot": "........../.....hh.../...hhddc../.hhdddcc../.hddddccc./.cddcccbs./.cccbss.../.ssss.....",
   "bronze-ingot": "........../.....oo.../...oottw../.ootttrw../.ottttrrw./.wttwwwwa./.wwwwaa.../.aaaa.....",
   flint: ".......l../.....hls../...hllssb./..hlsssb../..lssbbb../.lssbbb.../.ssbba..../.bbaa.....",
   gravel: "........../....lls.../..sslsb.../.lhsbb.ll./.ssb..lsb./...lhssbb./.lslsbb.../.sbbbaass.",

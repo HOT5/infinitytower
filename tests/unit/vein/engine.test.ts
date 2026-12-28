@@ -343,38 +343,6 @@ describe("identification safety — SC-004 full-field simulation at every tier",
   });
 });
 
-describe("applyVeinCommand — smelt (US2)", () => {
-  it("smelts 1 ore into 1 ingot from every contract source", () => {
-    for (const recipe of veinContent.smeltRecipes) {
-      for (const oreId of recipe.sources) {
-        const state = createInitialVeinState(1, veinContent);
-        const inventory: Record<string, Decimal> = { [oreId]: d(3) };
-        const result = applyVeinCommand(state, { kind: "smelt", oreId }, veinContent, inventory);
-        expect(result.blockReason, `${oreId}`).toBeNull();
-        expect(result.spend?.[oreId]?.toString()).toBe("1");
-        expect(result.gain?.[recipe.ingotId]?.toString()).toBe("1");
-      }
-    }
-  });
-
-  it("denies non-source and exempt ores without consuming anything", () => {
-    const state = createInitialVeinState(1, veinContent);
-    const inventory: Record<string, Decimal> = { lignite: d(5), coal: d(5), tin: d(5), copper: d(1) };
-    for (const oreId of ["lignite", "coal", "tin", "rocksalt"]) {
-      const denied = applyVeinCommand(state, { kind: "smelt", oreId }, veinContent, inventory);
-      expect(denied.blockReason, oreId).toBe("invalid-command");
-      expect(denied.state).toBe(state);
-    }
-  });
-
-  it("denies smelting without ore and consumes nothing", () => {
-    const state = createInitialVeinState(1, veinContent);
-    const denied = applyVeinCommand(state, { kind: "smelt", oreId: "copper" }, veinContent, {});
-    expect(denied.blockReason).toBe("missing-input");
-    expect(denied.state).toBe(state);
-  });
-});
-
 describe("applyVeinCommand — craftPickaxe (US2)", () => {
   it("runs the tier 1 to 3 ladder from smelted inputs and keeps owned tiers permanent", () => {
     let state = createInitialVeinState(1, veinContent);

@@ -61,8 +61,9 @@ describe("vein atlas index", () => {
       "dirt",
       "charcoal",
       "science",
-      "copper-ingot",
-      "tin-ingot",
+      "copperIngot",
+      "tinIngot",
+      "ironIngot",
       "bronze-ingot",
     ];
     for (const gap of gaps) {

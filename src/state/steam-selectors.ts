@@ -155,8 +155,8 @@ const RESOURCE_NAMES: Readonly<Record<string, string>> = {
   gravel: "Gravel",
   dirt: "Dirt",
   charcoal: "Charcoal",
-  "copper-ingot": "Copper ingot",
-  "tin-ingot": "Tin ingot",
+  copperIngot: "Copper ingot",
+  tinIngot: "Tin ingot",
   "bronze-ingot": "Bronze ingot",
   gold: "Gold ore",
   science: "Science",
@@ -169,7 +169,7 @@ const RESOURCE_NAMES: Readonly<Record<string, string>> = {
   "clay-bucket-unfired": "Unfired clay bucket",
   "clay-bucket": "Clay bucket",
   "oven-gloves": "Oven gloves",
-  "iron-ingot": "Iron ingot",
+  ironIngot: "Iron ingot",
   brick: "Brick",
   "redstone-ore": "Redstone ore",
   "redstone-dust": "Redstone dust",
@@ -212,8 +212,7 @@ const RECIPE_LABELS: Readonly<Record<string, string>> = {
   "build-workbench": "Build Crafting Table",
   "build-furnace": "Build furnace",
   "make-charcoal": "Make charcoal",
-  "smelt-copper": "Smelt copper",
-  "smelt-tin": "Smelt tin",
+  "smelt-batch": "Smelt batch",
   "alloy-bronze": "Alloy bronze",
   "build-boiler": "Build boiler",
   "build-processor": "Build steam processor",
@@ -228,7 +227,6 @@ const RECIPE_LABELS: Readonly<Record<string, string>> = {
   "lathe-pulp": "Turn wood pulp",
   "craft-paper": "Craft paper",
   "craft-oven-gloves": "Craft oven gloves",
-  "smelt-iron": "Smelt iron",
   "fire-brick": "Fire bricks",
   "build-primitive-blast-furnace": "Build primitive blast furnace",
   "pbf-smelt-iron": "Smelt iron with coke",
@@ -246,11 +244,6 @@ const VEIN_MATERIAL_NAMES: ReadonlyMap<string, string> = new Map(
   veinContent.materials.map((material) => [material.id, material.displayName]),
 );
 
-const VEIN_INGOT_LABELS: Readonly<Record<string, string>> = {
-  copperIngot: "Copper ingot",
-  ironIngot: "Iron ingot",
-};
-
 export function steamResourceName(resourceId: string): string {
   return RESOURCE_NAMES[resourceId] ?? resourceId;
 }
@@ -265,7 +258,7 @@ export function steamRecipeLabel(recipeId: string): string {
 
 export function steamUnit(amount: number, resourceId: string): string {
   const name = steamResourceName(resourceId).toLowerCase();
-  const plural = resourceId.endsWith("-ingot") && String(amount) !== "1" ? "s" : "";
+  const plural = /ingot$/i.test(resourceId) && String(amount) !== "1" ? "s" : "";
   return `${amount} ${name}${plural}`;
 }
 
@@ -378,6 +371,7 @@ function eventJump(ctx: SelectorContext, goal: GoalDef, event: GoalEvent): Steam
     return { tab: tabOfControlId(ctx.content, controlId), controlId };
   }
   if (event.kind === "install") return installRecipeJump(ctx, event.stationId);
+  if (event.kind === "smelt") return { tab: "workshop", controlId: "smelt-batch" };
   if (event.kind === "pickaxe") {
     const controlId = `craft-pickaxe-${event.tier}`;
     return { tab: tabOfControlId(ctx.content, controlId), controlId };
@@ -810,6 +804,7 @@ export function selectSteamView(state: SteamState, content: SteamContent, tab: S
     actions.push(sourceAction(ctx, source));
   }
   for (const recipe of content.recipes) {
+    if (recipe.id === "smelt-batch") continue;
     if (content.machines.some((m) => m.behavior === "batch" && m.allowedRecipeIds.includes(recipe.id))) continue;
     if (tabOfControlId(content, `recipe-${recipe.id}`) !== tab) continue;
     actions.push(recipeAction(ctx, recipe));
@@ -875,7 +870,7 @@ export function selectSteamView(state: SteamState, content: SteamContent, tab: S
       const rate = net[resourceId] ?? ZERO;
       return {
         resourceId,
-        name: VEIN_MATERIAL_NAMES.get(resourceId) ?? VEIN_INGOT_LABELS[resourceId] ?? steamResourceName(resourceId),
+        name: VEIN_MATERIAL_NAMES.get(resourceId) ?? steamResourceName(resourceId),
         available: available.toString(),
         reserved: reserved.gt(ZERO) ? `${reserved.toString()} reserved` : "",
         net: rate.gt(ZERO) || rate.lt(ZERO) ? `${rate.gt(ZERO) ? "+" : ""}${Number(rate.toFixed(2))}/s` : "",

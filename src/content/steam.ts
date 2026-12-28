@@ -70,6 +70,7 @@ export type GoalEvent =
   | { kind: "gather"; sourceId: SourceId; target: number }
   | { kind: "install"; stationId: StationId; target: number }
   | { kind: "recipe"; recipeId: RecipeId; target: number }
+  | { kind: "smelt"; ingotId: ResourceId; target: number }
   | { kind: "pickaxe"; tier: number; target: number }
   | { kind: "proof"; recipeId: RecipeId; batches: number; ticks: number; output: AmountMap };
 
@@ -89,6 +90,7 @@ export interface SteamContent {
 }
 
 export const HAND_STATION_ID = "hand";
+export const SMELT_BATCH_SIZE = 8;
 
 const LEGACY_ACCESS_ORE_IDS: readonly ResourceId[] = ["coal", "iron", "copper", "gold"];
 
@@ -108,8 +110,8 @@ export const steamContent: SteamContent = {
     "coal-dust",
     "dirt",
     "charcoal",
-    "copper-ingot",
-    "tin-ingot",
+    "copperIngot",
+    "tinIngot",
     "bronze-ingot",
     "gold",
     "science",
@@ -121,7 +123,7 @@ export const steamContent: SteamContent = {
     "clay-bucket-unfired",
     "clay-bucket",
     "oven-gloves",
-    "iron-ingot",
+    "ironIngot",
     "brick",
     "redstone-ore",
     "redstone-dust",
@@ -242,25 +244,17 @@ export const steamContent: SteamContent = {
       requirement: { kind: "installed", stationId: "furnace" },
     },
     {
-      id: "smelt-copper",
+      id: "smelt-batch",
       stationId: "furnace",
-      inputs: { copper: d(1), charcoal: d(1) },
-      outputs: { "copper-ingot": d(1) },
-      durationTicks: 4,
-      requirement: { kind: "installed", stationId: "furnace" },
-    },
-    {
-      id: "smelt-tin",
-      stationId: "furnace",
-      inputs: { tin: d(1), charcoal: d(1) },
-      outputs: { "tin-ingot": d(1) },
-      durationTicks: 4,
+      inputs: {},
+      outputs: {},
+      durationTicks: SMELT_BATCH_SIZE,
       requirement: { kind: "installed", stationId: "furnace" },
     },
     {
       id: "alloy-bronze",
       stationId: "furnace",
-      inputs: { "copper-ingot": d(3), "tin-ingot": d(1) },
+      inputs: { copperIngot: d(3), tinIngot: d(1) },
       outputs: { "bronze-ingot": d(4) },
       durationTicks: 5,
       requirement: { kind: "installed", stationId: "furnace" },
@@ -287,7 +281,7 @@ export const steamContent: SteamContent = {
       id: "steam-smelt-copper",
       stationId: "steam-processor",
       inputs: { copper: d(1) },
-      outputs: { "copper-ingot": d(2) },
+      outputs: { copperIngot: d(2) },
       durationTicks: 5,
       requirement: {
         kind: "all",
@@ -397,14 +391,6 @@ export const steamContent: SteamContent = {
       requirement: EMPTY,
     },
     {
-      id: "smelt-iron",
-      stationId: "furnace",
-      inputs: { iron: d(1), charcoal: d(1) },
-      outputs: { "iron-ingot": d(1) },
-      durationTicks: 4,
-      requirement: { kind: "installed", stationId: "furnace" },
-    },
-    {
       id: "fire-brick",
       stationId: "furnace",
       inputs: { clay: d(2) },
@@ -415,7 +401,7 @@ export const steamContent: SteamContent = {
     {
       id: "build-primitive-blast-furnace",
       stationId: HAND_STATION_ID,
-      inputs: { brick: d(8), "iron-ingot": d(2) },
+      inputs: { brick: d(8), ironIngot: d(2) },
       outputs: {},
       durationTicks: 0,
       requirement: EMPTY,
@@ -425,14 +411,14 @@ export const steamContent: SteamContent = {
       id: "pbf-smelt-iron",
       stationId: "primitive-blast-furnace",
       inputs: { iron: d(3), coke: d(1) },
-      outputs: { "iron-ingot": d(3) },
+      outputs: { ironIngot: d(3) },
       durationTicks: 5,
       requirement: { kind: "installed", stationId: "primitive-blast-furnace" },
     },
     {
       id: "craft-hammer",
       stationId: "workbench",
-      inputs: { "iron-ingot": d(2), wood: d(2) },
+      inputs: { ironIngot: d(2), wood: d(2) },
       outputs: { hammer: d(1) },
       durationTicks: 0,
       requirement: EMPTY,
@@ -440,7 +426,7 @@ export const steamContent: SteamContent = {
     {
       id: "craft-wrench",
       stationId: "workbench",
-      inputs: { "iron-ingot": d(2), wood: d(2) },
+      inputs: { ironIngot: d(2), wood: d(2) },
       outputs: { wrench: d(1) },
       durationTicks: 0,
       requirement: EMPTY,
@@ -448,7 +434,7 @@ export const steamContent: SteamContent = {
     {
       id: "craft-file",
       stationId: "workbench",
-      inputs: { "iron-ingot": d(2), wood: d(2) },
+      inputs: { ironIngot: d(2), wood: d(2) },
       outputs: { file: d(1) },
       durationTicks: 0,
       requirement: EMPTY,
@@ -456,7 +442,7 @@ export const steamContent: SteamContent = {
     {
       id: "craft-screwdriver",
       stationId: "workbench",
-      inputs: { "iron-ingot": d(2), wood: d(2) },
+      inputs: { ironIngot: d(2), wood: d(2) },
       outputs: { screwdriver: d(1) },
       durationTicks: 0,
       requirement: EMPTY,
@@ -464,7 +450,7 @@ export const steamContent: SteamContent = {
     {
       id: "craft-saw",
       stationId: "workbench",
-      inputs: { "iron-ingot": d(2), wood: d(2) },
+      inputs: { ironIngot: d(2), wood: d(2) },
       outputs: { saw: d(1) },
       durationTicks: 0,
       requirement: EMPTY,
@@ -472,7 +458,7 @@ export const steamContent: SteamContent = {
     {
       id: "craft-crowbar",
       stationId: "workbench",
-      inputs: { "iron-ingot": d(2), wood: d(2) },
+      inputs: { ironIngot: d(2), wood: d(2) },
       outputs: { crowbar: d(1) },
       durationTicks: 0,
       requirement: EMPTY,
@@ -512,7 +498,7 @@ export const steamContent: SteamContent = {
     {
       id: "furnace",
       behavior: "manual",
-      allowedRecipeIds: ["make-charcoal", "smelt-copper", "smelt-tin", "alloy-bronze", "fire-clay-bucket", "smelt-iron", "fire-brick"],
+      allowedRecipeIds: ["make-charcoal", "smelt-batch", "alloy-bronze", "fire-clay-bucket", "fire-brick"],
       requirement: EMPTY,
       maxCount: Number.MAX_SAFE_INTEGER,
     },
@@ -836,6 +822,14 @@ export function validateSteamContent(content: SteamContent): readonly string[] {
             problems.push(`${where} recipe event target must be an integer >= 1`);
           }
           break;
+        case "smelt":
+          if (!resourceIds.has(event.ingotId)) {
+            problems.push(`${where} smelt event references unknown ingot "${event.ingotId}"`);
+          }
+          if (!Number.isInteger(event.target) || event.target < 1) {
+            problems.push(`${where} smelt event target must be an integer >= 1`);
+          }
+          break;
         case "proof":
           if (!recipeIds.has(event.recipeId)) {
             problems.push(`${where} proof event references unknown recipe "${event.recipeId}"`);
@@ -876,7 +870,7 @@ export function validateSteamContent(content: SteamContent): readonly string[] {
     for (const event of goal.events) {
       if (event.kind === "gather") addEdge(`goal:${goal.id}`, `source:${event.sourceId}`);
       else if (event.kind === "install") addEdge(`goal:${goal.id}`, `station:${event.stationId}`);
-      else if (event.kind !== "pickaxe") addEdge(`goal:${goal.id}`, `recipe:${event.recipeId}`);
+      else if (event.kind !== "pickaxe" && event.kind !== "smelt") addEdge(`goal:${goal.id}`, `recipe:${event.recipeId}`);
     }
   }
   for (const source of content.sources) {
@@ -946,6 +940,8 @@ export function validateSteamContent(content: SteamContent): readonly string[] {
       case "recipe":
       case "proof":
         return runnableRecipes.has(event.recipeId);
+      case "smelt":
+        return reachableStations.has("furnace");
       case "pickaxe":
         return true;
     }

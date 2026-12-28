@@ -5,8 +5,8 @@ import { steamContent } from "../../../src/content/steam";
 import { layerBlockBudget, veinContent } from "../../../src/content/veins";
 import { createInitialMiningState } from "../../../src/engine/state";
 import { createInitialSteamState } from "../../../src/engine/steam";
-import { applyVeinCommand } from "../../../src/engine/vein";
 import { loadVeinGame, saveVeinGame } from "../../../src/engine/save/storage";
+import { applyVeinCommand } from "../../../src/engine/vein";
 import { SAVE_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY, toEnvelope, toSteamEnvelope } from "../../../src/engine/save/schema";
 import type { SteamLegacyState, SteamState } from "../../../src/engine/model";
 
@@ -141,10 +141,6 @@ describe("vein save envelope and single-inventory loading (contract §5)", () =>
     for (const mix of veinContent.mixes) {
       expect(counts.get(mix.id) ?? 0, `mix ${mix.id}`).toBeGreaterThanOrEqual(2);
     }
-    const smelted = applyVeinCommand(state, { kind: "smelt", oreId: "copper" }, veinContent, { copper: d(1) });
-    expect(smelted.blockReason).toBeNull();
-    expect(smelted.spend?.["copper"]?.toString()).toBe("1");
-    expect(smelted.gain?.["copperIngot"]?.toString()).toBe("1");
   });
 
   it("a legacy steam envelope with the legacy slice no longer feeds a hidden vein ledger and stays untouched", () => {

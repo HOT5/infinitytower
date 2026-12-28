@@ -76,6 +76,7 @@ export interface SteamMachineState {
 export interface ManualBatchState {
   recipeId: RecipeId;
   ticksRemaining: number;
+  gain?: Record<string, number>;
 }
 
 export interface SteamProofState {
@@ -112,6 +113,7 @@ export interface SteamState {
 export type SteamCommand =
   | { kind: "gather"; sourceId: SourceId; nowMs: number }
   | { kind: "startRecipe"; recipeId: RecipeId; nowMs: number }
+  | { kind: "startSmeltBatch"; ores: Record<string, number>; nowMs: number }
   | { kind: "runMachine"; machineId: MachineId; mode: "once" | "repeat"; nowMs: number }
   | { kind: "stopRepeat"; machineId: MachineId; nowMs: number }
   | { kind: "toggleMachine"; machineId: MachineId; nowMs: number }
@@ -147,7 +149,6 @@ export type VeinCommand =
   | { kind: "discover" }
   | { kind: "mineBlock" }
   | { kind: "mineVein"; cellIndex: number }
-  | { kind: "smelt"; oreId: string }
   | { kind: "craftPickaxe"; tier: number };
 
 export interface VeinTransition {

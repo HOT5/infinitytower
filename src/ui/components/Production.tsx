@@ -187,7 +187,7 @@ function RecipeCard({row,state}: {row: ProductionRow; state: SteamState}) {
         const have = state.inventory[id] ?? ZERO;
         const short = need.sub(have);
         return <div key={id} className="book-cost">
-          <BookIcon id={id} />{steamResourceName(id.replace("Ingot", "-ingot"))}
+          <BookIcon id={id} />{steamResourceName(id)}
           <span>Have {have.toString()} / Need {need.toString()}</span>
           {short.gt(ZERO) ? <b className="warn">{short.toString()} short</b> : <b className="good" aria-label="Enough">&#10003;</b>}
         </div>;

@@ -7,6 +7,7 @@ import type { SteamState } from "../../../src/engine/model";
 export type WalkthroughAction =
   | { kind: "gather"; sourceId: string }
   | { kind: "startRecipe"; recipeId: string }
+  | { kind: "startSmeltBatch"; ores: Record<string, number> }
   | { kind: "runMachine"; machineId: string; mode: "once" | "repeat" }
   | { kind: "toggleMachine"; machineId: string };
 
@@ -26,6 +27,13 @@ function recipeBatches(recipeId: string, fromMs: number, count: number, spacingM
   return Array.from({ length: count }, (_, i) => ({
     nowMs: fromMs + i * spacingMs,
     action: { kind: "startRecipe" as const, recipeId },
+  }));
+}
+
+function smeltBatches(ores: readonly Record<string, number>[], fromMs: number, spacingMs: number): WalkthroughStep[] {
+  return ores.map((batch, i) => ({
+    nowMs: fromMs + i * spacingMs,
+    action: { kind: "startSmeltBatch" as const, ores: { ...batch } },
   }));
 }
 
@@ -54,11 +62,11 @@ export const steamWalkthrough: readonly WalkthroughStep[] = [
   ...recipeBatches("lathe-pulp", 259000, 16, 2000),
   ...recipeBatches("craft-paper", 292000, 8, 1000),
   { nowMs: 301000, action: { kind: "startRecipe", recipeId: "craft-oven-gloves" } },
-  ...recipeBatches("smelt-copper", 303000, 24, 4000),
-  ...gathers("mine-iron", 402000, 36, 0),
-  ...recipeBatches("smelt-tin", 402000, 8, 4000),
-  ...recipeBatches("alloy-bronze", 435000, 4, 5000),
-  ...recipeBatches("smelt-iron", 456000, 36, 4000),
+  ...smeltBatches([{ copper: 8 }, { copper: 8 }, { copper: 8 }], 303000, 8000),
+  ...smeltBatches([{ tin: 8 }], 327000, 8000),
+  ...gathers("mine-iron", 328000, 36, 0),
+  ...recipeBatches("alloy-bronze", 336000, 4, 5000),
+  ...smeltBatches([{ iron: 8 }, { iron: 8 }, { iron: 8 }, { iron: 8 }, { iron: 4 }], 357000, 8000),
   { nowMs: 601000, action: { kind: "startRecipe", recipeId: "craft-hammer" } },
   { nowMs: 602000, action: { kind: "startRecipe", recipeId: "craft-wrench" } },
   { nowMs: 603000, action: { kind: "startRecipe", recipeId: "craft-file" } },

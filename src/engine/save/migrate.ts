@@ -221,7 +221,15 @@ function deserializeSteamState(raw: unknown, content: SteamContent): SteamState 
         ticksRemaining > recipe.durationTicks || !machines[recipe.stationId]?.installed || content.machines.find(m => m.id === recipe.stationId)?.behavior !== "manual") {
       throw new Error(`invalid active recipe "${String(value.recipeId)}"`);
     }
-    return { recipeId: recipe.id, ticksRemaining };
+    let gain: Record<string, number> | undefined;
+    if (value.gain !== undefined) {
+      if (!isPlainObject(value.gain)) throw new Error("invalid batch gain");
+      gain = {};
+      for (const [resourceId, qty] of Object.entries(value.gain)) {
+        gain[resourceId] = requireCount(qty, `batch.gain.${resourceId}`);
+      }
+    }
+    return { recipeId: recipe.id, ticksRemaining, gain };
   }
   const manualBatch = parseBatch(raw.manualBatch ?? null, false);
   if (!Array.isArray(raw.furnaces) || Boolean(machines.furnace?.installed) !== (raw.furnaces.length > 0)) {
@@ -284,6 +292,45 @@ function deserializeSteamState(raw: unknown, content: SteamContent): SteamState 
 
 const STEAM_PREVIOUS_SAVE_VERSION = 22;
 
+const REMOVED_SMELT_RECIPES: Readonly<Record<string, string>> = {
+  "smelt-copper": "copperIngot",
+  "smelt-tin": "tinIngot",
+  "smelt-iron": "ironIngot",
+};
+
+const RENAMED_INGOT_RESOURCES: Readonly<Record<string, string>> = {
+  "copper-ingot": "copperIngot",
+  "tin-ingot": "tinIngot",
+  "iron-ingot": "ironIngot",
+};
+
+function rewriteSmeltBatch(value: unknown): unknown {
+  if (!isPlainObject(value) || typeof value.recipeId !== "string") return value;
+  const ingotId = REMOVED_SMELT_RECIPES[value.recipeId];
+  if (ingotId === undefined) return value;
+  return { ...value, recipeId: "smelt-batch", gain: { [ingotId]: 1 } };
+}
+
+function mergeRenamedIngotKeys(source: Record<string, unknown>): Record<string, unknown> {
+  const merged = { ...source };
+  for (const [oldKey, newKey] of Object.entries(RENAMED_INGOT_RESOURCES)) {
+    const oldQty = merged[oldKey];
+    if (oldQty === undefined) continue;
+    delete merged[oldKey];
+    merged[newKey] = parseDecimal(merged[newKey] ?? "0", newKey).add(parseDecimal(oldQty, oldKey)).toString();
+  }
+  return merged;
+}
+
+function renameIngotResources(state: Record<string, unknown>): Record<string, unknown> {
+  if (!isPlainObject(state.inventory)) return state;
+  const next: Record<string, unknown> = { ...state, inventory: mergeRenamedIngotKeys(state.inventory) };
+  if (isPlainObject(state.proof) && isPlainObject(state.proof.output)) {
+    next.proof = { ...state.proof, output: mergeRenamedIngotKeys(state.proof.output) };
+  }
+  return next;
+}
+
 function stripRemovedGoalTracking(state: Record<string, unknown>): Record<string, unknown> {
   const result = { ...state };
   if (isPlainObject(state.facts)) {
@@ -323,7 +370,8 @@ export function resumeSteamSave(raw: unknown, nowMs: number, content: SteamConte
   }
   if (raw.version === STEAM_PREVIOUS_SAVE_VERSION || raw.version === 23) {
     try {
-      const old = raw.version === 23 ? raw.state : stripRemovedGoalTracking(raw.state);
+      const base = raw.version === 23 ? raw.state : stripRemovedGoalTracking(raw.state);
+      const old: Record<string, unknown> = { ...renameIngotResources(base), manualBatch: rewriteSmeltBatch(base.manualBatch) };
       const batch = old.manualBatch;
       const smelting = isPlainObject(batch) && content.recipes.some(r => r.id === batch.recipeId && r.stationId === "furnace");
       const installed = isPlainObject(old.machines) && isPlainObject(old.machines.furnace) && old.machines.furnace.installed === true;
@@ -332,6 +380,17 @@ export function resumeSteamSave(raw: unknown, nowMs: number, content: SteamConte
         manualBatch: smelting ? null : batch,
         furnaces: installed || smelting ? [smelting ? batch : null] : [],
       }, content);
+      const replay = advanceSteam(state, nowMs, content);
+      return { ok: true, state: replay.state, summary: replay.summary };
+    } catch (err) {
+      return { ok: false, raw, reason: err instanceof Error ? err.message : String(err) };
+    }
+  }
+  if (raw.version === 24) {
+    try {
+      const renamed = renameIngotResources(raw.state);
+      const furnaces = Array.isArray(renamed.furnaces) ? renamed.furnaces.map(rewriteSmeltBatch) : renamed.furnaces;
+      const state = deserializeSteamState({ ...renamed, furnaces }, content);
       const replay = advanceSteam(state, nowMs, content);
       return { ok: true, state: replay.state, summary: replay.summary };
     } catch (err) {
