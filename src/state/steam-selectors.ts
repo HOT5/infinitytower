@@ -13,6 +13,8 @@ import type {
   SteamContent,
 } from "../content/steam";
 import { QUESTS, questEvents, questTitle, type QuestDef } from "../content/quest-book";
+import { steamContent } from "../content/steam";
+import { formatInt } from "../lib/format";
 import { allocateUtilities, batchRecipeOf, requirementMet } from "../engine/utility";
 import { researchedOverride } from "../engine/legacy";
 import type {
@@ -21,6 +23,7 @@ import type {
   SteamRunMode,
   SteamState,
   UtilityAllocation,
+  VeinState,
 } from "../engine/model";
 
 export type SteamTabId = "forest" | "mine" | "workshop" | "power" | "tower";
@@ -1031,6 +1034,88 @@ function questObjectives(state: SteamState, quest: QuestDef): QuestBookObjective
     }
   }
   return rows;
+}
+
+export type AdminCategory = "resources" | "materials" | "stations" | "pickaxes" | "quests";
+
+export interface AdminCatalogEntry {
+  id: string;
+  label: string;
+  category: AdminCategory;
+  owned: string;
+  chapter?: string;
+}
+
+export interface AdminCategoryGroup {
+  id: AdminCategory;
+  label: string;
+  entries: readonly AdminCatalogEntry[];
+}
+
+export type AdminCatalog = readonly AdminCategoryGroup[];
+
+function stationLabel(stationId: string): string {
+  return stationId
+    .split("-")
+    .map((part, index) => (index === 0 ? part.charAt(0).toUpperCase() + part.slice(1) : part))
+    .join(" ");
+}
+
+export function selectAdminCatalog(steam: SteamState, vein: VeinState): AdminCatalog {
+  const held = (resourceId: string): string => formatInt(steam.inventory[resourceId] ?? ZERO);
+  return [
+    {
+      id: "resources",
+      label: "Resources",
+      entries: steamContent.resources.map((resourceId) => ({
+        id: resourceId,
+        label: steamResourceName(resourceId),
+        category: "resources" as const,
+        owned: held(resourceId),
+      })),
+    },
+    {
+      id: "materials",
+      label: "Vein Materials",
+      entries: veinContent.materials.map((material) => ({
+        id: material.id,
+        label: material.displayName,
+        category: "materials" as const,
+        owned: held(material.id),
+      })),
+    },
+    {
+      id: "stations",
+      label: "Stations",
+      entries: steamContent.machines.map((def) => ({
+        id: def.id,
+        label: stationLabel(def.id),
+        category: "stations" as const,
+        owned: steam.machines[def.id]?.installed === true ? "Installed" : "Not installed",
+      })),
+    },
+    {
+      id: "pickaxes",
+      label: "Pickaxes",
+      entries: veinContent.pickaxes.map((pickaxe) => ({
+        id: `pickaxe-${pickaxe.tier}`,
+        label: pickaxe.name,
+        category: "pickaxes" as const,
+        owned: vein.pickaxesOwned.includes(pickaxe.tier) ? "Owned" : "Not owned",
+      })),
+    },
+    {
+      id: "quests",
+      label: "Quests",
+      entries: QUESTS.map((quest) => ({
+        id: quest.id,
+        label: quest.title,
+        category: "quests" as const,
+        owned: steam.facts[quest.id] === true ? "Completed" : "Not completed",
+        chapter: quest.chapter,
+      })),
+    },
+  ];
 }
 
 export function selectQuestBook(state: SteamState): readonly QuestBookEntry[] {

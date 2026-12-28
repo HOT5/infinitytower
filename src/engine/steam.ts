@@ -1,5 +1,5 @@
 import { ZERO, d, type Decimal } from "../lib/decimal";
-import { HAND_STATION_ID, SMELT_BATCH_SIZE } from "../content/steam";
+import { ADMIN_GRANT_AMOUNT, HAND_STATION_ID, SMELT_BATCH_SIZE } from "../content/steam";
 import { veinContent } from "../content/veins";
 import type {
   AmountMap,
@@ -15,6 +15,7 @@ import { settleLegacyTick } from "./legacy";
 import { PRODUCER_OFFLINE_CAP_MS } from "./power";
 import { allocateUtilities, batchRecipeOf, requirementMet } from "./utility";
 import type {
+  AdminGrantScope,
   BlockReason,
   ReplayResult,
   ReplaySummary,
@@ -619,6 +620,62 @@ function applySetReserve(
   return { state: { ...state, machines: { ...state.machines, [def.id]: next } }, blockReason: null, facts: [] };
 }
 
+function applyAdminGrant(state: SteamState, scope: AdminGrantScope, content: SteamContent): Transition {
+  const grantResources = scope === "resources" || scope === "all";
+  const grantMaterials = scope === "materials" || scope === "all";
+  const grantStations = scope === "stations" || scope === "all";
+  const grantQuests = scope === "quests" || scope === "all";
+  let inventory = state.inventory;
+  if (grantResources || grantMaterials) {
+    const ids = new Set<string>([
+      ...(grantResources ? content.resources : []),
+      ...(grantMaterials ? veinContent.materials.map((material) => material.id) : []),
+    ]);
+    for (const resourceId of ids) {
+      inventory = { ...inventory, [resourceId]: (inventory[resourceId] ?? ZERO).add(ADMIN_GRANT_AMOUNT) };
+    }
+  }
+  let machines = state.machines;
+  let furnaces = state.furnaces;
+  if (grantStations) {
+    for (const def of content.machines) {
+      if (machines[def.id]?.installed === true) continue;
+      const placement = 1 + Math.max(0, ...Object.values(machines).map((ms) => ms.placement));
+      machines = { ...machines, [def.id]: { ...machineDefaults(def), installed: true, placement } };
+      if (def.id === "furnace" && furnaces.length < def.maxCount) furnaces = [...furnaces, null];
+    }
+  }
+  let facts = state.facts;
+  let counters = state.counters;
+  let proof = state.proof;
+  if (grantQuests) {
+    for (const goal of content.goals) {
+      facts = { ...facts, [goal.id]: true };
+      for (const [index, event] of goal.events.entries()) {
+        if (event.kind === "proof") {
+          if (proof.batches < event.batches || proof.ticks < event.ticks) {
+            proof = {
+              ...proof,
+              batches: Math.max(proof.batches, event.batches),
+              ticks: Math.max(proof.ticks, event.ticks),
+            };
+          }
+          const output = { ...proof.output };
+          for (const [resourceId, qty] of Object.entries(event.output)) {
+            if ((output[resourceId] ?? ZERO).lt(qty)) output[resourceId] = qty;
+          }
+          proof = { ...proof, output };
+        } else {
+          const key = counterKey(goal.id, index);
+          if ((counters[key] ?? 0) < event.target) counters = { ...counters, [key]: event.target };
+        }
+      }
+    }
+  }
+  const next = settleFacts({ ...state, inventory, machines, furnaces, facts, counters, proof }, content);
+  return { state: next, blockReason: null, facts: [] };
+}
+
 export function applySteamCommand(state: SteamState, command: SteamCommand, content: SteamContent): Transition {
   if (!Number.isInteger(command.nowMs)) {
     return { state, blockReason: "invalid-command", facts: [] };
@@ -631,6 +688,8 @@ export function applySteamCommand(state: SteamState, command: SteamCommand, cont
     applied = applyGather(settled, command.sourceId, content);
   } else if (command.kind === "adjust") {
     applied = applyAdjust(settled, command.gain, command.spend);
+  } else if (command.kind === "adminGrant") {
+    applied = applyAdminGrant(settled, command.scope, content);
   } else if (command.kind === "startRecipe") {
     applied = applyStartRecipe(settled, command.recipeId, content);
   } else if (command.kind === "startSmeltBatch") {

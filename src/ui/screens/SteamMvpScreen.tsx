@@ -7,6 +7,7 @@ import { Production, type ProductionRow } from "../components/Production";
 import { StationScene } from "../components/StationScene";
 import { OreSprite } from "../components/OreSprite";
 import { PixelIcon } from "../components/PixelIcon";
+import { AdminPanel } from "../components/AdminPanel";
 import { QuestBook } from "../components/QuestBook";
 import { clampCurrent } from "../components/ProgressMeter";
 import { VeinDepthRow } from "../components/VeinDepthRow";
@@ -275,6 +276,7 @@ export function SteamMvpScreen() {
   }, [tab, stationId]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
   const pendingFocusRef = useRef<string | null>(null);
   const tabRefs = useRef(new Map<TopTab, HTMLButtonElement | null>());
   const settingsChipRef = useRef<HTMLButtonElement | null>(null);
@@ -1522,6 +1524,9 @@ export function SteamMvpScreen() {
                 <input id="import-save" type="file" accept=".json,application/json" onChange={handleImportFile} />
               </div>
               <div className="controls">
+                <button className="button" id="admin-grants" onClick={() => { setSettingsOpen(false); setAdminOpen(true); }}>
+                  Admin grants
+                </button>
                 <button className="button reset-progress" id="reset-progress" onClick={handleResetProgress}>
                   Reset progress
                 </button>
@@ -1583,6 +1588,16 @@ export function SteamMvpScreen() {
           onClose={() => {
             setBookOpen(false);
             document.getElementById("open-quest-book")?.focus();
+          }}
+        />
+      ) : null}
+      {adminOpen ? (
+        <AdminPanel
+          steam={runtime}
+          vein={veinRuntime}
+          onClose={() => {
+            setAdminOpen(false);
+            document.getElementById("settings-toggle")?.focus();
           }}
         />
       ) : null}

@@ -92,6 +92,7 @@ export interface SteamContent {
 
 export const HAND_STATION_ID = "hand";
 export const SMELT_BATCH_SIZE = 8;
+export const ADMIN_GRANT_AMOUNT: Decimal = d(100);
 
 const LEGACY_ACCESS_ORE_IDS: readonly ResourceId[] = ["coal", "iron", "copper", "gold"];
 
