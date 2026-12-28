@@ -5,6 +5,8 @@
 > end of every feature (it is a Constitution quality gate). New SDD features should
 > read this first to understand the system before writing a spec.
 
+**188 Flint crafting** - Flint is no longer hand-gathered: the Forest "Collect flint" row is gone and flint now comes from a workbench recipe (3 Gravel → 1 Flint, 1 s) replacing `crush-gravel`; tutorial/tier-0 quests realigned to gravel-first order (q-tut-flint gathers gravel, q-tut-tools crafts flint); Wooden Axe recipe/tool deleted; Mine "Dig stone" gated behind the Flint pickaxe with "Requires Flint pickaxe." (UI-level guard, engine untouched). No save migration; costs unchanged.
+
 **184 Compact Inventory** - Approved A grid shows positive stock and mined minerals, with live counts and accessible item details. UI only, Steam v24 unchanged.
 
 **179 — Production** · Station rail, reusable Mortar, parallel furnace batches and Steam v24 migration from v22/v23. Forest and Mine retain separate tabs and the vein stock.

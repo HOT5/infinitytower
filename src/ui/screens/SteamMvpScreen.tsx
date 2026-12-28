@@ -54,8 +54,7 @@ const SOURCE_TABS: readonly SteamTabId[] = ["forest", "mine", "workshop", "power
 
 const RECIPE_NOUNS: Readonly<Record<string, string>> = {
   "crush-coal": "Coal Dust",
-  "crush-gravel": "Flint",
-  "craft-wood-axe": "Wooden Axe",
+  "craft-flint": "Flint",
   "build-workbench": "Crafting Table",
   "build-furnace": "Furnace",
   "make-charcoal": "Charcoal",
@@ -676,7 +675,6 @@ export function SteamMvpScreen() {
 
   const veinRowIconName = (id: string): string => {
     if (id === "vein-gather-wood") return "wood";
-    if (id === "vein-gather-flint") return "flint";
     if (id.startsWith("forest-")) return id.slice("forest-".length);
     if (id.startsWith("craft-pickaxe-")) return "pick";
     if (id.startsWith("smelt-")) return "ingot";
@@ -741,7 +739,6 @@ export function SteamMvpScreen() {
 
   const onVeinGather = (sourceId: string, label: string, id: string): void => {
     if (sourceId === "forest-wood") forestSceneRef.current?.fell();
-    if (sourceId === "forest-flint") forestSceneRef.current?.pulse("flint");
     const action = allTabAction(`gather-${sourceId}`);
     if (action === undefined || action.command === null) return;
     store.dispatchSteam({ ...action.command, nowMs: Date.now() });
@@ -797,13 +794,6 @@ export function SteamMvpScreen() {
       onClick: () => onVeinGather("forest-wood", "Cut wood", "vein-gather-wood"),
     },
     {
-      id: "vein-gather-flint",
-      noun: "Flint",
-      outputsText: "1 Flint",
-      verb: "Gather flint",
-      onClick: () => onVeinGather("forest-flint", "Gather flint", "vein-gather-flint"),
-    },
-    {
       id: "forest-dirt",
       noun: "Dirt",
       outputsText: "1 Dirt",
@@ -854,6 +844,10 @@ export function SteamMvpScreen() {
   ];
 
   const onMineStonePress = (): void => {
+    if (equippedLevel(veinRuntime.state) < 1) {
+      announce("mine-stone", "Requires Flint pickaxe.");
+      return;
+    }
     const action = allTabAction("gather-mine-stone");
     if (action === undefined) return;
     const before = store.getSteam().state?.inventory["stone"] ?? ZERO;
@@ -969,7 +963,7 @@ export function SteamMvpScreen() {
       reason: action.state === "busy" ? "Crafting in progress" : rowBlocker(action),
       onClick: () => onActionClick(action),
     };
-    if (recipe.id === "craft-mortar" || recipe.id.startsWith("crush-")) productionRows.unshift(row);
+    if (recipe.id === "craft-mortar" || recipe.id === "craft-flint" || recipe.id.startsWith("crush-")) productionRows.unshift(row);
     else productionRows.push(row);
   }
   if (station === "build" && !state.machines.workbench?.installed) productionRows.push(craftingRows[0]);
@@ -1419,10 +1413,15 @@ export function SteamMvpScreen() {
                 <div className="compact-row">
                   <div>
                     <div className="pixel-row-name"><PixelIcon name="stone" /><b>Stone</b></div>
-                    {result("mine-stone")}
-                    {message.owner !== "mine-stone" && <small>+1 Stone per dig</small>}
+                    {result("mine-stone", equippedTier < 1 ? "Requires Flint pickaxe." : "")}
+                    <small id="mine-stone-reason" className="compact-reason">
+                      {equippedTier < 1 ? "Requires Flint pickaxe." : message.owner !== "mine-stone" ? "+1 Stone per dig" : ""}
+                    </small>
                   </div>
-                  <button className="button" id="mine-stone" aria-label="Dig stone" onClick={onMineStonePress}>Dig stone</button>
+                  <button className="button" id="mine-stone" aria-label="Dig stone"
+                    aria-disabled={equippedTier < 1}
+                    aria-describedby={equippedTier < 1 ? "mine-stone-reason" : undefined}
+                    onClick={onMineStonePress}>Dig stone</button>
                 </div>
               </section>
             </div>

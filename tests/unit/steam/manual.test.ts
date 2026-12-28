@@ -107,11 +107,11 @@ describe("fixture schedule to the coke-oven opening", () => {
       state = gather(state, "mine-stone", 105000 + i * 1000);
     }
     for (let i = 0; i < 3; i++) {
-      state = gather(state, "forest-flint", 117000 + i * 1000);
+      state = gather(state, "forest-gravel", 117000 + i * 1000);
     }
     expect(stock(state, "wood")).toBe("5");
     expect(stock(state, "stone")).toBe("12");
-    expect(stock(state, "flint")).toBe("3");
+    expect(stock(state, "gravel")).toBe("3");
 
     const bench = start(state, "build-workbench", 120000);
     expect(bench.blockReason).toBeNull();

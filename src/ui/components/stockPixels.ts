@@ -33,5 +33,4 @@ export const stockPixels: Record<string, string> = {
   leather: "........../.tt....tt./.toottoot./..toooow../..tttotw../.totttttt./.ttwwwwtt./.ww....ww.",
   string: "........../...hhhl.../..h...lh../.lhhhhhl../.hlh..lh../.lhhhhl.../....ll..h./......hh..",
   wool: "........../...hhhhl../..hhhhhhh./.hhhhhhll./.hhllhhll./.lhhhllls./..llllss../...sss....",
-  "wooden-axe": ".....o..../....ooto../...ootttt./....ttttw./...to.ww../..to....../.to......./.w........",
 };

@@ -185,7 +185,6 @@ const RESOURCE_NAMES: Readonly<Record<string, string>> = {
   leather: "Leather",
   string: "String",
   wool: "Wool",
-  "wooden-axe": "Wooden axe",
 };
 
 const SOURCE_LABELS: Readonly<Record<string, string>> = {
@@ -194,7 +193,6 @@ const SOURCE_LABELS: Readonly<Record<string, string>> = {
   "forest-gravel": "Collect gravel",
   "forest-dirt": "Dig dirt",
   "forest-sand": "Collect sand",
-  "forest-flint": "Collect flint",
   "field-scavenge": "Scavenge the field",
   "mine-stone": "Collect loose stone",
   "mine-copper": "Mine copper",
@@ -210,7 +208,7 @@ const SOURCE_LABELS: Readonly<Record<string, string>> = {
 
 const RECIPE_LABELS: Readonly<Record<string, string>> = {
   "crush-coal": "Crush Coal",
-  "crush-gravel": "Crush Gravel",
+  "craft-flint": "Craft flint",
   "build-workbench": "Build Crafting Table",
   "build-furnace": "Build furnace",
   "make-charcoal": "Make charcoal",
@@ -241,7 +239,6 @@ const RECIPE_LABELS: Readonly<Record<string, string>> = {
   "craft-saw": "Craft saw",
   "craft-crowbar": "Craft crowbar",
   "grind-redstone": "Grind redstone",
-  "craft-wood-axe": "Craft wooden axe",
 };
 
 
@@ -293,7 +290,7 @@ function sourceVerb(sourceId: string): string {
   if (sourceId === "forest-wood") return "Cut";
   if (sourceId === "mine-stone") return "Collect";
   if (sourceId === "spring-water") return "Draw";
-  if (sourceId === "forest-sand" || sourceId === "forest-flint") return "Collect";
+  if (sourceId === "forest-sand") return "Collect";
   if (sourceId === "field-scavenge") return "Scavenge";
   return "Mine";
 }

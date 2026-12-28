@@ -136,7 +136,6 @@ export const steamContent: SteamContent = {
     "leather",
     "string",
     "wool",
-    "wooden-axe",
   ],
   sources: [
     { id: "forest-wood", tab: "Forest", gain: { wood: d(1) }, requirement: EMPTY },
@@ -144,7 +143,6 @@ export const steamContent: SteamContent = {
     { id: "forest-gravel", tab: "Forest", gain: { gravel: d(1) }, requirement: EMPTY },
     { id: "forest-dirt", tab: "Forest", gain: { dirt: d(1) }, requirement: EMPTY },
     { id: "forest-sand", tab: "Forest", gain: { sand: d(1) }, requirement: EMPTY },
-    { id: "forest-flint", tab: "Forest", gain: { flint: d(1) }, requirement: EMPTY },
     {
       id: "field-scavenge",
       tab: "Forest",
@@ -332,12 +330,12 @@ export const steamContent: SteamContent = {
       requirement: { kind: "installed", stationId: "mortar" },
     },
     {
-      id: "crush-gravel",
+      id: "craft-flint",
       stationId: "workbench",
-      inputs: { gravel: d(1) },
+      inputs: { gravel: d(3) },
       outputs: { "flint": d(1) },
       durationTicks: 1,
-      requirement: { kind: "installed", stationId: "mortar" },
+      requirement: EMPTY,
     },
     {
       id: "craft-mortar",
@@ -486,14 +484,6 @@ export const steamContent: SteamContent = {
       durationTicks: 1,
       requirement: { kind: "all", terms: [{ kind: "fact", id: "q-t0-tools" }, { kind: "installed", stationId: "mortar" }] },
     },
-    {
-      id: "craft-wood-axe",
-      stationId: "workbench",
-      inputs: { wood: d(3) },
-      outputs: { "wooden-axe": d(1) },
-      durationTicks: 1,
-      requirement: EMPTY,
-    },
   ],
   machines: [
     {
@@ -502,7 +492,7 @@ export const steamContent: SteamContent = {
       allowedRecipeIds: [
         "craft-coke-oven-brick",
         "craft-mortar",
-        "crush-gravel",
+        "craft-flint",
         "crush-coal",
         "craft-clay-bucket",
         "craft-paper",
@@ -514,7 +504,6 @@ export const steamContent: SteamContent = {
         "craft-saw",
         "craft-crowbar",
         "grind-redstone",
-        "craft-wood-axe",
       ],
       requirement: EMPTY,
       maxCount: 1,

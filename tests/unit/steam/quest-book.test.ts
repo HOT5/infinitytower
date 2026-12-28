@@ -225,7 +225,7 @@ describe("Stone Age registry", () => {
         ["install", "coke-oven", 1],
       ],
       "q-t0-coke-fuel": [["recipe", "make-charcoal", 1]],
-      "q-t0-copper-sky": [["gather", "forest-flint", 3]],
+      "q-t0-copper-sky": [["gather", "forest-gravel", 3]],
       "q-t0-basic-processing": [["gather", "mine-stone", 12]],
       "q-t0-mortar": [["recipe", "craft-mortar", 1]],
       "q-t0-barrel": [
