@@ -237,11 +237,11 @@ export const steamContent: SteamContent = {
     },
     {
       id: "make-charcoal",
-      stationId: "furnace",
+      stationId: "coke-oven",
       inputs: { wood: d(1) },
       outputs: { charcoal: d(2) },
       durationTicks: 3,
-      requirement: { kind: "installed", stationId: "furnace" },
+      requirement: { kind: "installed", stationId: "coke-oven" },
     },
     {
       id: "smelt-batch",
@@ -498,7 +498,7 @@ export const steamContent: SteamContent = {
     {
       id: "furnace",
       behavior: "manual",
-      allowedRecipeIds: ["make-charcoal", "smelt-batch", "alloy-bronze", "fire-clay-bucket", "fire-brick"],
+      allowedRecipeIds: ["smelt-batch", "alloy-bronze", "fire-clay-bucket", "fire-brick"],
       requirement: EMPTY,
       maxCount: Number.MAX_SAFE_INTEGER,
     },
@@ -526,7 +526,7 @@ export const steamContent: SteamContent = {
     {
       id: "coke-oven",
       behavior: "manual",
-      allowedRecipeIds: ["coke-oven-coke"],
+      allowedRecipeIds: ["make-charcoal", "coke-oven-coke"],
       requirement: EMPTY,
       maxCount: 1,
     },
