@@ -61,7 +61,6 @@ export function createInitialVeinState(nowMs: number, content: VeinContent): Vei
     version: VEIN_SAVE_VERSION,
     rng: createRng(`vein-${nowMs}`),
     cells: generateVeinField(content),
-    stock: {},
     pickaxesOwned: [],
     characterCell: 0,
   };
@@ -132,14 +131,6 @@ export function respawnVein(
   return { value: freshCell(pick.value, content), rng: pick.rng };
 }
 
-export function stockAdd(stock: Record<string, Decimal>, id: string, qty: Decimal): Record<string, Decimal> {
-  return { ...stock, [id]: (stock[id] ?? d(0)).add(qty) };
-}
-
-export function stockRemove(stock: Record<string, Decimal>, id: string, qty: Decimal): Record<string, Decimal> {
-  return { ...stock, [id]: (stock[id] ?? d(0)).sub(qty) };
-}
-
 function breakBlock(
   state: VeinState,
   cellIndex: number,
@@ -154,7 +145,7 @@ function breakBlock(
   if (equipped <= 0 || (!identifying && levelOf(content, draw.value) > equipped)) {
     return { state: { ...state, rng }, blockReason: "tool-gap" };
   }
-  const stock = stockAdd(state.stock, draw.value, d(1));
+  const gain = { [draw.value]: d(1) };
   const remainders = [...cell.remainders] as [Decimal, Decimal, Decimal, Decimal];
   remainders[cell.layerIndex] = remainders[cell.layerIndex].sub(d(1));
   const discoveredProgress =
@@ -169,7 +160,7 @@ function breakBlock(
       discoveredProgress,
       identified: discoveredProgress >= content.tuning.identificationThreshold,
     };
-    return { state: { ...state, rng, cells, stock }, blockReason: null };
+    return { state: { ...state, rng, cells }, blockReason: null, gain };
   }
   if (cell.layerIndex < VEIN_LAYER_COUNT - 1) {
     cells[cellIndex] = {
@@ -179,28 +170,20 @@ function breakBlock(
       discoveredProgress,
       identified: discoveredProgress >= content.tuning.identificationThreshold,
     };
-    return { state: { ...state, rng, cells, stock }, blockReason: null };
+    return { state: { ...state, rng, cells }, blockReason: null, gain };
   }
   const respawn = respawnVein(state.cells, cellIndex, rng, content);
   cells[cellIndex] = respawn.value;
-  return { state: { ...state, rng: respawn.rng, cells, stock }, blockReason: null };
+  return { state: { ...state, rng: respawn.rng, cells }, blockReason: null, gain };
 }
 
 export function applyVeinCommand(
   state: VeinState,
   command: VeinCommand,
   content: VeinContent,
+  inventory: Record<string, Decimal>,
 ): VeinTransition {
   switch (command.kind) {
-    case "gather": {
-      const source = content.gatherSources.find((entry) => entry.id === command.sourceId);
-      if (source === undefined) return { state, blockReason: "invalid-command" };
-      let stock = state.stock;
-      for (const [id, qty] of Object.entries(source.gain)) {
-        stock = stockAdd(stock, id, qty);
-      }
-      return { state: { ...state, stock }, blockReason: null };
-    }
     case "discover": {
       if (equippedLevel(state) <= 0) return { state, blockReason: "tool-gap" };
       const target = nextUnknownCell(state.cells, state.characterCell);
@@ -220,11 +203,14 @@ export function applyVeinCommand(
     case "smelt": {
       const recipe = content.smeltRecipes.find((entry) => entry.sources.includes(command.oreId));
       if (recipe === undefined) return { state, blockReason: "invalid-command" };
-      const have = state.stock[command.oreId] ?? d(0);
+      const have = inventory[command.oreId] ?? d(0);
       if (have.lt(d(1))) return { state, blockReason: "missing-input" };
-      let stock = stockRemove(state.stock, command.oreId, d(1));
-      stock = stockAdd(stock, recipe.ingotId, d(1));
-      return { state: { ...state, stock }, blockReason: null };
+      return {
+        state,
+        blockReason: null,
+        spend: { [command.oreId]: d(1) },
+        gain: { [recipe.ingotId]: d(1) },
+      };
     }
     case "craftPickaxe": {
       const def = content.pickaxes.find((entry) => entry.tier === command.tier);
@@ -233,16 +219,15 @@ export function applyVeinCommand(
       if (def.prerequisiteTier !== null && !state.pickaxesOwned.includes(def.prerequisiteTier)) {
         return { state, blockReason: "locked" };
       }
-      let stock = state.stock;
+      const spend: Record<string, Decimal> = {};
       for (const [id, qty] of Object.entries(def.inputs)) {
-        if ((stock[id] ?? d(0)).lt(qty)) return { state, blockReason: "missing-input" };
-      }
-      for (const [id, qty] of Object.entries(def.inputs)) {
-        stock = stockRemove(stock, id, qty);
+        if ((inventory[id] ?? d(0)).lt(qty)) return { state, blockReason: "missing-input" };
+        spend[id] = qty;
       }
       return {
-        state: { ...state, stock, pickaxesOwned: [...state.pickaxesOwned, def.tier] },
+        state: { ...state, pickaxesOwned: [...state.pickaxesOwned, def.tier] },
         blockReason: null,
+        spend,
       };
     }
     default:
