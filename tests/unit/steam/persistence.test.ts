@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { steamContent } from "../../../src/content/steam";
+import { REMOVED_GOAL_IDS } from "../../../src/content/quest-book";
+import { veinContent } from "../../../src/content/veins";
 import { advanceSteam, applySteamCommand, createInitialSteamState } from "../../../src/engine/steam";
 import {
   exportSteamSave,
@@ -7,7 +9,7 @@ import {
   loadSteamGame,
   saveSteamGame,
 } from "../../../src/engine/save/storage";
-import { resumeSteamSave } from "../../../src/engine/save/migrate";
+import { carriedStockFromLegacy, resumeSteamSave } from "../../../src/engine/save/migrate";
 import {
   SAVE_KEY,
   STEAM_BACKUP_KEY,
@@ -17,7 +19,7 @@ import {
 } from "../../../src/engine/save/schema";
 import { runSteamWalkthrough, snapshotState, stock, v21SteamFixture } from "./fixtures";
 
-describe("v22 slot lifecycle", () => {
+describe("v23 slot lifecycle", () => {
   beforeEach(() => {
     localStorage.clear();
     loadSteamGame(0, steamContent);
@@ -26,34 +28,34 @@ describe("v22 slot lifecycle", () => {
     vi.restoreAllMocks();
   });
 
-  it("imports the 87 s snapshot, replays to the 117 s win, and the 118 s tick adds no seventh batch or second win", () => {
-    const at87 = runSteamWalkthrough(steamContent, 87000);
-    const direct = runSteamWalkthrough(steamContent, 117000);
-    expect(stock(at87, "copper-ingot")).toBe("2");
-    const text = btoa(unescape(encodeURIComponent(JSON.stringify(toSteamEnvelope(at87, 87000)))));
-    const imported = importSteamSave(text, 117000, steamContent);
+  it("imports the 637 s snapshot, replays to the 667 s win, and the 668 s tick adds no seventh batch or second win", () => {
+    const at637 = runSteamWalkthrough(steamContent, 637000);
+    const direct = runSteamWalkthrough(steamContent, 667000);
+    expect(stock(at637, "copper-ingot")).toBe("11");
+    const text = btoa(unescape(encodeURIComponent(JSON.stringify(toSteamEnvelope(at637, 637000)))));
+    const imported = importSteamSave(text, 667000, steamContent);
     expect(imported.ok).toBe(true);
     if (!imported.ok) return;
     expect(imported.summary.simulatedTicks).toBe(30);
     expect(imported.summary.completedRecipeCounts["steam-smelt-copper"]).toBe(6);
     expect(imported.summary.wonDuringReplay).toBe(true);
-    expect(stock(imported.state, "copper-ingot")).toBe("14");
+    expect(stock(imported.state, "copper-ingot")).toBe("23");
     expect(stock(imported.state, "copper")).toBe("0");
     expect(imported.state.facts["q-steam-proven"]).toBe(true);
-    expect(imported.state.cursorMs).toBe(117000);
+    expect(imported.state.cursorMs).toBe(667000);
     expect(imported.state.remainderMs).toBe(0);
     expect(snapshotState(imported.state)).toBe(snapshotState(direct));
 
-    expect(saveSteamGame(imported.state, 117000)).toBe(true);
-    const reloaded = loadSteamGame(117000, steamContent);
+    expect(saveSteamGame(imported.state, 667000)).toBe(true);
+    const reloaded = loadSteamGame(667000, steamContent);
     expect(reloaded.ok).toBe(true);
     if (!reloaded.ok) return;
     expect(snapshotState(reloaded.state)).toBe(snapshotState(imported.state));
 
-    const ticked = advanceSteam(reloaded.state, 118000, steamContent);
+    const ticked = advanceSteam(reloaded.state, 668000, steamContent);
     expect(ticked.summary.simulatedTicks).toBe(1);
     expect(ticked.summary.completedRecipeCounts["steam-smelt-copper"]).toBeUndefined();
-    expect(stock(ticked.state, "copper-ingot")).toBe("14");
+    expect(stock(ticked.state, "copper-ingot")).toBe("23");
     expect(ticked.state.facts["q-steam-proven"]).toBe(true);
     expect(ticked.summary.wonDuringReplay).toBe(false);
     expect(ticked.state.machines["steam-processor"].batchRecipeId).toBeNull();
@@ -61,17 +63,17 @@ describe("v22 slot lifecycle", () => {
     expect(ticked.summary.machineBlockers["steam-boiler"]).toBe("no-order");
   });
 
-  it("round-trips a mid-game v22 save through the slot", () => {
-    const state = runSteamWalkthrough(steamContent, 68000);
-    expect(saveSteamGame(state, 68000)).toBe(true);
-    const loaded = loadSteamGame(68000, steamContent);
+  it("round-trips a mid-game v23 save through the slot", () => {
+    const state = runSteamWalkthrough(steamContent, 435000);
+    expect(saveSteamGame(state, 435000)).toBe(true);
+    const loaded = loadSteamGame(435000, steamContent);
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
     expect(snapshotState(loaded.state)).toBe(snapshotState(state));
     expect(loaded.state.manualBatch).toEqual({ recipeId: "alloy-bronze", ticksRemaining: 5 });
   });
 
-  it("prefers the v22 slot over the v21 slot and never re-runs migration", () => {
+  it("prefers the v23 slot over the v21 slot and never re-runs migration", () => {
     const v21Bytes = JSON.stringify(v21SteamFixture());
     localStorage.setItem(SAVE_KEY, v21Bytes);
     const first = loadSteamGame(61000, steamContent);
@@ -275,5 +277,121 @@ describe("v22 slot lifecycle", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe("invalid save text");
     expect(localStorage.getItem(STEAM_SAVE_KEY)).toBe("keep-me");
+  });
+});
+
+describe("v22 to v23 migration", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    loadSteamGame(0, steamContent);
+  });
+
+  function v22Raw(): Record<string, unknown> {
+    const envelope = toSteamEnvelope(createInitialSteamState(50000, steamContent), 50000);
+    return {
+      version: 22,
+      savedAt: 50000,
+      state: {
+        ...envelope.state,
+        inventory: { ...envelope.state.inventory, wood: "5", copper: "3", charcoal: "2" },
+        machines: {
+          ...envelope.state.machines,
+          furnace: { ...envelope.state.machines.furnace!, installed: true },
+        },
+        proof: { batches: 2, ticks: 8, output: { "copper-ingot": "4" } },
+        facts: {
+          ...envelope.state.facts,
+          "q-pick": true,
+          "q-bronze": true,
+          "q-wood": true,
+          "q-boiler": true,
+          "q-first-steam": true,
+        },
+        counters: { "q-pick#0": 1, "q-wood#0": 8, "q-boiler#0": 1 },
+        legacy: {
+          enabled: true,
+          generatorCount: 1,
+          drillCounts: { coal: 1 },
+          labCount: 1,
+          science: "5",
+          labSharePercent: 50,
+          tapOreId: "copper",
+          researchedIds: ["archiveResearch"],
+          rng: { seed: "v22-migration", counter: 3 },
+        },
+      },
+    };
+  }
+
+  it("strips removed quest tracking and passes everything else through", () => {
+    const migrated = resumeSteamSave(v22Raw(), 50000, steamContent);
+    expect(migrated.ok).toBe(true);
+    if (!migrated.ok) return;
+    for (const goalId of REMOVED_GOAL_IDS) {
+      expect(migrated.state.facts[goalId]).toBeUndefined();
+      for (const key of Object.keys(migrated.state.counters)) {
+        expect(key.startsWith(`${goalId}#`)).toBe(false);
+      }
+    }
+    expect(stock(migrated.state, "wood")).toBe("5");
+    expect(stock(migrated.state, "copper")).toBe("3");
+    expect(stock(migrated.state, "charcoal")).toBe("2");
+    expect(migrated.state.machines["furnace"]?.installed).toBe(true);
+    expect(migrated.state.proof.batches).toBe(2);
+    expect(migrated.state.proof.ticks).toBe(8);
+    expect(migrated.state.proof.output["copper-ingot"]?.toString()).toBe("4");
+    expect(migrated.state.facts["q-boiler"]).toBe(true);
+    expect(migrated.state.facts["q-first-steam"]).toBe(true);
+    expect(migrated.state.counters["q-boiler#0"]).toBe(1);
+    expect(migrated.state.legacy?.enabled).toBe(true);
+    expect(migrated.state.legacy?.tapOreId).toBe("copper");
+    expect(migrated.state.legacy?.researchedIds).toContain("archiveResearch");
+
+    expect(saveSteamGame(migrated.state, 50000)).toBe(true);
+    const stored = JSON.parse(localStorage.getItem(STEAM_SAVE_KEY) ?? "null");
+    expect(stored.version).toBe(STEAM_SAVE_VERSION);
+  });
+
+  it("persists a Stone Age quest completed on the migrated state across a reload", () => {
+    const migrated = resumeSteamSave(v22Raw(), 50000, steamContent);
+    expect(migrated.ok).toBe(true);
+    if (!migrated.ok) return;
+    let state = migrated.state;
+    for (let i = 0; i < 64; i += 1) {
+      const gathered = applySteamCommand(state, { kind: "gather", sourceId: "forest-sand", nowMs: 50000 }, steamContent);
+      expect(gathered.blockReason).toBeNull();
+      state = gathered.state;
+    }
+    expect(state.facts["q-t0-sand"]).toBe(true);
+    expect(saveSteamGame(state, 50000)).toBe(true);
+    const reloaded = loadSteamGame(50000, steamContent);
+    expect(reloaded.ok).toBe(true);
+    if (!reloaded.ok) return;
+    expect(reloaded.state.facts["q-t0-sand"]).toBe(true);
+  });
+
+  it("carries steam stock forward from a v22 raw envelope", () => {
+    const carried = carriedStockFromLegacy(null, v22Raw(), veinContent);
+    expect(carried["wood"]?.toString()).toBe("5");
+    expect(carried["copper"]?.toString()).toBe("3");
+    expect(carried["charcoal"]).toBeUndefined();
+  });
+
+  it("rejects unsupported versions and corrupt payloads without throwing", () => {
+    const future = { ...v22Raw(), version: STEAM_SAVE_VERSION + 1 };
+    const futureResult = resumeSteamSave(future, 50000, steamContent);
+    expect(futureResult.ok).toBe(false);
+    if (!futureResult.ok) expect(futureResult.reason).toContain(String(STEAM_SAVE_VERSION + 1));
+
+    const corrupt = resumeSteamSave("{not json", 50000, steamContent);
+    expect(corrupt.ok).toBe(false);
+
+    const corruptBytes = "{not json";
+    localStorage.setItem(STEAM_SAVE_KEY, corruptBytes);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const slot = loadSteamGame(50000, steamContent);
+    expect(slot.ok).toBe(false);
+    expect(localStorage.getItem(STEAM_SAVE_KEY)).toBe(corruptBytes);
+    expect(warn).toHaveBeenCalled();
   });
 });

@@ -1179,8 +1179,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .awaiting-stage { display: none !important; }
 @media (max-width: 470px) {
   .steam-screen #inventory .action-row .jump { min-height: 22px; padding-block: 2px; }
-  .steam-screen #inventory .action-row:has([data-item="build-workbench"]) .jump,
-  .steam-screen #inventory .action-row:has([data-item="craft-stone-pick"]) .jump { display: none; }
+  .steam-screen #inventory .action-row:has([data-item="build-workbench"]) .jump { display: none; }
 }
 .steam-screen #inventory .action-row small:empty, .steam-screen #inventory .action-row > div:first-child > small { display: none; }
 .steam-screen #inventory .action-row .reason { margin-top: 3px; }
@@ -1257,7 +1256,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   color: var(--text);
 }
 .quest-book h1, .quest-book h2, .quest-book h3, .quest-book p { margin: 0; }
-.quest-book .book { max-width: 1160px; margin: auto; padding: 0; }
+.quest-book .book { max-width: 1160px; margin: auto; padding: 0; height: 100%; display: flex; flex-direction: column; }
 .quest-book .mast { min-height: 78px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 24px; border-bottom: 1px solid var(--edge); background: var(--steel-surface); }
 .quest-book .brand { display: flex; align-items: center; gap: 14px; color: inherit; font-size: inherit; white-space: normal; }
 .quest-book h1, .quest-book .hero h2 { font: 700 1.8rem/1.12 var(--excali); }
@@ -1265,7 +1264,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .quest-book .eyebrow, .quest-book .subhead, .quest-book .progress-count, .quest-book .plate-label { font: 13px/1.4 var(--excali); letter-spacing: 0.06em; }
 .quest-book .eyebrow, .quest-book .plate-label { color: var(--amber); }
 .quest-book .quest-close { margin-left: auto; }
-.quest-book .spread { display: grid; grid-template-columns: 196px minmax(265px, 0.76fr) minmax(0, 1fr); }
+.quest-book .spread { display: grid; grid-template-columns: 196px minmax(265px, 0.76fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; }
 .quest-book .chapters, .quest-book .ledger { padding: 20px 14px; border-right: 1px solid var(--edge); min-width: 0; }
 .quest-book .chapters { background: var(--panel); }
 .quest-book .subhead { text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
@@ -1274,7 +1273,8 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .quest-book .chapter, .quest-book .quest { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; }
 .quest-book .chapter { justify-content: space-between; font-size: 14px; }
 .quest-book .chapter-count { flex: none; color: var(--muted); font: 12px var(--excali); }
-.quest-book .ledger { background: var(--well); }
+.quest-book .ledger { background: var(--well); display: flex; flex-direction: column; min-height: 0; }
+.quest-book .ledger > div { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin; padding-right: 6px; }
 .quest-book .quest-group + .quest-group { margin-top: 12px; }
 .quest-book .group-title { margin: 0 0 4px; color: var(--amber); font: 12px/1.4 var(--excali); }
 .quest-book .quest-list { display: grid; gap: 2px; }
@@ -1284,7 +1284,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .quest-book .state.available { color: var(--amber); }
 .quest-book .state.completed { color: var(--green); }
 .quest-book canvas { display: block; flex: none; width: var(--icon-width); image-rendering: pixelated; }
-.quest-book .detail { min-width: 0; padding: 23px 24px 28px; }
+.quest-book .detail { min-width: 0; padding: 23px 24px 28px; overflow-y: auto; overscroll-behavior-y: contain; }
 .quest-book .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 152px; padding: 18px; }
 .quest-book .hero h2 { margin: 6px 0 10px; font-size: clamp(20px, 3.2vw, 36px); }
 .quest-book .icon-plate { display: grid; place-items: center; width: 95px; height: 95px; border: 1px solid var(--edge); background: var(--well); box-shadow: inset 0 0 0 4px var(--border); }
@@ -1312,10 +1312,13 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   .quest-book { padding: 8px; }
   .quest-book .mast { padding: 14px; }
   .quest-book .quest-close { margin-left: 0; }
-  .quest-book .spread { grid-template-columns: minmax(0, 1fr); }
+  .quest-book .book { height: auto; display: block; }
+  .quest-book .spread { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .quest-book .chapters, .quest-book .ledger { padding: 14px; border-right: 0; border-bottom: 1px solid var(--edge); }
+  .quest-book .ledger { display: block; }
+  .quest-book .ledger > div { flex: none; max-height: 320px; }
   .quest-book .chapter-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .quest-book .detail { padding: 14px; }
+  .quest-book .detail { padding: 14px; overflow-y: visible; }
   .quest-book .hero { padding: 12px; min-height: 114px; }
   .quest-book .icon-plate { width: 60px; height: 60px; }
   .quest-book .icon-plate canvas { width: 48px; }

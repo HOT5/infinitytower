@@ -1,5 +1,6 @@
 import { ZERO, d, type Decimal } from "../../lib/decimal";
 import { miningContent } from "../../content/mining";
+import { REMOVED_GOAL_IDS } from "../../content/quest-book";
 import { layerBlockBudget, type VeinContent } from "../../content/veins";
 import { advanceSteam, createInitialSteamState, zeroSummary } from "../steam";
 import { generateVeinField } from "../vein";
@@ -275,6 +276,29 @@ function deserializeSteamState(raw: unknown, content: SteamContent): SteamState 
   };
 }
 
+const STEAM_PREVIOUS_SAVE_VERSION = 22;
+
+function stripRemovedGoalTracking(state: Record<string, unknown>): Record<string, unknown> {
+  const result = { ...state };
+  if (isPlainObject(state.facts)) {
+    const facts: Record<string, unknown> = {};
+    for (const [goalId, value] of Object.entries(state.facts)) {
+      if (!REMOVED_GOAL_IDS.includes(goalId)) facts[goalId] = value;
+    }
+    result.facts = facts;
+  }
+  if (isPlainObject(state.counters)) {
+    const counters: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(state.counters)) {
+      const sep = key.lastIndexOf("#");
+      const goalId = sep === -1 ? key : key.slice(0, sep);
+      if (!REMOVED_GOAL_IDS.includes(goalId)) counters[key] = value;
+    }
+    result.counters = counters;
+  }
+  return result;
+}
+
 export function resumeSteamSave(raw: unknown, nowMs: number, content: SteamContent): ResumeResult {
   if (!isPlainObject(raw)) return { ok: false, raw, reason: "Envelope is not an object" };
   if (typeof raw.version !== "number") return { ok: false, raw, reason: "Missing/invalid version" };
@@ -285,6 +309,20 @@ export function resumeSteamSave(raw: unknown, nowMs: number, content: SteamConte
   if (raw.version === STEAM_SAVE_VERSION) {
     try {
       const state = deserializeSteamState(raw.state, content);
+      const replay = advanceSteam(state, nowMs, content);
+      return { ok: true, state: replay.state, summary: replay.summary };
+    } catch (err) {
+      return { ok: false, raw, reason: err instanceof Error ? err.message : String(err) };
+    }
+  }
+  if (raw.version === STEAM_PREVIOUS_SAVE_VERSION) {
+    try {
+      const migrated = {
+        ...raw,
+        version: STEAM_SAVE_VERSION,
+        state: stripRemovedGoalTracking(raw.state),
+      };
+      const state = deserializeSteamState(migrated.state, content);
       const replay = advanceSteam(state, nowMs, content);
       return { ok: true, state: replay.state, summary: replay.summary };
     } catch (err) {
@@ -330,9 +368,11 @@ function parseLenient(raw: unknown): unknown {
   }
 }
 
-function legacyInventoryMap(raw: unknown, expectedVersion: number, path: (state: Record<string, unknown>) => unknown): Record<string, unknown> | null {
+function legacyInventoryMap(raw: unknown, expectedVersions: readonly number[], path: (state: Record<string, unknown>) => unknown): Record<string, unknown> | null {
   const envelope = parseLenient(raw);
-  if (!isPlainObject(envelope) || envelope.version !== expectedVersion) return null;
+  if (!isPlainObject(envelope) || typeof envelope.version !== "number" || !expectedVersions.includes(envelope.version)) {
+    return null;
+  }
   if (!isPlainObject(envelope.state)) return null;
   const inventory = path(envelope.state);
   return isPlainObject(inventory) ? inventory : null;
@@ -357,10 +397,10 @@ function carryInto(stock: Record<string, Decimal>, inventory: Record<string, unk
 export function carriedStockFromLegacy(coalRaw: unknown, steamRaw: unknown, content: VeinContent): Record<string, Decimal> {
   const known = knownVeinStockIds(content);
   const stock: Record<string, Decimal> = {};
-  const coalInventory = legacyInventoryMap(coalRaw, CURRENT_SAVE_VERSION, (state) =>
+  const coalInventory = legacyInventoryMap(coalRaw, [CURRENT_SAVE_VERSION], (state) =>
     isPlainObject(state.mine) ? state.mine.inventory : undefined,
   );
-  const steamInventory = legacyInventoryMap(steamRaw, STEAM_SAVE_VERSION, (state) => state.inventory);
+  const steamInventory = legacyInventoryMap(steamRaw, [STEAM_PREVIOUS_SAVE_VERSION, STEAM_SAVE_VERSION], (state) => state.inventory);
   carryInto(stock, coalInventory, COAL_CARRY_IDS, known);
   carryInto(stock, steamInventory, STEAM_CARRY_IDS, known);
   return stock;

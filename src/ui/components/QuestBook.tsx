@@ -239,17 +239,19 @@ export function QuestBook({ entries, onClose }: QuestBookProps) {
             {entry.status === "locked" && entry.requiredTitles.length > 0 ? (
               <p className="prerequisite">Requires {entry.requiredTitles.map((title) => title.toLowerCase()).join(" and ")}.</p>
             ) : null}
-            <section className="detail-block">
-              <h3 className="subhead">Objectives</h3>
-              <ul className="objective-list">
-                {entry.objectives.map((objective, index) => (
-                  <li className="objective" key={`${selectedId}-${index}`}>
-                    <span>{objective.label}</span>
-                    <ProgressBar current={objective.current} target={objective.target} met={objective.met} />
-                  </li>
-                ))}
-              </ul>
-            </section>
+            {entry.objectives.length > 0 ? (
+              <section className="detail-block">
+                <h3 className="subhead">Objectives</h3>
+                <ul className="objective-list">
+                  {entry.objectives.map((objective, index) => (
+                    <li className="objective" key={`${selectedId}-${index}`}>
+                      <span>{objective.label}</span>
+                      <ProgressBar current={objective.current} target={objective.target} met={objective.met} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
             <section className="detail-block">
               <h3 className="subhead">Rewards</h3>
               <p className="reward">{quest.reward}</p>

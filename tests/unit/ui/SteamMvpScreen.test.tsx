@@ -39,8 +39,8 @@ describe("Steam MVP shell — focus and tab routing", () => {
     const gather = screen.getByRole("button", { name: "Mine copper" });
     expect(gather).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(gather);
-    expect(document.getElementById("feedback")?.textContent).toBe("Needs a stone pick.");
-    expect(document.getElementById("gather-mine-copper-reason")?.textContent).toBe("Needs a stone pick.");
+    expect(document.getElementById("feedback")?.textContent).toBe("Requires Copper Sky, Iron Curtain.");
+    expect(document.getElementById("gather-mine-copper-reason")?.textContent).toBe("Requires Copper Sky, Iron Curtain.");
   });
 
   it("routes tabs with arrow keys and moves focus to the new tab", () => {
@@ -67,9 +67,9 @@ describe("Steam MVP shell — machine states", () => {
   });
 
   it("shows furnace-busy reasons and manual slot progress", () => {
-    const state = runSteamWalkthrough(steamContent, 24000);
+    const state = runSteamWalkthrough(steamContent, 140000);
     state.manualBatch = { recipeId: "make-charcoal", ticksRemaining: 2 };
-    seedSteam(state, 24000);
+    seedSteam(state, 140000);
     render(<SteamMvpScreen />);
     fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
     expect(document.getElementById("recipe-smelt-copper-reason")?.textContent).toBe("Furnace busy, 2 s remaining.");
@@ -77,20 +77,20 @@ describe("Steam MVP shell — machine states", () => {
   });
 
   it("shows the paused processor with the boiler cause", () => {
-    let state = runSteamWalkthrough(steamContent, 87000);
-    state = advanceSteam(state, 89000, steamContent).state;
-    const toggled = applySteamCommand(state, { kind: "toggleMachine", machineId: "steam-boiler", nowMs: 89000 }, steamContent);
+    let state = runSteamWalkthrough(steamContent, 637000);
+    state = advanceSteam(state, 639000, steamContent).state;
+    const toggled = applySteamCommand(state, { kind: "toggleMachine", machineId: "steam-boiler", nowMs: 639000 }, steamContent);
     expect(toggled.blockReason).toBeNull();
     state = toggled.state;
-    seedSteam(state, 89000);
+    seedSteam(state, 639000);
     render(<SteamMvpScreen />);
     fireEvent.click(screen.getByRole("tab", { name: "Tower" }));
     expect(screen.getByText("Paused at 2/5 s. Insufficient Steam. Boiler paused.")).toBeInTheDocument();
   });
 
   it("previews the victory and LV milestone after the win", () => {
-    const state = runSteamWalkthrough(steamContent, 117000);
-    seedSteam(state, 117000);
+    const state = runSteamWalkthrough(steamContent, 667000);
+    seedSteam(state, 667000);
     render(<SteamMvpScreen />);
     fireEvent.click(screen.getByRole("tab", { name: "Tower" }));
     const victory = document.getElementById("victory");
@@ -123,8 +123,8 @@ describe("Steam MVP shell — inventory composition", () => {
   });
 
   it("reveals the steam line rows in the Inventory ledger once bronze unlocks them", () => {
-    const state = runSteamWalkthrough(steamContent, 87000);
-    seedSteam(state, 87000);
+    const state = runSteamWalkthrough(steamContent, 637000);
+    seedSteam(state, 637000);
     render(<SteamMvpScreen />);
     fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
     expect(document.getElementById("gather-spring-water")).not.toBeNull();
@@ -173,14 +173,14 @@ describe("Steam MVP shell — recovery and storage", () => {
 });
 
 describe("Steam MVP shell — selector stages", () => {
-  it("matches selector stages to the catalog walkthrough at 87 seconds", () => {
-    const state = runSteamWalkthrough(steamContent, 87000);
+  it("matches selector stages to the catalog walkthrough at 637 seconds", () => {
+    const state = runSteamWalkthrough(steamContent, 637000);
     const view = selectSteamView(state, steamContent, "tower");
     const row = (resourceId: string) => view.stockRows.find((r) => r.resourceId === resourceId);
     expect(row("copper")?.available).toBe("6");
     expect(row("water")?.available).toBe("30");
     expect(row("charcoal")?.available).toBe("3");
-    expect(row("copper-ingot")?.available).toBe("2");
+    expect(row("copper-ingot")?.available).toBe("11");
     expect(view.utilityRows).toHaveLength(1);
     const utility = view.utilityRows[0];
     expect([
@@ -196,12 +196,12 @@ describe("Steam MVP shell — selector stages", () => {
   });
 
   it("applies the offline catch-up on return without an away report", () => {
-    const state = runSteamWalkthrough(steamContent, 87000);
-    saveSteamGame(state, 87000);
-    store.reinitSteam(117000);
+    const state = runSteamWalkthrough(steamContent, 637000);
+    saveSteamGame(state, 637000);
+    store.reinitSteam(667000);
     render(<SteamMvpScreen />);
     expect(document.getElementById("offline")).toBeNull();
-    expect(store.getSteam().state?.inventory["copper-ingot"]?.toString()).toBe("14");
+    expect(store.getSteam().state?.inventory["copper-ingot"]?.toString()).toBe("23");
   });
 });
 
@@ -309,8 +309,8 @@ describe("Steam MVP shell — forest scene", () => {
   });
 
   it("fills the bucket for exactly one water after bronze", () => {
-    const state = runSteamWalkthrough(steamContent, 87000);
-    seedSteam(state, 87000);
+    const state = runSteamWalkthrough(steamContent, 637000);
+    seedSteam(state, 637000);
     openForest();
     const water = document.getElementById("forest-water")!;
     expect(water).not.toHaveAttribute("aria-disabled", "true");
@@ -431,7 +431,7 @@ describe("Steam MVP shell — mine dig stone row", () => {
     expect(actions?.textContent).toContain("+1 Stone per dig");
   });
 
-  it("grants one stone per press with the dug announcement and settles q-stone at two", () => {
+  it("grants one stone per press with the dug announcement and settles no quest at two digs", () => {
     openMine();
     const stockBefore = veinStock();
     expect(store.getSteam().state?.inventory["stone"]?.toString()).toBe("0");
@@ -440,7 +440,7 @@ describe("Steam MVP shell — mine dig stone row", () => {
     expect(document.getElementById("feedback")?.textContent).toContain("Dug 1 stone.");
     fireEvent.click(digButton());
     expect(store.getSteam().state?.inventory["stone"]?.toString()).toBe("2");
-    expect(store.getSteam().state?.facts["q-stone"]).toBe(true);
+    expect(store.getSteam().state?.facts["q-t0-basic-processing"]).toBe(false);
     expect(veinStock()).toEqual(stockBefore);
   });
 
@@ -664,9 +664,9 @@ describe("Steam MVP shell — settings popover and reset progress", () => {
   const GAME_KEYS = [SAVE_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY, STEAM_BACKUP_KEY];
 
   const seedProgress = (): void => {
-    const state = runSteamWalkthrough(steamContent, 87000);
-    saveSteamGame(state, 87000);
-    store.reinitSteam(87000);
+    const state = runSteamWalkthrough(steamContent, 637000);
+    saveSteamGame(state, 637000);
+    store.reinitSteam(637000);
     const veinState = store.getVein().state;
     const cells = veinState.cells.map((cell, index) => (index < 3 ? { ...cell, identified: true } : cell));
     saveVeinGame({ ...veinState, cells }, 0);
