@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ZERO } from "../../../src/lib/decimal";
+import { d, ZERO } from "../../../src/lib/decimal";
 import { steamContent } from "../../../src/content/steam";
 import { applySteamCommand, advanceSteam, createInitialSteamState } from "../../../src/engine/steam";
 import type { SteamState } from "../../../src/engine/model";
@@ -235,6 +235,7 @@ describe("installs and manual slots", () => {
     expect(done.summary.inventoryDelta["charcoal"]?.toString()).toBe("2");
     expect(done.state.manualBatch).toBeNull();
     expect(stock(done.state, "charcoal")).toBe("2");
+    expect(stock(done.state, "creosote")).toBe("1");
     expect(done.state.facts["q-t0-coke-fuel"]).toBe(true);
     expect(done.summary.wonDuringReplay).toBe(false);
   });
@@ -256,4 +257,61 @@ it("runs charcoal batches serially through the coke oven's shared slot without r
   const done = advanceSteam(state, t + 6000, S);
   expect(done.state.manualBatch).toBeNull();
   expect(stock(done.state, "charcoal")).toBe("4");
+});
+
+describe("furnace fuel economy", () => {
+  it("blocks a manual furnace recipe without fuel and fires it with the selected fuel", () => {
+    let state = toFurnace();
+    const t = state.cursorMs + 1000;
+    const denied = applySteamCommand(state, { kind: "startRecipe", recipeId: "fire-brick", nowMs: t }, S);
+    expect(denied.blockReason).toBe("missing-input");
+    expect(stock(denied.state, "clay")).toBe("0");
+    state = applySteamCommand(state, { kind: "adjust", gain: { clay: d(2), charcoal: d(1) }, spend: {}, nowMs: t }, S).state;
+    const fired = start(state, "fire-brick", t);
+    expect(fired.blockReason).toBeNull();
+    expect(stock(fired.state, "charcoal")).toBe("0");
+    expect(stock(fired.state, "clay")).toBe("0");
+    expect(fired.state.furnaces[0]).toEqual({ recipeId: "fire-brick", ticksRemaining: 3 });
+  });
+
+  it("spends the selected furnace fuel per batch", () => {
+    let state = toFurnace();
+    const t = state.cursorMs + 1000;
+    state = applySteamCommand(state, { kind: "adjust", gain: { clay: d(6), creosote: d(1), wood: d(8), coal: d(2) }, spend: {}, nowMs: t }, S).state;
+    state = applySteamCommand(state, { kind: "setFuel", machineId: "furnace", resourceId: "creosote", nowMs: t }, S).state;
+    const creosote = start(state, "fire-brick", t);
+    expect(creosote.blockReason).toBeNull();
+    expect(stock(creosote.state, "creosote")).toBe("0.75");
+    expect(stock(creosote.state, "charcoal")).toBe("0");
+    state = applySteamCommand(creosote.state, { kind: "setFuel", machineId: "furnace", resourceId: "wood", nowMs: t }, S).state;
+    const wood = start(state, "fire-brick", t + 4000);
+    expect(wood.blockReason).toBeNull();
+    expect(stock(wood.state, "wood")).toBe("4");
+    state = applySteamCommand(wood.state, { kind: "setFuel", machineId: "furnace", resourceId: "coal", nowMs: t }, S).state;
+    const coal = start(state, "fire-brick", t + 8000);
+    expect(coal.blockReason).toBeNull();
+    expect(stock(coal.state, "coal")).toBe("1");
+  });
+
+  it("burns the selected fuel for smelt batches", () => {
+    let state = toFurnace();
+    const t = state.cursorMs + 1000;
+    state = applySteamCommand(state, { kind: "adjust", gain: { copper: d(1), creosote: d(1) }, spend: {}, nowMs: t }, S).state;
+    state = applySteamCommand(state, { kind: "setFuel", machineId: "furnace", resourceId: "creosote", nowMs: t }, S).state;
+    const batch = applySteamCommand(state, { kind: "startSmeltBatch", ores: { copper: 1 }, nowMs: t }, S);
+    expect(batch.blockReason).toBeNull();
+    expect(stock(batch.state, "creosote")).toBe("0.75");
+    expect(stock(batch.state, "charcoal")).toBe("0");
+  });
+
+  it("yields creosote from coking alongside coke", () => {
+    let state = toFurnace();
+    const t = state.cursorMs + 1000;
+    state = applySteamCommand(state, { kind: "adjust", gain: { coal: d(1) }, spend: {}, nowMs: t }, S).state;
+    const started = start(state, "coke-oven-coke", t);
+    expect(started.blockReason).toBeNull();
+    const done = advanceSteam(started.state, t + 2000, S);
+    expect(stock(done.state, "coke")).toBe("1");
+    expect(stock(done.state, "creosote")).toBe("1");
+  });
 });

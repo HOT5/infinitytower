@@ -336,6 +336,29 @@ function resolveCharcoalManualBatch(raw: Record<string, unknown>): Record<string
   return { ...raw, manualBatch: null, inventory: grantCharcoal(isPlainObject(raw.inventory) ? raw.inventory : {}, 1) };
 }
 
+function defaultFurnaceFuel(state: unknown, content: SteamContent): unknown {
+  if (!isPlainObject(state)) return state;
+  const alternatives = content.machines.find((m) => m.id === "furnace")?.fuelAlternatives ?? [];
+  if (alternatives.length === 0 || !isPlainObject(state.machines) || !isPlainObject(state.machines.furnace)) {
+    return state;
+  }
+  const furnace = state.machines.furnace;
+  const selected = furnace.selectedFuel;
+  if (typeof selected === "string" && alternatives.some((f) => f.resourceId === selected)) return state;
+  const inventory = isPlainObject(state.inventory) ? state.inventory : {};
+  const owned = alternatives.find((f) => {
+    const value = inventory[f.resourceId];
+    return value !== undefined && parseDecimal(String(value), `inventory.${f.resourceId}`).gt(ZERO);
+  });
+  return {
+    ...state,
+    machines: {
+      ...state.machines,
+      furnace: { ...furnace, selectedFuel: owned?.resourceId ?? alternatives[0].resourceId },
+    },
+  };
+}
+
 function mergeRenamedIngotKeys(source: Record<string, unknown>): Record<string, unknown> {
   const merged = { ...source };
   for (const [oldKey, newKey] of Object.entries(RENAMED_INGOT_RESOURCES)) {
@@ -425,6 +448,15 @@ export function resumeSteamSave(raw: unknown, nowMs: number, content: SteamConte
   if (raw.version === 25) {
     try {
       const state = deserializeSteamState(resolveCharcoalFurnaceSlots(raw.state), content);
+      const replay = advanceSteam(state, nowMs, content);
+      return { ok: true, state: replay.state, summary: replay.summary };
+    } catch (err) {
+      return { ok: false, raw, reason: err instanceof Error ? err.message : String(err) };
+    }
+  }
+  if (raw.version === 26) {
+    try {
+      const state = deserializeSteamState(defaultFurnaceFuel(raw.state, content), content);
       const replay = advanceSteam(state, nowMs, content);
       return { ok: true, state: replay.state, summary: replay.summary };
     } catch (err) {

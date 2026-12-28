@@ -142,7 +142,7 @@ export const QUESTS: readonly QuestDef[] = [
     id: "q-t0-coke-oven",
     title: "Getting (Char)coal",
     description: "Fire clay-and-sand bricks and build the Coke Oven — the dreamcraft chain that turns wood and coal into fuel.",
-    reward: "Coke oven installed. Wood becomes charcoal; coal becomes coke.",
+    reward: "Coke oven installed. Wood becomes charcoal; coal becomes coke; every run also yields creosote oil.",
     glyph: "furnace",
     chapter: "Stone Age",
     prerequisite: { kind: "fact", id: "q-t0-sand" },
