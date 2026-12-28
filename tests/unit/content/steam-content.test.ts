@@ -467,7 +467,7 @@ describe("gate map", () => {
 
     let copperState = createInitialSteamState(0, steamContent);
     copperState = withFact(copperState, "q-t0-copper-sky");
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 4; i++) {
       copperState = applySteamCommand(copperState, { kind: "gather", sourceId: "forest-wood", nowMs: 0 }, steamContent).state;
     }
     copperState = {
