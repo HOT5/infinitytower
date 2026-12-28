@@ -281,7 +281,7 @@ describe("v25 slot lifecycle", () => {
   });
 
   it("loads a pre-tutorial v23 save losslessly with tutorial facts defaulting false", () => {
-    expect(STEAM_SAVE_VERSION).toBe(26);
+    expect(STEAM_SAVE_VERSION).toBe(27);
     let seeded = createInitialSteamState(60000, steamContent);
     seeded = {
       ...seeded,
@@ -469,4 +469,19 @@ it("completes in-flight furnace charcoal batches when a v25 save migrates to v26
     furnaces: [{ recipeId: "make-charcoal", ticksRemaining: 2 }, { recipeId: "make-charcoal", ticksRemaining: 1 }] } }, 50000, steamContent);
   if (!doubled.ok) throw new Error(doubled.reason);
   expect(stock(doubled.state, "charcoal")).toBe("5");
+});
+
+it("defaults a v26 furnace fuel losslessly when the save lacks one", () => {
+  const envelope = toSteamEnvelope(createInitialSteamState(50000, steamContent), 50000);
+  const machines = { ...envelope.state.machines, furnace: { ...envelope.state.machines.furnace, selectedFuel: null } };
+  const v26 = { ...envelope, version: 26 };
+  const woodOnly = resumeSteamSave({ ...v26, state: { ...envelope.state, machines, inventory: { ...envelope.state.inventory, wood: "6" } } }, 50000, steamContent);
+  if (!woodOnly.ok) throw new Error(woodOnly.reason);
+  expect(woodOnly.state.machines.furnace?.selectedFuel).toBe("wood");
+  const withCharcoal = resumeSteamSave({ ...v26, state: { ...envelope.state, machines, inventory: { ...envelope.state.inventory, charcoal: "3", wood: "6" } } }, 50000, steamContent);
+  if (!withCharcoal.ok) throw new Error(withCharcoal.reason);
+  expect(withCharcoal.state.machines.furnace?.selectedFuel).toBe("charcoal");
+  const kept = resumeSteamSave({ ...v26, state: { ...envelope.state, machines: { ...machines, furnace: { ...machines.furnace, selectedFuel: "coal" } } } }, 50000, steamContent);
+  if (!kept.ok) throw new Error(kept.reason);
+  expect(kept.state.machines.furnace?.selectedFuel).toBe("coal");
 });

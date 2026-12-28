@@ -1,4 +1,4 @@
-import { installationFull } from "../engine/steam";
+import { furnaceFuelSpend, installationFull } from "../engine/steam";
 import { ZERO, d, type Decimal } from "../lib/decimal";
 import { miningContent } from "../content/mining";
 import { veinContent } from "../content/veins";
@@ -163,6 +163,7 @@ const RESOURCE_NAMES: Readonly<Record<string, string>> = {
   sand: "Sand",
   flint: "Flint",
   coke: "Coal Coke",
+  creosote: "Creosote oil",
   "coal-dust": "Coal Dust",
   "wood-pulp": "Wood pulp",
   paper: "Paper",
@@ -520,6 +521,20 @@ function recipeAction(ctx: SelectorContext, recipe: RecipeDef): SteamActionView 
           reason: "missing-input",
           args: { resourceId, count: qty.sub(held(ctx.state, resourceId)).toNumber() },
           jump: inputJump(ctx, resourceId),
+        },
+      };
+    }
+  }
+  if (recipe.stationId === "furnace" && recipe.durationTicks > 0) {
+    const fuel = furnaceFuelSpend(ctx.state, ctx.content);
+    if (fuel !== null && held(ctx.state, fuel.resourceId).lt(fuel.amount)) {
+      return {
+        ...base,
+        state: "locked",
+        blocker: {
+          reason: "missing-input",
+          args: { resourceId: fuel.resourceId, count: fuel.amount.sub(held(ctx.state, fuel.resourceId)).toNumber() },
+          jump: inputJump(ctx, fuel.resourceId),
         },
       };
     }

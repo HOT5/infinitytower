@@ -362,7 +362,7 @@ describe("milestone and derivation rules", () => {
   it("derives every batch target from the half-scale unit counts", () => {
     const derivations: readonly (readonly [string, string, number, number, number])[] = [
       ["q-t0-coke-oven", "craft-coke-oven-brick", 9, 6, 54],
-      ["q-t0-coke-fuel", "make-charcoal", 1, 2, 2],
+      ["q-t0-coke-fuel", "make-charcoal", 1, 3, 3],
       ["q-t0-paper", "lathe-pulp", 16, 2, 32],
       ["q-t0-bronze", "alloy-bronze", 4, 4, 16],
       ["q-t0-redstone-grind", "grind-redstone", 16, 2, 32],

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { steamContent } from "../../content";
 import type { SteamState } from "../../engine/model";
 import { type Decimal, ZERO } from "../../lib/decimal";
@@ -38,9 +38,10 @@ interface Props {
   open: (station: string, focus?: string) => void;
   rows: ProductionRow[];
   product: (id: string) => string;
+  furnaceFuelControl?: ReactNode;
 }
 
-export function Production({state,station,stations,focus,open,rows,product}: Props) {
+export function Production({state,station,stations,focus,open,rows,product,furnaceFuelControl}: Props) {
   const [selection,setSelection] = useState(focus);
   const [query,setQuery] = useState("");
   const [filter,setFilter] = useState("All");
@@ -148,6 +149,7 @@ export function Production({state,station,stations,focus,open,rows,product}: Pro
             <button key={key} className="filter" aria-pressed={pane === key} onClick={() => setPane(key)}>{key}</button>)}</div>
           <div className={`panel ${pane === "Furnaces" ? "" : "pane-inactive"}`} data-pane-content="furnaces">
             <div className="furnace-head"><h2>Furnaces</h2><span className="meta">{state.furnaces.length-idle} working · {idle} idle</span>
+              {furnaceFuelControl}
               <button className="filter" onClick={() => open("build","recipe-build-furnace")}>Build another Furnace</button>
             </div>
             <div className={"furnace-list bounded"+(state.furnaces.length > 4 ? " scrollable" : "")}>

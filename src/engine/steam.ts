@@ -418,6 +418,17 @@ export function installationFull(state: SteamState, content: SteamContent, id: s
   return state.furnaces.length >= (content.machines.find(m => m.id === id)?.maxCount ?? 1);
 }
 
+export function furnaceFuelSpend(
+  state: SteamState,
+  content: SteamContent,
+): { resourceId: string; amount: Decimal } | null {
+  const alternatives = content.machines.find((m) => m.id === "furnace")?.fuelAlternatives ?? [];
+  const selected = state.machines.furnace?.selectedFuel;
+  const alt = alternatives.find((f) => f.resourceId === selected) ?? alternatives[0];
+  if (alt === undefined) return null;
+  return { resourceId: alt.resourceId, amount: alt.amount };
+}
+
 function applyStartRecipe(state: SteamState, recipeId: string, content: SteamContent): Transition {
   if (recipeId === "smelt-batch") return { state, blockReason: "invalid-command", facts: [] };
   const recipe = content.recipes.find((r) => r.id === recipeId);
@@ -441,7 +452,12 @@ function applyStartRecipe(state: SteamState, recipeId: string, content: SteamCon
   for (const [resourceId, qty] of Object.entries(recipe.inputs)) {
     if ((state.inventory[resourceId] ?? ZERO).lt(qty)) return { state, blockReason: "missing-input", facts: [] };
   }
+  const fuel = stationId === "furnace" && recipe.durationTicks > 0 ? furnaceFuelSpend(state, content) : null;
+  if (fuel !== null && (state.inventory[fuel.resourceId] ?? ZERO).lt(fuel.amount)) {
+    return { state, blockReason: "missing-input", facts: [] };
+  }
   let next = subtractInputs(state, recipe.inputs);
+  if (fuel !== null) next = subtractInputs(next, { [fuel.resourceId]: fuel.amount });
   if (recipe.durationTicks === 0) {
     if (installId !== undefined) {
       if (installId === "furnace") next = { ...next, furnaces: [...next.furnaces, null] };
@@ -472,6 +488,7 @@ function applyStartRecipe(state: SteamState, recipeId: string, content: SteamCon
 function applySmeltBatch(
   state: SteamState,
   command: Extract<SteamCommand, { kind: "startSmeltBatch" }>,
+  content: SteamContent,
 ): Transition {
   if (state.machines.furnace?.installed !== true) {
     return { state, blockReason: "locked", facts: [] };
@@ -492,7 +509,9 @@ function applySmeltBatch(
     gain[recipe.ingotId] = (gain[recipe.ingotId] ?? 0) + qty;
     spend[oreId] = d(qty);
   }
-  spend.charcoal = d(1);
+  const fuel = furnaceFuelSpend(state, content);
+  if (fuel === null) return { state, blockReason: "missing-input", facts: [] };
+  spend[fuel.resourceId] = fuel.amount;
   for (const [resourceId, qty] of Object.entries(spend)) {
     if ((state.inventory[resourceId] ?? ZERO).lt(qty)) return { state, blockReason: "missing-input", facts: [] };
   }
@@ -600,7 +619,7 @@ export function applySteamCommand(state: SteamState, command: SteamCommand, cont
   } else if (command.kind === "startRecipe") {
     applied = applyStartRecipe(settled, command.recipeId, content);
   } else if (command.kind === "startSmeltBatch") {
-    applied = applySmeltBatch(settled, command);
+    applied = applySmeltBatch(settled, command, content);
   } else if (command.kind === "runMachine") {
     applied = applyRunMachine(settled, command, content);
   } else if (command.kind === "stopRepeat") {

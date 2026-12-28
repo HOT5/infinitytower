@@ -12,6 +12,7 @@ export const stockPixels: Record<string, string> = {
   sand: "........../........../....yy..../...yoyy.../..hyyoyo../.yyoyyoyo./.yoooooot./..ottttt..",
   charcoal: "........../..sbb..s../.sbbbssbb./.bbabsbba./.babsbbba./..asbbba../..bbbba.../...aaa....",
   coke: "........../...sss..../..slbsbb../.bsbbsbba./.bbbbabba./.bsbabbba./..babbaa../...aaa....",
+  creosote: "........../...aa.../..daab../..baab../.baaaab./.baaaab./..baab../...aa...",
   "coal-dust": "........../........../.....s..../...ssbb.../..sbsbbb../.sbbbsbba./.babbabba./..aaaaaa..",
   brick: "........../....oooo../..oorrrot./.orrrtttt./.rtttwwtt./.rttwwwww./.wwwwww.../..ww......",
   paper: "........../...hhhhhh./..hhllhhy./..hhhhhyw./.hhllhhyw./.hhhhhyw../.yyyyyyw../.wwwwww...",

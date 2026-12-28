@@ -14,7 +14,7 @@ import { spriteCell } from "../components/veinAtlas";
 import { equippedLevel } from "../../engine/vein";
 import type { VeinCell } from "../../engine/model";
 import { SMELT_BATCH_SIZE, steamContent, veinContent } from "../../content";
-import { createInitialSteamState } from "../../engine/steam";
+import { createInitialSteamState, furnaceFuelSpend } from "../../engine/steam";
 import { SAVE_KEY, STEAM_BACKUP_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../../engine/save/schema";
 import { ZERO, d } from "../../lib/decimal";
 import { store } from "../../state/store";
@@ -628,6 +628,16 @@ export function SteamMvpScreen() {
     announce("boiler", "Controls updated.");
   };
 
+  const handleFurnaceFuelChange = (event: ChangeEvent<HTMLSelectElement>): void => {
+    store.dispatchSteam({
+      kind: "setFuel",
+      machineId: "furnace",
+      resourceId: event.target.value,
+      nowMs: Date.now(),
+    });
+    announce("furnace", "Controls updated.");
+  };
+
   const handleReserveChange = (event: ChangeEvent<HTMLInputElement>): void => {
     const amount = Number(event.target.value);
     if (!Number.isInteger(amount) || amount < 0) {
@@ -992,15 +1002,17 @@ export function SteamMvpScreen() {
     for (const group of smeltingGroups) {
       productionRows.push(...group.actions.map(row => ({ ...row, icon: "ingot" })));
     }
-    const charcoalHeld = (state.inventory["charcoal"] ?? ZERO).gte(d(1));
+    const furnaceFuel = furnaceFuelSpend(state, steamContent);
+    const fuelText = furnaceFuel !== null ? `${furnaceFuel.amount.toString()} ${steamResourceName(furnaceFuel.resourceId)}` : "";
+    const fuelHeld = furnaceFuel !== null && (state.inventory[furnaceFuel.resourceId] ?? ZERO).gte(furnaceFuel.amount);
     const fireReason =
       queuedOre === 0 ? "Queue Mine ore first."
-      : !charcoalHeld ? "Need 1 Charcoal."
+      : !fuelHeld ? `Need ${fuelText}.`
       : "";
     productionRows.push({
       id: "smelt-batch",
       noun: "Smelt batch",
-      inputsText: queuedOre > 0 ? `${queuedOre} ore + 1 Charcoal` : `Up to ${SMELT_BATCH_SIZE} Mine ores + 1 Charcoal`,
+      inputsText: queuedOre > 0 ? `${queuedOre} ore + ${fuelText}` : `Up to ${SMELT_BATCH_SIZE} Mine ores + ${fuelText}`,
       outputsText: `${queuedOre > 0 ? queuedOre : SMELT_BATCH_SIZE} ingots · ${queuedOre > 0 ? queuedOre : SMELT_BATCH_SIZE} s`,
       verb: "Smelt",
       reason: fireReason,
@@ -1010,8 +1022,8 @@ export function SteamMvpScreen() {
           announce("smelt-batch", "Queue Mine ore first.");
           return;
         }
-        if (!charcoalHeld) {
-          announce("smelt-batch", "Need 1 Charcoal.");
+        if (!fuelHeld) {
+          announce("smelt-batch", `Need ${fuelText}.`);
           return;
         }
         store.dispatchSteam({ kind: "startSmeltBatch", ores: { ...smeltQueue }, nowMs: Date.now() });
@@ -1096,6 +1108,30 @@ export function SteamMvpScreen() {
     }
     announce(`mine-vein-${index}`, "");
   };
+
+  const furnaceFuelAlternatives = steamContent.machines.find((m) => m.id === "furnace")?.fuelAlternatives ?? [];
+  const furnaceSelectedFuel = state.machines.furnace?.selectedFuel ?? furnaceFuelAlternatives[0]?.resourceId ?? "";
+  const furnaceFuelOwned = furnaceFuelAlternatives.filter((f) => (state.inventory[f.resourceId] ?? ZERO).gt(ZERO));
+  const furnaceFuelOptions = furnaceFuelOwned.some((f) => f.resourceId === furnaceSelectedFuel)
+    ? furnaceFuelOwned
+    : [...furnaceFuelAlternatives.filter((f) => f.resourceId === furnaceSelectedFuel), ...furnaceFuelOwned];
+  const furnaceFuelControl = (
+    <div className="controls" id="furnace-fuel-controls">
+      <label>
+        Furnace fuel
+        <select id="fuel-furnace" value={furnaceSelectedFuel} onChange={handleFurnaceFuelChange}>
+          {furnaceFuelOptions.map((fuel) => {
+            const perItem = d(1).div(fuel.amount);
+            return (
+              <option key={fuel.resourceId} value={fuel.resourceId}>
+                {steamResourceName(fuel.resourceId)} · {perItem.toString()} {perItem.gt(1) ? "batches" : "batch"}
+              </option>
+            );
+          })}
+        </select>
+      </label>
+    </div>
+  );
 
   const boilerControlsBlock = (
     <div id="boiler-controls" hidden={!boilerInstalled}>
@@ -1500,7 +1536,7 @@ export function SteamMvpScreen() {
         </section>
       </section>
       <section className="compact-worksite" id="workshop" role="tabpanel" aria-labelledby="tab-workshop" hidden={tab !== "workshop"} data-requirements="M01 M02 M03">
-        {tab === "workshop" && <Production key={revision} state={state} stations={STATION_ROW_NAMES} rows={productionRows} station={station} focus={pendingFocusRef.current} open={openStation} product={product} />}
+        {tab === "workshop" && <Production key={revision} state={state} stations={STATION_ROW_NAMES} rows={productionRows} station={station} focus={pendingFocusRef.current} open={openStation} product={product} furnaceFuelControl={furnaceFuelControl} />}
       </section>
       <section className="compact-worksite" id="power" role="tabpanel" aria-labelledby="tab-power" hidden={tab !== "power"} data-requirements="M03 M04 M08">
         <div className="heading">
