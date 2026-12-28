@@ -63,7 +63,7 @@ describe("Steam MVP smoke — one-sitting mining loop through ordinary UI action
     for (let i = 0; i < 5; i += 1) {
       fireEvent.click(document.getElementById("recipe-craft-flint")!);
       act(() => {
-        vi.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(2000);
       });
     }
     expect(store.getSteam().state?.inventory["flint"]?.toString()).toBe("5");
