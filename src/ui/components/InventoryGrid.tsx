@@ -29,7 +29,7 @@ function StockTip({ anchor, row }: { anchor: HTMLButtonElement; row: SteamStockR
       const inset = header?.getBoundingClientRect().bottom ?? 0;
       const top = Math.max(inset, bounds.top);
       const bottom = Math.min(innerHeight, bounds.bottom);
-      node.hidden = r.bottom <= top || r.top >= bottom;
+      node.hidden = r.bottom < top || r.top > bottom;
       const x = r.left + (r.width - node.offsetWidth) / 2;
       const y = r.top - node.offsetHeight - 4;
       node.style.left = Math.max(8, Math.min(x, document.documentElement.clientWidth - node.offsetWidth - 8)) + "px";
@@ -47,7 +47,7 @@ function StockTip({ anchor, row }: { anchor: HTMLButtonElement; row: SteamStockR
   return (
     <div id="inventory-tip" ref={tip} role="tooltip">
       {row.name}
-      {details.length > 0 && <small>{details.join(" · ")}</small>}
+      {details.length > 0 && <small>{details.join(" ï¿½ ")}</small>}
     </div>
   );
 }
