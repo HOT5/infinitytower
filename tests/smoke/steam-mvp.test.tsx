@@ -40,7 +40,7 @@ describe("Steam MVP smoke — one-sitting mining loop through ordinary UI action
     expect(document.getElementById("craft-pickaxe-1")).toBeNull();
   });
 
-  it("gathers flint and wood, crafts the flint pickaxe, prospects and identifies a vein, extracts from the row, and persists through reload", () => {
+  it("digs gravel and wood, crafts flint and the flint pickaxe, prospects and identifies a vein, extracts from the row, and persists through reload", () => {
     render(<SteamMvpScreen />);
     expect(document.querySelector(".steam-screen")).not.toBeNull();
     const goTo = (next: string): void => {
@@ -48,16 +48,24 @@ describe("Steam MVP smoke — one-sitting mining loop through ordinary UI action
     };
 
     goTo("Forest");
-    for (let i = 0; i < 5; i += 1) {
-      fireEvent.click(document.getElementById("vein-gather-flint")!);
+    for (let i = 0; i < 15; i += 1) {
+      fireEvent.click(document.getElementById("forest-gravel")!);
     }
-    for (let i = 0; i < 2; i += 1) {
+    for (let i = 0; i < 4; i += 1) {
       fireEvent.click(document.getElementById("vein-gather-wood")!);
     }
-    expect(store.getSteam().state?.inventory["flint"]?.toString()).toBe("5");
-    expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("2");
+    expect(store.getSteam().state?.inventory["gravel"]?.toString()).toBe("15");
+    expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("4");
 
     goTo("Production");
+    fireEvent.click(document.getElementById("recipe-build-workbench")!);
+    fireEvent.click(screen.getByTitle("Crafting Table"));
+    for (let i = 0; i < 5; i += 1) {
+      fireEvent.click(document.getElementById("recipe-craft-flint")!);
+    }
+    expect(store.getSteam().state?.inventory["flint"]?.toString()).toBe("5");
+    expect(store.getSteam().state?.inventory["gravel"]?.toString()).toBe("0");
+
     expect(document.getElementById("craft-pickaxe-1")).not.toHaveAttribute("aria-disabled", "true");
     fireEvent.click(document.getElementById("craft-pickaxe-1")!);
     expect(store.getVein().state.pickaxesOwned).toEqual([1]);

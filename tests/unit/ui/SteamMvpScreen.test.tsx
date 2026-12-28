@@ -4,7 +4,7 @@ import { steamContent } from "../../../src/content/steam";
 import { veinContent } from "../../../src/content/veins";
 import { drawLayerMaterial } from "../../../src/engine/vein";
 import { createRng } from "../../../src/engine/rng";
-import { advanceSteam, applySteamCommand } from "../../../src/engine/steam";
+import { advanceSteam, applySteamCommand, createInitialSteamState } from "../../../src/engine/steam";
 import type { SteamState } from "../../../src/engine/model";
 import { SAVE_KEY, STEAM_BACKUP_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../../../src/engine/save/schema";
 import { saveSteamGame, saveVeinGame } from "../../../src/engine/save/storage";
@@ -305,7 +305,7 @@ describe("Steam MVP shell — forest scene", () => {
     expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("1");
   });
 
-  it("shows the six labeled forest action buttons outside the canvas", () => {
+  it("shows the five labeled forest action buttons outside the canvas", () => {
     openForest();
     const actions = document.getElementById("forest-actions");
     expect(actions).not.toBeNull();
@@ -314,7 +314,7 @@ describe("Steam MVP shell — forest scene", () => {
       "Riverbank",
     ]);
     const labels = within(actions!).getAllByRole("button").map((button) => button.textContent);
-    expect(labels).toEqual(["Cut wood", "Gather flint", "Dig dirt", "Dig clay", "Dig gravel", "Fill bucket"]);
+    expect(labels).toEqual(["Cut wood", "Dig dirt", "Dig clay", "Dig gravel", "Fill bucket"]);
   });
 
   it("keeps the scene surface free of interactive controls", () => {
@@ -361,18 +361,6 @@ describe("Steam MVP shell — forest scene", () => {
     expect(document.getElementById("feedback")?.textContent).toContain("Collected 1 water.");
   });
 
-  it("pulses the flint response once per gather press with the announcement unchanged", () => {
-    openForest();
-    const canvas = sceneCanvas();
-    expect(canvas.getAttribute("data-forest-flint")).toBe("0");
-    fireEvent.click(document.getElementById("vein-gather-flint")!);
-    expect(canvas.getAttribute("data-forest-flint")).toBe("1");
-    expect(store.getSteam().state?.inventory["flint"]?.toString()).toBe("1");
-    expect(document.getElementById("feedback")?.textContent).toContain("Gather flint accepted.");
-    fireEvent.click(document.getElementById("vein-gather-flint")!);
-    expect(canvas.getAttribute("data-forest-flint")).toBe("2");
-  });
-
   it("starts no flint response from a canvas click", () => {
     openForest();
     fireEvent.click(sceneCanvas());
@@ -397,14 +385,11 @@ describe("Steam MVP shell — mine prospect lock and identification readout", ()
   });
 
   it("unlocks prospect with a crafted pickaxe and shows the 0/10 readout on the walked cell", () => {
+    const state = createInitialSteamState(0, steamContent);
+    state.inventory["flint"] = d(5);
+    state.inventory["wood"] = d(2);
+    seedSteam(state, 0);
     render(<SteamMvpScreen />);
-    fireEvent.click(screen.getByRole("tab", { name: "Forest" }));
-    for (let i = 0; i < 5; i += 1) {
-      fireEvent.click(document.getElementById("vein-gather-flint")!);
-    }
-    for (let i = 0; i < 2; i += 1) {
-      fireEvent.click(document.getElementById("vein-gather-wood")!);
-    }
     fireEvent.click(screen.getByRole("tab", { name: "Production" }));
     fireEvent.click(document.getElementById("craft-pickaxe-1")!);
     fireEvent.click(screen.getByRole("tab", { name: "Gathering" }));
@@ -437,6 +422,12 @@ describe("Steam MVP shell — mine dig stone row", () => {
 
   const digButton = (): HTMLButtonElement => document.getElementById("mine-stone") as HTMLButtonElement;
 
+  const seedPickaxe = (): void => {
+    const state = store.getVein().state;
+    saveVeinGame({ ...state, pickaxesOwned: [1] }, 0);
+    store.reinitVein(0);
+  };
+
   const mineCanvas = (): HTMLCanvasElement => {
     const canvas = document.querySelector("canvas.vein-field");
     expect(canvas).not.toBeNull();
@@ -459,19 +450,25 @@ describe("Steam MVP shell — mine dig stone row", () => {
     return (scene as Element).querySelectorAll("button, a, input, select, textarea, [tabindex]").length;
   };
 
-  it("shows the Dig stone row enabled with its yield on a fresh profile", () => {
+  it("gates the Dig stone row behind the Flint pickaxe on a fresh profile", () => {
     openMine();
     const actions = document.getElementById("mine-actions");
     expect(actions).not.toBeNull();
     expect(within(actions!).getAllByRole("button")).toHaveLength(1);
-    expect(digButton()).not.toHaveAttribute("aria-disabled", "true");
+    expect(digButton()).toHaveAttribute("aria-disabled", "true");
     expect(digButton()).toHaveAttribute("aria-label", "Dig stone");
     expect(digButton().textContent).toBe("Dig stone");
-    expect(actions?.textContent).toContain("+1 Stone per dig");
+    expect(document.getElementById("mine-stone-reason")?.textContent).toBe("Requires Flint pickaxe.");
+    fireEvent.click(digButton());
+    expect(store.getSteam().state?.inventory["stone"]?.toString()).toBe("0");
+    expect(document.getElementById("feedback")?.textContent).toBe("Requires Flint pickaxe.");
   });
 
   it("grants one stone per press with the dug announcement and settles no quest at two digs", () => {
+    seedPickaxe();
     openMine();
+    expect(digButton()).not.toHaveAttribute("aria-disabled", "true");
+    expect(document.getElementById("mine-stone-reason")?.textContent).toBe("+1 Stone per dig");
     expect(store.getSteam().state?.inventory["stone"]?.toString()).toBe("0");
     fireEvent.click(digButton());
     expect(store.getSteam().state?.inventory["stone"]?.toString()).toBe("1");
@@ -482,6 +479,7 @@ describe("Steam MVP shell — mine dig stone row", () => {
   });
 
   it("keeps the vein-field scene display-only across digs", () => {
+    seedPickaxe();
     openMine();
     const before = canvasAttributes();
     expect(sceneInteractiveCount()).toBe(0);
@@ -498,7 +496,6 @@ describe("Steam MVP shell — mine dig stone row", () => {
     expect(forest).not.toBeNull();
     expect(within(forest!).getAllByRole("button").map((button) => button.textContent)).toEqual([
       "Cut wood",
-      "Gather flint",
       "Dig dirt",
       "Dig clay",
       "Dig gravel",

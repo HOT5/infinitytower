@@ -252,6 +252,9 @@ export function createStore(): Store {
     } else {
       emit();
     }
+    if (command.kind === "craftPickaxe" && transition.blockReason === null) {
+      dispatchSteam({ kind: "pickaxeCrafted", tier: command.tier, nowMs: Date.now() });
+    }
     return transition;
   };
   const reinitVein = (nowMs: number = Date.now()): void => {

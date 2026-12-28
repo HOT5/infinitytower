@@ -295,7 +295,6 @@ describe("v24 slot lifecycle", () => {
     }
     const inventory = { ...envelope.state.inventory };
     delete inventory["wool"];
-    delete inventory["wooden-axe"];
     localStorage.setItem(
       STEAM_SAVE_KEY,
       JSON.stringify({ ...envelope, version: 23, state: { ...envelope.state, facts, inventory } }),
@@ -312,7 +311,6 @@ describe("v24 slot lifecycle", () => {
     expect(stock(loaded.state, "wood")).toBe("7");
     expect(stock(loaded.state, "sand")).toBe("20");
     expect(stock(loaded.state, "wool")).toBe("0");
-    expect(stock(loaded.state, "wooden-axe")).toBe("0");
   });
 });
 

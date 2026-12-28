@@ -118,6 +118,7 @@ export type SteamCommand =
   | { kind: "setFuel"; machineId: MachineId; resourceId: ResourceId; nowMs: number }
   | { kind: "setReserve"; machineId: MachineId; amount: number; nowMs: number }
   | { kind: "adjust"; gain: Record<string, Decimal>; spend: Record<string, Decimal>; nowMs: number }
+  | { kind: "pickaxeCrafted"; tier: number; nowMs: number }
   | { kind: "tick"; nowMs: number };
 
 export interface Transition {

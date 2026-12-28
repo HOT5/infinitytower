@@ -63,7 +63,7 @@ describe("selectQuestBook", () => {
     const entries = selectQuestBook(fresh());
     const available = entries.filter((e) => e.status === "available");
     const locked = entries.filter((e) => e.status === "locked");
-    expect(available.map((e) => e.id)).toEqual(["q-tut-flint"]);
+    expect(available.map((e) => e.id)).toEqual(["q-tut-table"]);
     expect(locked).toHaveLength(34);
     for (const entry of entries) {
       for (const objective of entry.objectives) {
@@ -127,6 +127,11 @@ describe("selectQuestBook", () => {
       "Scavenge the field for string ×3",
       "Craft oven gloves",
     ]);
+    const tools = entryOf(entries, "q-tut-tools");
+    expect(tools.objectives.map((o) => o.label)).toEqual(["Craft Flint pickaxe ×1"]);
+    expect(questEvents(QUESTS.find((q) => q.id === "q-tut-tools") as QuestDef)).toEqual([
+      { kind: "pickaxe", tier: 1, target: 1 },
+    ]);
   });
 
   it("expands the proof event into labelled batches, ticks and ingots", () => {
@@ -158,13 +163,13 @@ describe("Stone Age registry", () => {
   });
 
   it("chains the tutorial linearly and gates the Stone Age roots on q-tut-fire", () => {
-    const tutorialIds = ["q-tut-flint", "q-tut-table", "q-tut-tools", "q-tut-stone", "q-tut-leather", "q-tut-wool", "q-tut-fire"];
+    const tutorialIds = ["q-tut-table", "q-tut-flint", "q-tut-tools", "q-tut-stone", "q-tut-leather", "q-tut-wool", "q-tut-fire"];
     expect(QUEST_CHAPTERS[0].goalIds).toEqual(tutorialIds);
     const tutorial = QUESTS.filter((q) => q.chapter === "Tutorial");
     expect(tutorial.map((q) => q.prerequisite)).toEqual([
       { kind: "all", terms: [] },
-      { kind: "fact", id: "q-tut-flint" },
       { kind: "fact", id: "q-tut-table" },
+      { kind: "fact", id: "q-tut-flint" },
       { kind: "fact", id: "q-tut-tools" },
       { kind: "fact", id: "q-tut-stone" },
       { kind: "fact", id: "q-tut-leather" },
@@ -225,7 +230,7 @@ describe("Stone Age registry", () => {
         ["install", "coke-oven", 1],
       ],
       "q-t0-coke-fuel": [["recipe", "make-charcoal", 1]],
-      "q-t0-copper-sky": [["gather", "forest-flint", 3]],
+      "q-t0-copper-sky": [["gather", "forest-gravel", 3]],
       "q-t0-basic-processing": [["gather", "mine-stone", 12]],
       "q-t0-mortar": [["recipe", "craft-mortar", 1]],
       "q-t0-barrel": [

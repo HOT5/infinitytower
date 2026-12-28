@@ -362,6 +362,14 @@ function subtractInputs(state: SteamState, inputs: AmountMap): SteamState {
   return { ...state, inventory };
 }
 
+function addOutputs(state: SteamState, outputs: AmountMap): SteamState {
+  let inventory = state.inventory;
+  for (const [resourceId, qty] of Object.entries(outputs)) {
+    inventory = { ...inventory, [resourceId]: (inventory[resourceId] ?? ZERO).add(qty) };
+  }
+  return { ...state, inventory };
+}
+
 function applyGather(state: SteamState, sourceId: string, content: SteamContent): Transition {
   const source = content.sources.find((s) => s.id === sourceId);
   if (!source) return { state, blockReason: "invalid-command", facts: [] };
@@ -438,7 +446,7 @@ function applyStartRecipe(state: SteamState, recipeId: string, content: SteamCon
       next = { ...next, facts: { ...next.facts, [factId]: true } };
     }
     next = bumpCounters(next, content, (event) => event.kind === "recipe" && event.recipeId === recipe.id);
-    return { state: settleFacts(next, content), blockReason: null, facts: [] };
+    return { state: settleFacts(addOutputs(next, recipe.outputs), content), blockReason: null, facts: [] };
   }
   const batch = { recipeId: recipe.id, ticksRemaining: recipe.durationTicks };
   if (slot === undefined) next = { ...next, manualBatch: batch };
@@ -555,6 +563,15 @@ export function applySteamCommand(state: SteamState, command: SteamCommand, cont
     applied = applyToggleMachine(settled, command, content);
   } else if (command.kind === "setFuel") {
     applied = applySetFuel(settled, command, content);
+  } else if (command.kind === "pickaxeCrafted") {
+    applied = {
+      state: settleFacts(
+        bumpCounters(settled, content, (event) => event.kind === "pickaxe" && event.tier === command.tier),
+        content,
+      ),
+      blockReason: null,
+      facts: [],
+    };
   } else {
     applied = applySetReserve(settled, command, content);
   }

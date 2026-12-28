@@ -67,6 +67,8 @@ function reachableFromEmpty(content: SteamContent) {
           case "recipe":
           case "proof":
             return runnable.has(event.recipeId);
+          case "pickaxe":
+            return true;
         }
       });
       if (achieved) {
@@ -121,7 +123,6 @@ describe("steamContent", () => {
       "forest-gravel",
       "forest-dirt",
       "forest-sand",
-      "forest-flint",
       "field-scavenge",
       "mine-stone",
       "mine-copper",
@@ -148,7 +149,7 @@ describe("steamContent", () => {
       "craft-coke-oven-brick",
       "coke-oven-coke",
       "crush-coal",
-      "crush-gravel",
+      "craft-flint",
       "craft-mortar",
       "craft-clay-bucket",
       "fire-clay-bucket",
@@ -167,7 +168,6 @@ describe("steamContent", () => {
       "craft-saw",
       "craft-crowbar",
       "grind-redstone",
-      "craft-wood-axe",
     ]);
     expect(steamContent.machines.map((m) => m.id)).toEqual([
       "workbench",
@@ -294,6 +294,14 @@ describe("validateSteamContent fixtures", () => {
     );
     const problems = joined({ ...steamContent, recipes });
     expect(problems).toContain('recipe "smelt-copper" durationTicks must be > 0');
+  });
+
+  it("rejects a timed workbench recipe", () => {
+    const recipes = steamContent.recipes.map((r) =>
+      r.id === "craft-flint" ? { ...r, durationTicks: 1 } : r,
+    );
+    const problems = joined({ ...steamContent, recipes });
+    expect(problems).toContain('recipe "craft-flint" workbench recipes must have durationTicks 0');
   });
 
   it("rejects a circular gate", () => {
@@ -451,17 +459,17 @@ describe("gate map", () => {
     });
   });
 
-  it("settles the flint gate once the fuel prerequisite holds and three flint are gathered", () => {
-    let flintState = createInitialSteamState(0, steamContent);
-    flintState = withFact(flintState, "q-t0-coke-fuel");
+  it("settles the copper-sky gate once the fuel prerequisite holds and three gravel are gathered", () => {
+    let gravelState = createInitialSteamState(0, steamContent);
+    gravelState = withFact(gravelState, "q-t0-coke-fuel");
     for (let i = 0; i < 3; i++) {
-      flintState = applySteamCommand(flintState, { kind: "gather", sourceId: "forest-flint", nowMs: 0 }, steamContent).state;
+      gravelState = applySteamCommand(gravelState, { kind: "gather", sourceId: "forest-gravel", nowMs: 0 }, steamContent).state;
     }
-    expect(flintState.facts["q-t0-copper-sky"]).toBe(true);
+    expect(gravelState.facts["q-t0-copper-sky"]).toBe(true);
 
     let pendingState = createInitialSteamState(0, steamContent);
     for (let i = 0; i < 2; i++) {
-      pendingState = applySteamCommand(pendingState, { kind: "gather", sourceId: "forest-flint", nowMs: 0 }, steamContent).state;
+      pendingState = applySteamCommand(pendingState, { kind: "gather", sourceId: "forest-gravel", nowMs: 0 }, steamContent).state;
     }
     expect(pendingState.facts["q-t0-copper-sky"]).toBe(false);
   });
