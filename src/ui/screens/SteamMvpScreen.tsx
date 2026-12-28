@@ -51,6 +51,16 @@ const SCREEN_TABS: readonly { id: TopTab; label: string }[] = [
 
 const SOURCE_TABS: readonly SteamTabId[] = ["forest", "mine", "workshop", "power", "tower"];
 
+const MINE_GATHER_IDS: readonly string[] = [
+  "gather-mine-copper",
+  "gather-mine-tin",
+  "gather-mine-coal",
+  "gather-mine-iron",
+  "gather-mine-redstone",
+  "gather-mine-cinnabar",
+  "gather-mine-ruby",
+];
+
 const RECIPE_NOUNS: Readonly<Record<string, string>> = {
   "crush-coal": "Coal Dust",
   "crush-gravel": "Flint",
@@ -509,6 +519,9 @@ export function SteamMvpScreen() {
       ? "An order is active."
       : "";
   const rows = view.actions.filter((a) => a.kind === "row");
+  const mineGatherRows = MINE_GATHER_IDS.map((id) => allTabAction(id)).filter(
+    (a): a is SteamActionView => a !== undefined,
+  );
   const forestSceneRef = useRef<ForestSceneHandle | null>(null);
   const controls = view.actions.filter((a) => a.kind === "control");
   const allTabActions = allTabViews.flatMap((v) => v.actions);
@@ -1480,6 +1493,10 @@ export function SteamMvpScreen() {
                 </div>
               </section>
             </div>
+            <section id="mine-ores" className="compact-group">
+              <h3>Ore seams</h3>
+              {tab === "mine" ? mineGatherRows.map((action) => renderRow(action)) : null}
+            </section>
             <div className="vein-heading">
               <p id="vein-counter">Prospected veins: {identifiedCount} of {veinContent.tuning.gridCells}</p>
               <small id="equipped-pickaxe-level">Equipped pickaxe · Level {equippedTier}</small>

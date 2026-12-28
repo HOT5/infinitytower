@@ -35,7 +35,7 @@ afterEach(() => {
 describe("Steam MVP shell — focus and tab routing", () => {
   it("announces the blocker in place and keeps the reason attached to a disabled gather", () => {
     render(<SteamMvpScreen />);
-    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
     const gather = screen.getByRole("button", { name: "Mine copper" });
     expect(gather).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(gather);
@@ -158,7 +158,7 @@ describe("Steam MVP shell — recovery and storage", () => {
     expect(within(recovery!).getByRole("button", { name: "Start a new profile" })).toBeInTheDocument();
     fireEvent.click(within(recovery!).getByRole("button", { name: "Start a new profile" }));
     expect(document.getElementById("recovery")).toHaveAttribute("hidden");
-    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Forest" }));
     fireEvent.click(screen.getByRole("button", { name: "Cut wood" }));
     expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("1");
     expect(
@@ -171,7 +171,7 @@ describe("Steam MVP shell — recovery and storage", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("quota exceeded");
     });
-    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Forest" }));
     fireEvent.click(screen.getByRole("button", { name: "Cut wood" }));
     expect(screen.getByText("Browser storage unavailable. Export to save this session.")).toBeInTheDocument();
     expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("1");
