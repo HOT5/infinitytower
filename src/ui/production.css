@@ -7,8 +7,6 @@
   @media(max-width:900px) { --work-height:calc(var(--slot) * 4 + 100px); }
   @media(max-width:699px) { --slot:110px; --work-height:calc(var(--slot) * 4 + 115px); }
 }
-.steam-screen #inventory :is(#inventory-gather,#ledger) { max-height:calc(4 * var(--slot)); overflow:auto; display:block; }
-.steam-screen #inventory :is(#inventory-gather,#ledger) > * { height:var(--slot); }
 .steam-screen #gathering:not([hidden]) {
   & .compact-worksite .screen-title, & .heading small { margin:0; padding:0; }
   & .scene-surface { height:clamp(150px,34vw,345px); }
@@ -174,7 +172,7 @@
 }
 
 .steam-screen .work-switch { display:none; }
-.steam-screen :is(#stock,.power-split) {
+.steam-screen #power .power-split {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
   height:var(--work-height);
@@ -184,7 +182,49 @@
   & > * { min-width:0; overflow:auto; margin:0; }
 }
 .steam-screen #inventory #stock { padding:8px; }
-.steam-screen #inventory #inventory-phase { margin:0; }
+#inventory #ledger {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(62px,1fr));
+  gap:3px;
+  margin:0;
+  padding:0;
+  list-style:none;
+}
+#ledger button {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  aspect-ratio:1;
+  padding:0;
+  border:0;
+  background:#2c3941;
+  box-shadow:inset 2px 2px #121a20,inset -2px -2px #52616a;
+  color:#f9edda;
+  font:700 14px/19px Consolas,monospace;
+  text-shadow:0 1px #000;
+  touch-action:manipulation;
+}
+#ledger button:is(:focus-visible,[aria-describedby]) {
+  background:#514638;
+  box-shadow:inset 0 0 0 2px #efbb76;
+}
+#ledger .pixel-icon { width:40px; height:40px; filter:drop-shadow(0 2px #11191e); }
+#inventory-tip {
+  position:fixed;
+  z-index:20;
+  pointer-events:none;
+  max-width:calc(100vw - 16px);
+  padding:6px 11px;
+  background:#10171b;
+  color:#ffe4ba;
+  border:1px solid #d5a469;
+  box-shadow:0 3px 8px #0009;
+  font:600 14px system-ui;
+  overflow-wrap:anywhere;
+}
+#inventory-tip small { display:block; }
 .steam-screen #power #utility {
   display:block;
   max-height:calc(4 * var(--slot));
@@ -196,7 +236,7 @@
 .steam-screen #tower .panel .progress { display:flex; align-items:center; gap:6px; }
 .steam-screen #tower .progress progress { flex:1; min-width:0; }
 @media(max-width:900px) {
-  .steam-screen :is(#stock,.power-split) {
+  .steam-screen #power .power-split {
     grid-template-columns:minmax(0,1fr);
     grid-template-rows:auto minmax(0,1fr);
     & > .secondary-pane { display:none; }

@@ -1,3 +1,4 @@
+import { InventoryGrid } from "../components/InventoryGrid";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type ReactNode } from "react";
 import { ForestScene, type ForestSceneHandle } from "../components/ForestScene";
 import { type RiverbankAction } from "../components/forestRiverbankArt";
@@ -1321,36 +1322,12 @@ export function SteamMvpScreen() {
   );
 
   const inInventory = tab === "inventory";
-  const stockPanel = (
-    <section className="panel stock-panel" id="stock" tabIndex={-1} data-requirements="M02 M04">
-      <ul className="ledger" id="ledger">
-        {view.stockRows.map((row) => {
-          const materialSprite = spriteCell("material", row.resourceId);
-          return (
-            <li key={row.resourceId}>
-              <span className="pixel-ledger-name">
-                {materialSprite !== null ? <OreSprite cell={materialSprite} /> : <PixelIcon name={row.resourceId} />}
-                {row.name}
-              </span>
-              <div>
-                <b>{row.available}</b>
-                {(row.reserved !== "" || row.net !== "") && (
-                  <small>{[row.reserved, row.net].filter((part) => part !== "").join(" · ")}</small>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-
   const workDiv = (
     <div className="work stack">
       <section className="compact-worksite" id="inventory" role="tabpanel" aria-labelledby="tab-inventory" hidden={!inInventory}>
         <h2>Inventory</h2>
         {inInventory ? <div className="scene-surface">{sceneSurface}</div> : null}
-        {stockPanel}
+        {inInventory && <InventoryGrid rows={view.stockRows} />}
       </section>
       <section className="panel notice" id="recovery" hidden={runtime.recovery === null} aria-labelledby="recovery-title" data-requirements="M07 M08">
         <div className="heading">

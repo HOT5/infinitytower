@@ -109,7 +109,7 @@ describe("Steam MVP shell — machine states", () => {
 });
 
 describe("Steam MVP shell — inventory composition", () => {
-  it("opens on the Forest tab with the five top tabs and an Inventory that is ledger-only", () => {
+  it("opens on the Forest tab with the five top tabs and an empty Inventory", () => {
     render(<SteamMvpScreen />);
     expect(within(screen.getByRole("tablist", { name: "Worksites" })).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
       "Gathering",
@@ -122,12 +122,46 @@ describe("Steam MVP shell — inventory composition", () => {
     expect(document.getElementById("settings-toggle")).not.toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
     expect(document.getElementById("stock")).not.toBeNull();
-    expect(document.getElementById("ledger")).not.toBeNull();
+    expect(document.querySelectorAll("#ledger button")).toHaveLength(0);
+    expect(screen.getByText("Inventory is empty.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Gather by hand" })).toBeNull();
     expect(document.querySelector("#inventory button[id^=gather-]")).toBeNull();
     expect(document.querySelector("#inventory [id^=recipe-]")).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Production" }));
     expect(document.getElementById("recipe-build-workbench")).not.toBeNull();
+  });
+
+  it("shows held stock, exposes its name and removes spent slots", () => {
+    render(<SteamMvpScreen />);
+    const wood = screen.getByRole("button", { name: "Cut wood" });
+    fireEvent.click(wood);
+    fireEvent.click(wood);
+    const inventory = screen.getByRole("tab", { name: "Inventory" });
+    fireEvent.click(inventory);
+    const slot = screen.getByRole("button", { name: "Wood, 2" });
+    expect(slot).toHaveTextContent("2");
+    fireEvent.focus(slot);
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Wood");
+    fireEvent.keyDown(slot, { key: "Escape" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    fireEvent.click(slot);
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Wood");
+    fireEvent.click(screen.getByRole("tab", { name: "Production" }));
+    fireEvent.click(document.getElementById("recipe-build-workbench")!);
+    fireEvent.click(inventory);
+    expect(document.querySelectorAll("#ledger button")).toHaveLength(0);
+  });
+
+  it("keeps the exact amount available behind a compact count", () => {
+    const state = runSteamWalkthrough(steamContent, 637000);
+    state.inventory.wood = d(3820000);
+    seedSteam(state, 637000);
+    render(<SteamMvpScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
+    const wood = screen.getByRole("button", { name: "Wood, 3820000" });
+    expect(wood).toHaveTextContent("3.82M");
+    fireEvent.click(wood);
+    expect(screen.getByRole("tooltip")).toHaveTextContent("3820000");
   });
 
   it("keeps the Inventory ledger free of gather and production controls", () => {
@@ -664,6 +698,8 @@ describe("Steam MVP shell — mine row strike feedback", () => {
     const after = store.getVein().state;
     expect(after.cells[1].remainders[0].toString()).toBe(before.cells[1].remainders[0].sub(d(1)).toString());
     expect(store.getSteam().state?.inventory["lignite"]?.toString() ?? store.getSteam().state?.inventory["coal"]?.toString()).toBe("1");
+    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
+    expect(screen.getByRole("button", { name: /^(Lignite Coal|Coal), 1$/ })).toHaveTextContent("1");
   });
 });
 
