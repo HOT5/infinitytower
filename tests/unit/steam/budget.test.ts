@@ -49,7 +49,7 @@ describe("mixed legacy/MVP budget fixture", () => {
     expect(state.legacy?.enabled).toBe(true);
     expect(stock(state, "coal")).toBe("9");
     expect(stock(state, "copper")).toBe("13");
-    expect(stock(state, "copper-ingot")).toBe("11");
+    expect(stock(state, "copper-ingot")).toBe("14");
     expect(state.machines["steam-boiler"].installed).toBe(true);
     expect(state.machines["steam-processor"].runMode).toBe("repeat");
   });
@@ -119,7 +119,7 @@ describe("steam replay notification", () => {
     expect(emissions).toBe(1);
     const state2 = store.getSteam().state;
     if (state2 === null) throw new Error("resumed state missing");
-    expect(stock(state2, "copper-ingot")).toBe("23");
+    expect(stock(state2, "copper-ingot")).toBe("26");
     expect(stock(state2, "water")).toBe("0");
     expect(stock(state2, "charcoal")).toBe("0");
     expect(stock(state2, "coal")).toBe(String(9 + 2 * REPLAY_TICKS));

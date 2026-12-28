@@ -69,13 +69,12 @@ export const QUESTS: readonly QuestDef[] = [
   {
     id: "q-tut-tools",
     title: "Tools",
-    description: "The first hand tools — a wooden pickaxe and a wooden axe.",
-    reward: "Wooden pickaxe and axe crafted — the tool milestone.",
+    description: "The first hand tool — a wooden axe.",
+    reward: "Wooden axe crafted — the tool milestone.",
     glyph: "pick",
     chapter: "Tutorial",
     prerequisite: { kind: "fact", id: "q-tut-table" },
     objectives: [
-      { label: "Craft a wooden pickaxe", event: { kind: "recipe", recipeId: "craft-wood-pick", target: 1 } },
       { label: "Craft a wooden axe", event: { kind: "recipe", recipeId: "craft-wood-axe", target: 1 } },
     ],
   },
@@ -170,7 +169,7 @@ export const QUESTS: readonly QuestDef[] = [
     glyph: "ore",
     chapter: "Stone Age",
     prerequisite: { kind: "fact", id: "q-t0-coke-fuel" },
-    objectives: [{ label: "Craft a flint pickaxe", event: { kind: "recipe", recipeId: "craft-flint-pick", target: 1 } }],
+    objectives: [{ label: "Collect flint ×3 in the Forest", event: { kind: "gather", sourceId: "forest-flint", target: 3 } }],
   },
   {
     id: "q-t0-basic-processing",
@@ -278,14 +277,13 @@ export const QUESTS: readonly QuestDef[] = [
   {
     id: "q-t0-copper",
     title: "Copper",
-    description: "Smelt copper and forge the copper pickaxe — the iron tier of tools.",
-    reward: "24 copper ingots and the copper pickaxe — the iron tier of tools.",
+    description: "Smelt copper — the Stone Age's first forged metal.",
+    reward: "24 copper ingots — the Stone Age's first forged metal.",
     glyph: "ingot",
     chapter: "Stone Age",
     prerequisite: { kind: "fact", id: "q-t0-upgrade" },
     objectives: [
       { label: "Complete 24 copper smelts (copper ingots ×24)", event: { kind: "recipe", recipeId: "smelt-copper", target: 24 } },
-      { label: "Craft a copper pickaxe", event: { kind: "recipe", recipeId: "craft-copper-pick", target: 1 } },
     ],
   },
   {

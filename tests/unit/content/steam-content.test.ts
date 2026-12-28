@@ -7,7 +7,7 @@ import {
   type SteamContent,
 } from "../../../src/content/steam";
 import { QUESTS, validateQuestRegistry } from "../../../src/content/quest-book";
-import { advanceSteam, applySteamCommand, createInitialSteamState } from "../../../src/engine/steam";
+import { applySteamCommand, createInitialSteamState } from "../../../src/engine/steam";
 import type { SteamState } from "../../../src/engine/model";
 
 function joined(content: SteamContent): string {
@@ -167,9 +167,6 @@ describe("steamContent", () => {
       "craft-saw",
       "craft-crowbar",
       "grind-redstone",
-      "craft-flint-pick",
-      "craft-copper-pick",
-      "craft-wood-pick",
       "craft-wood-axe",
     ]);
     expect(steamContent.machines.map((m) => m.id)).toEqual([
@@ -454,35 +451,18 @@ describe("gate map", () => {
     });
   });
 
-  it("settles the flint pick fact at craft but the copper fact only at full quest completion", () => {
+  it("settles the flint gate once the fuel prerequisite holds and three flint are gathered", () => {
     let flintState = createInitialSteamState(0, steamContent);
+    flintState = withFact(flintState, "q-t0-coke-fuel");
     for (let i = 0; i < 3; i++) {
       flintState = applySteamCommand(flintState, { kind: "gather", sourceId: "forest-flint", nowMs: 0 }, steamContent).state;
     }
-    for (let i = 0; i < 4; i++) {
-      flintState = applySteamCommand(flintState, { kind: "gather", sourceId: "forest-wood", nowMs: 0 }, steamContent).state;
-    }
-    flintState = withFact(flintState, "q-t0-coke-fuel");
-    flintState = applySteamCommand(flintState, { kind: "startRecipe", recipeId: "build-workbench", nowMs: 0 }, steamContent).state;
-    const pick = applySteamCommand(flintState, { kind: "startRecipe", recipeId: "craft-flint-pick", nowMs: 0 }, steamContent);
-    expect(pick.blockReason).toBeNull();
-    const afterPick = advanceSteam(pick.state, 1000, steamContent).state;
-    expect(afterPick.facts["q-t0-copper-sky"]).toBe(true);
+    expect(flintState.facts["q-t0-copper-sky"]).toBe(true);
 
-    let copperState = createInitialSteamState(0, steamContent);
-    copperState = withFact(copperState, "q-t0-copper-sky");
-    for (let i = 0; i < 4; i++) {
-      copperState = applySteamCommand(copperState, { kind: "gather", sourceId: "forest-wood", nowMs: 0 }, steamContent).state;
+    let pendingState = createInitialSteamState(0, steamContent);
+    for (let i = 0; i < 2; i++) {
+      pendingState = applySteamCommand(pendingState, { kind: "gather", sourceId: "forest-flint", nowMs: 0 }, steamContent).state;
     }
-    copperState = {
-      ...copperState,
-      inventory: { ...copperState.inventory, "copper-ingot": d(3) },
-    };
-    copperState = applySteamCommand(copperState, { kind: "startRecipe", recipeId: "build-workbench", nowMs: 0 }, steamContent).state;
-    const copperPick = applySteamCommand(copperState, { kind: "startRecipe", recipeId: "craft-copper-pick", nowMs: 0 }, steamContent);
-    expect(copperPick.blockReason).toBeNull();
-    const copperAfter = advanceSteam(copperPick.state, 1000, steamContent).state;
-    expect(copperAfter.facts["q-t0-copper"]).toBe(false);
-    expect(copperAfter.inventory["copper-pickaxe"]?.toString()).toBe("1");
+    expect(pendingState.facts["q-t0-copper-sky"]).toBe(false);
   });
 });

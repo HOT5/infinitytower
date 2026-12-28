@@ -187,7 +187,7 @@ describe("Steam MVP shell — selector stages", () => {
     expect(row("copper")?.available).toBe("6");
     expect(row("water")?.available).toBe("30");
     expect(row("charcoal")?.available).toBe("3");
-    expect(row("copper-ingot")?.available).toBe("11");
+    expect(row("copper-ingot")?.available).toBe("14");
     expect(view.utilityRows).toHaveLength(1);
     const utility = view.utilityRows[0];
     expect([
@@ -208,7 +208,7 @@ describe("Steam MVP shell — selector stages", () => {
     store.reinitSteam(667000);
     render(<SteamMvpScreen />);
     expect(document.getElementById("offline")).toBeNull();
-    expect(store.getSteam().state?.inventory["copper-ingot"]?.toString()).toBe("23");
+    expect(store.getSteam().state?.inventory["copper-ingot"]?.toString()).toBe("26");
   });
 });
 

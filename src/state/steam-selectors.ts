@@ -180,13 +180,10 @@ const RESOURCE_NAMES: Readonly<Record<string, string>> = {
   screwdriver: "Screwdriver",
   saw: "Saw",
   crowbar: "Crowbar",
-  "flint-pickaxe": "Flint pickaxe",
-  "copper-pickaxe": "Copper pickaxe",
   cotton: "Cotton",
   leather: "Leather",
   string: "String",
   wool: "Wool",
-  "wooden-pickaxe": "Wooden pickaxe",
   "wooden-axe": "Wooden axe",
 };
 
@@ -243,9 +240,6 @@ const RECIPE_LABELS: Readonly<Record<string, string>> = {
   "craft-saw": "Craft saw",
   "craft-crowbar": "Craft crowbar",
   "grind-redstone": "Grind redstone",
-  "craft-flint-pick": "Craft flint pickaxe",
-  "craft-copper-pick": "Craft copper pickaxe",
-  "craft-wood-pick": "Craft wooden pickaxe",
   "craft-wood-axe": "Craft wooden axe",
 };
 

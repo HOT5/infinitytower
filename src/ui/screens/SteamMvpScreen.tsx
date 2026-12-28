@@ -54,7 +54,6 @@ const SOURCE_TABS: readonly SteamTabId[] = ["forest", "mine", "workshop", "power
 const RECIPE_NOUNS: Readonly<Record<string, string>> = {
   "crush-coal": "Coal Dust",
   "crush-gravel": "Flint",
-  "craft-wood-pick": "Wooden Pickaxe",
   "craft-wood-axe": "Wooden Axe",
   "build-workbench": "Crafting Table",
   "build-furnace": "Furnace",
@@ -85,8 +84,6 @@ const RECIPE_NOUNS: Readonly<Record<string, string>> = {
   "craft-saw": "Saw",
   "craft-crowbar": "Crowbar",
   "grind-redstone": "Redstone dust",
-  "craft-flint-pick": "Flint pickaxe",
-  "craft-copper-pick": "Copper pickaxe",
 };
 
 const STATION_ROW_NAMES: Readonly<Record<string, string>> = {
@@ -956,7 +953,7 @@ export function SteamMvpScreen() {
   const product = (id: string) => (RECIPE_NOUNS[id] ?? steamRecipeLabel(id)).replace(/\b[a-z]/g, c => c.toUpperCase());
   const productionRows: ProductionRow[] = [];
   if (station === "workbench") {
-    productionRows.push(...craftingRows.map(row => ({ ...row, noun: row.noun.replace("pickaxe","Pickaxe") + " (Mine)" })));
+    productionRows.push(...craftingRows.map(row => ({ ...row, noun: row.noun.replace("pickaxe","Pickaxe") })));
   }
   for (const recipe of steamContent.recipes) {
     const install = recipe.installsStationId;
