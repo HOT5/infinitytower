@@ -66,7 +66,7 @@ describe("adminGrant", () => {
   it("scoped grants touch only their scope", () => {
     const resources = grant(fresh(), "resources");
     expect((resources.inventory["wood"] ?? ZERO).toString()).toBe("100");
-    expect((resources.inventory["coal"] ?? ZERO).toString()).toBe("0");
+    expect((resources.inventory["lignite"] ?? ZERO).toString()).toBe("0");
     expect(resources.machines["workbench"]?.installed).toBe(false);
     const materials = grant(fresh(), "materials");
     const firstMaterial = veinContent.materials[0].id;

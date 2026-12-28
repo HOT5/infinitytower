@@ -627,10 +627,10 @@ function applyAdminGrant(state: SteamState, scope: AdminGrantScope, content: Ste
   const grantQuests = scope === "quests" || scope === "all";
   let inventory = state.inventory;
   if (grantResources || grantMaterials) {
-    const ids = [
+    const ids = new Set<string>([
       ...(grantResources ? content.resources : []),
       ...(grantMaterials ? veinContent.materials.map((material) => material.id) : []),
-    ];
+    ]);
     for (const resourceId of ids) {
       inventory = { ...inventory, [resourceId]: (inventory[resourceId] ?? ZERO).add(ADMIN_GRANT_AMOUNT) };
     }
