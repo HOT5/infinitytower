@@ -127,6 +127,8 @@ export interface SteamState {
   legacy?: SteamLegacyState;
 }
 
+export type AdminGrantScope = "resources" | "materials" | "stations" | "quests" | "all";
+
 export type SteamCommand =
   | FurnaceCommand
   | { kind: "gather"; sourceId: SourceId; nowMs: number }
@@ -138,6 +140,7 @@ export type SteamCommand =
   | { kind: "setFuel"; machineId: MachineId; resourceId: ResourceId; nowMs: number }
   | { kind: "setReserve"; machineId: MachineId; amount: number; nowMs: number }
   | { kind: "adjust"; gain: Record<string, Decimal>; spend: Record<string, Decimal>; nowMs: number }
+  | { kind: "adminGrant"; scope: AdminGrantScope; nowMs: number }
   | { kind: "pickaxeCrafted"; tier: number; nowMs: number }
   | { kind: "tick"; nowMs: number };
 
