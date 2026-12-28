@@ -79,6 +79,22 @@ export interface ManualBatchState {
   gain?: Record<string, number>;
 }
 
+export interface FurnaceLoad {
+  ores: Record<string, Decimal>;
+  fuel: ResourceId | null;
+  limit: Decimal;
+  fire: { resourceId: ResourceId; reserved: Decimal; heat: Decimal; smelted: Decimal } | null;
+  exhausted: boolean;
+}
+
+export type FurnaceCommand =
+  | { kind: "loadFurnaceOre"; index: number; oreId: ResourceId; amount: Decimal; nowMs: number }
+  | { kind: "takeFurnaceOre"; index: number; oreId: ResourceId; nowMs: number }
+  | { kind: "setFurnaceFuel"; index: number; resourceId: ResourceId | null; nowMs: number }
+  | { kind: "setFurnaceFuelLimit"; index: number; limit: Decimal; nowMs: number }
+  | { kind: "startFurnace"; index: number; nowMs: number }
+  | { kind: "setAllFurnaceFuel"; resourceId: ResourceId; nowMs: number };
+
 export interface SteamProofState {
   batches: number;
   ticks: number;
@@ -101,6 +117,7 @@ export interface SteamState {
   inventory: Record<string, Decimal>;
   machines: Record<StationId, SteamMachineState>;
   furnaces: (ManualBatchState | null)[];
+  furnaceWork: Record<number, FurnaceLoad>;
   manualBatch: ManualBatchState | null;
   proof: SteamProofState;
   facts: Record<string, boolean>;
@@ -111,6 +128,7 @@ export interface SteamState {
 }
 
 export type SteamCommand =
+  | FurnaceCommand
   | { kind: "gather"; sourceId: SourceId; nowMs: number }
   | { kind: "startRecipe"; recipeId: RecipeId; nowMs: number }
   | { kind: "startSmeltBatch"; ores: Record<string, number>; nowMs: number }

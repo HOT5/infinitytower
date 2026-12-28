@@ -2,6 +2,7 @@ import { ZERO, d, type Decimal } from "../../lib/decimal";
 import { miningContent } from "../../content/mining";
 import { REMOVED_GOAL_IDS } from "../../content/quest-book";
 import { layerBlockBudget, type VeinContent } from "../../content/veins";
+import { furnaceFuels, furnaceOres, isWholeAmount } from "../furnace";
 import { advanceSteam, createInitialSteamState, zeroSummary } from "../steam";
 import { generateVeinField } from "../vein";
 import type {
@@ -236,6 +237,39 @@ function deserializeSteamState(raw: unknown, content: SteamContent): SteamState 
     throw new Error("invalid furnace count");
   }
   const furnaces = raw.furnaces.map(value => parseBatch(value, true));
+  const furnaceWork: SteamState["furnaceWork"] = {};
+  if (raw.furnaceWork !== undefined) {
+    if (!isPlainObject(raw.furnaceWork)) throw new Error("invalid furnace work");
+    const fuelIds = new Set(furnaceFuels(content).map(fuel => fuel.resourceId));
+    for (const [key, value] of Object.entries(raw.furnaceWork)) {
+      const index = Number(key);
+      if (!Number.isInteger(index) || String(index) !== key || index < 0 || index >= furnaces.length || !isPlainObject(value)) {
+        throw new Error("invalid furnace slot");
+      }
+      const ores = parseDecimalMap(value.ores, "furnace ores");
+      for (const [oreId, qty] of Object.entries(ores)) {
+        if (!Object.prototype.hasOwnProperty.call(furnaceOres, oreId) || !isWholeAmount(qty) || !qty.gt(ZERO)) throw new Error("invalid loaded ore");
+      }
+      const fuel = value.fuel;
+      if (fuel !== null && (typeof fuel !== "string" || !fuelIds.has(fuel))) throw new Error("invalid furnace fuel");
+      const limit = parseDecimal(value.limit, "furnace limit");
+      if (!isWholeAmount(limit) || !limit.gt(ZERO)) throw new Error("invalid furnace limit");
+      let fire: SteamState["furnaceWork"][number]["fire"] = null;
+      if (value.fire !== null) {
+        const source = value.fire;
+        if (!isPlainObject(source) || typeof source.resourceId !== "string" || !fuelIds.has(source.resourceId) ||
+            !Object.keys(ores).length || furnaces[index] !== null) throw new Error("invalid furnace fire");
+        const reserved = parseDecimal(source.reserved, "reserved furnace fuel");
+        const heat = parseDecimal(source.heat, "furnace heat");
+        const smelted = parseDecimal(source.smelted, "smelted ore");
+        if (reserved.lt(ZERO) || !isWholeAmount(heat) || !isWholeAmount(smelted) || !reserved.add(heat).gt(ZERO)) {
+          throw new Error("invalid furnace fuel reserve");
+        }
+        fire = { resourceId: source.resourceId, reserved, heat, smelted };
+      }
+      furnaceWork[index] = { ores, fuel, limit, fire, exhausted: requireBoolean(value.exhausted, "furnace.exhausted") };
+    }
+  }
 
   if (!isPlainObject(raw.proof)) throw new Error("invalid proof");
   const batches = requireCount(raw.proof.batches, "proof.batches");
@@ -280,6 +314,7 @@ function deserializeSteamState(raw: unknown, content: SteamContent): SteamState 
     inventory,
     machines,
     furnaces,
+    furnaceWork,
     manualBatch,
     proof: { batches, ticks: proofTicks, output: proofOutput },
     facts: { ...base.facts, ...facts },
@@ -407,7 +442,7 @@ export function resumeSteamSave(raw: unknown, nowMs: number, content: SteamConte
     return { ok: false, raw, reason: "Missing/invalid savedAt" };
   }
   if (!isPlainObject(raw.state)) return { ok: false, raw, reason: "Missing/invalid state" };
-  if (raw.version === STEAM_SAVE_VERSION) {
+  if (raw.version === STEAM_SAVE_VERSION || raw.version === 27) {
     try {
       const state = deserializeSteamState(raw.state, content);
       const replay = advanceSteam(state, nowMs, content);

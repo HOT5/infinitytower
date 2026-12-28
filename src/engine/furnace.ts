@@ -1,0 +1,116 @@
+import { SMELT_BATCH_SIZE, type SteamContent } from "../content/steam";
+import { veinContent } from "../content/veins";
+import { ONE, ZERO, d, type Decimal } from "../lib/decimal";
+import type { FurnaceCommand, FurnaceLoad, SteamState, Transition } from "./model";
+
+export const furnaceOres = Object.fromEntries(veinContent.smeltRecipes.flatMap(recipe =>
+  recipe.sources.map(source => [source, recipe.ingotId] as const)
+));
+
+export function furnaceFuels(content: SteamContent) {
+  return (content.machines.find(machine => machine.id === "furnace")?.fuelAlternatives ?? []).map(fuel => ({
+    ...fuel,
+    orePerUnit: d(SMELT_BATCH_SIZE).div(fuel.amount),
+  }));
+}
+
+export function furnaceLoad(state: SteamState, index: number): FurnaceLoad {
+  return state.furnaceWork[index] ?? { ores: {}, fuel: null, limit: ONE, fire: null, exhausted: false };
+}
+
+export function furnaceOreCount(load: FurnaceLoad): Decimal {
+  return Object.values(load.ores).reduce((sum, amount) => sum.add(amount), ZERO);
+}
+
+export function furnaceFuelPlan(state: SteamState, content: SteamContent, load: FurnaceLoad) {
+  const fuels = furnaceFuels(content);
+  const fuel = fuels.find(candidate => candidate.resourceId === (load.fuel ?? state.machines.furnace?.selectedFuel)) ?? fuels[0];
+  if (!fuel) return null;
+  const exact = furnaceOreCount(load).div(fuel.orePerUnit);
+  const units = (fuel.fractional ? exact : exact.ceil()).min(load.limit);
+  return { fuel, units, capacity: units.mul(fuel.orePerUnit).floor() };
+}
+
+export function isWholeAmount(amount: Decimal): boolean {
+  return Number.isFinite(amount.mantissa) && Number.isFinite(amount.exponent) && amount.gte(ZERO) && amount.eq(amount.floor());
+}
+
+export function applyFurnaceCommand(state: SteamState, command: FurnaceCommand, content: SteamContent): Transition {
+  const blocked = (blockReason: Transition["blockReason"]): Transition => ({ state, blockReason, facts: [] });
+  if (!state.furnaces.length) return blocked("locked");
+  if (command.kind === "setAllFurnaceFuel") {
+    if (!furnaceFuels(content).some(fuel => fuel.resourceId === command.resourceId)) return blocked("invalid-command");
+    if (!(state.inventory[command.resourceId] ?? ZERO).gt(ZERO)) return blocked("missing-input");
+    return { state: {
+      ...state,
+      machines: { ...state.machines, furnace: { ...state.machines.furnace, selectedFuel: command.resourceId } },
+      furnaceWork: Object.fromEntries(Object.entries(state.furnaceWork).map(([index, load]) => [index, { ...load, fuel: null }])),
+    }, blockReason: null, facts: [] };
+  }
+  const index = command.index;
+  if (!Number.isInteger(index) || index < 0 || index >= state.furnaces.length) return blocked("invalid-command");
+  const load = furnaceLoad(state, index);
+  let next = load;
+  let inventory = state.inventory;
+  if (command.kind === "loadFurnaceOre") {
+    const { oreId, amount } = command;
+    if (!Object.prototype.hasOwnProperty.call(furnaceOres, oreId) || !isWholeAmount(amount) || !amount.gt(ZERO)) return blocked("invalid-command");
+    const held = state.inventory[oreId] ?? ZERO;
+    if (held.lt(amount)) return blocked("missing-input");
+    inventory = { ...inventory, [oreId]: held.sub(amount) };
+    next = { ...load, ores: { ...load.ores, [oreId]: (load.ores[oreId] ?? ZERO).add(amount) } };
+  } else if (command.kind === "takeFurnaceOre") {
+    if (!Object.prototype.hasOwnProperty.call(load.ores, command.oreId)) return blocked("invalid-command");
+    const { [command.oreId]: amount, ...ores } = load.ores;
+    inventory = { ...inventory, [command.oreId]: (inventory[command.oreId] ?? ZERO).add(amount) };
+    next = { ...load, ores };
+    if (!Object.keys(ores).length) {
+      if (load.fire) {
+        const { resourceId, reserved } = load.fire;
+        inventory[resourceId] = (inventory[resourceId] ?? ZERO).add(reserved);
+      }
+      next = { ...next, fire: null, exhausted: false };
+    }
+  } else if (command.kind === "setFurnaceFuel") {
+    if (command.resourceId !== null) {
+      if (!furnaceFuels(content).some(fuel => fuel.resourceId === command.resourceId)) return blocked("invalid-command");
+      if (!(state.inventory[command.resourceId] ?? ZERO).gt(ZERO)) return blocked("missing-input");
+    }
+    next = { ...load, fuel: command.resourceId };
+  } else if (command.kind === "setFurnaceFuelLimit") {
+    if (!isWholeAmount(command.limit) || !command.limit.gt(ZERO)) return blocked("invalid-command");
+    next = { ...load, limit: command.limit };
+  } else {
+    if (load.fire || state.furnaces[index]) return blocked("busy");
+    const plan = furnaceFuelPlan(state, content, load);
+    if (!plan || plan.capacity.lt(ONE)) return blocked("missing-input");
+    const resourceId = plan.fuel.resourceId;
+    const held = state.inventory[resourceId] ?? ZERO;
+    if (held.lt(plan.units)) return blocked("missing-input");
+    inventory = { ...inventory, [resourceId]: held.sub(plan.units) };
+    next = { ...load, fire: { resourceId, reserved: plan.units, heat: ZERO, smelted: ZERO }, exhausted: false };
+  }
+  return { state: { ...state, inventory, furnaceWork: { ...state.furnaceWork, [index]: next } }, blockReason: null, facts: [] };
+}
+
+export function smeltFurnaceItem(load: FurnaceLoad, fuels: ReturnType<typeof furnaceFuels>) {
+  const fire = load.fire;
+  const oreId = Object.keys(load.ores)[0];
+  if (!fire || !oreId) return null;
+  const fuel = fuels.find(candidate => candidate.resourceId === fire.resourceId);
+  if (!fuel) return null;
+  const consumed = fire.heat.lt(ONE) ? fire.reserved.min(ONE) : ZERO;
+  const reserved = fire.reserved.sub(consumed);
+  const heat = fire.heat.add(consumed.mul(fuel.orePerUnit)).sub(ONE);
+  const ores = { ...load.ores, [oreId]: load.ores[oreId].sub(ONE) };
+  if (!ores[oreId].gt(ZERO)) delete ores[oreId];
+  const waiting = Object.keys(ores).length > 0;
+  const continuing = waiting && (heat.gte(ONE) || reserved.gt(ZERO));
+  const next: FurnaceLoad = {
+    ...load,
+    ores,
+    fire: continuing ? { ...fire, reserved, heat, smelted: fire.smelted.add(ONE) } : null,
+    exhausted: waiting && !continuing,
+  };
+  return { next, output: furnaceOres[oreId], refund: continuing ? ZERO : reserved, fuelId: fire.resourceId };
+}

@@ -1,0 +1,43 @@
+.furnace-workbench { container-type:inline-size; min-width:0; }
+.fw-banner,.fw-panel,.fw-well,.fw-fuel-list,.fw-catalog { border:1px solid var(--line); min-width:0; border-radius:4px; }
+.fw-banner { min-height:92px; position:relative; isolation:isolate; display:flex; align-items:end; justify-content:space-between; gap:8px; padding:12px; background:#202a30; overflow:hidden; }
+.fw-banner small,.fw-icon-text small { color:var(--muted-ink); display:block; font-size:12px; }
+.fw-banner .screen-title { margin:2px 0 0; font-size:clamp(24px,5cqi,40px); }
+.fw-banner-art { position:absolute; inset:0 6px 0 auto; display:flex; align-items:center; gap:6px; z-index:-1; opacity:.38; mask-image:linear-gradient(90deg,transparent,#000); }
+.fw-banner-art canvas.pixel-icon { width:clamp(36px,10cqi,75px); height:auto; image-rendering:pixelated; }
+.fw-count { background:var(--well); border:1px solid var(--line); padding:4px 7px; color:var(--positive); font-size:12px; }
+.fw-global { display:grid; gap:8px; padding:8px 0; }
+.fw-layout { display:grid; gap:8px; align-items:start; grid-template-columns:minmax(0,.82fr) minmax(0,1.56fr); }
+.fw-panel,.fw-catalog,.fw-well { display:grid; gap:8px; padding:9px; background:var(--panel); }
+.fw-well,.fw-fuel-list { background:var(--well); }
+.fw-catalog { background:#243138; }
+.fw-panel h3,.fw-panel p,.fw-catalog h3,.fw-catalog p { margin:0; }
+.fw-line,.fw-stock,.fw-actions,.fw-icon-text { display:flex; align-items:center; gap:6px; }
+.fw-line,.fw-actions,.fw-stock { flex-wrap:wrap; }
+.fw-line { justify-content:space-between; }
+.fw-stock { padding-top:7px; border-top:1px solid var(--line); gap:5px 10px; }
+.fw-search,.fw-ore-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:5px; }
+.fw-ore-row { grid-template-columns:minmax(0,1fr) 49px auto; padding:5px 0; border-top:1px solid var(--line); }
+.fw-flow { grid-template-columns:minmax(0,1.4fr) auto minmax(0,1fr); align-items:center; }
+.fw-arrow,.fw-unit-status { color:var(--active); }
+.fw-fuel-list { display:grid; gap:4px; max-height:218px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:5px; }
+.fw-roster { display:grid; gap:5px; }
+.steam-screen #workshop .furnace-workbench .fw-fuel-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px; text-align:left; min-height:40px; }
+.fw-icon-text { min-width:0; overflow-wrap:anywhere; }
+.furnace-workbench .fw-icon-text canvas,.furnace-workbench .fw-stock canvas { flex:none; width:17px; height:17px; vertical-align:middle; }
+.steam-screen #workshop .furnace-workbench :is(input, select) { min-width:0; padding:5px; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:3px; min-height:34px; }
+.furnace-workbench input { width:100%; }
+#furnace-fuel-limit { width:47px; text-align:center; }
+.steam-screen #workshop .furnace-workbench button.filter { min-height:34px; color:var(--ink); }
+.steam-screen #workshop .furnace-workbench button[aria-pressed=true] { border-color:var(--active); box-shadow:inset 0 -2px var(--active); }
+.steam-screen #workshop .furnace-workbench button:disabled { opacity:.53; cursor:default; }
+.steam-screen #workshop .furnace-workbench .fw-start { width:100%; background:#a7693e; border-color:#dfa674; color:#fff4e0; }
+@container (max-width:620px) {
+  .fw-layout { grid-template-columns:minmax(0,1fr); }
+  .fw-roster { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .fw-unit-status { display:none; }
+}
+@container (max-width:380px) {
+  .fw-flow { grid-template-columns:minmax(0,1fr); }
+  .fw-arrow { display:none; }
+}

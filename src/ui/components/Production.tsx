@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { steamContent } from "../../content";
 import type { SteamState } from "../../engine/model";
 import { type Decimal, ZERO } from "../../lib/decimal";
 import { steamResourceName } from "../../state/steam-selectors";
@@ -38,14 +37,14 @@ interface Props {
   open: (station: string, focus?: string) => void;
   rows: ProductionRow[];
   product: (id: string) => string;
-  furnaceFuelControl?: ReactNode;
+  furnaceWorkbench?: ReactNode;
 }
 
-export function Production({state,station,stations,focus,open,rows,product,furnaceFuelControl}: Props) {
+export function Production({state,station,stations,focus,open,rows,product,furnaceWorkbench}: Props) {
   const [selection,setSelection] = useState(focus);
+  const [linkedFurnaceRecipe] = useState(station === "furnace" ? focus : null);
   const [query,setQuery] = useState("");
   const [filter,setFilter] = useState("All");
-  const [pane,setPane] = useState(focus?.startsWith("recipe-") ? "Recipes" : "Furnaces");
   const search = useRef<HTMLInputElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const installed = Object.keys(stations).filter(id => state.machines[id]?.installed);
@@ -61,9 +60,7 @@ export function Production({state,station,stations,focus,open,rows,product,furna
   const table = station === "workbench";
   const furnace = station === "furnace";
   const build = station === "build";
-  const idle = state.furnaces.filter(slot => !slot).length;
-  const full = furnace && !idle;
-  const visible = rows.filter(row => (!table || filter === "All" || category(row.id) === filter) &&
+  const visible = rows.filter(row => (!furnace || row.id === linkedFurnaceRecipe) && (!table || filter === "All" || category(row.id) === filter) &&
     row.noun.toLowerCase().includes(query.trim().toLowerCase()));
   const selected = visible.find(row => row.id === selection) ?? visible[0];
   useEffect(() => {
@@ -86,7 +83,7 @@ export function Production({state,station,stations,focus,open,rows,product,furna
       {id === "furnace" && state.furnaces.length > 1 && <span className="count">×{state.furnaces.length}</span>}
     </button>;
   }
-  const recipes = <div className={`panel ${pane === "Recipes" ? "" : "pane-inactive"}`} data-pane-content="recipes">
+  const recipes = <div className="panel" data-pane-content="recipes">
     {table ? <>
       <div className="recipe-head"><h2>Recipe Book</h2>
         <span className="recipe-count">{state.manualBatch ? product(state.manualBatch.recipeId)+" / "+state.manualBatch.ticksRemaining+" s" : visible.length+" recipes"}</span>
@@ -116,16 +113,15 @@ export function Production({state,station,stations,focus,open,rows,product,furna
     </> : <>
     <h2>{build ? "Available to build" : "Recipes"}</h2>
     {!furnace && state.manualBatch && <div className="meta" role="status">{product(state.manualBatch.recipeId)} · {state.manualBatch.ticksRemaining} s</div>}
-    {full && <div role="status" className="meta warn">All furnaces are busy</div>}
     <div className={visible.length > 4 ? "bounded scrollable" : "bounded"}>
       {visible.map(row => {
-        const blocked = !!row.reason || !!row.complete || full;
+        const blocked = !!row.reason || !!row.complete;
         return <article className="recipe" key={row.id}>
           <div className="name"><PixelIcon name={row.icon ?? "pick"} /><b>{row.noun}</b></div>
           <div className="details meta">
             <div className="recipe-inputs">{row.inputsText}</div>
             {row.outputsText !== "Instant" && <div>{row.outputsText}</div>}
-            {!full && !row.complete && <span className="constraint" id={row.id+"-reason"}>{row.reason}</span>}
+            {!row.complete && <span className="constraint" id={row.id+"-reason"}>{row.reason}</span>}
           </div>
           <button className="craft" id={row.id} aria-label={row.verb+" "+row.noun} aria-disabled={blocked}
             onClick={() => { if (!blocked) row.onClick(); }}>{row.complete ? row.completeLabel : row.verb}</button>
@@ -141,32 +137,11 @@ export function Production({state,station,stations,focus,open,rows,product,furna
       <div ref={rail} className="rail-stations">{installed.map(plate)}</div>
     </nav>
     <div className="content">
-      <h2 className="screen-title">{stations[station]}</h2>
-      <div className="scene-surface"><StationScene kind="crafting" /></div>
-      <div className={table ? "craft-content recipe-book" : "craft-content fixed-work"}>
-        {furnace ? <div className="split-work">
-          <div className="pane-tabs">{["Furnaces","Recipes"].map(key =>
-            <button key={key} className="filter" aria-pressed={pane === key} onClick={() => setPane(key)}>{key}</button>)}</div>
-          <div className={`panel ${pane === "Furnaces" ? "" : "pane-inactive"}`} data-pane-content="furnaces">
-            <div className="furnace-head"><h2>Furnaces</h2><span className="meta">{state.furnaces.length-idle} working · {idle} idle</span>
-              {furnaceFuelControl}
-              <button className="filter" onClick={() => open("build","recipe-build-furnace")}>Build another Furnace</button>
-            </div>
-            <div className={"furnace-list bounded"+(state.furnaces.length > 4 ? " scrollable" : "")}>
-              {state.furnaces.map((slot,i) => {
-                const duration = steamContent.recipes.find(r => r.id === slot?.recipeId)?.durationTicks ?? 1;
-                return <div key={i} className={slot ? "furnace-unit is-working" : "furnace-unit"}>
-                  <b className="name"><PixelIcon name="furnace" />Furnace {i+1}</b>
-                  <div className="unit-job meta">{slot && <>{product(slot.recipeId)}
-                    <progress className="progress" max={duration} value={duration-slot.ticksRemaining} /></>}</div>
-                  <span className="unit-state meta">{slot ? slot.ticksRemaining+" s" : "Idle"}</span>
-                </div>;
-              })}
-            </div>
-          </div>
-          {recipes}
-        </div> : recipes}
-      </div>
+      {furnace ? <>{furnaceWorkbench}{visible.length > 0 && recipes}</> : <>
+        <h2 className="screen-title">{stations[station]}</h2>
+        <div className="scene-surface"><StationScene kind="crafting" /></div>
+        <div className={table ? "craft-content recipe-book" : "craft-content fixed-work"}>{recipes}</div>
+      </>}
     </div>
   </>;
 }

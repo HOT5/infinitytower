@@ -79,9 +79,8 @@ describe("Steam MVP shell — machine states", () => {
     render(<SteamMvpScreen />);
     fireEvent.click(screen.getByRole("tab", { name: "Production" }));
     fireEvent.click(screen.getByTitle("Furnace"));
-    expect(screen.getByText("All furnaces are busy")).toBeVisible();
-    expect(screen.getByText("2 s")).toBeVisible();
-    expect(document.getElementById("smelt-batch")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText("Finishing current work · 2 s")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Start smelting in #1" })).toBeDisabled();
   });
 
   it("shows the paused processor with the boiler cause", () => {
