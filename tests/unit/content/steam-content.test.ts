@@ -7,6 +7,8 @@ import {
   type SteamContent,
 } from "../../../src/content/steam";
 import { QUESTS, validateQuestRegistry } from "../../../src/content/quest-book";
+import { advanceSteam, applySteamCommand, createInitialSteamState } from "../../../src/engine/steam";
+import type { SteamState } from "../../../src/engine/model";
 
 function joined(content: SteamContent): string {
   return validateSteamContent(content).join(" | ");
@@ -118,17 +120,22 @@ describe("steamContent", () => {
       "forest-clay",
       "forest-gravel",
       "forest-dirt",
+      "forest-sand",
+      "forest-flint",
+      "field-scavenge",
       "mine-stone",
       "mine-copper",
       "mine-tin",
       "mine-iron",
       "mine-coal",
       "mine-gold",
+      "mine-redstone",
+      "mine-cinnabar",
+      "mine-ruby",
       "spring-water",
     ]);
     expect(steamContent.recipes.map((r) => r.id)).toEqual([
       "build-workbench",
-      "craft-stone-pick",
       "build-furnace",
       "make-charcoal",
       "smelt-copper",
@@ -137,28 +144,43 @@ describe("steamContent", () => {
       "build-boiler",
       "build-processor",
       "steam-smelt-copper",
+      "build-coke-oven",
+      "craft-coke-oven-brick",
+      "coke-oven-coke",
+      "craft-mortar",
+      "craft-clay-bucket",
+      "fire-clay-bucket",
+      "build-lathe",
+      "lathe-pulp",
+      "craft-paper",
+      "craft-oven-gloves",
+      "smelt-iron",
+      "fire-brick",
+      "build-primitive-blast-furnace",
+      "pbf-smelt-iron",
+      "craft-hammer",
+      "craft-wrench",
+      "craft-file",
+      "craft-screwdriver",
+      "craft-saw",
+      "craft-crowbar",
+      "grind-redstone",
+      "craft-flint-pick",
+      "craft-copper-pick",
     ]);
     expect(steamContent.machines.map((m) => m.id)).toEqual([
       "workbench",
       "furnace",
       "steam-boiler",
       "steam-processor",
+      "coke-oven",
+      "mortar",
+      "lathe",
+      "primitive-blast-furnace",
     ]);
     expect(steamContent.utilities).toEqual(["steam"]);
-    expect(steamContent.goals.map((g) => g.id)).toEqual([
-      "q-wood",
-      "q-stone",
-      "q-bench",
-      "q-pick",
-      "q-ore",
-      "q-charcoal",
-      "q-ingots",
-      "q-bronze",
-      "q-boiler",
-      "q-processor",
-      "q-first-steam",
-      "q-steam-proven",
-    ]);
+    expect(steamContent.goals.map((g) => g.id)).toEqual(QUESTS.map((q) => q.id));
+    expect(steamContent.goals).toHaveLength(28);
   });
 
   it("ships the authored figures from the catalog document", () => {
@@ -243,10 +265,10 @@ describe("validateSteamContent fixtures", () => {
 
   it("rejects an unknown fact prerequisite", () => {
     const goals = steamContent.goals.map((g) =>
-      g.id === "q-pick" ? { ...g, prerequisite: { kind: "fact" as const, id: "q-nope" } } : g,
+      g.id === "q-t0-coke-oven" ? { ...g, prerequisite: { kind: "fact" as const, id: "q-nope" } } : g,
     );
     const problems = joined({ ...steamContent, goals });
-    expect(problems).toContain('goal "q-pick" prerequisite references unknown fact "q-nope"');
+    expect(problems).toContain('goal "q-t0-coke-oven" prerequisite references unknown fact "q-nope"');
   });
 
   it("rejects a negative source amount", () => {
@@ -275,10 +297,12 @@ describe("validateSteamContent fixtures", () => {
 
   it("rejects a circular gate", () => {
     const goals = steamContent.goals.map((g) =>
-      g.id === "q-bench" ? { ...g, prerequisite: { kind: "fact" as const, id: "q-pick" } } : g,
+      g.id === "q-t0-coke-oven" ? { ...g, prerequisite: { kind: "fact" as const, id: "q-t0-coke-fuel" } } : g,
     );
     const problems = joined({ ...steamContent, goals });
-    expect(problems).toContain('circular gate: goal "q-bench" -> goal "q-pick" -> goal "q-bench"');
+    expect(problems).toContain(
+      'circular gate: goal "q-t0-coke-oven" -> goal "q-t0-coke-fuel" -> goal "q-t0-coke-oven"',
+    );
   });
 
   it("rejects a circular utility conversion", () => {
@@ -307,5 +331,154 @@ describe("validateSteamContent fixtures", () => {
     };
     const problems = joined(bad);
     expect(problems).toContain('circular utility conversion: "steam" -> "lv" -> "steam"');
+  });
+});
+
+function withFact(state: SteamState, factId: string): SteamState {
+  return { ...state, facts: { ...state.facts, [factId]: true } };
+}
+
+describe("milestone and derivation rules", () => {
+  it("auto-completes the zero-objective milestones when their prerequisite settles", () => {
+    let state = createInitialSteamState(0, steamContent);
+    state = withFact(state, "q-t0-upgrade");
+    state = withFact(state, "q-t0-tools");
+    const gathered = applySteamCommand(state, { kind: "gather", sourceId: "forest-wood", nowMs: 0 }, steamContent);
+    expect(gathered.blockReason).toBeNull();
+    expect(gathered.state.facts["q-t0-zinc"]).toBe(true);
+    expect(gathered.state.facts["q-t0-hammer"]).toBe(true);
+    expect(gathered.state.facts["q-t0-coins"]).toBe(true);
+  });
+
+  it("derives every batch target from the half-scale unit counts", () => {
+    const derivations: readonly (readonly [string, string, number, number, number])[] = [
+      ["q-t0-coke-oven", "craft-coke-oven-brick", 9, 6, 54],
+      ["q-t0-coke-fuel", "make-charcoal", 1, 2, 2],
+      ["q-t0-paper", "lathe-pulp", 16, 2, 32],
+      ["q-t0-iron", "smelt-iron", 36, 1, 36],
+      ["q-t0-copper", "smelt-copper", 24, 1, 24],
+      ["q-t0-tin", "smelt-tin", 8, 1, 8],
+      ["q-t0-bronze", "alloy-bronze", 4, 4, 16],
+      ["q-t0-redstone-grind", "grind-redstone", 16, 2, 32],
+    ];
+    for (const [goalId, recipeId, batchTarget, unitPerBatch, specUnits] of derivations) {
+      const goal = steamContent.goals.find((g) => g.id === goalId);
+      const event = goal?.events.find((e) => e.kind === "recipe" && e.recipeId === recipeId);
+      expect(event, `no recipe event for ${goalId}/${recipeId}`).toBeDefined();
+      if (event?.kind !== "recipe") continue;
+      expect(event.target).toBe(batchTarget);
+      const recipe = steamContent.recipes.find((r) => r.id === recipeId);
+      const unitTotal = Object.values(recipe?.outputs ?? {}).reduce((sum, qty) => sum + qty.toNumber(), 0);
+      expect(unitTotal).toBe(unitPerBatch);
+      expect(batchTarget * unitPerBatch).toBe(specUnits);
+    }
+  });
+});
+
+describe("gate map", () => {
+  function blockedOnFresh(command: Parameters<typeof applySteamCommand>[1]): string | null {
+    const fresh = createInitialSteamState(0, steamContent);
+    return applySteamCommand(fresh, command, steamContent).blockReason;
+  }
+
+  it("locks the gated gather sources until their quest facts settle", () => {
+    expect(blockedOnFresh({ kind: "gather", sourceId: "mine-copper", nowMs: 0 })).toBe("locked");
+    expect(blockedOnFresh({ kind: "gather", sourceId: "mine-tin", nowMs: 0 })).toBe("locked");
+    expect(blockedOnFresh({ kind: "gather", sourceId: "mine-coal", nowMs: 0 })).toBe("locked");
+    expect(blockedOnFresh({ kind: "gather", sourceId: "mine-iron", nowMs: 0 })).toBe("locked");
+    expect(blockedOnFresh({ kind: "gather", sourceId: "mine-redstone", nowMs: 0 })).toBe("locked");
+    expect(blockedOnFresh({ kind: "gather", sourceId: "mine-cinnabar", nowMs: 0 })).toBe("locked");
+    expect(blockedOnFresh({ kind: "gather", sourceId: "mine-ruby", nowMs: 0 })).toBe("locked");
+    expect(blockedOnFresh({ kind: "gather", sourceId: "spring-water", nowMs: 0 })).toBe("locked");
+  });
+
+  it("opens each gated source once its fact settles", () => {
+    const cases: readonly (readonly [string, string])[] = [
+      ["q-t0-copper-sky", "mine-copper"],
+      ["q-t0-copper-sky", "mine-tin"],
+      ["q-t0-copper-sky", "mine-coal"],
+      ["q-t0-copper", "mine-iron"],
+      ["q-t0-upgrade", "mine-redstone"],
+      ["q-t0-upgrade", "mine-cinnabar"],
+      ["q-t0-upgrade", "mine-ruby"],
+      ["q-t0-bronze", "spring-water"],
+    ];
+    for (const [factId, sourceId] of cases) {
+      const state = withFact(createInitialSteamState(0, steamContent), factId);
+      const gathered = applySteamCommand(state, { kind: "gather", sourceId, nowMs: 0 }, steamContent);
+      expect(gathered.blockReason, `${sourceId} behind ${factId}`).toBeNull();
+    }
+  });
+
+  it("locks the gated recipes until their quest facts settle", () => {
+    expect(blockedOnFresh({ kind: "startRecipe", recipeId: "build-furnace", nowMs: 0 })).toBe("locked");
+    expect(blockedOnFresh({ kind: "startRecipe", recipeId: "build-lathe", nowMs: 0 })).toBe("locked");
+    expect(blockedOnFresh({ kind: "startRecipe", recipeId: "build-boiler", nowMs: 0 })).toBe("locked");
+    expect(blockedOnFresh({ kind: "startRecipe", recipeId: "build-processor", nowMs: 0 })).toBe("locked");
+
+    let benchState = createInitialSteamState(0, steamContent);
+    for (let i = 0; i < 2; i++) {
+      benchState = applySteamCommand(benchState, { kind: "gather", sourceId: "forest-wood", nowMs: 0 }, steamContent).state;
+    }
+    benchState = applySteamCommand(benchState, { kind: "startRecipe", recipeId: "build-workbench", nowMs: 0 }, steamContent).state;
+    const grindLocked = applySteamCommand(benchState, { kind: "startRecipe", recipeId: "grind-redstone", nowMs: 0 }, steamContent);
+    expect(grindLocked.blockReason).toBe("locked");
+
+    for (const [factId, recipeId] of [
+      ["q-t0-coke-oven", "build-furnace"],
+      ["q-t0-barrel", "build-lathe"],
+      ["q-t0-bronze", "build-boiler"],
+      ["q-t0-bronze", "build-processor"],
+      ["q-t0-tools", "grind-redstone"],
+    ] as const) {
+      const opened = withFact(benchState, factId);
+      const attempt = applySteamCommand(opened, { kind: "startRecipe", recipeId, nowMs: 0 }, steamContent);
+      expect(attempt.blockReason, `${recipeId} behind ${factId}`).not.toBe("locked");
+    }
+  });
+
+  it("keeps legacy ore terms as provable any-siblings on the gated mines", () => {
+    const copper = steamContent.sources.find((s) => s.id === "mine-copper");
+    expect(copper?.requirement).toEqual({
+      kind: "any",
+      terms: [{ kind: "fact", id: "q-t0-copper-sky" }, { kind: "legacy-access", oreId: "copper" }],
+    });
+    const iron = steamContent.sources.find((s) => s.id === "mine-iron");
+    expect(iron?.requirement).toEqual({
+      kind: "any",
+      terms: [{ kind: "fact", id: "q-t0-copper" }, { kind: "legacy-access", oreId: "iron" }],
+    });
+  });
+
+  it("settles the flint pick fact at craft but the copper fact only at full quest completion", () => {
+    let flintState = createInitialSteamState(0, steamContent);
+    for (let i = 0; i < 3; i++) {
+      flintState = applySteamCommand(flintState, { kind: "gather", sourceId: "forest-flint", nowMs: 0 }, steamContent).state;
+    }
+    for (let i = 0; i < 4; i++) {
+      flintState = applySteamCommand(flintState, { kind: "gather", sourceId: "forest-wood", nowMs: 0 }, steamContent).state;
+    }
+    flintState = withFact(flintState, "q-t0-coke-fuel");
+    flintState = applySteamCommand(flintState, { kind: "startRecipe", recipeId: "build-workbench", nowMs: 0 }, steamContent).state;
+    const pick = applySteamCommand(flintState, { kind: "startRecipe", recipeId: "craft-flint-pick", nowMs: 0 }, steamContent);
+    expect(pick.blockReason).toBeNull();
+    const afterPick = advanceSteam(pick.state, 1000, steamContent).state;
+    expect(afterPick.facts["q-t0-copper-sky"]).toBe(true);
+
+    let copperState = createInitialSteamState(0, steamContent);
+    copperState = withFact(copperState, "q-t0-copper-sky");
+    for (let i = 0; i < 2; i++) {
+      copperState = applySteamCommand(copperState, { kind: "gather", sourceId: "forest-wood", nowMs: 0 }, steamContent).state;
+    }
+    copperState = {
+      ...copperState,
+      inventory: { ...copperState.inventory, "copper-ingot": d(3) },
+    };
+    copperState = applySteamCommand(copperState, { kind: "startRecipe", recipeId: "build-workbench", nowMs: 0 }, steamContent).state;
+    const copperPick = applySteamCommand(copperState, { kind: "startRecipe", recipeId: "craft-copper-pick", nowMs: 0 }, steamContent);
+    expect(copperPick.blockReason).toBeNull();
+    const copperAfter = advanceSteam(copperPick.state, 1000, steamContent).state;
+    expect(copperAfter.facts["q-t0-copper"]).toBe(false);
+    expect(copperAfter.inventory["copper-pickaxe"]?.toString()).toBe("1");
   });
 });

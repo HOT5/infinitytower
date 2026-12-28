@@ -12,7 +12,7 @@ import { SteamMvpScreen } from "../../../src/ui/screens/SteamMvpScreen";
 import { runSteamWalkthrough, snapshotState, stock, v21SteamFixture } from "./fixtures";
 
 const REPLAY_TICKS = 28_800;
-const BASE_MS = 87_000;
+const BASE_MS = 637_000;
 const END_MS = BASE_MS + REPLAY_TICKS * 1000;
 
 function mixedLegacyMvp(options: { legacy?: Partial<SteamLegacyState>; coal?: number } = {}): SteamState {
@@ -43,13 +43,13 @@ function medianReplayMs(state: SteamState, runs: number): number {
 }
 
 describe("mixed legacy/MVP budget fixture", () => {
-  it("carries the enabled v21 plant beside the 87 s MVP walkthrough state", () => {
+  it("carries the enabled v21 plant beside the 637 s MVP walkthrough state", () => {
     const state = mixedLegacyMvp();
     expect(state.cursorMs).toBe(BASE_MS);
     expect(state.legacy?.enabled).toBe(true);
     expect(stock(state, "coal")).toBe("9");
     expect(stock(state, "copper")).toBe("13");
-    expect(stock(state, "copper-ingot")).toBe("2");
+    expect(stock(state, "copper-ingot")).toBe("11");
     expect(state.machines["steam-boiler"].installed).toBe(true);
     expect(state.machines["steam-processor"].runMode).toBe("repeat");
   });
@@ -119,7 +119,7 @@ describe("steam replay notification", () => {
     expect(emissions).toBe(1);
     const state2 = store.getSteam().state;
     if (state2 === null) throw new Error("resumed state missing");
-    expect(stock(state2, "copper-ingot")).toBe("14");
+    expect(stock(state2, "copper-ingot")).toBe("23");
     expect(stock(state2, "water")).toBe("0");
     expect(stock(state2, "charcoal")).toBe("0");
     expect(stock(state2, "coal")).toBe(String(9 + 2 * REPLAY_TICKS));

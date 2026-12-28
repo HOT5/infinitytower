@@ -158,6 +158,31 @@ const RESOURCE_NAMES: Readonly<Record<string, string>> = {
   "bronze-ingot": "Bronze ingot",
   gold: "Gold ore",
   science: "Science",
+  sand: "Sand",
+  flint: "Flint",
+  coke: "Coke",
+  "wood-pulp": "Wood pulp",
+  paper: "Paper",
+  "clay-bucket-unfired": "Unfired clay bucket",
+  "clay-bucket": "Clay bucket",
+  "oven-gloves": "Oven gloves",
+  "iron-ingot": "Iron ingot",
+  brick: "Brick",
+  "redstone-ore": "Redstone ore",
+  "redstone-dust": "Redstone dust",
+  cinnabar: "Cinnabar",
+  ruby: "Ruby",
+  hammer: "Hammer",
+  wrench: "Wrench",
+  file: "File",
+  screwdriver: "Screwdriver",
+  saw: "Saw",
+  crowbar: "Crowbar",
+  "flint-pickaxe": "Flint pickaxe",
+  "copper-pickaxe": "Copper pickaxe",
+  cotton: "Cotton",
+  leather: "Leather",
+  string: "String",
 };
 
 const SOURCE_LABELS: Readonly<Record<string, string>> = {
@@ -165,18 +190,23 @@ const SOURCE_LABELS: Readonly<Record<string, string>> = {
   "forest-clay": "Dig clay",
   "forest-gravel": "Collect gravel",
   "forest-dirt": "Dig dirt",
+  "forest-sand": "Collect sand",
+  "forest-flint": "Collect flint",
+  "field-scavenge": "Scavenge the field",
   "mine-stone": "Collect loose stone",
   "mine-copper": "Mine copper",
   "mine-tin": "Mine tin",
   "mine-iron": "Mine iron",
   "mine-coal": "Mine coal",
   "mine-gold": "Mine gold",
+  "mine-redstone": "Mine redstone",
+  "mine-cinnabar": "Mine cinnabar",
+  "mine-ruby": "Mine ruby",
   "spring-water": "Draw water",
 };
 
 const RECIPE_LABELS: Readonly<Record<string, string>> = {
   "build-workbench": "Build workbench",
-  "craft-stone-pick": "Craft stone pick",
   "build-furnace": "Build furnace",
   "make-charcoal": "Make charcoal",
   "smelt-copper": "Smelt copper",
@@ -185,6 +215,29 @@ const RECIPE_LABELS: Readonly<Record<string, string>> = {
   "build-boiler": "Build boiler",
   "build-processor": "Build steam processor",
   "steam-smelt-copper": "Steam-smelt copper",
+  "build-coke-oven": "Build coke oven",
+  "craft-coke-oven-brick": "Craft coke oven bricks",
+  "coke-oven-coke": "Bake coke",
+  "craft-mortar": "Craft mortar",
+  "craft-clay-bucket": "Craft clay bucket",
+  "fire-clay-bucket": "Fire clay bucket",
+  "build-lathe": "Build lathe",
+  "lathe-pulp": "Turn wood pulp",
+  "craft-paper": "Craft paper",
+  "craft-oven-gloves": "Craft oven gloves",
+  "smelt-iron": "Smelt iron",
+  "fire-brick": "Fire bricks",
+  "build-primitive-blast-furnace": "Build primitive blast furnace",
+  "pbf-smelt-iron": "Smelt iron with coke",
+  "craft-hammer": "Craft hammer",
+  "craft-wrench": "Craft wrench",
+  "craft-file": "Craft file",
+  "craft-screwdriver": "Craft screwdriver",
+  "craft-saw": "Craft saw",
+  "craft-crowbar": "Craft crowbar",
+  "grind-redstone": "Grind redstone",
+  "craft-flint-pick": "Craft flint pickaxe",
+  "craft-copper-pick": "Craft copper pickaxe",
 };
 
 
@@ -227,6 +280,8 @@ function sourceVerb(sourceId: string): string {
   if (sourceId === "forest-wood") return "Cut";
   if (sourceId === "mine-stone") return "Collect";
   if (sourceId === "spring-water") return "Draw";
+  if (sourceId === "forest-sand" || sourceId === "forest-flint") return "Collect";
+  if (sourceId === "field-scavenge") return "Scavenge";
   return "Mine";
 }
 
@@ -235,6 +290,11 @@ function recipeVerb(recipeId: string): string {
   if (recipeId.startsWith("smelt-")) return "Smelt";
   if (recipeId === "alloy-bronze") return "Alloy";
   if (recipeId === "make-charcoal") return "Make";
+  if (recipeId.startsWith("fire-")) return "Fire";
+  if (recipeId.startsWith("grind-")) return "Grind";
+  if (recipeId === "lathe-pulp") return "Turn";
+  if (recipeId === "coke-oven-coke") return "Bake";
+  if (recipeId === "pbf-smelt-iron") return "Smelt";
   return "Craft";
 }
 
@@ -362,6 +422,7 @@ function sourceAction(ctx: SelectorContext, source: SourceDef): SteamActionView 
   const gain = firstEntry(source.gain);
   const resourceId = gain?.[0] ?? "";
   const qty = gain?.[1] ?? ZERO;
+  const gainEntries = Object.entries(source.gain);
   const base = {
     id: `gather-${source.id}`,
     kind: "row" as const,
@@ -370,7 +431,10 @@ function sourceAction(ctx: SelectorContext, source: SourceDef): SteamActionView 
     completeLabel: null,
     command: { kind: "gather" as const, sourceId: source.id },
     visible: true,
-    inputsText: `+${qty.toString()} per action`,
+    inputsText:
+      gainEntries.length === 1
+        ? `+${qty.toString()} per action`
+        : gainEntries.map(([id, amount]) => `+${amount.toString()} ${steamResourceName(id).toLowerCase()}`).join(" · "),
     outputsText: `${held(ctx.state, resourceId).toString()} held`,
   };
   if (!requirementMet(ctx.state, source.requirement)) {

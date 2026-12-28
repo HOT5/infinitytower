@@ -21,29 +21,58 @@ function gathers(sourceId: string, fromMs: number, count: number, spacingMs = 10
   }));
 }
 
+function recipeBatches(recipeId: string, fromMs: number, count: number, spacingMs: number): WalkthroughStep[] {
+  return Array.from({ length: count }, (_, i) => ({
+    nowMs: fromMs + i * spacingMs,
+    action: { kind: "startRecipe" as const, recipeId },
+  }));
+}
+
 export const steamWalkthrough: readonly WalkthroughStep[] = [
-  ...gathers("forest-wood", 0, 8),
-  ...gathers("mine-stone", 8000, 14),
-  { nowMs: 22000, action: { kind: "startRecipe", recipeId: "build-workbench" } },
-  { nowMs: 23000, action: { kind: "startRecipe", recipeId: "craft-stone-pick" } },
-  { nowMs: 24000, action: { kind: "startRecipe", recipeId: "build-furnace" } },
-  { nowMs: 25000, action: { kind: "startRecipe", recipeId: "make-charcoal" } },
-  { nowMs: 28000, action: { kind: "startRecipe", recipeId: "make-charcoal" } },
-  { nowMs: 31000, action: { kind: "startRecipe", recipeId: "make-charcoal" } },
-  { nowMs: 34000, action: { kind: "startRecipe", recipeId: "make-charcoal" } },
-  ...gathers("mine-copper", 41000, 10),
-  { nowMs: 51000, action: { kind: "gather", sourceId: "mine-tin" } },
-  { nowMs: 52000, action: { kind: "startRecipe", recipeId: "smelt-copper" } },
-  { nowMs: 56000, action: { kind: "startRecipe", recipeId: "smelt-copper" } },
-  { nowMs: 60000, action: { kind: "startRecipe", recipeId: "smelt-copper" } },
-  { nowMs: 64000, action: { kind: "startRecipe", recipeId: "smelt-tin" } },
-  { nowMs: 68000, action: { kind: "startRecipe", recipeId: "alloy-bronze" } },
-  { nowMs: 73000, action: { kind: "startRecipe", recipeId: "build-boiler" } },
-  { nowMs: 74000, action: { kind: "startRecipe", recipeId: "build-processor" } },
-  ...gathers("spring-water", 75000, 35, 100),
-  { nowMs: 82000, action: { kind: "toggleMachine", machineId: "steam-boiler" } },
-  { nowMs: 82000, action: { kind: "runMachine", machineId: "steam-processor", mode: "once" } },
-  { nowMs: 87000, action: { kind: "runMachine", machineId: "steam-processor", mode: "repeat" } },
+  ...gathers("forest-wood", 0, 74, 0),
+  ...gathers("forest-sand", 0, 64, 0),
+  ...gathers("forest-clay", 0, 64, 0),
+  ...gathers("forest-flint", 0, 4, 0),
+  ...gathers("mine-stone", 0, 128, 0),
+  ...gathers("field-scavenge", 0, 3, 0),
+  { nowMs: 128000, action: { kind: "startRecipe", recipeId: "build-workbench" } },
+  ...recipeBatches("craft-coke-oven-brick", 129000, 9, 1000),
+  { nowMs: 139000, action: { kind: "startRecipe", recipeId: "build-coke-oven" } },
+  { nowMs: 140000, action: { kind: "startRecipe", recipeId: "build-furnace" } },
+  ...recipeBatches("make-charcoal", 141000, 36, 3000),
+  { nowMs: 250000, action: { kind: "startRecipe", recipeId: "craft-flint-pick" } },
+  { nowMs: 252000, action: { kind: "startRecipe", recipeId: "craft-mortar" } },
+  ...gathers("mine-copper", 252000, 31, 0),
+  ...gathers("mine-tin", 252000, 8, 0),
+  ...gathers("mine-redstone", 252000, 32, 0),
+  ...gathers("mine-cinnabar", 252000, 16, 0),
+  ...gathers("mine-ruby", 252000, 8, 0),
+  { nowMs: 253000, action: { kind: "startRecipe", recipeId: "craft-clay-bucket" } },
+  { nowMs: 254000, action: { kind: "startRecipe", recipeId: "fire-clay-bucket" } },
+  { nowMs: 258000, action: { kind: "startRecipe", recipeId: "build-lathe" } },
+  ...recipeBatches("lathe-pulp", 259000, 16, 2000),
+  ...recipeBatches("craft-paper", 292000, 8, 1000),
+  { nowMs: 301000, action: { kind: "startRecipe", recipeId: "craft-oven-gloves" } },
+  ...recipeBatches("smelt-copper", 303000, 24, 4000),
+  { nowMs: 400000, action: { kind: "startRecipe", recipeId: "craft-copper-pick" } },
+  ...gathers("mine-iron", 402000, 36, 0),
+  ...recipeBatches("smelt-tin", 402000, 8, 4000),
+  ...recipeBatches("alloy-bronze", 435000, 4, 5000),
+  ...recipeBatches("smelt-iron", 456000, 36, 4000),
+  { nowMs: 601000, action: { kind: "startRecipe", recipeId: "craft-hammer" } },
+  { nowMs: 602000, action: { kind: "startRecipe", recipeId: "craft-wrench" } },
+  { nowMs: 603000, action: { kind: "startRecipe", recipeId: "craft-file" } },
+  { nowMs: 604000, action: { kind: "startRecipe", recipeId: "craft-screwdriver" } },
+  { nowMs: 605000, action: { kind: "startRecipe", recipeId: "craft-saw" } },
+  { nowMs: 606000, action: { kind: "startRecipe", recipeId: "craft-crowbar" } },
+  { nowMs: 608000, action: { kind: "startRecipe", recipeId: "build-primitive-blast-furnace" } },
+  ...recipeBatches("grind-redstone", 608000, 16, 1000),
+  { nowMs: 623000, action: { kind: "startRecipe", recipeId: "build-boiler" } },
+  { nowMs: 624000, action: { kind: "startRecipe", recipeId: "build-processor" } },
+  ...gathers("spring-water", 625000, 35, 100),
+  { nowMs: 632000, action: { kind: "toggleMachine", machineId: "steam-boiler" } },
+  { nowMs: 632000, action: { kind: "runMachine", machineId: "steam-processor", mode: "once" } },
+  { nowMs: 637000, action: { kind: "runMachine", machineId: "steam-processor", mode: "repeat" } },
 ];
 
 export function applyWalkthroughStep(state: SteamState, step: WalkthroughStep, content: SteamContent): SteamState {
@@ -224,23 +253,23 @@ export function lvMvSetup(
 }
 
 export function dryRestartSetup(content: SteamContent = steamContent): SteamState {
-  const state = runSteamWalkthrough(content, 88000);
+  const state = runSteamWalkthrough(content, 638000);
   return { ...state, inventory: { ...state.inventory, water: ZERO } };
 }
 
 export function missingInputSetup(content: SteamContent = steamContent): SteamState {
-  const state = runSteamWalkthrough(content, 102000);
+  const state = runSteamWalkthrough(content, 652000);
   return { ...state, inventory: { ...state.inventory, copper: ZERO } };
 }
 
 export function disabledBoilerSetup(content: SteamContent = steamContent): SteamState {
-  return runSteamWalkthrough(content, 116000);
+  return runSteamWalkthrough(content, 666000);
 }
 
 export function reserveSetup(content: SteamContent = steamContent): SteamState {
-  const state = runSteamWalkthrough(content, 82000);
+  const state = runSteamWalkthrough(content, 632000);
   let next: SteamState = { ...state, inventory: { ...state.inventory, charcoal: d(1) } };
-  const reserve = applySteamCommand(next, { kind: "setReserve", machineId: "steam-boiler", amount: 1, nowMs: 82000 }, content);
+  const reserve = applySteamCommand(next, { kind: "setReserve", machineId: "steam-boiler", amount: 1, nowMs: 632000 }, content);
   if (reserve.blockReason !== null) throw new Error(`setReserve blocked: ${reserve.blockReason}`);
   next = reserve.state;
   return next;

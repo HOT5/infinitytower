@@ -27,26 +27,23 @@ function start(state: SteamState, recipeId: string, nowMs: number) {
 function toFurnace(): SteamState {
   let state = fresh();
   let t = 0;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 2; i++) {
     state = gather(state, "forest-wood", t);
     t += 1000;
   }
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 12; i++) {
     state = gather(state, "mine-stone", t);
     t += 1000;
   }
   const bench = start(state, "build-workbench", t);
   expect(bench.blockReason).toBeNull();
-  state = bench.state;
-  t += 1000;
-  const pick = start(state, "craft-stone-pick", t);
-  expect(pick.blockReason).toBeNull();
-  state = pick.state;
-  t += 1000;
+  state = {
+    ...bench.state,
+    facts: { ...bench.state.facts, "q-t0-coke-oven": true, "q-t0-copper-sky": true },
+  };
   const furnace = start(state, "build-furnace", t);
   expect(furnace.blockReason).toBeNull();
-  state = furnace.state;
-  return state;
+  return furnace.state;
 }
 
 describe("createInitialSteamState", () => {
@@ -90,50 +87,84 @@ describe("gather gating", () => {
   });
 });
 
-describe("fixture schedule to 24 seconds", () => {
-  it("eight wood and fourteen stone yield the catalog figures with gates open", () => {
+describe("fixture schedule to the coke-oven opening", () => {
+  it("the compressed opening yields the catalog figures with gates open", () => {
     let state = fresh();
-    for (let i = 0; i < 8; i++) {
-      state = gather(state, "forest-wood", i * 1000);
+    for (let i = 0; i < 82; i++) {
+      state = gather(state, "forest-sand", i * 1000);
     }
-    expect(stock(state, "wood")).toBe("8");
-    for (let i = 0; i < 14; i++) {
-      state = gather(state, "mine-stone", 8000 + i * 1000);
+    expect(stock(state, "sand")).toBe("82");
+    expect(state.facts["q-t0-sand"]).toBe(true);
+    for (let i = 0; i < 18; i++) {
+      state = gather(state, "forest-clay", 82000 + i * 1000);
     }
-    expect(stock(state, "stone")).toBe("14");
+    expect(stock(state, "clay")).toBe("18");
+    for (let i = 0; i < 5; i++) {
+      state = gather(state, "forest-wood", 100000 + i * 1000);
+    }
+    for (let i = 0; i < 12; i++) {
+      state = gather(state, "mine-stone", 105000 + i * 1000);
+    }
+    for (let i = 0; i < 3; i++) {
+      state = gather(state, "forest-flint", 117000 + i * 1000);
+    }
+    expect(stock(state, "wood")).toBe("5");
+    expect(stock(state, "stone")).toBe("12");
+    expect(stock(state, "flint")).toBe("3");
 
-    const bench = start(state, "build-workbench", 22000);
+    const bench = start(state, "build-workbench", 120000);
     expect(bench.blockReason).toBeNull();
-    expect(bench.facts).toEqual(["q-bench"]);
+    expect(bench.facts).toEqual([]);
     state = bench.state;
+    expect(stock(state, "wood")).toBe("3");
 
-    const pick = start(state, "craft-stone-pick", 23000);
-    expect(pick.blockReason).toBeNull();
-    expect(pick.facts).toEqual(["q-pick"]);
-    state = pick.state;
+    for (let i = 0; i < 9; i++) {
+      const brick = start(state, "craft-coke-oven-brick", 121000 + i * 1000);
+      expect(brick.blockReason).toBeNull();
+      state = advanceSteam(brick.state, 121000 + i * 1000 + 1000, S).state;
+    }
+    expect(stock(state, "brick")).toBe("54");
+    expect(stock(state, "sand")).toBe("64");
+    expect(stock(state, "clay")).toBe("0");
 
-    const furnace = start(state, "build-furnace", 24000);
+    const oven = start(state, "build-coke-oven", 130000);
+    expect(oven.blockReason).toBeNull();
+    expect(oven.facts).toEqual(["q-t0-coke-oven"]);
+    state = oven.state;
+    expect(stock(state, "brick")).toBe("46");
+    expect(stock(state, "stone")).toBe("8");
+    expect(state.machines["coke-oven"]?.installed).toBe(true);
+
+    const furnace = start(state, "build-furnace", 131000);
     expect(furnace.blockReason).toBeNull();
     expect(furnace.facts).toEqual([]);
     state = furnace.state;
-
-    expect(stock(state, "wood")).toBe("4");
-    expect(stock(state, "stone")).toBe("4");
-    expect(state.facts["q-wood"]).toBe(true);
-    expect(state.facts["q-stone"]).toBe(true);
-    expect(state.facts["q-bench"]).toBe(true);
-    expect(state.facts["q-pick"]).toBe(true);
-    expect(state.facts["q-ore"]).toBe(false);
-    expect(state.machines["workbench"]?.installed).toBe(true);
+    expect(stock(state, "stone")).toBe("0");
     expect(state.machines["furnace"]?.installed).toBe(true);
 
-    state = gather(state, "mine-copper", 24000);
-    state = gather(state, "mine-tin", 24000);
-    state = gather(state, "mine-coal", 24000);
+    const charcoalStart = start(state, "make-charcoal", 133000);
+    expect(charcoalStart.blockReason).toBeNull();
+    state = advanceSteam(charcoalStart.state, 136000, S).state;
+    expect(stock(state, "charcoal")).toBe("2");
+    expect(stock(state, "wood")).toBe("2");
+    expect(state.facts["q-t0-coke-fuel"]).toBe(true);
+
+    const pick = start(state, "craft-flint-pick", 137000);
+    expect(pick.blockReason).toBeNull();
+    state = advanceSteam(pick.state, 138000, S).state;
+    expect(stock(state, "flint-pickaxe")).toBe("1");
+    expect(stock(state, "wood")).toBe("0");
+    expect(state.facts["q-t0-copper-sky"]).toBe(true);
+    expect(state.facts["q-t0-clay"]).toBe(false);
+    expect(state.facts["q-t0-upgrade"]).toBe(false);
+    expect(state.facts["q-t0-basic-processing"]).toBe(true);
+
+    state = gather(state, "mine-copper", 138000);
+    state = gather(state, "mine-tin", 138000);
+    state = gather(state, "mine-coal", 138000);
     expect(stock(state, "copper")).toBe("1");
     expect(stock(state, "tin")).toBe("1");
     expect(stock(state, "coal")).toBe("1");
-    expect(state.facts["q-ore"]).toBe(true);
   });
 });
 
@@ -206,7 +237,7 @@ describe("installs and manual slots", () => {
     expect(done.summary.inventoryDelta["charcoal"]?.toString()).toBe("2");
     expect(done.state.manualBatch).toBeNull();
     expect(stock(done.state, "charcoal")).toBe("2");
-    expect(done.state.facts["q-charcoal"]).toBe(true);
+    expect(done.state.facts["q-t0-coke-fuel"]).toBe(true);
     expect(done.summary.wonDuringReplay).toBe(false);
   });
 });

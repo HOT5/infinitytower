@@ -149,13 +149,13 @@ describe("Steam MVP smoke — mine ore list bound", () => {
 });
 
 describe("Steam MVP smoke — quest book overlay", () => {
-  it("opens from the top bar button, lists all 12 quests, and Escape closes with focus restored", () => {
+  it("opens from the top bar button, lists all 28 quests, and Escape closes with focus restored", () => {
     render(<SteamMvpScreen />);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Open quest book" }));
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveAttribute("aria-modal", "true");
-    expect(dialog.querySelectorAll(".quest")).toHaveLength(12);
+    expect(dialog.querySelectorAll(".quest")).toHaveLength(28);
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(document.activeElement?.id).toBe("open-quest-book");

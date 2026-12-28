@@ -49,7 +49,6 @@ const SOURCE_TABS: readonly SteamTabId[] = ["forest", "mine", "workshop", "power
 
 const RECIPE_NOUNS: Readonly<Record<string, string>> = {
   "build-workbench": "Workbench",
-  "craft-stone-pick": "Stone pick",
   "build-furnace": "Furnace",
   "make-charcoal": "Charcoal",
   "smelt-copper": "Copper ingot",
@@ -57,35 +56,109 @@ const RECIPE_NOUNS: Readonly<Record<string, string>> = {
   "alloy-bronze": "Bronze ingot",
   "build-boiler": "Steam boiler",
   "build-processor": "Steam processor",
+  "build-coke-oven": "Coke oven",
+  "craft-coke-oven-brick": "Coke oven bricks",
+  "coke-oven-coke": "Coke",
+  "craft-mortar": "Mortar",
+  "craft-clay-bucket": "Clay bucket",
+  "fire-clay-bucket": "Fired clay bucket",
+  "build-lathe": "Lathe",
+  "lathe-pulp": "Wood pulp",
+  "craft-paper": "Paper",
+  "craft-oven-gloves": "Oven gloves",
+  "smelt-iron": "Iron ingot",
+  "fire-brick": "Bricks",
+  "build-primitive-blast-furnace": "Primitive blast furnace",
+  "pbf-smelt-iron": "Iron ingots",
+  "craft-hammer": "Hammer",
+  "craft-wrench": "Wrench",
+  "craft-file": "File",
+  "craft-screwdriver": "Screwdriver",
+  "craft-saw": "Saw",
+  "craft-crowbar": "Crowbar",
+  "grind-redstone": "Redstone dust",
+  "craft-flint-pick": "Flint pickaxe",
+  "craft-copper-pick": "Copper pickaxe",
+};
+
+const STATION_ROW_NAMES: Readonly<Record<string, string>> = {
+  workbench: "Workbench",
+  furnace: "Furnace",
+  "coke-oven": "Coke Oven",
+  lathe: "Lathe",
+  "primitive-blast-furnace": "Primitive Blast Furnace",
+};
+
+const GATHER_ROW_OVERRIDES: Readonly<Record<string, { noun: string; detail: string }>> = {
+  "field-scavenge": { noun: "Scavenge the field", detail: "(placeholder — real fiber sources come later)" },
 };
 
 const OVERVIEW_GATHER_IDS: readonly string[] = [
   "gather-forest-wood",
+  "gather-forest-sand",
+  "gather-forest-flint",
+  "gather-field-scavenge",
   "gather-mine-stone",
   "gather-mine-copper",
   "gather-mine-tin",
   "gather-mine-coal",
   "gather-mine-iron",
+  "gather-mine-redstone",
+  "gather-mine-cinnabar",
+  "gather-mine-ruby",
 ];
 
-const OVERVIEW_WORKSHOP_IDS: readonly string[] = ["recipe-build-workbench", "recipe-craft-stone-pick", "recipe-build-furnace"];
+const OVERVIEW_WORKSHOP_IDS: readonly string[] = [
+  "recipe-build-workbench",
+  "recipe-craft-coke-oven-brick",
+  "recipe-build-coke-oven",
+  "recipe-coke-oven-coke",
+  "recipe-build-furnace",
+  "recipe-craft-mortar",
+  "recipe-craft-clay-bucket",
+  "recipe-build-lathe",
+  "recipe-lathe-pulp",
+  "recipe-craft-paper",
+  "recipe-craft-oven-gloves",
+  "recipe-craft-flint-pick",
+  "recipe-craft-copper-pick",
+  "recipe-craft-hammer",
+  "recipe-craft-wrench",
+  "recipe-craft-file",
+  "recipe-craft-screwdriver",
+  "recipe-craft-saw",
+  "recipe-craft-crowbar",
+  "recipe-grind-redstone",
+  "recipe-build-primitive-blast-furnace",
+  "recipe-pbf-smelt-iron",
+];
 
 const OVERVIEW_PROCESSING_IDS: readonly string[] = [
   "recipe-make-charcoal",
   "recipe-smelt-copper",
   "recipe-smelt-tin",
   "recipe-alloy-bronze",
+  "recipe-fire-clay-bucket",
+  "recipe-smelt-iron",
+  "recipe-fire-brick",
 ];
 
 const PROCESSING_ROW_IDS: ReadonlySet<string> = new Set(OVERVIEW_PROCESSING_IDS);
 const POWER_TOWER_ROW_IDS: ReadonlySet<string> = new Set(["gather-spring-water", "recipe-build-boiler", "recipe-build-processor"]);
-const AWAITING_WITHOUT_PICK: readonly string[] = ["gather-mine-copper", "gather-mine-tin", "gather-mine-coal", "recipe-build-furnace"];
+const AWAITING_ROWS: Readonly<Record<string, string>> = {
+  "gather-mine-copper": "q-t0-copper-sky",
+  "gather-mine-tin": "q-t0-copper-sky",
+  "gather-mine-coal": "q-t0-copper-sky",
+  "gather-mine-redstone": "q-t0-upgrade",
+  "gather-mine-cinnabar": "q-t0-upgrade",
+  "gather-mine-ruby": "q-t0-upgrade",
+  "recipe-build-furnace": "q-t0-coke-oven",
+  "gather-mine-iron": "q-t0-copper",
+};
 
 const LOCKED_TEXT: Readonly<Record<string, string>> = {
   "recipe-build-workbench": "Needs a workbench.",
-  "recipe-craft-stone-pick": "Needs a stone pick.",
   "recipe-alloy-bronze": "Alloy bronze to unlock the bucket.",
-  "recipe-build-furnace": "Needs a furnace.",
   "recipe-build-boiler": "Needs a boiler.",
   "recipe-build-processor": "Needs a Steam processor.",
 };
@@ -373,8 +446,8 @@ export function SteamMvpScreen() {
     if (moveFocus) tabRefs.current.get(id)?.focus();
   };
 
-  const pick = state.facts["q-pick"] === true;
-  const bronze = state.facts["q-bronze"] === true;
+  const pick = state.facts["q-t0-copper-sky"] === true;
+  const bronze = state.facts["q-t0-bronze"] === true;
   const furnaceInstalled = state.machines["furnace"]?.installed === true;
   const utilityRow = view.utilityRows.length > 0 ? view.utilityRows[0] : null;
   const running = utilityRow !== null && utilityRow.allocated.gt(ZERO);
@@ -383,10 +456,11 @@ export function SteamMvpScreen() {
   const waterText = (state.inventory["water"] ?? ZERO).toString();
 
   const awaitingIds = new Set<string>();
-  if (!pick && state.legacy === undefined) {
-    for (const id of AWAITING_WITHOUT_PICK) awaitingIds.add(id);
+  if (state.legacy === undefined) {
+    for (const [id, factId] of Object.entries(AWAITING_ROWS)) {
+      if (state.facts[factId] !== true) awaitingIds.add(id);
+    }
   }
-  if (!bronze && state.legacy === undefined) awaitingIds.add("gather-mine-iron");
 
   const allTabAction = (id: string): SteamActionView | undefined => {
     for (const allTabView of allTabViews) {
@@ -576,7 +650,7 @@ export function SteamMvpScreen() {
   const handleExport = (): void => {
     const code = store.exportSteam();
     if (code === null) return;
-    downloadText("steam-save-v22.json", code);
+    downloadText("steam-save-v23.json", code);
   };
 
   const handleExportOriginal = (): void => {
@@ -653,7 +727,10 @@ export function SteamMvpScreen() {
 
   const rowNoun = (action: SteamActionView): string => {
     if (action.id.startsWith("gather-")) {
-      const source = steamContent.sources.find((s) => `gather-${s.id}` === action.id);
+      const sourceId = action.id.slice("gather-".length);
+      const override = GATHER_ROW_OVERRIDES[sourceId];
+      if (override !== undefined) return override.noun;
+      const source = steamContent.sources.find((s) => s.id === sourceId);
       const gain = source !== undefined ? Object.keys(source.gain)[0] : undefined;
       return gain !== undefined ? steamResourceName(gain) : action.label;
     }
@@ -661,11 +738,14 @@ export function SteamMvpScreen() {
   };
 
   const rowDetail = (action: SteamActionView): string => {
-    if (action.id.startsWith("gather-")) return "Gather by hand";
+    if (action.id.startsWith("gather-")) {
+      const override = GATHER_ROW_OVERRIDES[action.id.slice("gather-".length)];
+      return override?.detail ?? "Gather by hand";
+    }
     const recipe = steamContent.recipes.find((r) => `recipe-${r.id}` === action.id);
     if (recipe === undefined) return "";
     if (recipe.stationId === "hand") return "Hand installation";
-    return recipe.stationId === "workbench" ? "Workbench" : "Furnace";
+    return STATION_ROW_NAMES[recipe.stationId] ?? recipe.stationId;
   };
 
   const rowIconName = (action: SteamActionView): string => {

@@ -26,10 +26,10 @@ afterEach(() => {
 });
 
 function seedProgressedSave(): void {
-  const state = runSteamWalkthrough(steamContent, 87000);
-  saveSteamGame(state, 87000);
-  store.reinitSteam(87000);
-  vi.setSystemTime(87000);
+  const state = runSteamWalkthrough(steamContent, 637000);
+  saveSteamGame(state, 637000);
+  store.reinitSteam(637000);
+  vi.setSystemTime(637000);
 }
 
 function openSettings(): void {
@@ -60,7 +60,7 @@ async function captureExports(run: () => void): Promise<string[]> {
 function feedImportFile(text: string): void {
   const input = document.getElementById("import-save") as HTMLInputElement;
   Object.defineProperty(input, "files", {
-    value: [new File([text], "steam-save-v22.json", { type: "application/json" })],
+    value: [new File([text], "steam-save-v23.json", { type: "application/json" })],
     configurable: true,
   });
   fireEvent.change(input);
