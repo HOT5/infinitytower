@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { d, type Decimal } from "../../../src/lib/decimal";
+import { d } from "../../../src/lib/decimal";
 import { layerBlockBudget, VEIN_LAYER_COUNT, veinContent } from "../../../src/content/veins";
 import {
   applyVeinCommand,
@@ -78,11 +78,12 @@ describe("vein field lattice — equal shares by formula (quickstart Scenario 2,
     expect(second.rng).not.toEqual(first.rng);
   });
 
-  it("a fresh initial state starts bare-handed with a full field", () => {
+  it("a fresh initial state starts bare-handed with no stock and a full field", () => {
     const state = createInitialVeinState(1234, veinContent);
-    expect(state.version).toBe(4);
+    expect(state.version).toBe(3);
     expect(state.pickaxesOwned).toEqual([]);
     expect(equippedLevel(state)).toBe(0);
+    expect(state.stock).toEqual({});
     expect(state.characterCell).toBe(0);
     expect(state.cells).toHaveLength(120);
     expect(state.rng.counter).toBe(0);
@@ -283,7 +284,7 @@ describe("identification safety — SC-004 full-field simulation at every tier",
         const cells = base.cells.map((cell, index) => (index === 0 ? mkCell(mix.id) : cell));
         let state = { ...base, cells, pickaxesOwned: [tier] };
         for (let press = 0; press < threshold; press += 1) {
-          const result = applyVeinCommand(state, { kind: "mineBlock" }, veinContent, {});
+          const result = applyVeinCommand(state, { kind: "mineBlock" }, veinContent);
           expect(result.blockReason, `mix ${mix.id} tier ${tier} press ${press}`).toBeNull();
           state = result.state;
           expect(state.cells[0].discoveredProgress, `mix ${mix.id} tier ${tier} press ${press}`).toBe(press + 1);
@@ -304,13 +305,13 @@ describe("identification safety — SC-004 full-field simulation at every tier",
     );
     let state = { ...base, cells, pickaxesOwned: [1] };
     for (let i = 0; i < threshold; i += 1) {
-      const result = applyVeinCommand(state, { kind: "mineBlock" }, veinContent, {});
+      const result = applyVeinCommand(state, { kind: "mineBlock" }, veinContent);
       expect(result.blockReason, `press ${i}`).toBeNull();
       state = result.state;
     }
     expect(state.cells[0].identified).toBe(true);
     expect(state.cells[0].layerIndex).toBe(1);
-    const second = applyVeinCommand(state, { kind: "mineBlock" }, veinContent, {});
+    const second = applyVeinCommand(state, { kind: "mineBlock" }, veinContent);
     expect(second.blockReason).toBeNull();
     state = second.state;
     expect(state.cells[0].layerIndex).toBe(2);
@@ -328,7 +329,7 @@ describe("identification safety — SC-004 full-field simulation at every tier",
     );
     let state = { ...base, cells, pickaxesOwned: [3] };
     for (let i = 0; i < 4; i += 1) {
-      state = applyVeinCommand(state, { kind: "mineVein", cellIndex: 0 }, veinContent, {}).state;
+      state = applyVeinCommand(state, { kind: "mineVein", cellIndex: 0 }, veinContent).state;
     }
     expect(state.cells).toHaveLength(120);
     expect(state.cells[0].discoveredProgress).toBe(0);
@@ -343,25 +344,58 @@ describe("identification safety — SC-004 full-field simulation at every tier",
   });
 });
 
+describe("applyVeinCommand — gather (US1)", () => {
+  it("a fresh profile gathers flint and wood with no gate, amounts exact", () => {
+    const state = createInitialVeinState(1, veinContent);
+    const flint = applyVeinCommand(state, { kind: "gather", sourceId: "forest-flint" }, veinContent);
+    expect(flint.blockReason).toBeNull();
+    expect(flint.state.stock["flint"]?.toString()).toBe("1");
+    expect(flint.state.stock["wood"]).toBeUndefined();
+    const wood = applyVeinCommand(flint.state, { kind: "gather", sourceId: "forest-wood" }, veinContent);
+    expect(wood.blockReason).toBeNull();
+    expect(wood.state.stock["wood"]?.toString()).toBe("1");
+    expect(wood.state.stock["flint"]?.toString()).toBe("1");
+  });
+
+  it("gathering never consumes rng or touches cells or pickaxes", () => {
+    const state = createInitialVeinState(1, veinContent);
+    const gathered = applyVeinCommand(state, { kind: "gather", sourceId: "forest-flint" }, veinContent);
+    expect(gathered.state.rng).toEqual(state.rng);
+    expect(gathered.state.cells).toBe(state.cells);
+    expect(gathered.state.pickaxesOwned).toEqual(state.pickaxesOwned);
+  });
+
+  it("an unknown source id is denied with the same state reference", () => {
+    const state = createInitialVeinState(1, veinContent);
+    const denied = applyVeinCommand(state, { kind: "gather", sourceId: "quarry" }, veinContent);
+    expect(denied.blockReason).toBe("invalid-command");
+    expect(denied.state).toBe(state);
+  });
+});
+
+function withStock(state: ReturnType<typeof createInitialVeinState>, entries: Record<string, string>) {
+  const stock = { ...state.stock };
+  for (const [id, qty] of Object.entries(entries)) stock[id] = d(qty);
+  return { ...state, stock };
+}
+
 describe("applyVeinCommand — smelt (US2)", () => {
   it("smelts 1 ore into 1 ingot from every contract source", () => {
     for (const recipe of veinContent.smeltRecipes) {
       for (const oreId of recipe.sources) {
-        const state = createInitialVeinState(1, veinContent);
-        const inventory: Record<string, Decimal> = { [oreId]: d(3) };
-        const result = applyVeinCommand(state, { kind: "smelt", oreId }, veinContent, inventory);
+        const state = withStock(createInitialVeinState(1, veinContent), { [oreId]: "3" });
+        const result = applyVeinCommand(state, { kind: "smelt", oreId }, veinContent);
         expect(result.blockReason, `${oreId}`).toBeNull();
-        expect(result.spend?.[oreId]?.toString()).toBe("1");
-        expect(result.gain?.[recipe.ingotId]?.toString()).toBe("1");
+        expect(result.state.stock[oreId]?.toString()).toBe("2");
+        expect(result.state.stock[recipe.ingotId]?.toString()).toBe("1");
       }
     }
   });
 
   it("denies non-source and exempt ores without consuming anything", () => {
-    const state = createInitialVeinState(1, veinContent);
-    const inventory: Record<string, Decimal> = { lignite: d(5), coal: d(5), tin: d(5), copper: d(1) };
+    const state = withStock(createInitialVeinState(1, veinContent), { lignite: "5", coal: "5", tin: "5", copper: "1" });
     for (const oreId of ["lignite", "coal", "tin", "rocksalt"]) {
-      const denied = applyVeinCommand(state, { kind: "smelt", oreId }, veinContent, inventory);
+      const denied = applyVeinCommand(state, { kind: "smelt", oreId }, veinContent);
       expect(denied.blockReason, oreId).toBe("invalid-command");
       expect(denied.state).toBe(state);
     }
@@ -369,7 +403,7 @@ describe("applyVeinCommand — smelt (US2)", () => {
 
   it("denies smelting without ore and consumes nothing", () => {
     const state = createInitialVeinState(1, veinContent);
-    const denied = applyVeinCommand(state, { kind: "smelt", oreId: "copper" }, veinContent, {});
+    const denied = applyVeinCommand(state, { kind: "smelt", oreId: "copper" }, veinContent);
     expect(denied.blockReason).toBe("missing-input");
     expect(denied.state).toBe(state);
   });
@@ -377,67 +411,56 @@ describe("applyVeinCommand — smelt (US2)", () => {
 
 describe("applyVeinCommand — craftPickaxe (US2)", () => {
   it("runs the tier 1 to 3 ladder from smelted inputs and keeps owned tiers permanent", () => {
-    let state = createInitialVeinState(1, veinContent);
-    let inventory: Record<string, Decimal> = {
-      flint: d(5),
-      wood: d(6),
-      copperIngot: d(5),
-      ironIngot: d(8),
-    };
-    const first = applyVeinCommand(state, { kind: "craftPickaxe", tier: 1 }, veinContent, inventory);
+    const state = withStock(createInitialVeinState(1, veinContent), {
+      flint: "5",
+      wood: "6",
+      copperIngot: "5",
+      ironIngot: "8",
+    });
+    const first = applyVeinCommand(state, { kind: "craftPickaxe", tier: 1 }, veinContent);
     expect(first.blockReason).toBeNull();
     expect(first.state.pickaxesOwned).toEqual([1]);
-    expect(first.spend?.["flint"]?.toString()).toBe("5");
-    expect(first.spend?.["wood"]?.toString()).toBe("2");
+    expect(first.state.stock["flint"]?.toString()).toBe("0");
+    expect(first.state.stock["wood"]?.toString()).toBe("4");
     expect(equippedLevel(first.state)).toBe(1);
-    for (const [id, qty] of Object.entries(first.spend ?? {})) {
-      inventory = { ...inventory, [id]: (inventory[id] ?? d(0)).sub(qty) };
-    }
 
-    state = first.state;
-    const second = applyVeinCommand(state, { kind: "craftPickaxe", tier: 2 }, veinContent, inventory);
+    const second = applyVeinCommand(first.state, { kind: "craftPickaxe", tier: 2 }, veinContent);
     expect(second.blockReason).toBeNull();
     expect(second.state.pickaxesOwned).toEqual([1, 2]);
-    expect(second.spend?.["copperIngot"]?.toString()).toBe("5");
+    expect(second.state.stock["copperIngot"]?.toString()).toBe("0");
     expect(equippedLevel(second.state)).toBe(2);
-    for (const [id, qty] of Object.entries(second.spend ?? {})) {
-      inventory = { ...inventory, [id]: (inventory[id] ?? d(0)).sub(qty) };
-    }
 
-    state = second.state;
-    const third = applyVeinCommand(state, { kind: "craftPickaxe", tier: 3 }, veinContent, inventory);
+    const third = applyVeinCommand(second.state, { kind: "craftPickaxe", tier: 3 }, veinContent);
     expect(third.blockReason).toBeNull();
     expect(third.state.pickaxesOwned).toEqual([1, 2, 3]);
-    expect(third.spend?.["ironIngot"]?.toString()).toBe("8");
+    expect(third.state.stock["ironIngot"]?.toString()).toBe("0");
     expect(equippedLevel(third.state)).toBe(3);
 
-    const recraft = applyVeinCommand(third.state, { kind: "craftPickaxe", tier: 1 }, veinContent, inventory);
+    const recraft = applyVeinCommand(third.state, { kind: "craftPickaxe", tier: 1 }, veinContent);
     expect(recraft.blockReason).toBe("already-installed");
     expect(recraft.state).toBe(third.state);
   });
 
   it("denies the tier skip: iron sources alone do not unlock tier 3 without tier 1", () => {
-    const state = createInitialVeinState(1, veinContent);
-    const inventory: Record<string, Decimal> = { ironIngot: d(8), wood: d(2), copperIngot: d(5) };
-    const skipped = applyVeinCommand(state, { kind: "craftPickaxe", tier: 3 }, veinContent, inventory);
+    const state = withStock(createInitialVeinState(1, veinContent), { ironIngot: "8", wood: "2", copperIngot: "5" });
+    const skipped = applyVeinCommand(state, { kind: "craftPickaxe", tier: 3 }, veinContent);
     expect(skipped.blockReason).toBe("locked");
     expect(skipped.state).toBe(state);
-    const tier2First = applyVeinCommand(state, { kind: "craftPickaxe", tier: 2 }, veinContent, inventory);
+    const tier2First = applyVeinCommand(state, { kind: "craftPickaxe", tier: 2 }, veinContent);
     expect(tier2First.blockReason).toBe("locked");
   });
 
   it("denies missing inputs without consuming anything", () => {
-    const state = createInitialVeinState(1, veinContent);
-    const inventory: Record<string, Decimal> = { flint: d(4), wood: d(2) };
-    const denied = applyVeinCommand(state, { kind: "craftPickaxe", tier: 1 }, veinContent, inventory);
+    const state = withStock(createInitialVeinState(1, veinContent), { flint: "4", wood: "2" });
+    const denied = applyVeinCommand(state, { kind: "craftPickaxe", tier: 1 }, veinContent);
     expect(denied.blockReason).toBe("missing-input");
     expect(denied.state).toBe(state);
-    expect(inventory["flint"]?.toString()).toBe("4");
+    expect(denied.state.stock["flint"]?.toString()).toBe("4");
   });
 
   it("denies unknown tiers defensively", () => {
     const state = createInitialVeinState(1, veinContent);
-    const denied = applyVeinCommand(state, { kind: "craftPickaxe", tier: 4 }, veinContent, {});
+    const denied = applyVeinCommand(state, { kind: "craftPickaxe", tier: 4 }, veinContent);
     expect(denied.blockReason).toBe("invalid-command");
     expect(denied.state).toBe(state);
   });
@@ -452,73 +475,52 @@ describe("applyVeinCommand — discover, mineBlock, mineVein (US1 / US3 / SC-001
   function mineTimes(state: ReturnType<typeof createInitialVeinState>, times: number) {
     let mined = state;
     for (let i = 0; i < times; i += 1) {
-      const result = applyVeinCommand(mined, { kind: "mineBlock" }, veinContent, {});
+      const result = applyVeinCommand(mined, { kind: "mineBlock" }, veinContent);
       expect(result.blockReason).toBeNull();
       mined = result.state;
     }
     return mined;
   }
 
-  function collectGains(state: ReturnType<typeof createInitialVeinState>, times: number): { state: ReturnType<typeof createInitialVeinState>; gained: Record<string, Decimal> } {
-    let mined = state;
-    const gained: Record<string, Decimal> = {};
-    for (let i = 0; i < times; i += 1) {
-      const result = applyVeinCommand(mined, { kind: "mineBlock" }, veinContent, {});
-      expect(result.blockReason).toBeNull();
-      mined = result.state;
-      for (const [id, qty] of Object.entries(result.gain ?? {})) {
-        gained[id] = (gained[id] ?? d(0)).add(qty);
-      }
-    }
-    return { state: mined, gained };
-  }
-
-  const yieldSum = (gained: Record<string, Decimal>): string =>
-    (gained["coal"] ?? d(0)).add(gained["lignite"] ?? d(0)).toString();
+  const yieldSum = (stock: Record<string, ReturnType<typeof d>>): string =>
+    (stock["coal"] ?? d(0)).add(stock["lignite"] ?? d(0)).toString();
 
   it("discover always walks to a different cell; the 10th successful block identifies the vein", () => {
     const state = coalFieldState();
-    const discovered = applyVeinCommand(state, { kind: "discover" }, veinContent, {});
+    const discovered = applyVeinCommand(state, { kind: "discover" }, veinContent);
     expect(discovered.blockReason).toBeNull();
     expect(discovered.state.characterCell).not.toBe(state.characterCell);
     expect(discovered.state.characterCell).toBe(1);
     const nine = mineTimes(discovered.state, 9);
     expect(nine.cells[1].discoveredProgress).toBe(9);
     expect(nine.cells[1].identified).toBe(false);
-    const tenthResult = applyVeinCommand(nine, { kind: "mineBlock" }, veinContent, {});
-    const tenth = tenthResult.state;
-    expect(tenthResult.blockReason).toBeNull();
-    expect(tenth.cells[1].discoveredProgress).toBe(10);
-    expect(tenth.cells[1].identified).toBe(true);
-    const firstNine = collectGains(discovered.state, 9);
-    expect(yieldSum({ ...firstNine.gained, ...(tenthResult.gain ?? {}) })).toBe("10");
+    const tenth = applyVeinCommand(nine, { kind: "mineBlock" }, veinContent);
+    expect(tenth.blockReason).toBeNull();
+    expect(tenth.state.cells[1].discoveredProgress).toBe(10);
+    expect(tenth.state.cells[1].identified).toBe(true);
+    expect(yieldSum(tenth.state.stock)).toBe("10");
   });
 
   it("tier 0 discover is denied with the tool-gap reason and no movement", () => {
     const state = createInitialVeinState(7, veinContent);
-    const result = applyVeinCommand(state, { kind: "discover" }, veinContent, {});
+    const result = applyVeinCommand(state, { kind: "discover" }, veinContent);
     expect(result.blockReason).toBe("tool-gap");
     expect(result.state).toBe(state);
   });
 
   it("mineVein yields from a discovered row regardless of character position", () => {
     const state = coalFieldState();
-    const mined = collectGains(state, 10);
-    const identified = mined.state;
+    const identified = mineTimes(state, 10);
     expect(identified.cells[0].identified).toBe(true);
-    const walked = applyVeinCommand(identified, { kind: "discover" }, veinContent, {});
+    const walked = applyVeinCommand(identified, { kind: "discover" }, veinContent);
     expect(walked.state.characterCell).toBe(1);
-    const row = applyVeinCommand(walked.state, { kind: "mineVein", cellIndex: 0 }, veinContent, {});
+    const row = applyVeinCommand(walked.state, { kind: "mineVein", cellIndex: 0 }, veinContent);
     expect(row.blockReason).toBeNull();
     expect(row.state.cells[0].discoveredProgress).toBe(10);
     expect(row.state.cells[0].identified).toBe(true);
     const coalMix = veinContent.mixes.find((entry) => entry.id === "Coal")!;
     expect(row.state.cells[0].remainders[1].toString()).toBe(d(layerBlockBudget(coalMix)).toString());
-    const combined: Record<string, Decimal> = { ...mined.gained };
-    for (const [id, qty] of Object.entries(row.gain ?? {})) {
-      combined[id] = (combined[id] ?? d(0)).add(qty);
-    }
-    expect(yieldSum(combined)).toBe("11");
+    expect(yieldSum(row.state.stock)).toBe("11");
   });
 
   it("every discover → ten mine-block presses identifies a new vein row at any tier (SC-001)", () => {
@@ -527,12 +529,12 @@ describe("applyVeinCommand — discover, mineBlock, mineVein (US1 / US3 / SC-001
         let state = { ...createInitialVeinState(seed, veinContent), pickaxesOwned: [tier] };
         const threshold = veinContent.tuning.identificationThreshold;
         for (let cycle = 0; cycle < 5; cycle += 1) {
-          const discovered = applyVeinCommand(state, { kind: "discover" }, veinContent, {});
+          const discovered = applyVeinCommand(state, { kind: "discover" }, veinContent);
           expect(discovered.blockReason, `seed ${seed} tier ${tier} discover`).toBeNull();
           state = discovered.state;
           const target = state.characterCell;
           for (let press = 0; press < threshold; press += 1) {
-            const result = applyVeinCommand(state, { kind: "mineBlock" }, veinContent, {});
+            const result = applyVeinCommand(state, { kind: "mineBlock" }, veinContent);
             expect(result.blockReason, `seed ${seed} tier ${tier} cycle ${cycle}`).toBeNull();
             state = result.state;
           }
@@ -548,17 +550,17 @@ describe("applyVeinCommand — discover, mineBlock, mineVein (US1 / US3 / SC-001
       index === 0 ? mkCell("Magnetite", { identified: true, discoveredProgress: 10 }) : cell,
     );
     const state = { ...base, cells, pickaxesOwned: [1] };
-    const result = applyVeinCommand(state, { kind: "mineVein", cellIndex: 0 }, veinContent, {});
+    const result = applyVeinCommand(state, { kind: "mineVein", cellIndex: 0 }, veinContent);
     expect(result.blockReason).toBe("tool-gap");
     expect(result.state.cells[0].remainders[0].toString()).toBe(state.cells[0].remainders[0].toString());
     expect(result.state.cells[0].discoveredProgress).toBe(10);
-    expect(result.gain).toBeUndefined();
+    expect(Object.keys(result.state.stock)).toHaveLength(0);
     expect(result.state.rng).not.toEqual(state.rng);
   });
 
   it("bare hands mine nothing", () => {
     const state = createInitialVeinState(7, veinContent);
-    const result = applyVeinCommand(state, { kind: "mineBlock" }, veinContent, {});
+    const result = applyVeinCommand(state, { kind: "mineBlock" }, veinContent);
     expect(result.blockReason).toBe("tool-gap");
     expect(result.state.rng).not.toEqual(state.rng);
   });
@@ -574,7 +576,7 @@ describe("applyVeinCommand — discover, mineBlock, mineVein (US1 / US3 / SC-001
     const state = { ...base, cells, pickaxesOwned: [3] };
     let mined = state;
     for (let i = 0; i < 4; i += 1) {
-      const result = applyVeinCommand(mined, { kind: "mineBlock" }, veinContent, {});
+      const result = applyVeinCommand(mined, { kind: "mineBlock" }, veinContent);
       expect(result.blockReason).toBeNull();
       mined = result.state;
       if (i < 3) expect(mined.cells[0].layerIndex).toBe(i + 1);
@@ -595,15 +597,15 @@ describe("applyVeinCommand — discover, mineBlock, mineVein (US1 / US3 / SC-001
     const base = createInitialVeinState(7, veinContent);
     const cells = base.cells.map((cell) => ({ ...cell, identified: true }));
     const state = { ...base, cells, pickaxesOwned: [1] };
-    const result = applyVeinCommand(state, { kind: "discover" }, veinContent, {});
+    const result = applyVeinCommand(state, { kind: "discover" }, veinContent);
     expect(result.blockReason).toBe("exhausted");
     expect(result.state).toBe(state);
   });
 
   it("mineVein rejects out-of-range and undiscovered cells", () => {
     const state = createInitialVeinState(7, veinContent);
-    expect(applyVeinCommand(state, { kind: "mineVein", cellIndex: -1 }, veinContent, {}).blockReason).toBe("invalid-command");
-    expect(applyVeinCommand(state, { kind: "mineVein", cellIndex: 120 }, veinContent, {}).blockReason).toBe("invalid-command");
-    expect(applyVeinCommand(state, { kind: "mineVein", cellIndex: 0 }, veinContent, {}).blockReason).toBe("invalid-command");
+    expect(applyVeinCommand(state, { kind: "mineVein", cellIndex: -1 }, veinContent).blockReason).toBe("invalid-command");
+    expect(applyVeinCommand(state, { kind: "mineVein", cellIndex: 120 }, veinContent).blockReason).toBe("invalid-command");
+    expect(applyVeinCommand(state, { kind: "mineVein", cellIndex: 0 }, veinContent).blockReason).toBe("invalid-command");
   });
 });

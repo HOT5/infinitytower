@@ -1084,7 +1084,12 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .routes button { display: flex; align-items: center; justify-content: center; gap: 8px; padding-inline: 2px; }
 .steam-screen .work { min-width: 0; }
 .steam-screen .jump { border: 0; background: none; color: var(--blue); text-decoration: underline; padding: 4px 0; text-align: left; overflow-wrap: anywhere; min-height: 28px; }
-.steam-screen .kv dd { overflow-wrap: anywhere; }
+.steam-screen .action-row { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.88fr); padding: 10px 0; align-items: center; }
+.steam-screen .action-row b, .steam-screen .action-row small, .steam-screen .action-row .button { display: block; }
+.steam-screen .action-row .button { width: 100%; margin-bottom: 4px; line-height: 1.25; }
+.steam-screen .action-row small, .steam-screen .action-row b, .steam-screen .kv dd { overflow-wrap: anywhere; }
+.steam-screen .action-row .jump { font-size: 12px; }
+.steam-screen .action-row .reason { color: var(--warning); }
 .steam-screen .stack-section { display: grid; gap: 14px; }
 .steam-screen .panel .stack-section + .stack-section { margin-top: 14px; }
 .steam-screen .kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
@@ -1109,6 +1114,8 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   .steam-screen .routes { padding-inline: 12px; }
 }
 @media (max-width: 470px) {
+  .steam-screen .action-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px; }
+  .steam-screen .action-row > div:last-child { grid-column: 1/-1; }
   .steam-screen .row .button { min-height: 44px; }
   .steam-screen .bar { height: 60px; }
 }
@@ -1122,14 +1129,37 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .scene-surface canvas.vein-field { object-position: 50% 50%; }
 .steam-screen #forest-scene { background: #202529; border: 1px solid var(--border); border-radius: 0; }
 .steam-screen .forest-scene { position: relative; width: 100%; height: 100%; }
+.steam-screen .forest-gather { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-block: 14px; }
+.steam-screen .forest-gather > div:first-child { display: none; }
+.steam-screen .forest-gather > div:nth-child(2) { grid-column: 2; grid-row: 1; }
+.steam-screen .forest-gather > div:last-child { grid-column: 1; grid-row: 1; }
+.steam-screen .forest-gather > div:nth-child(2) > small:first-child { display: none; }
+.steam-screen .forest-gather .button { min-height: 68px; }
 .steam-screen .ledger li > div { text-align: right; font-variant-numeric: tabular-nums; }
 .steam-screen .ledger li > div small { display: block; }
 .steam-screen .shortage { margin: 10px 0 2px; padding: 8px 10px; background: #3b3028; border-left: 3px solid #d3a46b; color: var(--text); }
 .steam-screen #boiler-status, .steam-screen #processor-status { margin-top: 10px; }
-.steam-screen #boiler-jump, .steam-screen #boiler-fuel-jump, .steam-screen #processor-jump { min-height: 44px; }
+.steam-screen #boiler-jump, .steam-screen #boiler-fuel-jump, .steam-screen #processor-jump, .steam-screen .action-row .jump { min-height: 44px; }
 .steam-screen .controls { align-items: flex-start; }
+.steam-screen .action-row .button { min-height: 44px; }
+@media (max-width: 470px) {
+  .steam-screen .forest-gather { gap: 6px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+}
+@media (max-width: 470px) {
+  .steam-screen .forest-gather .button { min-height: 56px; }
+}
 .steam-screen .brand { margin: 0; }
+.steam-screen .production-head, .steam-screen .action-row { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1.24fr) minmax(0, 0.82fr); }
+.steam-screen .production-head { display: grid; gap: 12px; padding: 4px 0 7px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; border-bottom: 1px solid #506064; }
 .steam-screen .lane-label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 10px 0 5px; border-top: 1px solid #59635f; margin-top: 5px; color: #dcc5a1; }
+.steam-screen #inventory .action-row { min-height: 62px; padding: 7px 0; }
+.steam-screen #inventory .forest-gather > div { display: block; grid-column: auto; grid-row: auto; }
+.steam-screen #inventory .forest-gather > div:nth-child(2) > small:first-child { display: block; }
+.steam-screen #inventory .forest-gather .button { min-height: 44px; }
+.steam-screen #inventory .action-row .jump { min-height: 28px; }
+.steam-screen #inventory .action-row .button { margin: 0; }
+.steam-screen #inventory .action-row small { font-size: 12px; }
+.steam-screen #inventory .action-row .reason:empty { display: none; }
 .steam-screen #inventory #boiler-controls { margin-top: 8px; }
 .steam-screen #inventory .controls { margin-block: 7px; }
 .steam-screen #inventory .shortage { margin-block: 5px; }
@@ -1139,6 +1169,23 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 }
 @media (max-width: 470px) {
   .steam-screen .routes button { font-size: 10px; }
+  .steam-screen .production-head, .steam-screen #inventory .action-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.85fr); gap: 5px; }
+  .steam-screen #inventory .action-row > div:last-child { grid-column: auto; }
+  .steam-screen #inventory .action-row .button { padding-inline: 11px; }
+  .steam-screen #inventory .action-row small { font-size: 11px; }
+  .steam-screen #inventory .action-row b { font-size: 12px; }
+  .steam-screen .production-head { font-size: 9px; }
+}
+.steam-screen .awaiting-stage { display: none !important; }
+@media (max-width: 470px) {
+  .steam-screen #inventory .action-row .jump { min-height: 22px; padding-block: 2px; }
+  .steam-screen #inventory .action-row:has([data-item="build-workbench"]) .jump { display: none; }
+}
+.steam-screen #inventory .action-row small:empty, .steam-screen #inventory .action-row > div:first-child > small { display: none; }
+.steam-screen #inventory .action-row .reason { margin-top: 3px; }
+.steam-screen #inventory .action-row .jump[hidden] { display: none; }
+@media (max-width: 470px) {
+  .steam-screen #inventory .action-row small { font-size: 11px; }
 }
 .steam-screen .vein-field { background: #202529; border: 1px solid var(--border); border-radius: 0; }
 .steam-screen .mine-tools { display: grid; grid-template-columns: 1fr 1fr; }
@@ -1167,7 +1214,13 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
 .steam-screen .pixel-ledger-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .steam-screen .pixel-ledger-name > .pixel-icon { width: 18px; height: 18px; }
 .steam-screen .stock-panel summary { font: 700 23px/1.45 var(--excali); min-height: 44px; }
+.steam-screen #inventory-phase { display: block; margin-top: 10px; }
 .steam-screen #inventory .pixel-row-name small { display: none; }
+.steam-screen #inventory .action-row { border-color: #374348; }
+.steam-screen #inventory .action-row:first-child { border-top: 0; }
+.steam-screen #inventory .forest-gather > div { grid-column: auto; grid-row: auto; }
+.steam-screen #inventory .forest-gather > div:first-child { display: flex; }
+.steam-screen #inventory .forest-gather > div:nth-child(2) > small:first-child { display: block; }
 .steam-screen .progress progress { height: 9px; appearance: none; border: 0; border-radius: 0; background: #131d21; outline: 1px solid #5b6b6d; }
 .steam-screen .progress progress::-webkit-progress-bar { background: #131d21; }
 .steam-screen .progress progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, #dcad68 0 7px, #9c7549 7px 8px); }
@@ -1183,6 +1236,8 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   .steam-screen .pixel-row-name { gap: 4px; }
   .steam-screen .pixel-row-name > .pixel-icon { width: 18px; height: 18px; }
   .steam-screen .pixel-row-name b { overflow-wrap: normal; }
+  .steam-screen #forest .forest-gather { column-gap: 12px; }
+  .steam-screen #forest .forest-gather > div:nth-child(2) { padding-left: 0; }
   .steam-screen .brand { font-size: 15px; }
 }
 @media (max-width: 365px) {
@@ -1286,7 +1341,7 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   cursor: pointer;
 }
 .steam-screen .kv div { background: var(--well); box-shadow: inset 0 2px #10181b; }
-.steam-screen :is(.kv dd, .ledger b, .progress small) {
+.steam-screen :is(.kv dd, .ledger b, .action-row > div:nth-child(2) small, .progress small) {
   font-family: var(--excali);
   font-variant-numeric: tabular-nums;
 }
@@ -1366,10 +1421,19 @@ html:has(.steam-screen) { scroll-padding-top: 122px; }
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
+.steam-screen .action-row .button .tool-stamp {
+  width: 18px;
+  height: 18px;
+  margin-right: 5px;
+}
+@media (max-width: 600px) {
+  .steam-screen .action-row .button .tool-stamp { display: none; }
+}
 @media (max-width: 470px) {
   .steam-screen .mark { width: 25px; height: 25px; }
   .steam-screen .bar .navigation { padding-inline: 6px; font-size: 12px; }
   .steam-screen .routes button { font-size: 10px; overflow-wrap: normal; }
+  .steam-screen #inventory .action-row .button:not(.navigation) { padding-inline: 10px; font-size: 12px; }
 }
 
 .steam-screen[data-compact-worksite] :is(.bar, .routes),

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { d } from "../../../src/lib/decimal";
 import { steamContent } from "../../../src/content/steam";
 import { QUESTS, REMOVED_GOAL_IDS } from "../../../src/content/quest-book";
+import { veinContent } from "../../../src/content/veins";
 import { advanceSteam, applySteamCommand, createInitialSteamState } from "../../../src/engine/steam";
 import type { SteamState } from "../../../src/engine/model";
 import {
@@ -10,7 +11,7 @@ import {
   loadSteamGame,
   saveSteamGame,
 } from "../../../src/engine/save/storage";
-import { resumeSteamSave } from "../../../src/engine/save/migrate";
+import { carriedStockFromLegacy, resumeSteamSave } from "../../../src/engine/save/migrate";
 import {
   SAVE_KEY,
   STEAM_BACKUP_KEY,
@@ -406,6 +407,13 @@ describe("v22 to v24 migration", () => {
     expect(reloaded.ok).toBe(true);
     if (!reloaded.ok) return;
     expect(reloaded.state.facts["q-t0-sand"]).toBe(true);
+  });
+
+  it("carries steam stock forward from a v22 raw envelope", () => {
+    const carried = carriedStockFromLegacy(null, v22Raw(), veinContent);
+    expect(carried["wood"]?.toString()).toBe("5");
+    expect(carried["copper"]?.toString()).toBe("3");
+    expect(carried["charcoal"]).toBeUndefined();
   });
 
   it("rejects unsupported versions and corrupt payloads without throwing", () => {

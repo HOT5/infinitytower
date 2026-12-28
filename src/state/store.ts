@@ -233,25 +233,17 @@ export function createStore(): Store {
   };
   let veinRuntime = initVeinRuntime(Date.now());
   const dispatchVein = (command: VeinCommand): VeinTransition => {
-    const inventory = steamRuntime.state?.inventory ?? {};
-    const transition = applyVeinCommand(veinRuntime.state, command, veinContent, inventory);
-    if (transition.state !== veinRuntime.state) {
-      veinRuntime = { ...veinRuntime, state: transition.state };
-      if (veinRuntime.storageProblem === null) {
-        const saved = saveVeinGame(transition.state, Date.now());
-        if (!saved) veinRuntime = { ...veinRuntime, storageProblem: STORAGE_PROBLEM };
-      }
-    }
-    const gain = transition.gain ?? {};
-    const spend = transition.spend ?? {};
-    if (
-      steamRuntime.state !== null &&
-      (Object.keys(gain).length > 0 || Object.keys(spend).length > 0)
-    ) {
-      dispatchSteam({ kind: "adjust", gain, spend, nowMs: Date.now() });
-    } else {
+    const transition = applyVeinCommand(veinRuntime.state, command, veinContent);
+    if (transition.state === veinRuntime.state) {
       emit();
+      return transition;
     }
+    veinRuntime = { ...veinRuntime, state: transition.state };
+    if (veinRuntime.storageProblem === null) {
+      const saved = saveVeinGame(transition.state, Date.now());
+      if (!saved) veinRuntime = { ...veinRuntime, storageProblem: STORAGE_PROBLEM };
+    }
+    emit();
     return transition;
   };
   const reinitVein = (nowMs: number = Date.now()): void => {
