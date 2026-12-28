@@ -98,35 +98,6 @@ const STATION_ROW_NAMES: Readonly<Record<string, string>> = {
   "primitive-blast-furnace": "Primitive Blast Furnace",
 };
 
-const GATHER_ROW_OVERRIDES: Readonly<Record<string, { noun: string; detail: string }>> = {
-  "field-scavenge": { noun: "Scavenge the field", detail: "(placeholder — real fiber sources come later)" },
-};
-
-const OVERVIEW_GATHER_IDS: readonly string[] = [
-  "gather-forest-wood",
-  "gather-forest-sand",
-  "gather-forest-flint",
-  "gather-field-scavenge",
-  "gather-mine-stone",
-  "gather-mine-copper",
-  "gather-mine-tin",
-  "gather-mine-coal",
-  "gather-mine-iron",
-  "gather-mine-redstone",
-  "gather-mine-cinnabar",
-  "gather-mine-ruby",
-];
-
-const AWAITING_ROWS: Readonly<Record<string, string>> = {
-  "gather-mine-copper": "q-t0-copper-sky",
-  "gather-mine-tin": "q-t0-copper-sky",
-  "gather-mine-coal": "q-t0-copper-sky",
-  "gather-mine-redstone": "q-t0-upgrade",
-  "gather-mine-cinnabar": "q-t0-upgrade",
-  "gather-mine-ruby": "q-t0-upgrade",
-  "gather-mine-iron": "q-t0-copper",
-};
-
 const LOCKED_TEXT: Readonly<Record<string, string>> = {
   "recipe-build-workbench": "Needs a workbench.",
   "recipe-alloy-bronze": "Alloy bronze to unlock the bucket.",
@@ -291,7 +262,6 @@ export function SteamMvpScreen() {
       setTopTab("gathering");
     } else setTopTab(id);
   };
-  const [stockOnly, setStockOnly] = useState(false);
   const [budget, setBudget] = useState(false);
   const [stationId, setStation] = useState("build");
   const [revision, resetRecipes] = useState(0);
@@ -428,7 +398,6 @@ export function SteamMvpScreen() {
     if (moveFocus) tabRefs.current.get(id)?.focus();
   };
 
-  const pick = state.facts["q-t0-copper-sky"] === true;
   const bronze = state.facts["q-t0-bronze"] === true;
   const station = state.machines[stationId]?.installed ? stationId : "build";
   const openStation = (id: string, focus?: string) => {
@@ -438,17 +407,7 @@ export function SteamMvpScreen() {
     setTab("workshop");
   };
   const utilityRow = view.utilityRows.length > 0 ? view.utilityRows[0] : null;
-  const running = utilityRow !== null && utilityRow.allocated.gt(ZERO);
-  const supplyText = utilityRow !== null ? utilityRow.supply.toString() : "0";
-  const allocatedText = utilityRow !== null ? utilityRow.allocated.toString() : "0";
   const waterText = (state.inventory["water"] ?? ZERO).toString();
-
-  const awaitingIds = new Set<string>();
-  if (state.legacy === undefined) {
-    for (const [id, factId] of Object.entries(AWAITING_ROWS)) {
-      if (state.facts[factId] !== true) awaitingIds.add(id);
-    }
-  }
 
   const allTabAction = (id: string): SteamActionView | undefined => {
     for (const allTabView of allTabViews) {
@@ -458,9 +417,6 @@ export function SteamMvpScreen() {
     return undefined;
   };
 
-  const gatherRows = OVERVIEW_GATHER_IDS.map((id) => allTabAction(id)).filter(
-    (a): a is SteamActionView => a !== undefined,
-  );
   const rowHomePanel = (id: string): SteamTabId => {
     if (id.startsWith("gather-")) {
       const source = steamContent.sources.find((s) => `gather-${s.id}` === id);
@@ -471,15 +427,10 @@ export function SteamMvpScreen() {
     return "workshop";
   };
 
-  const rowPanelNow = (id: string): { panel: string; hidden: boolean } => {
-    if (tab === "inventory") {
-      if (OVERVIEW_GATHER_IDS.includes(id)) {
-        return { panel: "main", hidden: awaitingIds.has(id) };
-      }
-      return { panel: rowHomePanel(id), hidden: true };
-    }
-    return { panel: rowHomePanel(id), hidden: rowHomePanel(id) !== tab };
-  };
+  const rowPanelNow = (id: string): { panel: string; hidden: boolean } => ({
+    panel: rowHomePanel(id),
+    hidden: rowHomePanel(id) !== tab,
+  });
 
   const jumpNearby = (rowId: string, target: SteamJumpTarget): boolean => {
     if (!target.controlId.startsWith("gather-") && !target.controlId.startsWith("recipe-")) return false;
@@ -496,11 +447,6 @@ export function SteamMvpScreen() {
       const built = state.machines[id]?.installed;
       const install = steamContent.recipes.find(r => r.installsStationId === id);
       openStation(built ? id : "build", !built && install ? "recipe-"+install.id : target.controlId);
-      return;
-    }
-    if (OVERVIEW_GATHER_IDS.includes(target.controlId)) {
-      setStockOnly(false);
-      setTab("inventory");
       return;
     }
     if (target.tab === "power") setBudget(false);
@@ -583,12 +529,6 @@ export function SteamMvpScreen() {
     allTabActions.find((a) => a.id === "toggle-steam-boiler");
 
   const eraText = view.proof.won ? "Steam Age complete" : bronze ? "Steam Age" : "Stone Age";
-  const phaseText = view.proof.won ? "Steam Age complete" : bronze ? "Steam Age" : pick ? "Ore processing" : "Hand gathering";
-  const steamRateText = running
-    ? `${supplyText} supplied · ${allocatedText} allocated`
-    : utilityRow !== null && utilityRow.request.gt(ZERO)
-      ? "Awaiting Steam"
-      : "No active demand";
 
   const rowBlocker = (action: SteamActionView) => {
     if (!action.blocker) return "";
@@ -702,8 +642,6 @@ export function SteamMvpScreen() {
   const rowNoun = (action: SteamActionView): string => {
     if (action.id.startsWith("gather-")) {
       const sourceId = action.id.slice("gather-".length);
-      const override = GATHER_ROW_OVERRIDES[sourceId];
-      if (override !== undefined) return override.noun;
       const source = steamContent.sources.find((s) => s.id === sourceId);
       const gain = source !== undefined ? Object.keys(source.gain)[0] : undefined;
       return gain !== undefined ? steamResourceName(gain) : action.label;
@@ -713,8 +651,7 @@ export function SteamMvpScreen() {
 
   const rowDetail = (action: SteamActionView): string => {
     if (action.id.startsWith("gather-")) {
-      const override = GATHER_ROW_OVERRIDES[action.id.slice("gather-".length)];
-      return override?.detail ?? "Gather by hand";
+      return "Gather by hand";
     }
     const recipe = steamContent.recipes.find((r) => `recipe-${r.id}` === action.id);
     if (recipe === undefined) return "";
@@ -740,27 +677,17 @@ export function SteamMvpScreen() {
     return "pick";
   };
 
-  const rowStampName = (action: SteamActionView): string => {
-    const command = action.command;
-    if (command === null) return "pick";
-    if (command.kind === "startRecipe") return "bench";
-    if (command.kind === "gather") {
-      if (command.sourceId === "forest-wood") return "forest";
-      if (command.sourceId === "spring-water") return "water";
-    }
-    return "pick";
-  };
-
   const veinRowIconName = (id: string): string => {
     if (id === "vein-gather-wood") return "wood";
     if (id === "vein-gather-flint") return "flint";
+    if (id === "field-scavenge") return "forest";
     if (id.startsWith("forest-")) return id.slice("forest-".length);
     if (id.startsWith("craft-pickaxe-")) return "pick";
     if (id.startsWith("smelt-")) return "ingot";
     return "ore";
   };
 
-  const renderRow = (action: SteamActionView, inInventory: boolean) => {
+  const renderRow = (action: SteamActionView) => {
     const blocked = action.blocker !== null;
     const complete = action.state === "complete";
     const reasonText =
@@ -769,19 +696,9 @@ export function SteamMvpScreen() {
         : "";
     const target = action.blocker?.jump ?? null;
     const showJump = target !== null && !jumpNearby(action.id, target);
-    const isWoodGather = action.id === "gather-forest-wood";
-    const hideHeld = inInventory && (action.id === "gather-forest-wood" || action.id === "gather-mine-stone");
-    const rowClasses = [
-      "row",
-      "action-row",
-      isWoodGather ? "forest-gather" : "",
-      inInventory && awaitingIds.has(action.id) ? "awaiting-stage" : "",
-    ]
-      .filter((part) => part !== "")
-      .join(" ");
     const actionButton = (
       <button
-        className={isWoodGather ? "button primary" : "button"}
+        className="button"
         id={action.id}
         data-command={dataCommandOf(action.command)}
         data-item={
@@ -796,7 +713,6 @@ export function SteamMvpScreen() {
         aria-label={complete ? `${action.label} — complete` : action.label}
         onClick={() => onActionClick(action)}
       >
-        {inInventory ? <PixelIcon name={rowStampName(action)} className="tool-stamp" /> : null}
         <span>{complete && action.completeLabel !== null ? action.completeLabel : action.verb}</span>
       </button>
     );
@@ -812,51 +728,30 @@ export function SteamMvpScreen() {
         {showJump && target !== null ? jumpLabel(target) : null}
       </button>
     );
-    if (!inInventory) {
-      return (
-        <CompactAction
-          key={action.id}
-          id={action.id}
-          state={action.state}
-          icon={<PixelIcon name={rowIconName(action)} />}
-          noun={rowNoun(action)}
-          measure={[action.inputsText, action.outputsText].filter(Boolean).join(" → ")}
-          stateText={reasonText || (complete ? "Complete" : "")}
-          detail={<><small>{rowDetail(action)}</small>{jumpButton}{result(action.id, reasonText)}</>}
-          action={actionButton}
-        />
-      );
-    }
     return (
-      <div className={rowClasses} data-state={action.state} key={action.id}>
-        <div className="pixel-row-name">
-          <PixelIcon name={rowIconName(action)} />
-          <div>
-            <b>{rowNoun(action)}</b>
-            <small>{rowDetail(action)}</small>
-          </div>
-        </div>
-        <div>
-          <small>{action.inputsText}</small>
-          <small>{hideHeld ? "" : action.outputsText}</small>
-        </div>
-        <div>
-          {actionButton}
-          {result(action.id, reasonText)}
-          <small id={`${action.id}-reason`} className="reason">
-            {reasonText || null}
-          </small>
-          {jumpButton}
-        </div>
-      </div>
+      <CompactAction
+        key={action.id}
+        id={action.id}
+        state={action.state}
+        icon={<PixelIcon name={rowIconName(action)} />}
+        noun={rowNoun(action)}
+        measure={[action.inputsText, action.outputsText].filter(Boolean).join(" → ")}
+        stateText={reasonText || (complete ? "Complete" : "")}
+        detail={<><small>{rowDetail(action)}</small>{jumpButton}{result(action.id, reasonText)}</>}
+        action={actionButton}
+      />
     );
   };
 
-  const onVeinGather = (sourceId: string, label: string, id: string): void => {
-    if (sourceId === "forest-wood") forestSceneRef.current?.fell();
-    if (sourceId === "forest-flint") forestSceneRef.current?.pulse("flint");
-    store.dispatchVein({ kind: "gather", sourceId });
-    announce(id, `${label} accepted.`);
+  const onForestGather = (sourceId: string, resourceId: string, owner: string): void => {
+    const action = allTabAction(`gather-${sourceId}`);
+    if (action === undefined) return;
+    const before = store.getSteam().state?.inventory[resourceId] ?? ZERO;
+    onActionClick(action);
+    const gain = (store.getSteam().state?.inventory[resourceId] ?? ZERO).sub(before);
+    if (!gain.gt(ZERO)) return;
+    const verb = resourceId === "clay" || resourceId === "dirt" ? "Dug" : "Collected";
+    announce(owner, `${verb} ${gain.toString()} ${resourceId}.`);
   };
 
   const renderVeinRow = (row: VeinRow) => {
@@ -905,14 +800,20 @@ export function SteamMvpScreen() {
       outputsText: "1 Wood",
       verb: "Cut wood",
       primary: true,
-      onClick: () => onVeinGather("forest-wood", "Cut wood", "vein-gather-wood"),
+      onClick: () => {
+        forestSceneRef.current?.fell();
+        onForestGather("forest-wood", "wood", "vein-gather-wood");
+      },
     },
     {
       id: "vein-gather-flint",
       noun: "Flint",
       outputsText: "1 Flint",
       verb: "Gather flint",
-      onClick: () => onVeinGather("forest-flint", "Gather flint", "vein-gather-flint"),
+      onClick: () => {
+        forestSceneRef.current?.pulse("flint");
+        onForestGather("forest-flint", "flint", "vein-gather-flint");
+      },
     },
     {
       id: "forest-dirt",
@@ -921,6 +822,21 @@ export function SteamMvpScreen() {
       verb: "Dig dirt",
       primary: true,
       onClick: () => onRiverbankPress("dirt"),
+    },
+    {
+      id: "forest-sand",
+      noun: "Sand",
+      outputsText: "1 Sand",
+      verb: "Collect sand",
+      onClick: () => onForestGather("forest-sand", "sand", "forest-sand"),
+    },
+    {
+      id: "field-scavenge",
+      noun: "Scavenge the field",
+      detail: "(placeholder — real fiber sources come later)",
+      outputsText: "1 Cotton · 1 Leather · 1 String · 1 Wool",
+      verb: "Scavenge",
+      onClick: () => onForestGather("field-scavenge", "cotton", "field-scavenge"),
     },
   ];
 
@@ -978,7 +894,7 @@ export function SteamMvpScreen() {
     const actions = recipe.sources.map((oreId): VeinRow => {
       const material = veinContent.materials.find((entry) => entry.id === oreId);
       const materialName = material?.displayName ?? oreId;
-      const enough = (veinRuntime.state.stock[oreId] ?? ZERO).gte(d(1));
+      const enough = (state.inventory[oreId] ?? ZERO).gte(d(1));
       const needText = `Need 1 ${materialName}.`;
       return {
         id: `smelt-${oreId}`,
@@ -1008,7 +924,7 @@ export function SteamMvpScreen() {
     const prereqOwned = def.prerequisiteTier === null || veinRuntime.state.pickaxesOwned.includes(def.prerequisiteTier);
     const missing: string[] = [];
     for (const [id, qty] of Object.entries(def.inputs)) {
-      const shortfall = qty.sub(veinRuntime.state.stock[id] ?? ZERO);
+      const shortfall = qty.sub(state.inventory[id] ?? ZERO);
       if (shortfall.gt(ZERO)) {
         missing.push(`${shortfall.toString()} ${STOCK_LABELS[id] ?? id}`);
       }
@@ -1435,11 +1351,7 @@ export function SteamMvpScreen() {
   const inInventory = tab === "inventory";
   const stockPanel = (
     <section className="panel stock-panel" id="stock" tabIndex={-1} data-requirements="M02 M04">
-      <div className="work-switch">
-        <button className="button" aria-pressed={stockOnly} onClick={() => setStockOnly(true)}>All resources</button>
-        <button className="button" aria-pressed={!stockOnly} onClick={() => setStockOnly(false)}>Gather by hand</button>
-      </div>
-      <details id="stock-details" open className={stockOnly ? "" : "secondary-pane"}>
+      <details id="stock-details" open>
         <summary>All resources</summary>
         <small>Every resource · available, reserved and net rate</small>
         <ul className="ledger" id="ledger">
@@ -1462,18 +1374,6 @@ export function SteamMvpScreen() {
           })}
         </ul>
       </details>
-      <div className={stockOnly ? "secondary-pane" : ""}>
-      <small id="inventory-phase">{phaseText}</small>
-      <div className="production-head" aria-hidden="true">
-        <span>Item</span>
-        <span>Output / cost</span>
-        <span>Action</span>
-      </div>
-      <div id="inventory-gather">
-        {inInventory ? gatherRows.map((action) => renderRow(action, true)) : null}
-      </div>
-      <small id="inventory-steam-rate">{steamRateText}</small>
-      </div>
     </section>
   );
 
@@ -1573,7 +1473,7 @@ export function SteamMvpScreen() {
                 <h3>Loose stone</h3>
                 <div className="compact-row">
                   <div>
-                    <div className="pixel-row-name"><PixelIcon name="stone" /><b>{(state.inventory["stone"] ?? ZERO).toString()} Stone</b></div>
+                    <div className="pixel-row-name"><PixelIcon name="stone" /><b>Stone</b></div>
                     {result("mine-stone")}
                     {message.owner !== "mine-stone" && <small>+1 Stone per dig</small>}
                   </div>
@@ -1623,7 +1523,7 @@ export function SteamMvpScreen() {
           <div className={"panel"+(budget ? " secondary-pane" : "")}>
           <h3>Steam supply</h3>
           <div id="power-actions">
-            {tab === "power" ? rows.map((action) => renderRow(action, false)) : null}
+            {tab === "power" ? rows.map((action) => renderRow(action)) : null}
           </div>
           {boilerControlsBlock}
           {boilerStatusBlock}
@@ -1642,7 +1542,7 @@ export function SteamMvpScreen() {
         {tab === "tower" ? <div className="scene-surface">{sceneSurface}</div> : null}
         <div className="panel">
           <div id="tower-actions">
-            {tab === "tower" ? rows.map((action) => renderRow(action, false)) : null}
+            {tab === "tower" ? rows.map((action) => renderRow(action)) : null}
           </div>
           <p className="muted">
             Steam-smelt copper uses 1 copper ore and 4 Steam per second for 5 productive seconds. Output is 2 copper

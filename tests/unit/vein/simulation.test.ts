@@ -44,8 +44,6 @@ function pickCommand(rng: RngState, state: VeinState): { command: VeinCommand; r
     if (state.cells[index].identified) identified.push(index);
   }
   const options: VeinCommand[] = [
-    { kind: "gather", sourceId: "forest-wood" },
-    { kind: "gather", sourceId: "forest-flint" },
     { kind: "discover" },
     { kind: "mineBlock" },
     { kind: "craftPickaxe", tier: 1 },
@@ -82,7 +80,7 @@ describe("vein field simulation — the active layer is never empty and respawns
       const picked = pickCommand(rng, state);
       rng = picked.rng;
       const before = state.cells;
-      const transition = applyVeinCommand(state, picked.command, veinContent);
+      const transition = applyVeinCommand(state, picked.command, veinContent, {});
       state = transition.state;
       assertFieldInvariants(state, `step ${step} (${picked.command.kind})`);
       assertRespawnFresh(before, state.cells, `step ${step}`);
@@ -96,7 +94,7 @@ describe("vein field simulation — the active layer is never empty and respawns
     for (let step = 0; step < 5_000; step += 1) {
       const picked = pickCommand(rng, state);
       rng = picked.rng;
-      const transition = applyVeinCommand(state, picked.command, veinContent);
+      const transition = applyVeinCommand(state, picked.command, veinContent, {});
       state = transition.state;
       assertFieldInvariants(state, `b step ${step}`);
     }
@@ -110,7 +108,7 @@ describe("vein save load — stored remainders survive and keep mining safely", 
     for (let step = 0; step < 500; step += 1) {
       const picked = pickCommand(rng, state);
       rng = picked.rng;
-      state = applyVeinCommand(state, picked.command, veinContent).state;
+      state = applyVeinCommand(state, picked.command, veinContent, {}).state;
     }
     const envelope = { version: VEIN_SAVE_VERSION, savedAt: 0, state: serializeVein(state) };
     const reloaded = deserializeVein(JSON.parse(JSON.stringify(envelope)), veinContent);
@@ -176,7 +174,6 @@ describe("vein save load — stored remainders survive and keep mining safely", 
       state: {
         rng: { seed: "legacy", counter: 0 },
         cells,
-        stock: { coal: "10" },
         pickaxesOwned: [1],
         characterCell: 1,
       },
@@ -192,6 +189,7 @@ describe("vein save load — stored remainders survive and keep mining safely", 
         state,
         { kind: "mineVein", cellIndex: 1 },
         veinContent,
+        {},
       );
       state = transition.state;
       rng = state.rng;

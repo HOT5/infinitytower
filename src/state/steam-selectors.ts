@@ -442,9 +442,9 @@ function sourceAction(ctx: SelectorContext, source: SourceDef): SteamActionView 
     visible: true,
     inputsText:
       gainEntries.length === 1
-        ? `+${qty.toString()} per action`
+        ? `+${qty.toString()} ${steamResourceName(resourceId)}`
         : gainEntries.map(([id, amount]) => `+${amount.toString()} ${steamResourceName(id).toLowerCase()}`).join(" · "),
-    outputsText: `${held(ctx.state, resourceId).toString()} held`,
+    outputsText: "",
   };
   if (!requirementMet(ctx.state, source.requirement)) {
     const gate = describeGate(ctx, source.requirement);
