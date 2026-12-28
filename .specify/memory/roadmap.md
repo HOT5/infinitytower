@@ -7,6 +7,8 @@
 
 **188 Flint crafting** - Flint is no longer hand-gathered: the Forest "Collect flint" row is gone and flint comes from a workbench recipe (3 Gravel → 1 Flint) replacing `crush-gravel`. All workbench crafts are now instant (every `stationId: "workbench"` recipe at `durationTicks: 0`, enforced by a validator rule; instant rows print just the yield (no timing, no "Instant" wording, per owner); furnace/other-station timings unchanged; the instant path grants recipe outputs via a shared `addOutputs` helper — it previously subtracted inputs but silently dropped outputs). Tutorial order is now Crafting Time (install table) → Where's the Flint? (gravel ×2) → Tools, and Tools tracks "Craft Flint pickaxe ×1" via a new `pickaxe` goal event settled by a `pickaxeCrafted` steam command the store bridges after a successful vein craft; Wooden Axe recipe/tool deleted; Mine "Dig stone" gated behind the Flint pickaxe with "Requires Flint pickaxe." (UI-level guard). No save migration; costs unchanged.
 
+**185 Recipe Book** - Crafting Table selection, combined filters and live material shortages. UI only.
+
 **184 Compact Inventory** - Approved A grid shows positive stock and mined minerals, with live counts and accessible item details. UI only, Steam v24 unchanged.
 
 **179 — Production** · Station rail, reusable Mortar, parallel furnace batches and Steam v24 migration from v22/v23. Forest and Mine retain separate tabs and the vein stock.

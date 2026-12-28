@@ -194,6 +194,8 @@ const dataCommandOf = (command: SteamActionView["command"]): string => {
 };
 
 interface VeinRow {
+  inputs?: ProductionRow["inputs"];
+  tool?: ProductionRow["tool"];
   id: string;
   spriteId?: string;
   noun: string;
@@ -902,6 +904,8 @@ export function SteamMvpScreen() {
     return {
       id: `craft-pickaxe-${def.tier}`,
       noun: def.name,
+      inputs: def.inputs,
+      tool: prereqDef && { name: prereqDef.name, owned: prereqOwned, icon: "pick" },
       inputsText: Object.entries(def.inputs)
         .map(([id, qty]) => `${qty.toString()} ${STOCK_LABELS[id] ?? id}`)
         .join(" + "),
@@ -955,12 +959,21 @@ export function SteamMvpScreen() {
     if (station === "build" ? !install || !STATION_ROW_NAMES[install] : recipe.stationId !== station) continue;
     const action = allTabAction("recipe-" + recipe.id);
     if (!action) continue;
+    const requirements = recipe.requirement.kind === "all" ? recipe.requirement.terms : [recipe.requirement];
+    const installed = requirements.find(term => term.kind === "installed");
+    const reason = action.state === "busy" ? "Crafting in progress" : rowBlocker(action);
     const row = {
-      id: action.id, noun: product(recipe.id), icon: rowIconName(action),
+      id: action.id, noun: product(recipe.id), icon: Object.keys(recipe.outputs)[0] ?? install ?? rowIconName(action),
+      inputs: recipe.inputs, yieldCount: Object.values(recipe.outputs)[0]?.toString(),
+      tool: installed && {
+        name: product("craft-" + installed.stationId), icon: installed.stationId,
+        owned: !!state.machines[installed.stationId]?.installed,
+      },
       inputsText: action.inputsText, outputsText: action.outputsText,
       verb: station === "build" ? "Build" : station === "furnace" ? "Smelt" : "Craft",
       complete: action.state === "complete", completeLabel: station === "build" ? "Built" : "Crafted",
-      reason: action.state === "busy" ? "Crafting in progress" : rowBlocker(action),
+      reason,
+      note: action.state === "busy" || (action.blocker?.reason === "locked" && action.blocker.jump?.controlId !== "recipe-craft-mortar") ? reason : undefined,
       onClick: () => onActionClick(action),
     };
     if (recipe.id === "craft-mortar" || recipe.id === "craft-flint" || recipe.id.startsWith("crush-")) productionRows.unshift(row);

@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { steamContent } from "../../content";
 import type { SteamState } from "../../engine/model";
+import { type Decimal, ZERO } from "../../lib/decimal";
+import { steamResourceName } from "../../state/steam-selectors";
+import { stockPixels } from "./stockPixels";
 import { PixelIcon } from "./PixelIcon";
 import { StationScene } from "./StationScene";
 import "../production.css";
@@ -8,11 +11,15 @@ import "../production.css";
 export interface ProductionRow {
   id: string;
   noun: string;
+  inputs?: Readonly<Record<string, Decimal>>;
+  yieldCount?: string;
+  tool?: { name: string; owned: boolean; icon: string };
   inputsText?: string;
   outputsText: string;
   verb: string;
   complete?: boolean;
   completeLabel?: string | null;
+  note?: string;
   reason?: string;
   onClick: () => void;
   icon?: string;
@@ -34,6 +41,7 @@ interface Props {
 }
 
 export function Production({state,station,stations,focus,open,rows,product}: Props) {
+  const [selection,setSelection] = useState(focus);
   const [query,setQuery] = useState("");
   const [filter,setFilter] = useState("All");
   const [pane,setPane] = useState(focus?.startsWith("recipe-") ? "Recipes" : "Furnaces");
@@ -56,6 +64,10 @@ export function Production({state,station,stations,focus,open,rows,product}: Pro
   const full = furnace && !idle;
   const visible = rows.filter(row => (!table || filter === "All" || category(row.id) === filter) &&
     row.noun.toLowerCase().includes(query.trim().toLowerCase()));
+  const selected = visible.find(row => row.id === selection) ?? visible[0];
+  useEffect(() => {
+    if (table) setSelection(selected?.id ?? null);
+  }, [table, selected?.id]);
   useEffect(() => {
     if (!table) return;
     function shortcut(event: KeyboardEvent) {
@@ -75,26 +87,44 @@ export function Production({state,station,stations,focus,open,rows,product}: Pro
   }
   const recipes = <div className={`panel ${pane === "Recipes" ? "" : "pane-inactive"}`} data-pane-content="recipes">
     {table ? <>
-      <div className="recipe-head"><h2>Recipes</h2><label className="search">
-        <input ref={search} type="search" placeholder="Search recipes" aria-label="Search recipes" value={query} onChange={event => setQuery(event.target.value)} /><kbd>/</kbd>
-      </label></div>
+      <div className="recipe-head"><h2>Recipe Book</h2>
+        <span className="recipe-count">{state.manualBatch ? product(state.manualBatch.recipeId)+" / "+state.manualBatch.ticksRemaining+" s" : visible.length+" recipes"}</span>
+      </div>
       <div className="recipe-filters">{["All","Tools","Materials","Equipment"].map(key =>
         <button key={key} className="filter" aria-pressed={key === filter} onClick={() => setFilter(key)}>{key}</button>)}
-        <span className="recipe-count">{state.manualBatch ? product(state.manualBatch.recipeId)+" · "+state.manualBatch.ticksRemaining+" s" : visible.length+" recipes"}</span>
+        <label className="search">
+          <input ref={search} type="search" placeholder="Search recipes" aria-label="Search recipes" value={query} onChange={event => setQuery(event.target.value)} /><kbd>/</kbd>
+        </label>
       </div>
-    </> : <h2>{build ? "Available to build" : "Recipes"}</h2>}
-    {!table && !furnace && state.manualBatch && <div className="meta" role="status">{product(state.manualBatch.recipeId)} · {state.manualBatch.ticksRemaining} s</div>}
+      {selected ? <div className="book-split">
+        <div className="book-list bounded scrollable" key={query+filter}>
+          {visible.map(row => {
+            const ready = !row.complete && !row.reason;
+            return <button key={row.id} className="filter name" aria-pressed={selected.id === row.id} onClick={() => setSelection(row.id)}>
+              <BookIcon id={row.icon ?? "pick"} />{row.noun}
+              <span role="img" className={ready ? "good" : "meta"} aria-label={ready ? "Ready" : row.complete ? "Crafted" : "Missing requirements"}>{ready ? "\u2713" : "\u25cb"}</span>
+            </button>;
+          })}
+        </div>
+        <RecipeCard row={selected} state={state} />
+      </div> : <div className="empty-recipes">No matching recipes <button className="filter" onClick={() => {
+        setFilter("All");
+        setQuery("");
+        search.current?.focus();
+      }}>Clear filters</button></div>}
+    </> : <>
+    <h2>{build ? "Available to build" : "Recipes"}</h2>
+    {!furnace && state.manualBatch && <div className="meta" role="status">{product(state.manualBatch.recipeId)} · {state.manualBatch.ticksRemaining} s</div>}
     {full && <div role="status" className="meta warn">All furnaces are busy</div>}
-    <div key={query+filter} className={visible.length > 4 ? "bounded scrollable" : "bounded"}>
+    <div className={visible.length > 4 ? "bounded scrollable" : "bounded"}>
       {visible.map(row => {
-        const tool = row.id.startsWith("recipe-crush-") || row.id === "recipe-grind-redstone";
         const blocked = !!row.reason || !!row.complete || full;
         return <article className="recipe" key={row.id}>
           <div className="name"><PixelIcon name={row.icon ?? "pick"} /><b>{row.noun}</b></div>
           <div className="details meta">
-            <div className="recipe-inputs">{row.inputsText}{tool && <span className="recipe-tool">Tool <b>Mortar</b></span>}</div>
+            <div className="recipe-inputs">{row.inputsText}</div>
             {row.outputsText !== "Instant" && <div>{row.outputsText}</div>}
-            {!full && !row.complete && <span className="constraint" id={row.id+"-reason"}>{tool && !state.machines.mortar?.installed ? "Requires Mortar" : row.reason}</span>}
+            {!full && !row.complete && <span className="constraint" id={row.id+"-reason"}>{row.reason}</span>}
           </div>
           <button className="craft" id={row.id} aria-label={row.verb+" "+row.noun} aria-disabled={blocked}
             onClick={() => { if (!blocked) row.onClick(); }}>{row.complete ? row.completeLabel : row.verb}</button>
@@ -102,6 +132,7 @@ export function Production({state,station,stations,focus,open,rows,product}: Pro
       })}
       {!visible.length && <div className="empty-recipes">No matching recipes</div>}
     </div>
+    </>}
   </div>;
   return <>
     <nav className="rail production-rail" aria-label="Production stations">
@@ -111,7 +142,7 @@ export function Production({state,station,stations,focus,open,rows,product}: Pro
     <div className="content">
       <h2 className="screen-title">{stations[station]}</h2>
       <div className="scene-surface"><StationScene kind="crafting" /></div>
-      <div className="craft-content fixed-work">
+      <div className={table ? "craft-content recipe-book" : "craft-content fixed-work"}>
         {furnace ? <div className="split-work">
           <div className="pane-tabs">{["Furnaces","Recipes"].map(key =>
             <button key={key} className="filter" aria-pressed={pane === key} onClick={() => setPane(key)}>{key}</button>)}</div>
@@ -136,4 +167,41 @@ export function Production({state,station,stations,focus,open,rows,product}: Pro
       </div>
     </div>
   </>;
+}
+
+function BookIcon({id}: {id: string}) {
+  return <PixelIcon name={id} pixels={stockPixels[id]} />;
+}
+
+function RecipeCard({row,state}: {row: ProductionRow; state: SteamState}) {
+  const blocked = !!row.complete || !!row.reason;
+  const tool = row.tool;
+  return <article className="book-card">
+    <div className="book-output">
+      <BookIcon id={row.icon ?? "pick"} />
+      <div><small>Makes {row.yieldCount ?? 1}</small><h3>{row.noun}</h3></div>
+    </div>
+    <section>
+      <h3>Materials spent</h3>
+      {Object.entries(row.inputs ?? {}).map(([id,need]) => {
+        const have = state.inventory[id] ?? ZERO;
+        const short = need.sub(have);
+        return <div key={id} className="book-cost">
+          <BookIcon id={id} />{steamResourceName(id.replace("Ingot", "-ingot"))}
+          <span>Have {have.toString()} / Need {need.toString()}</span>
+          {short.gt(ZERO) ? <b className="warn">{short.toString()} short</b> : <b className="good" aria-label="Enough">&#10003;</b>}
+        </div>;
+      })}
+    </section>
+    {tool && <section>
+      <h3>Tool required</h3>
+      <div className="book-cost"><PixelIcon name={tool.icon} />{tool.name} <small>(reusable)</small>
+        <span className={tool.owned ? "good" : "warn"}>{tool.owned ? "Owned" : "Missing"}</span>
+      </div>
+    </section>}
+    {row.note && <div className="meta warn">{row.note}</div>}
+    <button className="craft" id={row.id} aria-disabled={blocked} onClick={() => { if (!blocked) row.onClick(); }}>
+      {row.complete ? row.completeLabel : "Craft " + row.noun}
+    </button>
+  </article>;
 }
