@@ -475,10 +475,12 @@ function recipeAction(ctx: SelectorContext, recipe: RecipeDef): SteamActionView 
     recipe.durationTicks > 0
       ? `+${outputQty ?? "0"} · ${recipe.durationTicks} s`
       : outputQty !== undefined
-        ? `+${outputQty} · Instant`
-        : recipe.emitsFactIds !== undefined
-          ? "Permanent · instant"
-          : "Instant";
+        ? `+${outputQty}`
+        : recipe.stationId === "workbench"
+          ? ""
+          : recipe.emitsFactIds !== undefined
+            ? "Permanent · instant"
+            : "Instant";
   const base = {
     id: `recipe-${recipe.id}`,
     kind: "row" as const,

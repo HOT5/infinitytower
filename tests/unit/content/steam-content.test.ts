@@ -67,6 +67,8 @@ function reachableFromEmpty(content: SteamContent) {
           case "recipe":
           case "proof":
             return runnable.has(event.recipeId);
+          case "pickaxe":
+            return true;
         }
       });
       if (achieved) {

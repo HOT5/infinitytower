@@ -739,8 +739,10 @@ export function validateSteamContent(content: SteamContent): readonly string[] {
       problems.push(`${where} durationTicks must be an integer >= 0`);
     } else if (recipe.stationId === HAND_STATION_ID && recipe.durationTicks !== 0) {
       problems.push(`${where} ${HAND_STATION_ID} recipes must have durationTicks 0`);
-    } else if (recipe.stationId === "workbench" && recipe.durationTicks !== 0) {
-      problems.push(`${where} workbench recipes must have durationTicks 0`);
+    } else if (recipe.stationId === "workbench") {
+      if (recipe.durationTicks !== 0) {
+        problems.push(`${where} workbench recipes must have durationTicks 0`);
+      }
     } else if (recipe.installsStationId === undefined && recipe.emitsFactIds === undefined && recipe.durationTicks < 1) {
       problems.push(`${where} durationTicks must be > 0`);
     }
@@ -845,6 +847,14 @@ export function validateSteamContent(content: SteamContent): readonly string[] {
             problems.push(`${where} proof ticks must be an integer >= 1`);
           }
           checkAmountMap(event.output, `${where} proof output`, resourceIds, problems);
+          break;
+        case "pickaxe":
+          if (!Number.isInteger(event.tier) || event.tier < 1) {
+            problems.push(`${where} pickaxe tier must be an integer >= 1`);
+          }
+          if (!Number.isInteger(event.target) || event.target < 1) {
+            problems.push(`${where} pickaxe target must be an integer >= 1`);
+          }
           break;
       }
     }
