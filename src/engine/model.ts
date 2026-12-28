@@ -117,6 +117,7 @@ export type SteamCommand =
   | { kind: "toggleMachine"; machineId: MachineId; nowMs: number }
   | { kind: "setFuel"; machineId: MachineId; resourceId: ResourceId; nowMs: number }
   | { kind: "setReserve"; machineId: MachineId; amount: number; nowMs: number }
+  | { kind: "adjust"; gain: Record<string, Decimal>; spend: Record<string, Decimal>; nowMs: number }
   | { kind: "tick"; nowMs: number };
 
 export interface Transition {
@@ -137,13 +138,11 @@ export interface VeinState {
   version: number;
   rng: RngState;
   cells: VeinCell[];
-  stock: Record<string, Decimal>;
   pickaxesOwned: number[];
   characterCell: number;
 }
 
 export type VeinCommand =
-  | { kind: "gather"; sourceId: string }
   | { kind: "discover" }
   | { kind: "mineBlock" }
   | { kind: "mineVein"; cellIndex: number }
@@ -153,6 +152,8 @@ export type VeinCommand =
 export interface VeinTransition {
   state: VeinState;
   blockReason: BlockReason | null;
+  gain?: Record<string, Decimal>;
+  spend?: Record<string, Decimal>;
 }
 
 export interface ReplaySummary {

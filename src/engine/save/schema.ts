@@ -19,7 +19,7 @@ export const STEAM_SAVE_KEY = "infinity-tower/steam-save";
 export const STEAM_BACKUP_KEY = "infinity-tower/steam-save-backup";
 export const STEAM_SAVE_VERSION = 24;
 export const VEIN_SAVE_KEY = "infinity-tower/vein-save";
-export const VEIN_SAVE_VERSION = 3;
+export const VEIN_SAVE_VERSION = 4;
 
 export interface SerializedRngState {
   seed: string;
@@ -337,7 +337,6 @@ export interface SerializedVeinCell {
 export interface SerializedVeinState {
   rng: SerializedRngState;
   cells: SerializedVeinCell[];
-  stock: Record<string, string>;
   pickaxesOwned: number[];
   characterCell: number;
 }
@@ -363,7 +362,6 @@ export function serializeVein(state: VeinState): SerializedVeinState {
       discoveredProgress: cell.discoveredProgress,
       identified: cell.identified,
     })),
-    stock: serializeDecimalMap(state.stock),
     pickaxesOwned: [...state.pickaxesOwned],
     characterCell: state.characterCell,
   };
@@ -417,14 +415,10 @@ export function deserializeVein(raw: unknown, content: VeinContent): VeinState {
   }
   const mixIds = new Set(content.mixes.map((mix) => mix.id));
   const cells = state.cells.map((rawCell, index) => deserializeVeinCell(rawCell, index, content, mixIds));
-  const stock = deserializeDecimalMap(state.stock, "stock");
-  for (const [key, qty] of Object.entries(stock)) {
-    if (qty.lt(ZERO)) throw new Error(`negative balance for "${key}"`);
-  }
   if (!Array.isArray(state.pickaxesOwned)) throw new Error("invalid pickaxesOwned");
   const pickaxesOwned = state.pickaxesOwned.map((value, index) =>
     requireInteger(value, `pickaxesOwned[${index}]`, 1, content.pickaxes.length),
   );
   const characterCell = requireInteger(state.characterCell, "characterCell", 0, content.tuning.gridCells - 1);
-  return { version: VEIN_SAVE_VERSION, rng, cells, stock, pickaxesOwned, characterCell };
+  return { version: VEIN_SAVE_VERSION, rng, cells, pickaxesOwned, characterCell };
 }

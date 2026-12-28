@@ -6,7 +6,7 @@ import type { MiningContent } from "../../content/mining";
 import type { SteamContent } from "../../content/steam";
 import type { VeinContent } from "../../content/veins";
 import { settleProducers } from "../power";
-import { carriedStockFromLegacy, migrate, migrateVeinV1ToV3, migrateVeinV2ToV3, resumeSteamSave } from "./migrate";
+import { migrate, migrateVeinV1ToV3, migrateVeinV2ToV3, migrateVeinV3ToV4, resumeSteamSave } from "./migrate";
 import {
   SAVE_KEY,
   STEAM_BACKUP_KEY,
@@ -191,30 +191,15 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function freshVeinState(nowMs: number, content: VeinContent): VeinState {
-  const fresh = createInitialVeinState(nowMs, content);
-  let coalRaw: string | null = null;
-  let steamRaw: string | null = null;
-  try {
-    coalRaw = localStorage.getItem(SAVE_KEY);
-    steamRaw = localStorage.getItem(STEAM_SAVE_KEY);
-  } catch (err) {
-    console.warn("[vein-save] legacy read failed, carrying nothing:", err);
-    return fresh;
-  }
-  const carried = carriedStockFromLegacy(coalRaw, steamRaw, content);
-  return Object.keys(carried).length === 0 ? fresh : { ...fresh, stock: carried };
-}
-
 export function loadVeinGame(nowMs: number, content: VeinContent): VeinState {
   let raw: string | null = null;
   try {
     raw = localStorage.getItem(VEIN_SAVE_KEY);
   } catch (err) {
     console.warn("[vein-save] read failed, starting fresh:", err);
-    return freshVeinState(nowMs, content);
+    return createInitialVeinState(nowMs, content);
   }
-  if (raw === null) return freshVeinState(nowMs, content);
+  if (raw === null) return createInitialVeinState(nowMs, content);
   try {
     const parsed: unknown = JSON.parse(raw);
     if (isPlainObject(parsed) && parsed.version === 1) {
@@ -223,10 +208,13 @@ export function loadVeinGame(nowMs: number, content: VeinContent): VeinState {
     if (isPlainObject(parsed) && parsed.version === 2) {
       return migrateVeinV2ToV3(parsed, content);
     }
+    if (isPlainObject(parsed) && parsed.version === 3) {
+      return migrateVeinV3ToV4(parsed, content);
+    }
     return deserializeVein(parsed, content);
   } catch (err) {
     console.warn("[vein-save] invalid save, starting fresh:", err);
-    return freshVeinState(nowMs, content);
+    return createInitialVeinState(nowMs, content);
   }
 }
 
