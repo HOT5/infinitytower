@@ -353,6 +353,68 @@ export function resumeSteamSave(raw: unknown, nowMs: number, content: SteamConte
   return { ok: false, raw, reason: `unsupported save version ${raw.version}` };
 }
 
+const COAL_CARRY_IDS = ["coal", "iron", "copper", "gold"] as const;
+const STEAM_CARRY_IDS = ["wood", "copper", "tin", "iron", "coal", "gold"] as const;
+
+function knownVeinStockIds(content: VeinContent): Set<string> {
+  const ids = new Set<string>(content.materials.map((material) => material.id));
+  for (const source of content.gatherSources) {
+    for (const id of Object.keys(source.gain)) ids.add(id);
+  }
+  for (const recipe of content.smeltRecipes) ids.add(recipe.ingotId);
+  for (const pickaxe of content.pickaxes) {
+    for (const id of Object.keys(pickaxe.inputs)) ids.add(id);
+  }
+  return ids;
+}
+
+function parseLenient(raw: unknown): unknown {
+  if (typeof raw !== "string") return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function legacyInventoryMap(raw: unknown, expectedVersions: readonly number[], path: (state: Record<string, unknown>) => unknown): Record<string, unknown> | null {
+  const envelope = parseLenient(raw);
+  if (!isPlainObject(envelope) || typeof envelope.version !== "number" || !expectedVersions.includes(envelope.version)) {
+    return null;
+  }
+  if (!isPlainObject(envelope.state)) return null;
+  const inventory = path(envelope.state);
+  return isPlainObject(inventory) ? inventory : null;
+}
+
+function carryInto(stock: Record<string, Decimal>, inventory: Record<string, unknown> | null, ids: readonly string[], known: Set<string>): void {
+  if (inventory === null) return;
+  for (const id of ids) {
+    if (!known.has(id)) continue;
+    const value = inventory[id];
+    if (value === undefined) continue;
+    try {
+      const qty = parseDecimal(value, id);
+      if (qty.lt(ZERO)) continue;
+      stock[id] = (stock[id] ?? ZERO).add(qty);
+    } catch {
+      continue;
+    }
+  }
+}
+
+export function carriedStockFromLegacy(coalRaw: unknown, steamRaw: unknown, content: VeinContent): Record<string, Decimal> {
+  const known = knownVeinStockIds(content);
+  const stock: Record<string, Decimal> = {};
+  const coalInventory = legacyInventoryMap(coalRaw, [CURRENT_SAVE_VERSION], (state) =>
+    isPlainObject(state.mine) ? state.mine.inventory : undefined,
+  );
+  const steamInventory = legacyInventoryMap(steamRaw, [STEAM_PREVIOUS_SAVE_VERSION, 23, STEAM_SAVE_VERSION], (state) => state.inventory);
+  carryInto(stock, coalInventory, COAL_CARRY_IDS, known);
+  carryInto(stock, steamInventory, STEAM_CARRY_IDS, known);
+  return stock;
+}
+
 export function migrateVeinV1ToV3(raw: unknown, content: VeinContent): VeinState {
   if (!isPlainObject(raw)) throw new Error("vein envelope is not an object");
   if (!isPlainObject(raw.state)) throw new Error("invalid vein state");
@@ -363,9 +425,10 @@ export function migrateVeinV1ToV3(raw: unknown, content: VeinContent): VeinState
   }
   const mixIds = new Set(content.mixes.map((mix) => mix.id));
   state.cells.forEach((cell, index) => deserializeVeinCell(cell, index, content, mixIds));
+  const stock = parseDecimalMap(state.stock, "stock");
   if (!Array.isArray(state.pickaxesOwned)) throw new Error("invalid pickaxesOwned");
   const pickaxesOwned = state.pickaxesOwned.map((value, index) => requireCount(value, `pickaxesOwned[${index}]`));
-  return { version: VEIN_SAVE_VERSION, rng, cells: generateVeinField(content), pickaxesOwned, characterCell: 0 };
+  return { version: VEIN_SAVE_VERSION, rng, cells: generateVeinField(content), stock, pickaxesOwned, characterCell: 0 };
 }
 
 export function migrateVeinV2ToV3(raw: unknown, content: VeinContent): VeinState {
@@ -386,30 +449,10 @@ export function migrateVeinV2ToV3(raw: unknown, content: VeinContent): VeinState
     ) as [Decimal, Decimal, Decimal, Decimal];
     return { ...validated, remainders };
   });
+  const stock = parseDecimalMap(state.stock, "stock");
   if (!Array.isArray(state.pickaxesOwned)) throw new Error("invalid pickaxesOwned");
   const pickaxesOwned = state.pickaxesOwned.map((value, index) => requireCount(value, `pickaxesOwned[${index}]`));
   const characterCell = requireCount(state.characterCell, "characterCell");
   if (characterCell >= content.tuning.gridCells) throw new Error("invalid characterCell");
-  return { version: VEIN_SAVE_VERSION, rng, cells, pickaxesOwned, characterCell };
-}
-
-export function migrateVeinV3ToV4(raw: unknown, content: VeinContent): VeinState {
-  if (!isPlainObject(raw)) throw new Error("vein envelope is not an object");
-  if (!isPlainObject(raw.state)) throw new Error("invalid vein state");
-  const state = raw.state;
-  const rng = parseRng(state.rng, "vein");
-  if (!Array.isArray(state.cells) || state.cells.length !== content.tuning.gridCells) {
-    throw new Error("invalid vein cells");
-  }
-  const mixIds = new Set(content.mixes.map((mix) => mix.id));
-  const cells = state.cells.map((cell, index) => deserializeVeinCell(cell, index, content, mixIds));
-  if (!Array.isArray(state.pickaxesOwned)) throw new Error("invalid pickaxesOwned");
-  const pickaxesOwned = state.pickaxesOwned.map((value, index) => {
-    const tier = requireCount(value, `pickaxesOwned[${index}]`);
-    if (tier < 1 || tier > content.pickaxes.length) throw new Error(`invalid pickaxesOwned[${index}]`);
-    return tier;
-  });
-  const characterCell = requireCount(state.characterCell, "characterCell");
-  if (characterCell >= content.tuning.gridCells) throw new Error("invalid characterCell");
-  return { version: VEIN_SAVE_VERSION, rng, cells, pickaxesOwned, characterCell };
+  return { version: VEIN_SAVE_VERSION, rng, cells, stock, pickaxesOwned, characterCell };
 }

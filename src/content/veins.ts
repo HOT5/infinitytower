@@ -22,6 +22,12 @@ export interface VeinMaterialDef {
   level: number;
 }
 
+export interface GatherSourceDef {
+  id: string;
+  gain: Readonly<Record<string, Decimal>>;
+  requirement: Readonly<Record<string, never>>;
+}
+
 export interface SmeltDef {
   ingotId: string;
   sources: readonly string[];
@@ -46,6 +52,7 @@ export interface VeinTuning {
 export interface VeinContent {
   mixes: readonly VeinMixDef[];
   materials: readonly VeinMaterialDef[];
+  gatherSources: readonly GatherSourceDef[];
   smeltRecipes: readonly SmeltDef[];
   directUseExempt: readonly string[];
   pickaxes: readonly PickaxeTierDef[];
@@ -60,6 +67,8 @@ export const VEIN_LAYER_ROLE_KEYS: readonly (keyof VeinRoleSet)[][] = [
   ["inBetween", "secondary", "sporadic"],
   ["secondary", "sporadic"],
 ];
+
+const NO_REQUIREMENT: Readonly<Record<string, never>> = {};
 
 export const veinContent: VeinContent = {
   mixes: [
@@ -146,6 +155,10 @@ export const veinContent: VeinContent = {
     { id: "tantalite", displayName: "Tantalite", level: 3 },
     { id: "redstone", displayName: "Redstone", level: 4 },
     { id: "diamond", displayName: "Diamond", level: 4 },
+  ],
+  gatherSources: [
+    { id: "forest-wood", gain: { wood: d(1) }, requirement: NO_REQUIREMENT },
+    { id: "forest-flint", gain: { flint: d(1) }, requirement: NO_REQUIREMENT },
   ],
   smeltRecipes: [
     { ingotId: "copperIngot", sources: ["copper", "chalcopyrite", "malachite"] },
