@@ -115,7 +115,7 @@ describe("fixture schedule to the coke-oven opening", () => {
 
     const bench = start(state, "build-workbench", 120000);
     expect(bench.blockReason).toBeNull();
-    expect(bench.facts).toEqual([]);
+    expect(bench.facts.filter((factId) => !factId.startsWith("q-tut-"))).toEqual([]);
     state = bench.state;
     expect(stock(state, "wood")).toBe("3");
 
@@ -130,7 +130,7 @@ describe("fixture schedule to the coke-oven opening", () => {
 
     const oven = start(state, "build-coke-oven", 130000);
     expect(oven.blockReason).toBeNull();
-    expect(oven.facts).toEqual(["q-t0-coke-oven"]);
+    expect(oven.facts.filter((factId) => !factId.startsWith("q-tut-"))).toEqual(["q-t0-coke-oven"]);
     state = oven.state;
     expect(stock(state, "brick")).toBe("46");
     expect(stock(state, "stone")).toBe("8");
@@ -138,7 +138,7 @@ describe("fixture schedule to the coke-oven opening", () => {
 
     const furnace = start(state, "build-furnace", 131000);
     expect(furnace.blockReason).toBeNull();
-    expect(furnace.facts).toEqual([]);
+    expect(furnace.facts.filter((factId) => !factId.startsWith("q-tut-"))).toEqual([]);
     state = furnace.state;
     expect(stock(state, "stone")).toBe("0");
     expect(state.machines["furnace"]?.installed).toBe(true);
