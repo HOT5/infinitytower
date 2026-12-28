@@ -149,12 +149,6 @@ describe("fixture schedule to the coke-oven opening", () => {
     expect(stock(state, "charcoal")).toBe("2");
     expect(stock(state, "wood")).toBe("2");
     expect(state.facts["q-t0-coke-fuel"]).toBe(true);
-
-    const pick = start(state, "craft-flint-pick", 137000);
-    expect(pick.blockReason).toBeNull();
-    state = advanceSteam(pick.state, 138000, S).state;
-    expect(stock(state, "flint-pickaxe")).toBe("1");
-    expect(stock(state, "wood")).toBe("0");
     expect(state.facts["q-t0-copper-sky"]).toBe(true);
     expect(state.facts["q-t0-clay"]).toBe(false);
     expect(state.facts["q-t0-upgrade"]).toBe(false);

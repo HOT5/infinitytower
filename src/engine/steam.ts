@@ -378,6 +378,23 @@ function applyGather(state: SteamState, sourceId: string, content: SteamContent)
   return { state: settleFacts(gathered, content), blockReason: null, facts: [] };
 }
 
+function applyAdjust(
+  state: SteamState,
+  gain: AmountMap,
+  spend: AmountMap,
+): Transition {
+  let inventory = state.inventory;
+  for (const [resourceId, qty] of Object.entries(spend)) {
+    const have = inventory[resourceId] ?? ZERO;
+    if (have.lt(qty)) return { state, blockReason: "missing-input", facts: [] };
+    inventory = { ...inventory, [resourceId]: have.sub(qty) };
+  }
+  for (const [resourceId, qty] of Object.entries(gain)) {
+    inventory = { ...inventory, [resourceId]: (inventory[resourceId] ?? ZERO).add(qty) };
+  }
+  return { state: { ...state, inventory }, blockReason: null, facts: [] };
+}
+
 export function installationFull(state: SteamState, content: SteamContent, id: string): boolean {
   if (id !== "furnace") return state.machines[id]?.installed === true;
   return state.furnaces.length >= (content.machines.find(m => m.id === id)?.maxCount ?? 1);
@@ -526,6 +543,8 @@ export function applySteamCommand(state: SteamState, command: SteamCommand, cont
     applied = { state: settled, blockReason: null, facts: [] };
   } else if (command.kind === "gather") {
     applied = applyGather(settled, command.sourceId, content);
+  } else if (command.kind === "adjust") {
+    applied = applyAdjust(settled, command.gain, command.spend);
   } else if (command.kind === "startRecipe") {
     applied = applyStartRecipe(settled, command.recipeId, content);
   } else if (command.kind === "runMachine") {

@@ -225,7 +225,7 @@ describe("Stone Age registry", () => {
         ["install", "coke-oven", 1],
       ],
       "q-t0-coke-fuel": [["recipe", "make-charcoal", 1]],
-      "q-t0-copper-sky": [["recipe", "craft-flint-pick", 1]],
+      "q-t0-copper-sky": [["gather", "forest-flint", 3]],
       "q-t0-basic-processing": [["gather", "mine-stone", 12]],
       "q-t0-mortar": [["recipe", "craft-mortar", 1]],
       "q-t0-barrel": [
@@ -248,10 +248,7 @@ describe("Stone Age registry", () => {
         ["gather", "mine-cinnabar", 16],
         ["gather", "mine-ruby", 8],
       ],
-      "q-t0-copper": [
-        ["recipe", "smelt-copper", 24],
-        ["recipe", "craft-copper-pick", 1],
-      ],
+      "q-t0-copper": [["recipe", "smelt-copper", 24]],
       "q-t0-tin": [["recipe", "smelt-tin", 8]],
       "q-t0-gloves": [
         ["gather", "field-scavenge", 3],

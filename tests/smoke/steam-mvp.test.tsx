@@ -4,9 +4,9 @@ import steamStyles from "../../src/ui/styles.css?raw";
 import { store } from "../../src/state/store";
 import { SteamMvpScreen } from "../../src/ui/screens/SteamMvpScreen";
 
-function veinStockTotal(): number {
+function steamInventoryTotal(): number {
   let total = 0;
-  for (const qty of Object.values(store.getVein().state.stock)) {
+  for (const qty of Object.values(store.getSteam().state?.inventory ?? {})) {
     total += Number(qty.toString());
   }
   return total;
@@ -28,8 +28,7 @@ afterEach(() => {
 describe("Steam MVP smoke — one-sitting mining loop through ordinary UI actions (SC-001)", () => {
   it("builds and opens the table, then filters its recipes by keyboard", () => {
     render(<SteamMvpScreen />);
-    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
-    for (let i=0; i<2; i++) fireEvent.click(document.getElementById("gather-forest-wood")!);
+    for (let i=0; i<2; i++) fireEvent.click(document.getElementById("vein-gather-wood")!);
     fireEvent.click(screen.getByRole("tab", { name: "Production" }));
     fireEvent.click(document.getElementById("recipe-build-workbench")!);
     fireEvent.click(screen.getByTitle("Crafting Table"));
@@ -55,15 +54,15 @@ describe("Steam MVP smoke — one-sitting mining loop through ordinary UI action
     for (let i = 0; i < 2; i += 1) {
       fireEvent.click(document.getElementById("vein-gather-wood")!);
     }
-    expect(store.getVein().state.stock["flint"]?.toString()).toBe("5");
-    expect(store.getVein().state.stock["wood"]?.toString()).toBe("2");
+    expect(store.getSteam().state?.inventory["flint"]?.toString()).toBe("5");
+    expect(store.getSteam().state?.inventory["wood"]?.toString()).toBe("2");
 
     goTo("Production");
     expect(document.getElementById("craft-pickaxe-1")).not.toHaveAttribute("aria-disabled", "true");
     fireEvent.click(document.getElementById("craft-pickaxe-1")!);
     expect(store.getVein().state.pickaxesOwned).toEqual([1]);
     expect(document.getElementById("craft-pickaxe-1")?.textContent).toBe("Crafted");
-    expect(store.getVein().state.stock["flint"]?.toString()).toBe("0");
+    expect(store.getSteam().state?.inventory["flint"]?.toString()).toBe("0");
 
     goTo("Gathering");
     goTo("Mine");
@@ -82,16 +81,16 @@ describe("Steam MVP smoke — one-sitting mining loop through ordinary UI action
     const rowIndex = store.getVein().state.cells.findIndex((cell) => cell.identified);
     const rowButton = document.getElementById(`mine-vein-${rowIndex}`);
     expect(rowButton).not.toBeNull();
-    const before = veinStockTotal();
+    const before = steamInventoryTotal();
     fireEvent.click(rowButton!);
-    expect(veinStockTotal()).toBe(before + 1);
+    expect(steamInventoryTotal()).toBe(before + 1);
 
     act(() => {
       store.reinitVein(0);
     });
     expect(store.getVein().state.pickaxesOwned).toEqual([1]);
     expect(store.getVein().state.cells[rowIndex].identified).toBe(true);
-    expect(veinStockTotal()).toBe(before + 1);
+    expect(steamInventoryTotal()).toBe(before + 1);
     expect(document.getElementById("vein-counter")?.textContent).toBe("Prospected veins: 1 of 120");
   });
 });
