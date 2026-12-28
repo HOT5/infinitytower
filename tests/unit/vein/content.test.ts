@@ -185,7 +185,8 @@ describe("vein content catalog — contract exactness (quickstart Scenario 1)", 
     expect(veinContent.pickaxes[2].inputs).toMatchObject({ ironIngot: d(8), wood: d(2) });
     expect(veinContent.smeltRecipes).toEqual([
       { ingotId: "copperIngot", sources: ["copper", "chalcopyrite", "malachite"] },
-      { ingotId: "ironIngot", sources: ["magnetite", "brownlimonite", "yellowlimonite", "bandediron", "graniticmineralsand", "basalticmineralsand"] },
+      { ingotId: "tinIngot", sources: ["tin", "cassiterite", "cassiteritesand"] },
+      { ingotId: "ironIngot", sources: ["iron", "magnetite", "brownlimonite", "yellowlimonite", "bandediron", "graniticmineralsand", "basalticmineralsand"] },
     ]);
     expect(veinContent.directUseExempt).toEqual(["coal", "lignite"]);
     expect(veinContent.tuning).toEqual({

@@ -81,7 +81,7 @@ describe("Steam MVP shell — machine states", () => {
     fireEvent.click(screen.getByTitle("Furnace"));
     expect(screen.getByText("All furnaces are busy")).toBeVisible();
     expect(screen.getByText("2 s")).toBeVisible();
-    expect(document.getElementById("recipe-smelt-copper")).toHaveAttribute("aria-disabled", "true");
+    expect(document.getElementById("smelt-batch")).toHaveAttribute("aria-disabled", "true");
   });
 
   it("shows the paused processor with the boiler cause", () => {
@@ -171,7 +171,7 @@ describe("Steam MVP shell — inventory composition", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
     expect(document.querySelector("#inventory #gather-spring-water")).toBeNull();
     expect(document.querySelector("#inventory #recipe-build-processor")).toBeNull();
-    expect(document.querySelector("#inventory #recipe-smelt-copper")).toBeNull();
+    expect(document.querySelector("#inventory #smelt-batch")).toBeNull();
   });
 
   it("drops the outpost panel from the shell", () => {
@@ -220,8 +220,8 @@ describe("Steam MVP shell — selector stages", () => {
     const row = (resourceId: string) => view.stockRows.find((r) => r.resourceId === resourceId);
     expect(row("copper")?.available).toBe("6");
     expect(row("water")?.available).toBe("30");
-    expect(row("charcoal")?.available).toBe("3");
-    expect(row("copper-ingot")?.available).toBe("14");
+    expect(row("charcoal")?.available).toBe("62");
+    expect(row("copperIngot")?.available).toBe("14");
     expect(view.utilityRows).toHaveLength(1);
     const utility = view.utilityRows[0];
     expect([
@@ -242,7 +242,7 @@ describe("Steam MVP shell — selector stages", () => {
     store.reinitSteam(667000);
     render(<SteamMvpScreen />);
     expect(document.getElementById("offline")).toBeNull();
-    expect(store.getSteam().state?.inventory["copper-ingot"]?.toString()).toBe("26");
+    expect(store.getSteam().state?.inventory["copperIngot"]?.toString()).toBe("26");
   });
 });
 

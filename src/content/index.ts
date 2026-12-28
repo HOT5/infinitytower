@@ -10,7 +10,7 @@ import { miningContent, type MiningContent } from "./mining";
 
 export const content: MiningContent = miningContent;
 export type { MiningContent } from "./mining";
-export { steamContent } from "./steam";
+export { steamContent, SMELT_BATCH_SIZE } from "./steam";
 export type { SteamContent } from "./steam";
 export { veinContent } from "./veins";
 export type { VeinContent } from "./veins";

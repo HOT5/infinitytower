@@ -69,6 +69,8 @@ function reachableFromEmpty(content: SteamContent) {
             return runnable.has(event.recipeId);
           case "pickaxe":
             return true;
+          case "smelt":
+            return stations.has("furnace");
         }
       });
       if (achieved) {
@@ -139,8 +141,7 @@ describe("steamContent", () => {
       "build-workbench",
       "build-furnace",
       "make-charcoal",
-      "smelt-copper",
-      "smelt-tin",
+      "smelt-batch",
       "alloy-bronze",
       "build-boiler",
       "build-processor",
@@ -157,7 +158,6 @@ describe("steamContent", () => {
       "lathe-pulp",
       "craft-paper",
       "craft-oven-gloves",
-      "smelt-iron",
       "fire-brick",
       "build-primitive-blast-furnace",
       "pbf-smelt-iron",
@@ -186,8 +186,8 @@ describe("steamContent", () => {
 
   it("ships the authored figures from the catalog document", () => {
     const recipe = (id: string) => steamContent.recipes.find((r) => r.id === id);
-    expect(recipe("smelt-copper")?.inputs).toEqual({ copper: d(1), charcoal: d(1) });
-    expect(recipe("smelt-copper")?.durationTicks).toBe(4);
+    expect(recipe("smelt-batch")?.inputs).toEqual({});
+    expect(recipe("smelt-batch")?.durationTicks).toBe(8);
     expect(recipe("alloy-bronze")?.durationTicks).toBe(5);
     expect(recipe("steam-smelt-copper")?.durationTicks).toBe(5);
     const boiler = steamContent.machines.find((m) => m.id === "steam-boiler");
@@ -203,7 +203,7 @@ describe("steamContent", () => {
     if (proof?.kind === "proof") {
       expect(proof.batches).toBe(6);
       expect(proof.ticks).toBe(30);
-      expect(proof.output).toEqual({ "copper-ingot": d(12) });
+      expect(proof.output).toEqual({ copperIngot: d(12) });
     }
     const water = steamContent.sources.find((s) => s.id === "spring-water");
     expect(water?.gain).toEqual({ water: d(1) });
@@ -250,10 +250,10 @@ describe("validateSteamContent fixtures", () => {
 
   it("rejects an unknown recipe ingredient", () => {
     const recipes = steamContent.recipes.map((r) =>
-      r.id === "smelt-copper" ? { ...r, inputs: { unobtainium: d(1) } } : r,
+      r.id === "make-charcoal" ? { ...r, inputs: { unobtainium: d(1) } } : r,
     );
     const problems = joined({ ...steamContent, recipes });
-    expect(problems).toContain('recipe "smelt-copper" inputs references unknown resource "unobtainium"');
+    expect(problems).toContain('recipe "make-charcoal" inputs references unknown resource "unobtainium"');
   });
 
   it("rejects an unknown station", () => {
@@ -282,18 +282,18 @@ describe("validateSteamContent fixtures", () => {
 
   it("rejects a nonfinite recipe output amount", () => {
     const recipes = steamContent.recipes.map((r) =>
-      r.id === "smelt-copper" ? { ...r, outputs: { "copper-ingot": d(Infinity) } } : r,
+      r.id === "steam-smelt-copper" ? { ...r, outputs: { copperIngot: d(Infinity) } } : r,
     );
     const problems = joined({ ...steamContent, recipes });
-    expect(problems).toContain('recipe "smelt-copper" outputs amount for "copper-ingot" must be finite and > 0');
+    expect(problems).toContain('recipe "steam-smelt-copper" outputs amount for "copperIngot" must be finite and > 0');
   });
 
   it("rejects a zero-duration timed recipe", () => {
     const recipes = steamContent.recipes.map((r) =>
-      r.id === "smelt-copper" ? { ...r, durationTicks: 0 } : r,
+      r.id === "alloy-bronze" ? { ...r, durationTicks: 0 } : r,
     );
     const problems = joined({ ...steamContent, recipes });
-    expect(problems).toContain('recipe "smelt-copper" durationTicks must be > 0');
+    expect(problems).toContain('recipe "alloy-bronze" durationTicks must be > 0');
   });
 
   it("rejects a timed workbench recipe", () => {
@@ -364,9 +364,6 @@ describe("milestone and derivation rules", () => {
       ["q-t0-coke-oven", "craft-coke-oven-brick", 9, 6, 54],
       ["q-t0-coke-fuel", "make-charcoal", 1, 2, 2],
       ["q-t0-paper", "lathe-pulp", 16, 2, 32],
-      ["q-t0-iron", "smelt-iron", 36, 1, 36],
-      ["q-t0-copper", "smelt-copper", 24, 1, 24],
-      ["q-t0-tin", "smelt-tin", 8, 1, 8],
       ["q-t0-bronze", "alloy-bronze", 4, 4, 16],
       ["q-t0-redstone-grind", "grind-redstone", 16, 2, 32],
     ];
@@ -380,6 +377,19 @@ describe("milestone and derivation rules", () => {
       const unitTotal = Object.values(recipe?.outputs ?? {}).reduce((sum, qty) => sum + qty.toNumber(), 0);
       expect(unitTotal).toBe(unitPerBatch);
       expect(batchTarget * unitPerBatch).toBe(specUnits);
+    }
+    const smeltTargets: readonly (readonly [string, string, number])[] = [
+      ["q-t0-iron", "ironIngot", 36],
+      ["q-t0-copper", "copperIngot", 24],
+      ["q-t0-tin", "tinIngot", 8],
+    ];
+    for (const [goalId, ingotId, target] of smeltTargets) {
+      const goal = steamContent.goals.find((g) => g.id === goalId);
+      const event = goal?.events.find((e) => e.kind === "smelt");
+      expect(event, `no smelt event for ${goalId}`).toBeDefined();
+      if (event?.kind !== "smelt") continue;
+      expect(event.ingotId).toBe(ingotId);
+      expect(event.target).toBe(target);
     }
   });
 });

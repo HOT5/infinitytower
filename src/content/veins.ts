@@ -149,7 +149,8 @@ export const veinContent: VeinContent = {
   ],
   smeltRecipes: [
     { ingotId: "copperIngot", sources: ["copper", "chalcopyrite", "malachite"] },
-    { ingotId: "ironIngot", sources: ["magnetite", "brownlimonite", "yellowlimonite", "bandediron", "graniticmineralsand", "basalticmineralsand"] },
+    { ingotId: "tinIngot", sources: ["tin", "cassiterite", "cassiteritesand"] },
+    { ingotId: "ironIngot", sources: ["iron", "magnetite", "brownlimonite", "yellowlimonite", "bandediron", "graniticmineralsand", "basalticmineralsand"] },
   ],
   directUseExempt: ["coal", "lignite"],
   pickaxes: [

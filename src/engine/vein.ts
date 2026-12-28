@@ -200,18 +200,6 @@ export function applyVeinCommand(
       if (!state.cells[index].identified) return { state, blockReason: "invalid-command" };
       return breakBlock(state, index, content, false);
     }
-    case "smelt": {
-      const recipe = content.smeltRecipes.find((entry) => entry.sources.includes(command.oreId));
-      if (recipe === undefined) return { state, blockReason: "invalid-command" };
-      const have = inventory[command.oreId] ?? d(0);
-      if (have.lt(d(1))) return { state, blockReason: "missing-input" };
-      return {
-        state,
-        blockReason: null,
-        spend: { [command.oreId]: d(1) },
-        gain: { [recipe.ingotId]: d(1) },
-      };
-    }
     case "craftPickaxe": {
       const def = content.pickaxes.find((entry) => entry.tier === command.tier);
       if (def === undefined) return { state, blockReason: "invalid-command" };

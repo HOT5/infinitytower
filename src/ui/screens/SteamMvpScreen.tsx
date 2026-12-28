@@ -13,7 +13,7 @@ import { VeinField } from "../components/VeinField";
 import { spriteCell } from "../components/veinAtlas";
 import { equippedLevel } from "../../engine/vein";
 import type { VeinCell } from "../../engine/model";
-import { steamContent, veinContent } from "../../content";
+import { SMELT_BATCH_SIZE, steamContent, veinContent } from "../../content";
 import { createInitialSteamState } from "../../engine/steam";
 import { SAVE_KEY, STEAM_BACKUP_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../../engine/save/schema";
 import { ZERO, d } from "../../lib/decimal";
@@ -58,8 +58,7 @@ const RECIPE_NOUNS: Readonly<Record<string, string>> = {
   "build-workbench": "Crafting Table",
   "build-furnace": "Furnace",
   "make-charcoal": "Charcoal",
-  "smelt-copper": "Copper ingot",
-  "smelt-tin": "Tin ingot",
+  "smelt-batch": "Smelt batch",
   "alloy-bronze": "Bronze ingot",
   "build-boiler": "Steam boiler",
   "build-processor": "Steam processor",
@@ -73,7 +72,6 @@ const RECIPE_NOUNS: Readonly<Record<string, string>> = {
   "lathe-pulp": "Wood pulp",
   "craft-paper": "Paper",
   "craft-oven-gloves": "Oven gloves",
-  "smelt-iron": "Iron ingot",
   "fire-brick": "Bricks",
   "build-primitive-blast-furnace": "Primitive blast furnace",
   "pbf-smelt-iron": "Iron ingots",
@@ -212,6 +210,7 @@ interface VeinRow {
 
 const INGOT_LABELS: Readonly<Record<string, string>> = {
   copperIngot: "Copper ingot",
+  tinIngot: "Tin ingot",
   ironIngot: "Iron ingot",
 };
 
@@ -219,6 +218,7 @@ const STOCK_LABELS: Readonly<Record<string, string>> = {
   flint: "Flint",
   wood: "Wood",
   copperIngot: "Copper ingot",
+  tinIngot: "Tin ingot",
   ironIngot: "Iron ingot",
 };
 
@@ -273,6 +273,7 @@ export function SteamMvpScreen() {
       : null;
   const [sampling, setSampling] = useState(false);
   const [discovery, setDiscovery] = useState<number | null>(null);
+  const [smeltQueue, setSmeltQueue] = useState<Record<string, number>>({});
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (tab !== "mine") setDiscovery(null);
@@ -858,6 +859,7 @@ export function SteamMvpScreen() {
     if (!gain.gt(ZERO)) return;
     announce("mine-stone", `Dug ${gain.toString()} stone.`);
   };
+  const queuedOre = Object.values(smeltQueue).reduce((sum, qty) => sum + qty, 0);
   const smeltingGroups = veinContent.smeltRecipes.map((recipe) => {
     const ingotLabel = INGOT_LABELS[recipe.ingotId] ?? recipe.ingotId;
     const actions = recipe.sources.map((oreId): VeinRow => {
@@ -865,20 +867,26 @@ export function SteamMvpScreen() {
       const materialName = material?.displayName ?? oreId;
       const enough = (state.inventory[oreId] ?? ZERO).gte(d(1));
       const needText = `Need 1 ${materialName}.`;
+      const fullText = `Batch full (${SMELT_BATCH_SIZE} ores). Fire it first.`;
+      const queued = smeltQueue[oreId] ?? 0;
       return {
         id: `smelt-${oreId}`,
         noun: materialName,
         inputsText: `1 ${materialName}`,
-        outputsText: `1 ${ingotLabel}`,
-        verb: "Smelt",
-        reason: enough ? "" : needText,
+        outputsText: queued > 0 ? `×${queued} queued` : `1 ${ingotLabel}`,
+        verb: "Queue",
+        reason: !enough ? needText : queuedOre >= SMELT_BATCH_SIZE ? fullText : "",
         onClick: () => {
           if (!enough) {
             announce(`smelt-${oreId}`, needText);
             return;
           }
-          store.dispatchVein({ kind: "smelt", oreId });
-          announce(`smelt-${oreId}`, `${materialName} smelted into ${ingotLabel.toLowerCase()}.`);
+          if (queuedOre >= SMELT_BATCH_SIZE) {
+            announce(`smelt-${oreId}`, fullText);
+            return;
+          }
+          setSmeltQueue((queue) => ({ ...queue, [oreId]: (queue[oreId] ?? 0) + 1 }));
+          announce(`smelt-${oreId}`, `${materialName} queued for the furnace batch.`);
         },
       };
     });
@@ -982,8 +990,35 @@ export function SteamMvpScreen() {
   if (station === "build" && !state.machines.workbench?.installed) productionRows.push(craftingRows[0]);
   if (station === "furnace") {
     for (const group of smeltingGroups) {
-      productionRows.push(...group.actions.map(row => ({ ...row, noun: group.name + " (Mine)", outputsText: "+1 · Instant", icon: "ingot" })));
+      productionRows.push(...group.actions.map(row => ({ ...row, icon: "ingot" })));
     }
+    const charcoalHeld = (state.inventory["charcoal"] ?? ZERO).gte(d(1));
+    const fireReason =
+      queuedOre === 0 ? "Queue Mine ore first."
+      : !charcoalHeld ? "Need 1 Charcoal."
+      : "";
+    productionRows.push({
+      id: "smelt-batch",
+      noun: "Smelt batch",
+      inputsText: queuedOre > 0 ? `${queuedOre} ore + 1 Charcoal` : `Up to ${SMELT_BATCH_SIZE} Mine ores + 1 Charcoal`,
+      outputsText: `${queuedOre > 0 ? queuedOre : SMELT_BATCH_SIZE} ingots · ${queuedOre > 0 ? queuedOre : SMELT_BATCH_SIZE} s`,
+      verb: "Smelt",
+      reason: fireReason,
+      icon: "ingot",
+      onClick: () => {
+        if (queuedOre === 0) {
+          announce("smelt-batch", "Queue Mine ore first.");
+          return;
+        }
+        if (!charcoalHeld) {
+          announce("smelt-batch", "Need 1 Charcoal.");
+          return;
+        }
+        store.dispatchSteam({ kind: "startSmeltBatch", ores: { ...smeltQueue }, nowMs: Date.now() });
+        setSmeltQueue({});
+        announce("smelt-batch", `Furnace batch fired — ${queuedOre} ingots in ${queuedOre} s.`);
+      },
+    });
   }
 
   const threshold = veinContent.tuning.identificationThreshold;

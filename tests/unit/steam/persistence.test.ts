@@ -20,7 +20,7 @@ import {
 } from "../../../src/engine/save/schema";
 import { runSteamWalkthrough, snapshotState, stock, v21SteamFixture } from "./fixtures";
 
-describe("v24 slot lifecycle", () => {
+describe("v25 slot lifecycle", () => {
   beforeEach(() => {
     localStorage.clear();
     loadSteamGame(0, steamContent);
@@ -32,7 +32,7 @@ describe("v24 slot lifecycle", () => {
   it("imports the 637 s snapshot, replays to the 667 s win, and the 668 s tick adds no seventh batch or second win", () => {
     const at637 = runSteamWalkthrough(steamContent, 637000);
     const direct = runSteamWalkthrough(steamContent, 667000);
-    expect(stock(at637, "copper-ingot")).toBe("14");
+    expect(stock(at637, "copperIngot")).toBe("14");
     const text = btoa(unescape(encodeURIComponent(JSON.stringify(toSteamEnvelope(at637, 637000)))));
     const imported = importSteamSave(text, 667000, steamContent);
     expect(imported.ok).toBe(true);
@@ -40,7 +40,7 @@ describe("v24 slot lifecycle", () => {
     expect(imported.summary.simulatedTicks).toBe(30);
     expect(imported.summary.completedRecipeCounts["steam-smelt-copper"]).toBe(6);
     expect(imported.summary.wonDuringReplay).toBe(true);
-    expect(stock(imported.state, "copper-ingot")).toBe("26");
+    expect(stock(imported.state, "copperIngot")).toBe("26");
     expect(stock(imported.state, "copper")).toBe("0");
     expect(imported.state.facts["q-steam-proven"]).toBe(true);
     expect(imported.state.cursorMs).toBe(667000);
@@ -56,7 +56,7 @@ describe("v24 slot lifecycle", () => {
     const ticked = advanceSteam(reloaded.state, 668000, steamContent);
     expect(ticked.summary.simulatedTicks).toBe(1);
     expect(ticked.summary.completedRecipeCounts["steam-smelt-copper"]).toBeUndefined();
-    expect(stock(ticked.state, "copper-ingot")).toBe("26");
+    expect(stock(ticked.state, "copperIngot")).toBe("26");
     expect(ticked.state.facts["q-steam-proven"]).toBe(true);
     expect(ticked.summary.wonDuringReplay).toBe(false);
     expect(ticked.state.machines["steam-processor"].batchRecipeId).toBeNull();
@@ -64,17 +64,17 @@ describe("v24 slot lifecycle", () => {
     expect(ticked.summary.machineBlockers["steam-boiler"]).toBe("no-order");
   });
 
-  it("round-trips a mid-game v24 save through the slot", () => {
-    const state = runSteamWalkthrough(steamContent, 435000);
-    expect(saveSteamGame(state, 435000)).toBe(true);
-    const loaded = loadSteamGame(435000, steamContent);
+  it("round-trips a mid-game v25 save through the slot", () => {
+    const state = runSteamWalkthrough(steamContent, 341000);
+    expect(saveSteamGame(state, 341000)).toBe(true);
+    const loaded = loadSteamGame(341000, steamContent);
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
     expect(snapshotState(loaded.state)).toBe(snapshotState(state));
     expect(loaded.state.furnaces[0]).toEqual({ recipeId: "alloy-bronze", ticksRemaining: 5 });
   });
 
-  it("prefers the v24 slot over the v21 slot and never re-runs migration", () => {
+  it("prefers the v25 slot over the v21 slot and never re-runs migration", () => {
     const v21Bytes = JSON.stringify(v21SteamFixture());
     localStorage.setItem(SAVE_KEY, v21Bytes);
     const first = loadSteamGame(61000, steamContent);
@@ -281,7 +281,7 @@ describe("v24 slot lifecycle", () => {
   });
 
   it("loads a pre-tutorial v23 save losslessly with tutorial facts defaulting false", () => {
-    expect(STEAM_SAVE_VERSION).toBe(24);
+    expect(STEAM_SAVE_VERSION).toBe(25);
     let seeded = createInitialSteamState(60000, steamContent);
     seeded = {
       ...seeded,
@@ -314,7 +314,7 @@ describe("v24 slot lifecycle", () => {
   });
 });
 
-describe("v22 to v24 migration", () => {
+describe("v22 to v25 migration", () => {
   beforeEach(() => {
     localStorage.clear();
     loadSteamGame(0, steamContent);
@@ -373,7 +373,7 @@ describe("v22 to v24 migration", () => {
     expect(migrated.state.machines["furnace"]?.installed).toBe(true);
     expect(migrated.state.proof.batches).toBe(2);
     expect(migrated.state.proof.ticks).toBe(8);
-    expect(migrated.state.proof.output["copper-ingot"]?.toString()).toBe("4");
+    expect(migrated.state.proof.output["copperIngot"]?.toString()).toBe("4");
     expect(migrated.state.facts["q-boiler"]).toBe(true);
     expect(migrated.state.facts["q-first-steam"]).toBe(true);
     expect(migrated.state.counters["q-boiler#0"]).toBe(1);

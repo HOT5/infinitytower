@@ -195,18 +195,18 @@ describe("installs and manual slots", () => {
     state = gather(state, "mine-copper", t + 4000);
     expect(stock(state, "copper")).toBe("1");
 
-    const first = start(state, "smelt-copper", t + 4000);
+    const first = applySteamCommand(state, { kind: "startSmeltBatch", ores: { copper: 1 }, nowMs: t + 4000 }, S);
     expect(first.blockReason).toBeNull();
     state = first.state;
     expect(stock(state, "copper")).toBe("0");
     expect(stock(state, "charcoal")).toBe("1");
-    expect(state.furnaces[0]).toEqual({ recipeId: "smelt-copper", ticksRemaining: 4 });
+    expect(state.furnaces[0]).toEqual({ recipeId: "smelt-batch", ticksRemaining: 1, gain: { copperIngot: 1 } });
 
-    const second = start(state, "smelt-copper", t + 4000);
+    const second = applySteamCommand(state, { kind: "startSmeltBatch", ores: { copper: 1 }, nowMs: t + 4000 }, S);
     expect(second.blockReason).toBe("busy");
     expect(stock(second.state, "copper")).toBe("0");
     expect(stock(second.state, "charcoal")).toBe("1");
-    expect(stock(second.state, "copper-ingot")).toBe("0");
+    expect(stock(second.state, "copperIngot")).toBe("0");
   });
 
   it("charcoal from an empty fuel stack yields two after exactly three ticks", () => {

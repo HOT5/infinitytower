@@ -49,6 +49,7 @@ function eventShape(event: { kind: string; [key: string]: unknown }): readonly [
   if (event.kind === "gather") return [event.kind, String(event.sourceId), event.target];
   if (event.kind === "install") return [event.kind, String(event.stationId), event.target];
   if (event.kind === "recipe") return [event.kind, String(event.recipeId), event.target];
+  if (event.kind === "smelt") return [event.kind, String(event.ingotId), event.target];
   return [event.kind, String(event.recipeId), null];
 }
 
@@ -143,7 +144,7 @@ describe("selectQuestBook", () => {
     ]);
     const mid: SteamState = {
       ...fresh(),
-      proof: { batches: 3, ticks: 10, output: { "copper-ingot": d(4) } },
+      proof: { batches: 3, ticks: 10, output: { copperIngot: d(4) } },
     };
     expect(entryOf(selectQuestBook(mid), "q-steam-proven").objectives).toEqual([
       { label: "Complete Steam copper batches", current: 3, target: 6, met: false },
@@ -246,15 +247,15 @@ describe("Stone Age registry", () => {
         ["gather", "field-scavenge", 2],
         ["gather", "field-scavenge", 2],
       ],
-      "q-t0-iron": [["recipe", "smelt-iron", 36]],
+      "q-t0-iron": [["smelt", "ironIngot", 36]],
       "q-t0-zinc": [],
       "q-t0-redstone": [
         ["gather", "mine-redstone", 32],
         ["gather", "mine-cinnabar", 16],
         ["gather", "mine-ruby", 8],
       ],
-      "q-t0-copper": [["recipe", "smelt-copper", 24]],
-      "q-t0-tin": [["recipe", "smelt-tin", 8]],
+      "q-t0-copper": [["smelt", "copperIngot", 24]],
+      "q-t0-tin": [["smelt", "tinIngot", 8]],
       "q-t0-gloves": [
         ["gather", "field-scavenge", 3],
         ["gather", "field-scavenge", 3],
@@ -345,7 +346,7 @@ describe("quest registry", () => {
   });
 
   it("flags objective-label count mismatches against event counts", () => {
-    const proof = { kind: "proof" as const, recipeId: "steam-smelt-copper", batches: 6, ticks: 30, output: { "copper-ingot": d(12) } };
+    const proof = { kind: "proof" as const, recipeId: "steam-smelt-copper", batches: 6, ticks: 30, output: { copperIngot: d(12) } };
     const short = validateQuestRegistry([
       defWith({ objectives: [{ label: "Only one", event: proof }] }),
     ]);

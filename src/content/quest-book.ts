@@ -42,7 +42,7 @@ const STEAM_PROOF: GoalEvent = {
   recipeId: "steam-smelt-copper",
   batches: 6,
   ticks: 30,
-  output: { "copper-ingot": d(12) },
+  output: { copperIngot: d(12) },
 };
 
 export const QUESTS: readonly QuestDef[] = [
@@ -248,7 +248,7 @@ export const QUESTS: readonly QuestDef[] = [
     glyph: "ingot",
     chapter: "Stone Age",
     prerequisite: { kind: "fact", id: "q-t0-upgrade" },
-    objectives: [{ label: "Complete 36 iron smelts (iron ingots ×36)", event: { kind: "recipe", recipeId: "smelt-iron", target: 36 } }],
+    objectives: [{ label: "Complete 36 iron smelts (iron ingots ×36)", event: { kind: "smelt", ingotId: "ironIngot", target: 36 } }],
   },
   {
     id: "q-t0-zinc",
@@ -283,7 +283,7 @@ export const QUESTS: readonly QuestDef[] = [
     chapter: "Stone Age",
     prerequisite: { kind: "fact", id: "q-t0-upgrade" },
     objectives: [
-      { label: "Complete 24 copper smelts (copper ingots ×24)", event: { kind: "recipe", recipeId: "smelt-copper", target: 24 } },
+      { label: "Complete 24 copper smelts (copper ingots ×24)", event: { kind: "smelt", ingotId: "copperIngot", target: 24 } },
     ],
   },
   {
@@ -294,7 +294,7 @@ export const QUESTS: readonly QuestDef[] = [
     glyph: "ingot",
     chapter: "Stone Age",
     prerequisite: { kind: "fact", id: "q-t0-upgrade" },
-    objectives: [{ label: "Complete 8 tin smelts (tin ingots ×8)", event: { kind: "recipe", recipeId: "smelt-tin", target: 8 } }],
+    objectives: [{ label: "Complete 8 tin smelts (tin ingots ×8)", event: { kind: "smelt", ingotId: "tinIngot", target: 8 } }],
   },
   {
     id: "q-t0-gloves",
