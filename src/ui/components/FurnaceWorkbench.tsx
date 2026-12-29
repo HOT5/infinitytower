@@ -7,6 +7,7 @@ import { useFilteredPagination } from "../hooks/useFilteredPagination";
 import { held, selectFurnaceView, steamResourceName } from "../../state/steam-selectors";
 import type { SteamCommandInput } from "../../state/store";
 import { PixelIcon } from "./PixelIcon";
+import { ResourceIcon } from "./ResourceIcon";
 import { stockPixels } from "./stockPixels";
 import "./furnace-workbench.css";
 
@@ -210,7 +211,7 @@ export function FurnaceWorkbench({ state, dispatch, build, resetKey }: Props) {
         </section>
         <div className="fw-well fw-flow">
           <div><div className="fw-line"><h3>Loaded ore</h3><span className="warn">{unit.oreCount}</span></div>
-            {unit.ores.map(ore => <div className="fw-line" key={ore.oreId}><span className="fw-icon-text"><PixelIcon name={ore.oreId} pixels={stockPixels[ore.oreId]} />
+            {unit.ores.map(ore => <div className="fw-line" key={ore.oreId}><span className="fw-icon-text"><ResourceIcon id={ore.oreId} />
               {ore.name} ×{ore.amountText}</span><button className="filter" aria-label={`Take ${ore.amountText} ${ore.name}`}
                 onClick={() => dispatch({ kind: "takeFurnaceOre", index, oreId: ore.oreId })}>Take {ore.amountText}</button></div>)}
           </div>
@@ -232,7 +233,7 @@ export function FurnaceWorkbench({ state, dispatch, build, resetKey }: Props) {
           <div className="fw-ore-list" ref={oreListRef} tabIndex={view.oreRows.length + view.firingRows.length > 4 ? 0 : undefined}>
             {view.oreRows.map(row => {
               const amount = quantity(amounts[row.oreId] ?? "1");
-              return <div className="fw-ore-row" key={row.oreId}><span className="fw-icon-text"><PixelIcon name={row.oreId} pixels={stockPixels[row.oreId]} /><span><b>{name(row.oreId)}</b>
+              return <div className="fw-ore-row" key={row.oreId}><span className="fw-icon-text"><ResourceIcon id={row.oreId} /><span><b>{name(row.oreId)}</b>
                 <small>{held(state,row.oreId).toString()} in inventory · makes {name(row.ingotId).toLowerCase()}</small></span></span>
                 <input aria-label={`Quantity of ${name(row.oreId)} to load`} inputMode="numeric" value={amounts[row.oreId] ?? "1"}
                   onChange={event => setAmounts({ ...amounts, [row.oreId]: event.target.value })} />

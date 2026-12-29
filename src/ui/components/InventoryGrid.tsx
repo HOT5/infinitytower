@@ -2,10 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { d } from "../../lib/decimal";
 import { formatDecimal } from "../../lib/format";
 import type { SteamStockRow } from "../../state/steam-selectors";
-import { OreSprite } from "./OreSprite";
-import { stockPixels } from "./stockPixels";
-import { PixelIcon } from "./PixelIcon";
-import { spriteCell } from "./veinAtlas";
+import { ResourceIcon } from "./ResourceIcon";
 
 function count(value: string) {
   const amount = d(value);
@@ -61,9 +58,7 @@ export function InventoryGrid({ rows }: { rows: SteamStockRow[] }) {
     <section className="panel stock-panel" id="stock" tabIndex={-1} data-requirements="M02 M04">
       {rows.length === 0 && <p>Inventory is empty.</p>}
       <ul id="ledger" aria-label="Items">
-        {rows.map(row => {
-          const cell = spriteCell("material", row.resourceId);
-          return (
+        {rows.map(row => (
             <li key={row.resourceId}>
               <button
                 type="button"
@@ -77,12 +72,11 @@ export function InventoryGrid({ rows }: { rows: SteamStockRow[] }) {
                 onBlur={() => setActive(null)}
                 onKeyDown={e => { if (e.key === "Escape") setActive(null); }}
               >
-                {cell ? <OreSprite cell={cell} /> : <PixelIcon name={row.resourceId} pixels={stockPixels[row.resourceId]} />}
+                <ResourceIcon id={row.resourceId} />
                 {count(row.available)}
               </button>
             </li>
-          );
-        })}
+        ))}
       </ul>
       {active && selected && <StockTip anchor={active} row={selected} />}
     </section>
