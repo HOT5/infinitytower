@@ -52,23 +52,6 @@ export function saveGame(state: MiningState, nowMs: number): boolean {
   }
 }
 
-export function startAutosave(getState: () => MiningState, now: () => number, intervalMs: number = DEFAULT_AUTOSAVE_MS): () => void {
-  const intervalId = window.setInterval(() => {
-    saveGame(getState(), now());
-  }, intervalMs);
-  const onVisibilityChange = () => {
-    if (document.visibilityState === "hidden") saveGame(getState(), now());
-  };
-  const onPageHide = () => saveGame(getState(), now());
-  document.addEventListener("visibilitychange", onVisibilityChange);
-  window.addEventListener("pagehide", onPageHide);
-  return () => {
-    window.clearInterval(intervalId);
-    document.removeEventListener("visibilitychange", onVisibilityChange);
-    window.removeEventListener("pagehide", onPageHide);
-  };
-}
-
 export function resetGame(): void {
   try {
     localStorage.removeItem(SAVE_KEY);

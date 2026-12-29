@@ -26,7 +26,6 @@ import {
   saveGame,
   saveSteamGame,
   saveVeinGame,
-  startAutosave,
   startVeinAutosave,
 } from "../engine/save/storage";
 import { SAVE_KEY, STEAM_BACKUP_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../engine/save/schema";
@@ -324,10 +323,8 @@ export function createStore(): Store {
       getState();
       getSteam();
       getVein();
-      const stopAutosave = startAutosave(getState, () => Date.now());
       const stopVeinAutosave = startVeinAutosave(() => getVein().state, () => Date.now());
       return () => {
-        stopAutosave();
         stopVeinAutosave();
         saveGame(getState(), Date.now());
       };
