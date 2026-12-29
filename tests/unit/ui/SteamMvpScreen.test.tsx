@@ -80,7 +80,7 @@ describe("Steam MVP shell — machine states", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Production" }));
     fireEvent.click(screen.getByTitle("Furnace"));
     expect(screen.getByText("Working · Alloy bronze · 2 s")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Start smelting in #1" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /Start smelting/ })).toBeNull();
   });
 
   it("shows the paused processor with the boiler cause", () => {
