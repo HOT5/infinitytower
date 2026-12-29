@@ -31,6 +31,7 @@ import {
   steamJumpLabel,
   steamProcessorDurationTicks,
   steamProcessorExplainer,
+  steamProcessorInputDisplayName,
   steamProcessorItemName,
   steamProofSummary,
   steamRecipeLabel,
@@ -407,7 +408,7 @@ export function SteamMvpScreen() {
   const processorShortage = processor.runMode !== "off" && processorBlock !== null;
   const processorJump = processorBlock?.jump ?? null;
   const processorDuration = batch?.durationTicks ?? steamProcessorDurationTicks();
-  const processorProgress = `${processorElapsed}/${processorDuration} s${batch !== null ? " · Copper reserved" : ""}`;
+  const processorProgress = `${processorElapsed}/${processorDuration} s${batch !== null ? ` · ${steamProcessorInputDisplayName()} reserved` : ""}`;
   const runReasonText = !boilerInstalled || !processor.installed
     ? "Requires both Steam machines."
     : processor.runMode !== "off"

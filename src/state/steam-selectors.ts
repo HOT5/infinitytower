@@ -349,11 +349,15 @@ export function steamProofSummary(): string {
   return "";
 }
 
-export function steamProcessorItemName(): string {
+export function steamProcessorInputDisplayName(): string {
   const recipe = processorBatchRecipe();
   const input = recipe !== null ? firstEntry(recipe.inputs) : null;
   if (input === null) return "";
-  return (VEIN_MATERIAL_NAMES.get(input[0]) ?? steamResourceName(input[0])).toLowerCase();
+  return VEIN_MATERIAL_NAMES.get(input[0]) ?? steamResourceName(input[0]);
+}
+
+export function steamProcessorItemName(): string {
+  return steamProcessorInputDisplayName().toLowerCase();
 }
 
 export function steamProcessorDurationTicks(): number {
