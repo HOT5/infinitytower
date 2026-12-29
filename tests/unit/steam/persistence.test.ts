@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { d } from "../../../src/lib/decimal";
 import { steamContent } from "../../../src/content/steam";
+import { veinContent } from "../../../src/content/veins";
 import { QUESTS, REMOVED_GOAL_IDS } from "../../../src/content/quest-book";
 import { advanceSteam, applySteamCommand, createInitialSteamState } from "../../../src/engine/steam";
 import type { SteamState } from "../../../src/engine/model";
@@ -8,9 +9,12 @@ import {
   exportSteamSave,
   importSteamSave,
   loadSteamGame,
+  loadVeinGame,
   saveSteamGame,
+  saveVeinGame,
 } from "../../../src/engine/save/storage";
 import { resumeSteamSave } from "../../../src/engine/save/migrate";
+import { createStore } from "../../../src/state/store";
 import {
   SAVE_KEY,
   STEAM_BACKUP_KEY,
@@ -116,17 +120,25 @@ describe("v25 slot lifecycle", () => {
     expect(copper.blockReason).toBe("locked");
   });
 
-  it("preserves damaged bytes and blocks autosave writes after a failed load", () => {
+  it("preserves damaged bytes and reports the slot protected after a failed load", () => {
     localStorage.setItem(STEAM_SAVE_KEY, "{not json");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const result = loadSteamGame(61000, steamContent);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.raw).toBe("{not json");
-    expect(localStorage.getItem(STEAM_SAVE_KEY)).toBe("{not json");
-    expect(saveSteamGame(createInitialSteamState(61000, steamContent), 61000)).toBe(false);
+    expect(result.slotProtected).toBe(true);
     expect(localStorage.getItem(STEAM_SAVE_KEY)).toBe("{not json");
     expect(warn).toHaveBeenCalled();
+  });
+
+  it("carries the protected flag into the steam runtime and blocks store writes", () => {
+    localStorage.setItem(STEAM_SAVE_KEY, "{not json");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const testStore = createStore();
+    testStore.reinitSteam(61000);
+    expect(testStore.getSteam().slotProtected).toBe(true);
+    expect(localStorage.getItem(STEAM_SAVE_KEY)).toBe("{not json");
   });
 
   it("rejects a malformed v21 slot without falling back or overwriting", () => {
@@ -172,6 +184,25 @@ describe("v25 slot lifecycle", () => {
       expect(result.ok).toBe(false);
       expect(localStorage.getItem(STEAM_SAVE_KEY)).toBe(bytes);
     }
+  });
+
+  it("drops prototype-pollution keys from the inventory map without re-prototyping", () => {
+    const envelope = toSteamEnvelope(createInitialSteamState(61000, steamContent), 61000);
+    const hostile = {
+      ...envelope,
+      state: { ...envelope.state, inventory: JSON.parse('{"__proto__":"1","constructor":"2","coal":"5"}') },
+    };
+    localStorage.setItem(STEAM_SAVE_KEY, JSON.stringify(hostile));
+    const loaded = loadSteamGame(61000, steamContent);
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    const inventory = loaded.state.inventory;
+    expect(Object.getPrototypeOf(inventory)).toBe(Object.prototype);
+    for (const key of ["__proto__", "constructor", "prototype"]) {
+      expect(Object.prototype.hasOwnProperty.call(inventory, key)).toBe(false);
+    }
+    expect(stock(loaded.state, "coal")).toBe("5");
+    expect(localStorage.getItem(STEAM_SAVE_KEY)).not.toContain("__proto__");
   });
 
   it("rejects unknown active recipes and machines", () => {
@@ -281,7 +312,7 @@ describe("v25 slot lifecycle", () => {
   });
 
   it("loads a pre-tutorial v23 save losslessly with tutorial facts defaulting false", () => {
-    expect(STEAM_SAVE_VERSION).toBe(28);
+    expect(STEAM_SAVE_VERSION).toBe(29);
     let seeded = createInitialSteamState(60000, steamContent);
     seeded = {
       ...seeded,
@@ -311,6 +342,68 @@ describe("v25 slot lifecycle", () => {
     expect(stock(loaded.state, "wood")).toBe("7");
     expect(stock(loaded.state, "sand")).toBe("20");
     expect(stock(loaded.state, "wool")).toBe("0");
+  });
+
+  it("loads a v28 save without the pickaxe tier field as tier 0 and round-trips the field losslessly", () => {
+    const fresh = createInitialSteamState(60000, steamContent);
+    const envelope = toSteamEnvelope(fresh, 60000);
+    const legacy = JSON.parse(JSON.stringify(envelope)) as Record<string, unknown>;
+    const legacyState = legacy.state as Record<string, unknown>;
+    delete legacyState.pickaxeTier;
+    legacy.version = 28;
+    localStorage.setItem(STEAM_SAVE_KEY, JSON.stringify(legacy));
+    const loaded = loadSteamGame(60000, steamContent);
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(loaded.state.pickaxeTier).toBe(0);
+
+    const kept = JSON.parse(JSON.stringify(envelope)) as Record<string, unknown>;
+    (kept.state as Record<string, unknown>).pickaxeTier = 2;
+    kept.version = 28;
+    localStorage.setItem(STEAM_SAVE_KEY, JSON.stringify(kept));
+    const withField = loadSteamGame(60000, steamContent);
+    expect(withField.ok).toBe(true);
+    if (!withField.ok) return;
+    expect(withField.state.pickaxeTier).toBe(2);
+
+    const tiered: SteamState = { ...fresh, pickaxeTier: 2 };
+    expect(saveSteamGame(tiered, 60000)).toBe(true);
+    const reloaded = loadSteamGame(60000, steamContent);
+    expect(reloaded.ok).toBe(true);
+    if (!reloaded.ok) return;
+    expect(reloaded.state.pickaxeTier).toBe(2);
+  });
+
+  it("backfills the steam pickaxe tier from the vein save without double-counting quest counters", () => {
+    const now = Date.now();
+    saveVeinGame({ ...loadVeinGame(0, veinContent), pickaxesOwned: [1] }, 0);
+    const envelope = toSteamEnvelope(createInitialSteamState(now, steamContent), now);
+    const legacy = JSON.parse(JSON.stringify(envelope)) as Record<string, unknown>;
+    delete (legacy.state as Record<string, unknown>).pickaxeTier;
+    legacy.version = 28;
+    localStorage.setItem(STEAM_SAVE_KEY, JSON.stringify(legacy));
+
+    const testStore = createStore();
+    testStore.getSteam();
+    testStore.getVein();
+    const steam = testStore.getSteam().state;
+    expect(steam?.pickaxeTier).toBe(1);
+    expect(steam?.counters["q-tut-tools#0"]).toBeUndefined();
+    expect(steam?.facts["q-tut-tools"]).toBe(false);
+
+    const gathered = testStore.dispatchSteam({ kind: "gather", sourceId: "mine-stone" });
+    if (gathered === null) throw new Error("expected a gather transition");
+    expect(gathered.blockReason).toBeNull();
+    expect(stock(gathered.state, "stone")).toBe("1");
+
+    let notifications = 0;
+    const unsubscribe = testStore.subscribe(() => {
+      notifications += 1;
+    });
+    const stopStart = testStore.start();
+    expect(notifications).toBe(1);
+    stopStart();
+    unsubscribe();
   });
 });
 

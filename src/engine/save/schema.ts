@@ -17,7 +17,7 @@ export const SAVE_KEY = "infinity-tower/070-save";
 export const CURRENT_SAVE_VERSION = 21;
 export const STEAM_SAVE_KEY = "infinity-tower/steam-save";
 export const STEAM_BACKUP_KEY = "infinity-tower/steam-save-backup";
-export const STEAM_SAVE_VERSION = 28;
+export const STEAM_SAVE_VERSION = 29;
 export const VEIN_SAVE_KEY = "infinity-tower/vein-save";
 export const VEIN_SAVE_VERSION = 4;
 
@@ -102,7 +102,10 @@ function deserializeRng(raw: unknown): RngState {
 function deserializeDecimalMap(raw: unknown, field: string): Record<string, Decimal> {
   const obj = asObject(raw, field);
   const out: Record<string, Decimal> = {};
-  for (const [key, value] of Object.entries(obj)) out[key] = parseDecimal(value, `${field}.${key}`);
+  for (const [key, value] of Object.entries(obj)) {
+    if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
+    out[key] = parseDecimal(value, `${field}.${key}`);
+  }
   return out;
 }
 
@@ -231,12 +234,13 @@ export function serialize(state: MiningState): SerializedState {
   };
 }
 
-export function deserialize(s: SerializedState): MiningState {
+export function deserialize(s: unknown): MiningState {
+  const state = asObject(s, "state");
   return {
     version: CURRENT_SAVE_VERSION,
-    rng: deserializeRng(s.rng),
-    mine: deserializeMine(s.mine),
-    lastTick: asInt(s.lastTick, "lastTick"),
+    rng: deserializeRng(state.rng),
+    mine: deserializeMine(state.mine),
+    lastTick: asInt(state.lastTick, "lastTick"),
   };
 }
 
@@ -284,6 +288,7 @@ export interface SerializedSteamState {
   counters: Record<string, number>;
   cursorMs: number;
   remainderMs: number;
+  pickaxeTier: number;
   legacy?: SerializedSteamLegacyState;
 }
 
@@ -320,6 +325,7 @@ export function serializeSteam(state: SteamState): SerializedSteamState {
     counters: { ...state.counters },
     cursorMs: state.cursorMs,
     remainderMs: state.remainderMs,
+    pickaxeTier: state.pickaxeTier,
   };
   const legacy = state.legacy;
   if (legacy !== undefined) {

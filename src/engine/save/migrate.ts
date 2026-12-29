@@ -49,6 +49,7 @@ function parseDecimalMap(raw: unknown, field: string): Record<string, Decimal> {
   if (!isPlainObject(raw)) throw new Error(`invalid ${field}`);
   const out: Record<string, Decimal> = {};
   for (const [key, value] of Object.entries(raw)) {
+    if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
     const qty = parseDecimal(value, `${field}.${key}`);
     if (qty.lt(ZERO)) throw new Error(`negative balance for "${key}"`);
     out[key] = qty;
@@ -307,6 +308,11 @@ function deserializeSteamState(raw: unknown, content: SteamContent): SteamState 
     };
   }
 
+  const pickaxeTier =
+    typeof raw.pickaxeTier === "number" && Number.isSafeInteger(raw.pickaxeTier) && raw.pickaxeTier >= 0
+      ? raw.pickaxeTier
+      : 0;
+
   return {
     ...base,
     inventory,
@@ -319,6 +325,7 @@ function deserializeSteamState(raw: unknown, content: SteamContent): SteamState 
     counters,
     cursorMs,
     remainderMs,
+    pickaxeTier,
     legacy,
   };
 }
@@ -440,7 +447,7 @@ export function resumeSteamSave(raw: unknown, nowMs: number, content: SteamConte
     return { ok: false, raw, reason: "Missing/invalid savedAt" };
   }
   if (!isPlainObject(raw.state)) return { ok: false, raw, reason: "Missing/invalid state" };
-  if (raw.version === STEAM_SAVE_VERSION || raw.version === 27) {
+  if (raw.version === STEAM_SAVE_VERSION || raw.version === 28 || raw.version === 27) {
     try {
       const state = deserializeSteamState(raw.state, content);
       const replay = advanceSteam(state, nowMs, content);

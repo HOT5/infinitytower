@@ -33,7 +33,7 @@ export function loadGame(content: MiningContent, nowMs: number): MiningState {
       return createInitialMiningState(content, nowMs);
     }
     const migrated = migrate(validation.value);
-    const state = deserialize(migrated.state as never);
+    const state = deserialize(migrated.state);
     const produced = settleProducers(state, content, nowMs - state.lastTick);
     return { ...produced, lastTick: nowMs };
   } catch (err) {
@@ -52,23 +52,6 @@ export function saveGame(state: MiningState, nowMs: number): boolean {
   }
 }
 
-export function startAutosave(getState: () => MiningState, now: () => number, intervalMs: number = DEFAULT_AUTOSAVE_MS): () => void {
-  const intervalId = window.setInterval(() => {
-    saveGame(getState(), now());
-  }, intervalMs);
-  const onVisibilityChange = () => {
-    if (document.visibilityState === "hidden") saveGame(getState(), now());
-  };
-  const onPageHide = () => saveGame(getState(), now());
-  document.addEventListener("visibilitychange", onVisibilityChange);
-  window.addEventListener("pagehide", onPageHide);
-  return () => {
-    window.clearInterval(intervalId);
-    document.removeEventListener("visibilitychange", onVisibilityChange);
-    window.removeEventListener("pagehide", onPageHide);
-  };
-}
-
 export function resetGame(): void {
   try {
     localStorage.removeItem(SAVE_KEY);
@@ -77,25 +60,7 @@ export function resetGame(): void {
   }
 }
 
-export function exportSave(state: MiningState, nowMs: number): string {
-  const json = JSON.stringify(toEnvelope(state, nowMs));
-  return btoa(unescape(encodeURIComponent(json)));
-}
-
-export function importSave(text: string, nowMs: number, content: MiningContent): MiningState {
-  const json = decodeURIComponent(escape(atob(text.trim())));
-  const parsed: unknown = JSON.parse(json);
-  const validation = validateEnvelope(parsed);
-  if (!validation.ok) throw new Error(`Invalid save: ${validation.error}`);
-  const migrated = migrate(validation.value);
-  const state = deserialize(migrated.state as never);
-  return settleProducers(state, content, nowMs - state.lastTick);
-}
-
-let steamSlotProtected = false;
-
 export function loadSteamGame(nowMs: number, content: SteamContent): ResumeResult {
-  steamSlotProtected = false;
   let steamRaw: string | null = null;
   let legacyRaw: string | null = null;
   try {
@@ -103,8 +68,7 @@ export function loadSteamGame(nowMs: number, content: SteamContent): ResumeResul
     legacyRaw = localStorage.getItem(SAVE_KEY);
   } catch (err) {
     console.warn("[steam-save] read failed:", err);
-    steamSlotProtected = true;
-    return { ok: false, raw: null, reason: "storage read failed" };
+    return { ok: false, raw: null, reason: "storage read failed", slotProtected: true };
   }
   const candidateRaw = steamRaw ?? legacyRaw;
   if (candidateRaw === null) {
@@ -116,20 +80,17 @@ export function loadSteamGame(nowMs: number, content: SteamContent): ResumeResul
     parsed = JSON.parse(candidateRaw);
   } catch (err) {
     console.warn("[steam-save] invalid payload, preserving bytes:", err);
-    steamSlotProtected = true;
-    return { ok: false, raw: candidateRaw, reason: "invalid JSON payload" };
+    return { ok: false, raw: candidateRaw, reason: "invalid JSON payload", slotProtected: true };
   }
   const result = resumeSteamSave(parsed, nowMs, content);
   if (!result.ok) {
-    steamSlotProtected = true;
-    return result;
+    return { ...result, slotProtected: true };
   }
   saveSteamGame(result.state, nowMs);
   return result;
 }
 
 export function saveSteamGame(state: SteamState, nowMs: number): boolean {
-  if (steamSlotProtected) return false;
   try {
     localStorage.setItem(STEAM_SAVE_KEY, JSON.stringify(toSteamEnvelope(state, nowMs)));
     return true;
@@ -158,33 +119,11 @@ export function importSteamSave(text: string, nowMs: number, content: SteamConte
     const current = localStorage.getItem(STEAM_SAVE_KEY);
     if (current !== null) localStorage.setItem(STEAM_BACKUP_KEY, current);
     localStorage.setItem(STEAM_SAVE_KEY, JSON.stringify(toSteamEnvelope(result.state, nowMs)));
-    steamSlotProtected = false;
     return result;
   } catch (err) {
     console.warn("[steam-save] import write failed; active slot preserved:", err);
     return { ok: false, raw: parsed, reason: "backup or write failed; active slot preserved" };
   }
-}
-
-export function startSteamAutosave(
-  getState: () => SteamState,
-  now: () => number,
-  intervalMs: number = DEFAULT_AUTOSAVE_MS,
-): () => void {
-  const intervalId = window.setInterval(() => {
-    saveSteamGame(getState(), now());
-  }, intervalMs);
-  const onVisibilityChange = () => {
-    if (document.visibilityState === "hidden") saveSteamGame(getState(), now());
-  };
-  const onPageHide = () => saveSteamGame(getState(), now());
-  document.addEventListener("visibilitychange", onVisibilityChange);
-  window.addEventListener("pagehide", onPageHide);
-  return () => {
-    window.clearInterval(intervalId);
-    document.removeEventListener("visibilitychange", onVisibilityChange);
-    window.removeEventListener("pagehide", onPageHide);
-  };
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

@@ -6,6 +6,7 @@ import { applySteamCommand, createInitialSteamState } from "../../../src/engine/
 import { steamContent } from "../../../src/content/steam";
 import { d, type Decimal } from "../../../src/lib/decimal";
 import type { FurnaceLoad, SteamCommand, SteamState } from "../../../src/engine/model";
+import type { SteamCommandInput } from "../../../src/state/store";
 
 function loadedLoad(ores: Record<string, string>): FurnaceLoad {
   return {
@@ -31,9 +32,10 @@ function renderWorkbench(initial: SteamState) {
   let state = initial;
   function Harness() {
     const [, bump] = useReducer((count: number) => count + 1, 0);
-    return <FurnaceWorkbench state={state} dispatch={(command: SteamCommand) => {
-      dispatched.push(command);
-      state = applySteamCommand(state, command, steamContent).state;
+    return <FurnaceWorkbench state={state} dispatch={(command: SteamCommandInput) => {
+      const full = { ...command, nowMs: 0 } as SteamCommand;
+      dispatched.push(full);
+      state = applySteamCommand(state, full, steamContent).state;
       bump();
     }} build={() => {}} />;
   }

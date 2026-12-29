@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { content } from "../../content";
 import { store } from "../../state/store";
+import { held } from "../../state/steam-selectors";
 import { ZERO } from "../../lib/decimal";
 import {
   generatorBurnPerSec,
@@ -38,7 +39,7 @@ export function GeneratorCard() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const gen = content.generators[0];
   if (!gen) return null;
-  const stock = state.mine.inventory[gen.fuelOreId] ?? ZERO;
+  const stock = held(state.mine, gen.fuelOreId);
   const count = state.mine.power?.generatorCount ?? content.tuning.starterGenerators;
   const starved = isGeneratorStarved(state, content);
   const price = generatorPrice(content, count);
@@ -64,7 +65,7 @@ export function LabCard() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const lab = content.labs[0];
   if (!lab) return null;
-  const stock = state.mine.inventory[lab.priceOreId] ?? ZERO;
+  const stock = held(state.mine, lab.priceOreId);
   const owned = state.mine.power?.labCount ?? content.tuning.starterLabs;
   const running = labsRunning(state, content);
   const stopped = labsStopped(state, content);

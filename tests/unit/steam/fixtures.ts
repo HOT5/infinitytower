@@ -100,7 +100,7 @@ function withTutorialDone(state: SteamState): SteamState {
 }
 
 export function runSteamWalkthrough(content: SteamContent = steamContent, upToMs?: number): SteamState {
-  let state = withTutorialDone(createInitialSteamState(0, content));
+  let state = withTutorialDone({ ...createInitialSteamState(0, content), pickaxeTier: 1 });
   for (const step of steamWalkthrough) {
     if (upToMs !== undefined && step.nowMs > upToMs) break;
     state = applyWalkthroughStep(state, step, content);

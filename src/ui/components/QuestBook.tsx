@@ -1,5 +1,6 @@
-import { steamContent } from "../../content";
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useFocusTrap } from "../hooks/useFocusTrap";
+import { BookDialog } from "./BookDialog";
 import {
   QUEST_CHAPTERS,
   QUEST_GLYPHS,
@@ -10,7 +11,10 @@ import {
   questTitle,
   type QuestStatusWord,
 } from "../../content/quest-book";
-import type { QuestBookEntry } from "../../state/steam-selectors";
+import {
+  STEAM_TAB_LABELS,
+  type QuestBookEntry,
+} from "../../state/steam-selectors";
 import { ProgressBar } from "./ProgressMeter";
 
 function statusWord(status: QuestBookEntry["status"]): QuestStatusWord {
@@ -68,18 +72,18 @@ function Stamp({ status }: { status: QuestBookEntry["status"] }) {
 
 export interface QuestBookProps {
   entries: readonly QuestBookEntry[];
-  onProduction?: (recipeId: string) => void;
+  onProduction?: (controlId: string) => void;
   onClose: () => void;
 }
 
 export function QuestBook({ entries, onClose, onProduction }: QuestBookProps) {
   const [chapterSel, setChapterSel] = useState(-1);
   const [selectedId, setSelectedId] = useState(QUEST_CHAPTERS[0].goalIds[0]);
-  const rootRef = useRef<HTMLDivElement | null>(null);
   const firstChapterRef = useRef<HTMLButtonElement | null>(null);
   const ledgerRef = useRef<HTMLElement | null>(null);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
   const didSelectRef = useRef(false);
+  const rootRef = useFocusTrap(onClose);
 
   useEffect(() => {
     firstChapterRef.current?.focus();
@@ -121,58 +125,24 @@ export function QuestBook({ entries, onClose, onProduction }: QuestBookProps) {
     row?.focus();
   };
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      onClose();
-      return;
-    }
-    if (event.key !== "Tab") return;
-    const root = rootRef.current;
-    if (root === null) return;
-    const focusables = Array.from(
-      root.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
-    );
-    if (focusables.length === 0) return;
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    const active = document.activeElement;
-    if (event.shiftKey && (active === first || !root.contains(active))) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
-
   if (entry === undefined || quest === undefined) return <div className="quest-book" ref={rootRef} />;
 
   return (
-    <div
-      className="quest-book"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="quest-book-title"
-      ref={rootRef}
-      onKeyDown={handleKeyDown}
+    <BookDialog
+      rootRef={rootRef}
+      titleId="quest-book-title"
+      title="Quest Book"
+      icon={
+        <span className="book-icon">
+          <QuestIcon name="book" scale={2} />
+        </span>
+      }
+      actions={
+        <button type="button" className="quest-close" onClick={onClose}>
+          Close
+        </button>
+      }
     >
-      <main className="book">
-        <header className="mast">
-          <div className="brand">
-            <span className="book-icon">
-              <QuestIcon name="book" scale={2} />
-            </span>
-            <div>
-              <p className="eyebrow">Infiniti Tower · Steam Age</p>
-              <h1 id="quest-book-title">Quest Book</h1>
-            </div>
-          </div>
-          <button type="button" className="quest-close" onClick={onClose}>
-            Close
-          </button>
-        </header>
-        <div className="spread">
           <nav className="chapters" aria-label="Chapters">
             <h2 className="subhead">Chapters</h2>
             <ul className="chapter-list">
@@ -258,21 +228,19 @@ export function QuestBook({ entries, onClose, onProduction }: QuestBookProps) {
               <h3 className="subhead">Rewards</h3>
               <p className="reward">{quest.reward}</p>
             </section>
-            {quest.objectives.map(({event}, index) => {
-              const id = event.kind === "install" ? steamContent.recipes.find(r => r.installsStationId === event.stationId)?.id
-                : event.kind === "recipe" ? event.recipeId
-                : event.kind === "pickaxe" ? `craft-pickaxe-${event.tier}`
-                : undefined;
-              return id && onProduction ? <button className="button" key={index} onClick={() => onProduction(id)}>
-                Open {id === "build-boiler" ? "Power" : id === "build-processor" ? "Tower" : "Production"} · {quest.objectives[index].label}
-              </button> : null;
+            {entry.objectives.map((objective, index) => {
+              const jump = objective.jump;
+              if (jump === null || onProduction === undefined) return null;
+              const controlId = jump.controlId;
+              const tab = jump.tab;
+              return <button className="button" key={index} onClick={() => onProduction(controlId)}>
+                Open {STEAM_TAB_LABELS[tab]} · {objective.label}
+              </button>;
             })}
             <button type="button" className="back" onClick={handleBack}>
               Back to quests
             </button>
           </article>
-        </div>
-      </main>
-    </div>
+    </BookDialog>
   );
 }

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { content } from "../../content";
 import { store } from "../../state/store";
+import { held } from "../../state/steam-selectors";
 import { ZERO } from "../../lib/decimal";
 import { coalResearchViews, villageView, type VillageJob } from "../../engine/power";
 import { formatInt, formatPair } from "../../lib/format";
@@ -15,7 +16,7 @@ export function VillagePanel() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const village = villageView(state, content);
   const goalView = coalResearchViews(state, content).find((view) => view.item.effect.kind === "eraGoal");
-  const stock = state.mine.inventory[content.village.housePriceOreId] ?? ZERO;
+  const stock = held(state.mine, content.village.housePriceOreId);
   const atCap = village.nextHousePrice === null;
   const affordable = village.nextHousePrice !== null && !stock.lt(village.nextHousePrice);
   const science = state.mine.power?.science ?? ZERO;

@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { d } from "../../../src/lib/decimal";
 import {
   steamContent,
-  validateSteamContent,
   type Requirement,
   type SteamContent,
 } from "../../../src/content/steam";
+import { validateSteamContent } from "../../../src/content/validate";
 import { QUESTS, validateQuestRegistry } from "../../../src/content/quest-book";
 import { applySteamCommand, createInitialSteamState } from "../../../src/engine/steam";
 import type { SteamState } from "../../../src/engine/model";
@@ -26,6 +26,8 @@ function reachableFromEmpty(content: SteamContent) {
         return stations.has(req.stationId);
       case "legacy-access":
         return false;
+      case "pickaxe-tier":
+        return true;
       case "all":
         return req.terms.every(provable);
       case "any":

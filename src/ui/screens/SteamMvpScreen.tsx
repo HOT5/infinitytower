@@ -1,48 +1,43 @@
 import { InventoryGrid } from "../components/InventoryGrid";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type ReactNode } from "react";
-import { ForestScene, type ForestSceneHandle } from "../components/ForestScene";
-import { type RiverbankAction } from "../components/forestRiverbankArt";
-import { FurnaceWorkbench } from "../components/FurnaceWorkbench";
-import { Production, type ProductionRow } from "../components/Production";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
+import { useFocusTrap } from "../hooks/useFocusTrap";
+import { type ForestSceneHandle } from "../components/ForestScene";
 import { StationScene } from "../components/StationScene";
-import { OreSprite } from "../components/OreSprite";
 import { PixelIcon } from "../components/PixelIcon";
 import { AdminPanel } from "../components/AdminPanel";
 import { QuestBook } from "../components/QuestBook";
-import { clampCurrent } from "../components/ProgressMeter";
-import { VeinDepthRow } from "../components/VeinDepthRow";
-import { VeinField } from "../components/VeinField";
-import { spriteCell } from "../components/veinAtlas";
-import { equippedLevel } from "../../engine/vein";
-import type { VeinCell } from "../../engine/model";
-import { steamContent, veinContent } from "../../content";
+import { steamContent } from "../../content";
 import { createInitialSteamState } from "../../engine/steam";
-import { SAVE_KEY, STEAM_BACKUP_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../../engine/save/schema";
-import { ZERO } from "../../lib/decimal";
-import { store } from "../../state/store";
+import { focusById } from "../../lib/focus";
+import { store, type SteamTransition } from "../../state/store";
 import {
+  STATION_ROW_NAMES,
+  controlTab,
   selectQuestBook,
   selectSteamView,
-  steamInputJumpTarget,
+  steamJumpLabel,
   steamRecipeLabel,
+  steamRecipeNoun,
   steamResourceName,
-  steamSourceLabel,
-  steamUnit,
   type SteamActionView,
-  type SteamBlockerView,
   type SteamJumpTarget,
   type SteamTabId,
-  type SteamViewModel,
 } from "../../state/steam-selectors";
-
-type ScreenTab = SteamTabId | "inventory";
-
-const LOCATIONS = [
-  { id: "forest", label: "Forest" },
-  { id: "mine", label: "Mine" },
-] as const;
-type LocationId = typeof LOCATIONS[number]["id"];
-type TopTab = Exclude<ScreenTab, LocationId> | "gathering";
+import { ForestPanel } from "./steam/ForestPanel";
+import { MinePanel } from "./steam/MinePanel";
+import { WorkshopPanel } from "./steam/WorkshopPanel";
+import { PowerPanel } from "./steam/PowerPanel";
+import { TowerPanel } from "./steam/TowerPanel";
+import { CompactAction } from "./steam/CompactAction";
+import {
+  type LocationId,
+  type ScreenTab,
+  type TopTab,
+  describeBlocker,
+  rowBlocker,
+  rowIconName,
+  rowMeasure,
+} from "./steam/shared";
 
 const SCREEN_TABS: readonly { id: TopTab; label: string }[] = [
   { id: "gathering", label: "Gathering" },
@@ -53,115 +48,6 @@ const SCREEN_TABS: readonly { id: TopTab; label: string }[] = [
 ];
 
 const SOURCE_TABS: readonly SteamTabId[] = ["forest", "mine", "workshop", "power", "tower"];
-
-const RECIPE_NOUNS: Readonly<Record<string, string>> = {
-  "crush-coal": "Coal Dust",
-  "craft-flint": "Flint",
-  "build-workbench": "Crafting Table",
-  "build-furnace": "Furnace",
-  "make-charcoal": "Charcoal",
-  "smelt-batch": "Smelting",
-  "alloy-bronze": "Bronze ingot",
-  "build-boiler": "Steam boiler",
-  "build-processor": "Steam processor",
-  "build-coke-oven": "Coke oven",
-  "craft-coke-oven-brick": "Coke oven bricks",
-  "coke-oven-coke": "Coal Coke",
-  "craft-mortar": "Mortar",
-  "craft-clay-bucket": "Clay bucket",
-  "fire-clay-bucket": "Fired clay bucket",
-  "build-lathe": "Basic Lathe",
-  "lathe-pulp": "Wood pulp",
-  "craft-paper": "Paper",
-  "craft-oven-gloves": "Oven gloves",
-  "fire-brick": "Bricks",
-  "build-primitive-blast-furnace": "Primitive blast furnace",
-  "pbf-smelt-iron": "Iron ingots",
-  "craft-hammer": "Hammer",
-  "craft-wrench": "Wrench",
-  "craft-file": "File",
-  "craft-screwdriver": "Screwdriver",
-  "craft-saw": "Saw",
-  "craft-crowbar": "Crowbar",
-  "grind-redstone": "Redstone dust",
-};
-
-const STATION_ROW_NAMES: Readonly<Record<string, string>> = {
-  build: "Build Stations",
-  workbench: "Crafting Table",
-  furnace: "Furnace",
-  "coke-oven": "Coke Oven",
-  lathe: "Basic Lathe",
-  "primitive-blast-furnace": "Primitive Blast Furnace",
-};
-
-const LOCKED_TEXT: Readonly<Record<string, string>> = {
-  "recipe-build-workbench": "Needs a workbench.",
-  "recipe-alloy-bronze": "Alloy bronze to unlock the bucket.",
-  "recipe-build-boiler": "Needs a boiler.",
-  "recipe-build-processor": "Needs a Steam processor.",
-};
-
-function describeBlocker(
-  blocker: SteamBlockerView,
-  context?: { machineId?: string; view?: SteamViewModel },
-): string {
-  switch (blocker.reason) {
-    case "locked": {
-      const gateLabel = String(blocker.args.gateLabel ?? "");
-      const target = blocker.jump?.controlId ?? "";
-      return LOCKED_TEXT[target] ?? `Requires ${gateLabel}.`;
-    }
-    case "missing-input":
-      return `Missing ${steamUnit(Number(blocker.args.count ?? 0), String(blocker.args.resourceId ?? ""))}.`;
-    case "busy":
-      return blocker.args.scope === "machine"
-        ? "A Steam order is already active."
-        : `Furnace busy, ${blocker.args.ticksRemaining ?? 0} s remaining.`;
-    case "already-installed":
-      return "Complete";
-    case "disabled":
-      return "Paused.";
-    case "no-order": {
-      const behavior =
-        context?.machineId !== undefined
-          ? steamContent.machines.find((m) => m.id === context.machineId)?.behavior
-          : undefined;
-      return behavior === "supply" ? "No demand." : "No order.";
-    }
-    case "no-water":
-      return `No water. Need ${steamUnit(Number(blocker.args.amount ?? 0), "water")}.`;
-    case "no-fuel":
-      return `No fuel. Need ${steamUnit(Number(blocker.args.count ?? 0), String(blocker.args.resourceId ?? ""))}.`;
-    case "fuel-reserved":
-      return `Fuel reserved, need ${blocker.args.count ?? 0} more ${steamResourceName(
-        String(blocker.args.resourceId ?? ""),
-      ).toLowerCase()} or a lower reserve.`;
-    case "insufficient-utility": {
-      if (context?.view === undefined) return "Insufficient Steam.";
-      const supply = steamContent.machines.find((m) => m.behavior === "supply");
-      const cause = supply !== undefined ? context.view.machineViews[supply.id]?.displayBlocker : undefined;
-      if (cause == null) return "Insufficient Steam.";
-      if (cause.reason === "disabled") return "Insufficient Steam. Boiler paused.";
-      return `Insufficient Steam. ${describeBlocker(cause, { machineId: supply?.id, view: context.view })}`;
-    }
-    default:
-      return "Action unavailable.";
-  }
-}
-
-function jumpLabel(target: SteamJumpTarget): string {
-  const id = target.controlId;
-  if (id === "manual-current") return "View active batch";
-  if (id.startsWith("reserve-")) return "Adjust fuel reserve";
-  if (id === "toggle-steam-boiler") return "Go to boiler control";
-  if (id === "toggle-steam-processor") return "Go to processor control";
-  if (id === "run-steam-processor") return "Go to Steam processor";
-  if (id === "repeat-steam-processor") return "Go to Repeat";
-  if (id.startsWith("gather-")) return steamSourceLabel(id.slice(7));
-  if (id.startsWith("recipe-")) return steamRecipeLabel(id.slice(7));
-  return "Go to control";
-}
 
 function downloadText(filename: string, text: string): void {
   try {
@@ -193,57 +79,25 @@ const dataCommandOf = (command: SteamActionView["command"]): string => {
   }
 };
 
-interface VeinRow {
-  inputs?: ProductionRow["inputs"];
-  tool?: ProductionRow["tool"];
-  id: string;
-  spriteId?: string;
-  noun: string;
-  detail?: string;
-  inputsText?: string;
-  outputsText: string;
-  verb: string;
-  complete?: boolean;
-  completeLabel?: string | null;
-  reason?: string;
-  primary?: boolean;
-  onClick: () => void;
-}
-
-const STOCK_LABELS: Readonly<Record<string, string>> = {
-  flint: "Flint",
-  wood: "Wood",
-  copperIngot: "Copper ingot",
-  tinIngot: "Tin ingot",
-  ironIngot: "Iron ingot",
+const rowNoun = (action: SteamActionView): string => {
+  if (action.id.startsWith("gather-")) {
+    const sourceId = action.id.slice("gather-".length);
+    const source = steamContent.sources.find((s) => s.id === sourceId);
+    const gain = source !== undefined ? Object.keys(source.gain)[0] : undefined;
+    return gain !== undefined ? steamResourceName(gain) : action.label;
+  }
+  return steamRecipeNoun(action.id.slice("recipe-".length));
 };
 
-interface CompactActionProps {
-  id: string;
-  state: string;
-  icon: ReactNode;
-  noun: string;
-  measure: string;
-  stateText: string;
-  detail?: ReactNode;
-  action: ReactNode;
-}
-
-function CompactAction({ id, state, icon, noun, measure, stateText, detail, action }: CompactActionProps) {
-  return (
-    <div className="compact-row" data-state={state}>
-      <div className="compact-copy">
-        <div className="pixel-row-name">{icon}<b>{noun}</b></div>
-        <div className="compact-measure">{measure}</div>
-        {detail ? <div className="compact-detail">{detail}</div> : null}
-        <p id={`${id}-reason`} className={state === "ready" ? "compact-ready" : "compact-reason"}>
-          {stateText}
-        </p>
-      </div>
-      {action}
-    </div>
-  );
-}
+const rowDetail = (action: SteamActionView): string => {
+  if (action.id.startsWith("gather-")) {
+    return "Gather by hand";
+  }
+  const recipe = steamContent.recipes.find((r) => `recipe-${r.id}` === action.id);
+  if (recipe === undefined) return "";
+  if (recipe.stationId === "hand") return "Hand installation";
+  return STATION_ROW_NAMES[recipe.stationId] ?? recipe.stationId;
+};
 
 export function SteamMvpScreen() {
   const runtime = useSyncExternalStore(store.subscribe, store.getSteam);
@@ -280,7 +134,13 @@ export function SteamMvpScreen() {
   const pendingFocusRef = useRef<string | null>(null);
   const tabRefs = useRef(new Map<TopTab, HTMLButtonElement | null>());
   const settingsChipRef = useRef<HTMLButtonElement | null>(null);
-  const settingsWrapperRef = useRef<HTMLDivElement | null>(null);
+  const settingsWrapperRef = useFocusTrap(
+    () => {
+      setSettingsOpen(false);
+      settingsChipRef.current?.focus();
+    },
+    { trapTab: false, closeOnOutsidePointerDown: true, hideBackground: false },
+  );
   const prevFactsRef = useRef<Record<string, boolean> | null>(null);
   const prevCountersRef = useRef<Record<string, number> | null>(null);
   const prevBlockerSigRef = useRef<string | null>(null);
@@ -292,7 +152,7 @@ export function SteamMvpScreen() {
     if (!hasState) return;
     let raf = 0;
     const tick = () => {
-      store.dispatchSteam({ kind: "tick", nowMs: Date.now() });
+      store.dispatchSteam({ kind: "tick" });
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -344,7 +204,7 @@ export function SteamMvpScreen() {
     const processorView = view.machineViews["steam-processor"];
     const sig =
       processorView !== undefined && processorView.runMode !== "off" && processorView.displayBlocker !== null
-        ? describeBlocker(processorView.displayBlocker, { machineId: "steam-processor", view })
+        ? describeBlocker(processorView.displayBlocker, { view })
         : "";
     if (prevBlockerSigRef.current !== null && sig !== prevBlockerSigRef.current && sig !== "") {
       messages.push(sig);
@@ -359,35 +219,8 @@ export function SteamMvpScreen() {
     const id = pendingFocusRef.current;
     if (id === null) return;
     pendingFocusRef.current = null;
-    const el = document.getElementById(id);
-    if (el === null) return;
-    el.focus();
-    el.scrollIntoView?.({ block: "nearest" });
+    focusById(id);
   });
-
-  useEffect(() => {
-    if (!settingsOpen) return;
-    const chip = settingsChipRef.current;
-    const wrapper = settingsWrapperRef.current;
-    const close = (): void => {
-      setSettingsOpen(false);
-      chip?.focus();
-    };
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") close();
-    };
-    const onPointerDown = (event: PointerEvent): void => {
-      const target = event.target;
-      if (wrapper !== null && target instanceof Node && wrapper.contains(target)) return;
-      close();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("pointerdown", onPointerDown);
-    };
-  }, [settingsOpen]);
 
   const selectTab = (id: TopTab, moveFocus: boolean): void => {
     setTopTab(id);
@@ -402,8 +235,6 @@ export function SteamMvpScreen() {
     resetRecipes(n => n + 1);
     setTab("workshop");
   };
-  const utilityRow = view.utilityRows.length > 0 ? view.utilityRows[0] : null;
-  const waterText = (state.inventory["water"] ?? ZERO).toString();
 
   const allTabAction = (id: string): SteamActionView | undefined => {
     for (const allTabView of allTabViews) {
@@ -413,19 +244,9 @@ export function SteamMvpScreen() {
     return undefined;
   };
 
-  const rowHomePanel = (id: string): SteamTabId => {
-    if (id.startsWith("gather-")) {
-      const source = steamContent.sources.find((s) => `gather-${s.id}` === id);
-      return source !== undefined ? (source.tab.toLowerCase() as SteamTabId) : "forest";
-    }
-    if (id === "recipe-build-boiler") return "power";
-    if (id === "recipe-build-processor") return "tower";
-    return "workshop";
-  };
-
   const rowPanelNow = (id: string): { panel: string; hidden: boolean } => ({
-    panel: rowHomePanel(id),
-    hidden: rowHomePanel(id) !== tab,
+    panel: controlTab(steamContent, id),
+    hidden: controlTab(steamContent, id) !== tab,
   });
 
   const jumpNearby = (rowId: string, target: SteamJumpTarget): boolean => {
@@ -450,98 +271,29 @@ export function SteamMvpScreen() {
       setTab(target.tab);
       return;
     }
-    document.getElementById(target.controlId)?.focus();
+    focusById(target.controlId);
   };
 
   const boiler = view.machineViews["steam-boiler"];
   const processor = view.machineViews["steam-processor"];
   const boilerInstalled = boiler.installed;
-  const boilerDef = steamContent.machines.find((m) => m.id === "steam-boiler");
-  const fuelAlternatives = boilerDef?.fuelAlternatives ?? [];
-  const selectedFuel = boiler.selectedFuel ?? fuelAlternatives[0]?.resourceId ?? "";
-  const boilerStatus = !boilerInstalled
-    ? "Boiler unlocks after bronze."
-    : boiler.displayBlocker !== null
-      ? describeBlocker(boiler.displayBlocker, { machineId: "steam-boiler", view })
-      : "Producing Steam.";
-  const boilerShortage =
-    boiler.enabled &&
-    boiler.displayBlocker !== null &&
-    boiler.displayBlocker.reason !== "no-order" &&
-    boiler.displayBlocker.reason !== "disabled";
-  const boilerJump = boiler.displayBlocker?.jump ?? null;
-  const boilerJumpTarget = boilerJump !== null && boilerJump.controlId !== "toggle-steam-boiler" ? boilerJump : null;
-  const fuelReserveJump =
-    boiler.displayBlocker?.reason === "fuel-reserved" && boiler.displayBlocker.args.resourceId !== undefined
-      ? steamInputJumpTarget(steamContent, String(boiler.displayBlocker.args.resourceId))
-      : null;
 
-  const utilityName =
-    utilityRow !== null ? utilityRow.utilityId.charAt(0).toUpperCase() + utilityRow.utilityId.slice(1) : "Steam";
-  const fuelReserveText = `${boiler.reserve} ${steamResourceName(selectedFuel).toLowerCase()}`;
-  const burnText =
-    boiler.paidBurnTicks > 0 && selectedFuel !== ""
-      ? `${boiler.paidBurnTicks} s · ${steamResourceName(selectedFuel)}`
-      : `${boiler.paidBurnTicks} s`;
+  const eraText = view.proof.won ? "Steam Age complete" : bronze ? "Steam Age" : "Stone Age";
 
-  const batch = view.activeBatches.find((b) => b.machineId === "steam-processor") ?? null;
-  const processorBlock = processor.displayBlocker;
-  const processorElapsed = batch !== null ? batch.durationTicks - batch.ticksRemaining : 0;
-  const processorStatus =
-    batch !== null && processorBlock !== null
-      ? `Paused at ${processorElapsed}/${batch.durationTicks} s. ${describeBlocker(processorBlock, {
-          machineId: "steam-processor",
-          view,
-        })}`
-      : processorBlock !== null
-        ? describeBlocker(processorBlock, { machineId: "steam-processor", view })
-        : "Processing copper.";
-  const processorShortage = processor.runMode !== "off" && processorBlock !== null;
-  const processorJump = processorBlock?.jump ?? null;
-  const processorProgress = `${processorElapsed}/${batch?.durationTicks ?? 5} s${batch !== null ? " · Copper reserved" : ""}`;
   const runReasonText = !boilerInstalled || !processor.installed
     ? "Requires both Steam machines."
     : processor.runMode !== "off"
       ? "An order is active."
       : "";
-  const rows = view.actions.filter((a) => a.kind === "row");
-  const forestSceneRef = useRef<ForestSceneHandle | null>(null);
-  const controls = view.actions.filter((a) => a.kind === "control");
-  const allTabActions = allTabViews.flatMap((v) => v.actions);
-  const runAction =
-    controls.find((a) => a.id === "run-steam-processor") ??
-    allTabActions.find((a) => a.id === "run-steam-processor");
-  const repeatAction =
-    controls.find((a) => a.id === "repeat-steam-processor") ??
-    allTabActions.find((a) => a.id === "repeat-steam-processor");
-  const toggleProcessorAction =
-    controls.find((a) => a.id === "toggle-steam-processor") ??
-    allTabActions.find((a) => a.id === "toggle-steam-processor");
-  const stopAction =
-    controls.find((a) => a.id === "stop-repeat-steam-processor") ??
-    allTabActions.find((a) => a.id === "stop-repeat-steam-processor");
-  const toggleBoilerAction =
-    controls.find((a) => a.id === "toggle-steam-boiler") ??
-    allTabActions.find((a) => a.id === "toggle-steam-boiler");
 
-  const eraText = view.proof.won ? "Steam Age complete" : bronze ? "Steam Age" : "Stone Age";
-
-  const rowBlocker = (action: SteamActionView) => {
-    if (!action.blocker) return "";
-    if (action.blocker.jump?.controlId === "recipe-alloy-bronze" && action.id !== "gather-spring-water") {
-      return "Alloy bronze to unlock this machine.";
-    }
-    return describeBlocker(action.blocker);
-  };
-
-  const onActionClick = (action: SteamActionView, owner = action.id): void => {
+  const onActionClick = (action: SteamActionView, owner = action.id): SteamTransition | null => {
     if (action.blocker !== null) {
       announce(owner, action.kind === "row" ? rowBlocker(action) : runReasonText || "An order is active.");
-      return;
+      return null;
     }
-    if (action.command === null) return;
+    if (action.command === null) return null;
     const command = action.command;
-    store.dispatchSteam({ ...command, nowMs: Date.now() });
+    const transition = store.dispatchSteam(command);
     announce(
       owner,
       command.kind === "gather" || command.kind === "startRecipe"
@@ -554,6 +306,7 @@ export function SteamMvpScreen() {
             ? "Repeat ends after the current batch."
             : "Controls updated.",
     );
+    return transition;
   };
 
   const handleExport = (): void => {
@@ -575,7 +328,7 @@ export function SteamMvpScreen() {
       const result = store.importSteam(String(reader.result ?? ""));
       if (result.ok) {
         announce("system", "Save imported.");
-        document.getElementById(`tab-${topTab}`)?.focus();
+        focusById(`tab-${topTab}`);
       } else {
         announce("system", result.reason);
       }
@@ -585,100 +338,37 @@ export function SteamMvpScreen() {
 
   const handleNewProfile = (): void => {
     store.startNewSteamProfile();
-    document.getElementById("tab-gathering")?.focus();
+    focusById("tab-gathering");
   };
 
   const handleResetProgress = (): void => {
     setSettingsOpen(false);
-    let storageOk = true;
-    try {
-      localStorage.removeItem(VEIN_SAVE_KEY);
-      localStorage.removeItem(SAVE_KEY);
-      localStorage.removeItem(STEAM_SAVE_KEY);
-      localStorage.removeItem(STEAM_BACKUP_KEY);
-    } catch {
-      storageOk = false;
-    }
-    store.dispatch({ type: "reset" });
-    store.reinitVein();
+    const storageOk = store.resetSteamProfile();
     setSampling(false);
     setDiscovery(null);
-    store.reinitSteam();
     setTab("forest");
-    document.getElementById("tab-gathering")?.focus();
+    focusById("tab-gathering");
     announce("system", storageOk ? "Progress reset." : "Storage unavailable — reset applies to this session only.");
   };
 
-  const handleLegacyToggle = (): void => {
-    store.toggleSteamLegacy();
-    announce("legacy", "Controls updated.");
-  };
-
-  const handleFuelChange = (event: ChangeEvent<HTMLSelectElement>): void => {
-    store.dispatchSteam({
-      kind: "setFuel",
-      machineId: "steam-boiler",
-      resourceId: event.target.value,
-      nowMs: Date.now(),
-    });
-    announce("boiler", "Controls updated.");
-  };
-
-  const handleReserveChange = (event: ChangeEvent<HTMLInputElement>): void => {
-    const amount = Number(event.target.value);
-    if (!Number.isInteger(amount) || amount < 0) {
-      announce("boiler", "Enter a nonnegative whole number.");
-      return;
-    }
-    store.dispatchSteam({ kind: "setReserve", machineId: "steam-boiler", amount, nowMs: Date.now() });
-    announce("boiler", "Controls updated.");
-  };
-
-  const rowNoun = (action: SteamActionView): string => {
-    if (action.id.startsWith("gather-")) {
-      const sourceId = action.id.slice("gather-".length);
-      const source = steamContent.sources.find((s) => s.id === sourceId);
-      const gain = source !== undefined ? Object.keys(source.gain)[0] : undefined;
-      return gain !== undefined ? steamResourceName(gain) : action.label;
-    }
-    return RECIPE_NOUNS[action.id.slice("recipe-".length)] ?? action.label;
-  };
-
-  const rowDetail = (action: SteamActionView): string => {
-    if (action.id.startsWith("gather-")) {
-      return "Gather by hand";
-    }
-    const recipe = steamContent.recipes.find((r) => `recipe-${r.id}` === action.id);
-    if (recipe === undefined) return "";
-    if (recipe.stationId === "hand") return "Hand installation";
-    return STATION_ROW_NAMES[recipe.stationId] ?? recipe.stationId;
-  };
-
-  const rowIconName = (action: SteamActionView): string => {
-    const command = action.command;
-    if (command !== null && command.kind === "gather") {
-      const source = steamContent.sources.find((s) => s.id === command.sourceId);
-      const gain = source !== undefined ? Object.keys(source.gain)[0] : undefined;
-      return gain ?? "pick";
-    }
-    if (command !== null && command.kind === "startRecipe") {
-      const recipe = steamContent.recipes.find((r) => r.id === command.recipeId);
-      if (recipe !== undefined) {
-        const out = Object.keys(recipe.outputs)[0];
-        if (out !== undefined) return out;
-        if (recipe.installsStationId !== undefined) return recipe.installsStationId;
-      }
-    }
-    return "pick";
-  };
-
-  const veinRowIconName = (id: string): string => {
-    if (id === "vein-gather-wood") return "wood";
-    if (id.startsWith("forest-")) return id.slice("forest-".length);
-    if (id.startsWith("craft-pickaxe-")) return "pick";
-    if (id.startsWith("smelt-")) return "ingot";
-    return "ore";
-  };
+  const forestSceneRef = useRef<ForestSceneHandle | null>(null);
+  const controls = view.actions.filter((a) => a.kind === "control");
+  const allTabActions = allTabViews.flatMap((v) => v.actions);
+  const runAction =
+    controls.find((a) => a.id === "run-steam-processor") ??
+    allTabActions.find((a) => a.id === "run-steam-processor");
+  const repeatAction =
+    controls.find((a) => a.id === "repeat-steam-processor") ??
+    allTabActions.find((a) => a.id === "repeat-steam-processor");
+  const toggleProcessorAction =
+    controls.find((a) => a.id === "toggle-steam-processor") ??
+    allTabActions.find((a) => a.id === "toggle-steam-processor");
+  const stopAction =
+    controls.find((a) => a.id === "stop-repeat-steam-processor") ??
+    allTabActions.find((a) => a.id === "stop-repeat-steam-processor");
+  const toggleBoilerAction =
+    controls.find((a) => a.id === "toggle-steam-boiler") ??
+    allTabActions.find((a) => a.id === "toggle-steam-boiler");
 
   const renderRow = (action: SteamActionView) => {
     const blocked = action.blocker !== null;
@@ -718,7 +408,7 @@ export function SteamMvpScreen() {
           if (showJump && target !== null) jumpTo(target);
         }}
       >
-        {showJump && target !== null ? jumpLabel(target) : null}
+        {showJump && target !== null ? steamJumpLabel(target) : null}
       </button>
     );
     return (
@@ -728,7 +418,7 @@ export function SteamMvpScreen() {
         state={action.state}
         icon={<PixelIcon name={rowIconName(action)} />}
         noun={rowNoun(action)}
-        measure={[action.inputsText, action.outputsText].filter(Boolean).join(" → ")}
+        measure={rowMeasure(action.inputsText, action.outputsText)}
         stateText={reasonText || (complete ? "Complete" : "")}
         detail={<><small>{rowDetail(action)}</small>{jumpButton}{result(action.id, reasonText)}</>}
         action={actionButton}
@@ -736,251 +426,7 @@ export function SteamMvpScreen() {
     );
   };
 
-  const onVeinGather = (sourceId: string, label: string, id: string): void => {
-    if (sourceId === "forest-wood") forestSceneRef.current?.fell();
-    const action = allTabAction(`gather-${sourceId}`);
-    if (action === undefined || action.command === null) return;
-    store.dispatchSteam({ ...action.command, nowMs: Date.now() });
-    announce(id, `${label} accepted.`);
-  };
-
-  const renderVeinRow = (row: VeinRow) => {
-    const complete = row.complete === true;
-    const reasonText = complete ? "Already crafted." : row.reason ?? "";
-    const sprite = row.spriteId !== undefined
-      ? spriteCell("mix", row.spriteId)
-      : row.id.startsWith("smelt-") ? spriteCell("material", row.id.slice("smelt-".length)) : null;
-    return (
-      <CompactAction
-        key={row.id}
-        id={row.id}
-        state={complete ? "complete" : reasonText ? "blocked" : "ready"}
-        icon={sprite !== null ? <OreSprite cell={sprite} /> : <PixelIcon name={veinRowIconName(row.id)} />}
-        noun={row.noun}
-        measure={[row.inputsText, row.outputsText].filter(Boolean).join(" → ")}
-        stateText={reasonText}
-        detail={row.detail || message.owner === row.id ? (
-          <>{row.detail && <small>{row.detail}</small>}{result(row.id, reasonText)}</>
-        ) : null}
-        action={<button
-          className={row.primary ? "button primary" : "button"}
-          id={row.id}
-          aria-describedby={`${row.id}-reason`}
-          aria-disabled={reasonText !== ""}
-          aria-label={row.verb}
-          onClick={row.onClick}
-        >
-          {complete && row.completeLabel != null ? row.completeLabel : row.verb}
-        </button>}
-      />
-    );
-  };
-
-  const renderActionGroup = (name: string, actions: readonly VeinRow[]) => (
-    <section className="compact-group" key={name}>
-      <h3>{name}</h3>
-      {actions.map((action) => renderVeinRow(action))}
-    </section>
-  );
-
-  const forestEdgeRows: VeinRow[] = [
-    {
-      id: "vein-gather-wood",
-      noun: "Wood",
-      outputsText: "1 Wood",
-      verb: "Cut wood",
-      primary: true,
-      onClick: () => onVeinGather("forest-wood", "Cut wood", "vein-gather-wood"),
-    },
-    {
-      id: "forest-dirt",
-      noun: "Dirt",
-      outputsText: "1 Dirt",
-      verb: "Dig dirt",
-      primary: true,
-      onClick: () => onRiverbankPress("dirt"),
-    },
-  ];
-
-  const riverWater = allTabAction("gather-spring-water");
-  const onRiverbankPress = (resource: RiverbankAction): void => {
-    const action = resource === "water" ? riverWater : allTabAction(`gather-forest-${resource}`);
-    if (action === undefined) return;
-    const before = store.getSteam().state?.inventory[resource] ?? ZERO;
-    onActionClick(action, `forest-${resource}`);
-    const gain = (store.getSteam().state?.inventory[resource] ?? ZERO).sub(before);
-    if (!gain.gt(ZERO)) return;
-    const verb = resource === "clay" || resource === "dirt" ? "Dug" : "Collected";
-    announce(`forest-${resource}`, `${verb} ${gain.toString()} ${resource}.`);
-    forestSceneRef.current?.pulse(resource);
-  };
-  const riverbankVeinRows: VeinRow[] = [
-    {
-      id: "forest-clay",
-      noun: "Clay",
-      outputsText: "1 Clay",
-      verb: "Dig clay",
-      primary: true,
-      onClick: () => onRiverbankPress("clay"),
-    },
-    {
-      id: "forest-gravel",
-      noun: "Gravel",
-      outputsText: "1 Gravel",
-      verb: "Dig gravel",
-      primary: true,
-      onClick: () => onRiverbankPress("gravel"),
-    },
-    {
-      id: "forest-water",
-      noun: "Water",
-      outputsText: "1 Water",
-      verb: "Fill bucket",
-      primary: true,
-      reason: riverWater?.blocker == null ? "" : "Requires a bucket.",
-      onClick: () => onRiverbankPress("water"),
-    },
-  ];
-
-  const onMineStonePress = (): void => {
-    if (equippedLevel(veinRuntime.state) < 1) {
-      announce("mine-stone", "Requires Flint pickaxe.");
-      return;
-    }
-    const action = allTabAction("gather-mine-stone");
-    if (action === undefined) return;
-    const before = store.getSteam().state?.inventory["stone"] ?? ZERO;
-    onActionClick(action, "mine-stone");
-    const gain = (store.getSteam().state?.inventory["stone"] ?? ZERO).sub(before);
-    if (!gain.gt(ZERO)) return;
-    announce("mine-stone", `Dug ${gain.toString()} stone.`);
-  };
-  const craftingRows = veinContent.pickaxes.map((def): VeinRow => {
-    const owned = veinRuntime.state.pickaxesOwned.includes(def.tier);
-    const prereqDef =
-      def.prerequisiteTier !== null
-        ? veinContent.pickaxes.find((entry) => entry.tier === def.prerequisiteTier)
-        : undefined;
-    const prereqOwned = def.prerequisiteTier === null || veinRuntime.state.pickaxesOwned.includes(def.prerequisiteTier);
-    const missing: string[] = [];
-    for (const [id, qty] of Object.entries(def.inputs)) {
-      const shortfall = qty.sub(state.inventory[id] ?? ZERO);
-      if (shortfall.gt(ZERO)) {
-        missing.push(`${shortfall.toString()} ${STOCK_LABELS[id] ?? id}`);
-      }
-    }
-    const missingText = `Need ${missing.join(" and ")}.`;
-    const prereqText = `Craft the ${prereqDef?.name ?? "previous pickaxe"} first.`;
-    const reason = owned ? "" : !prereqOwned ? prereqText : missing.length > 0 ? missingText : "";
-    return {
-      id: `craft-pickaxe-${def.tier}`,
-      noun: def.name,
-      inputs: def.inputs,
-      tool: prereqDef && { name: prereqDef.name, owned: prereqOwned, icon: "pick" },
-      inputsText: Object.entries(def.inputs)
-        .map(([id, qty]) => `${qty.toString()} ${STOCK_LABELS[id] ?? id}`)
-        .join(" + "),
-      outputsText: `1 ${def.name}`,
-      verb: "Craft",
-      complete: owned,
-      completeLabel: "Crafted",
-      reason,
-      onClick: () => {
-        if (owned) {
-          announce(`craft-pickaxe-${def.tier}`, `${def.name} is already crafted.`);
-          return;
-        }
-        if (!prereqOwned) {
-          announce(`craft-pickaxe-${def.tier}`, prereqText);
-          return;
-        }
-        if (missing.length > 0) {
-          announce(`craft-pickaxe-${def.tier}`, missingText);
-          return;
-        }
-        store.dispatchVein({ kind: "craftPickaxe", tier: def.tier });
-        announce(`craft-pickaxe-${def.tier}`, `${def.name} crafted.`);
-      },
-    };
-  });
-
-  const veinState = veinRuntime.state;
-  const equippedTier = equippedLevel(veinState);
-  const equippedPick = veinContent.pickaxes.find((entry) => entry.tier === equippedTier);
-  const identifiedCount = veinState.cells.filter((cell) => cell.identified).length;
-  const fieldExhausted = identifiedCount >= veinContent.tuning.gridCells;
-  const targetCell = veinState.cells[veinState.characterCell];
-
-  const sceneSurface =
-    tab === "forest" ? (
-      <ForestScene ref={forestSceneRef} />
-    ) : tab === "mine" ? (
-      <VeinField cells={veinState.cells} characterCell={veinState.characterCell} />
-    ) : (
-      <StationScene kind={tab === "workshop" ? "crafting" : tab} />
-    );
-
-  const product = (id: string) => (RECIPE_NOUNS[id] ?? steamRecipeLabel(id)).replace(/\b[a-z]/g, c => c.toUpperCase());
-  const productionRows: ProductionRow[] = [];
-  if (station === "workbench") {
-    productionRows.push(...craftingRows.map(row => ({ ...row, noun: row.noun.replace("pickaxe","Pickaxe") })));
-  }
-  for (const recipe of steamContent.recipes) {
-    const install = recipe.installsStationId;
-    if (recipe.id === "smelt-batch" || (station === "build" ? !install || !STATION_ROW_NAMES[install] : recipe.stationId !== station)) continue;
-    const action = allTabAction("recipe-" + recipe.id);
-    if (!action) continue;
-    const requirements = recipe.requirement.kind === "all" ? recipe.requirement.terms : [recipe.requirement];
-    const installed = requirements.find(term => term.kind === "installed");
-    const reason = action.state === "busy" ? "Crafting in progress" : rowBlocker(action);
-    const row = {
-      id: action.id, noun: product(recipe.id), icon: Object.keys(recipe.outputs)[0] ?? install ?? rowIconName(action),
-      inputs: recipe.inputs, yieldCount: Object.values(recipe.outputs)[0]?.toString(),
-      tool: installed && {
-        name: product("craft-" + installed.stationId), icon: installed.stationId,
-        owned: !!state.machines[installed.stationId]?.installed,
-      },
-      inputsText: action.inputsText, outputsText: action.outputsText,
-      verb: station === "build" ? "Build" : station === "furnace" ? "Smelt" : recipe.id === "make-charcoal" ? "Make" : "Craft",
-      complete: action.state === "complete", completeLabel: station === "build" ? "Built" : "Crafted",
-      reason,
-      note: action.state === "busy" || (action.blocker?.reason === "locked" && action.blocker.jump?.controlId !== "recipe-craft-mortar") ? reason : undefined,
-      onClick: () => onActionClick(action),
-    };
-    if (recipe.id === "craft-mortar" || recipe.id === "craft-flint" || recipe.id.startsWith("crush-")) productionRows.unshift(row);
-    else productionRows.push(row);
-  }
-  if (station === "build" && !state.machines.workbench?.installed) productionRows.push(craftingRows[0]);
-  const threshold = veinContent.tuning.identificationThreshold;
-  const breaking = !targetCell.identified && (sampling || targetCell.discoveredProgress > 0);
-  const justIdentified = discovery === veinState.characterCell && targetCell.identified;
-  const discoveryText = (mixId: string) =>
-    `Discovered ${veinContent.mixes.find((entry) => entry.id === mixId)?.displayName ?? mixId} vein.`;
-  const samples = breaking ? targetCell.discoveredProgress : justIdentified ? threshold : 0;
-  const prospectReason = equippedTier <= 0 ? "Craft a pickaxe first in Production."
-    : fieldExhausted ? "Every cell is already prospected." : "";
-
-  const prospect = () => {
-    if (prospectReason) {
-      announce("prospect", prospectReason);
-      return;
-    }
-    if (!breaking) {
-      store.dispatchVein({ kind: "discover" });
-      setSampling(true);
-      announce("prospect", "Break samples to identify the vein.");
-      return;
-    }
-    const { state: next } = store.dispatchVein({ kind: "mineBlock" });
-    const cell = next.cells[next.characterCell];
-    if (cell.identified) {
-      setDiscovery(next.characterCell);
-      setSampling(false);
-      announce("prospect", discoveryText(cell.mixId));
-    } else {
-      announce("prospect", `Sample collected. ${threshold - cell.discoveredProgress} to go.`);
-    }
-  };
+  const identifiedCount = veinRuntime.state.cells.filter((cell) => cell.identified).length;
 
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -1000,305 +446,12 @@ export function SteamMvpScreen() {
     };
   }, [tab, identifiedCount, discovery]);
 
-  const discoveredVeinCells: { index: number; cell: VeinCell }[] = [];
-  for (let index = 0; index < veinState.cells.length; index += 1) {
-    const cell = veinState.cells[index];
-    if (!cell.identified) continue;
-    if (index === discovery) discoveredVeinCells.unshift({ index, cell });
-    else discoveredVeinCells.push({ index, cell });
-  }
-
-  const veinActionResult = (index: number): ReactNode =>
-    message.owner === `mine-vein-${index}` && message.text !== ""
-      ? <span className="depth-note--warn">{message.text}</span>
-      : null;
-
-  const onVeinRowAction = (index: number, mixName: string, blockedNote: string | null): void => {
-    if (blockedNote !== null) return;
-    const transition = store.dispatchVein({ kind: "mineVein", cellIndex: index });
-    if (transition.blockReason === "tool-gap") {
-      announce(`mine-vein-${index}`, "Too hard for your pickaxe.");
-      return;
-    }
-    if (!transition.state.cells[index].identified) {
-      announce("veins", `${mixName} vein depleted.`);
-      return;
-    }
-    announce(`mine-vein-${index}`, "");
-  };
-
-  const boilerControlsBlock = (
-    <div id="boiler-controls" hidden={!boilerInstalled}>
-      <h3>Steam boiler</h3>
-      {result("boiler")}
-      <div className="controls">
-        <button
-          className="button"
-          id="toggle-steam-boiler"
-          data-command="boiler"
-          onClick={() => {
-            if (toggleBoilerAction !== undefined) onActionClick(toggleBoilerAction, "boiler");
-          }}
-        >
-          {toggleBoilerAction?.verb}
-        </button>
-        <label>
-          Boiler fuel
-          <select id="fuel-steam-boiler" value={selectedFuel} onChange={handleFuelChange}>
-            {fuelAlternatives.map((fuel) => (
-              <option key={fuel.resourceId} value={fuel.resourceId}>
-                {steamResourceName(fuel.resourceId)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Fuel reserve
-          <input
-            id="reserve-steam-boiler"
-            type="number"
-            value={boiler.reserve}
-            min={0}
-            step={1}
-            inputMode="numeric"
-            onChange={handleReserveChange}
-          />
-        </label>
-      </div>
-    </div>
-  );
-
-  const boilerStatusBlock = (
-    <>
-      <p id="boiler-status" className={boilerShortage ? "shortage" : undefined}>
-        {boilerStatus}
-      </p>
-      <button
-        className="jump"
-        id="boiler-jump"
-        data-jump={boilerJumpTarget?.controlId}
-        hidden={boilerJumpTarget === null}
-        onClick={() => {
-          if (boilerJumpTarget !== null) jumpTo(boilerJumpTarget);
-        }}
-      >
-        {boilerJumpTarget !== null ? jumpLabel(boilerJumpTarget) : null}
-      </button>
-      <button
-        className="jump"
-        id="boiler-fuel-jump"
-        data-jump={fuelReserveJump?.controlId}
-        hidden={fuelReserveJump === null}
-        onClick={() => {
-          if (fuelReserveJump !== null) jumpTo(fuelReserveJump);
-        }}
-      >
-        {fuelReserveJump !== null ? jumpLabel(fuelReserveJump) : null}
-      </button>
-    </>
-  );
-
-  const utilityKv = (
-    <dl className="kv" id="utility">
-      <div>
-        <dt>Supply</dt>
-        <dd>{utilityRow !== null ? `${utilityRow.supply.toString()} ${utilityName}/s` : ""}</dd>
-      </div>
-      <div>
-        <dt>Requested</dt>
-        <dd>{utilityRow !== null ? `${utilityRow.request.toString()} ${utilityName}/s` : ""}</dd>
-      </div>
-      <div>
-        <dt>Allocated</dt>
-        <dd>{utilityRow !== null ? `${utilityRow.allocated.toString()} ${utilityName}/s` : ""}</dd>
-      </div>
-      <div>
-        <dt>Unused</dt>
-        <dd>{utilityRow !== null ? `${utilityRow.unused.toString()} ${utilityName}/s` : ""}</dd>
-      </div>
-      <div>
-        <dt>Water available</dt>
-        <dd>{waterText}</dd>
-      </div>
-      <div>
-        <dt>Fuel selected</dt>
-        <dd>{steamResourceName(selectedFuel)}</dd>
-      </div>
-      <div>
-        <dt>Fuel reserve</dt>
-        <dd>{fuelReserveText}</dd>
-      </div>
-      <div>
-        <dt>Prepaid burn left</dt>
-        <dd>{burnText}</dd>
-      </div>
-    </dl>
-  );
-
-  const legacyBlock = (
-    <section id="legacy-plant" hidden={state.legacy === undefined}>
-      <h3>Legacy Plant</h3>
-      <p className="muted" id="legacy-state">
-        {state.legacy !== undefined
-          ? `Saved coal-first priority · ${state.legacy.labSharePercent}% lab share · ${
-              state.legacy.enabled ? "Enabled" : "Paused"
-            }.`
-          : null}
-      </p>
-      <div className="controls">
-        <button className="button" id="toggle-legacy-plant" data-command="legacy" onClick={handleLegacyToggle}>
-          {state.legacy?.enabled ? "Pause legacy plant" : "Enable legacy plant"}
-        </button>
-        <label>
-          <input
-            type="number"
-            id="legacy-share"
-            min={0}
-            max={100}
-            step={1}
-            defaultValue={state.legacy?.labSharePercent}
-          />
-        </label>
-      </div>
-      {result("legacy")}
-      <dl className="kv" id="legacy-rates">
-        {view.legacyRates !== null && state.legacy !== undefined ? (
-          <>
-            <div>
-              <dt>Generators</dt>
-              <dd>
-                {state.legacy.generatorCount} owned · {view.legacyRates.power.toString()} power/s
-              </dd>
-            </div>
-            <div>
-              <dt>Labs</dt>
-              <dd>
-                {state.legacy.labCount} owned · {view.legacyRates.science.toString()} science/s
-              </dd>
-            </div>
-            {view.legacyRates.fleets.map((fleet) => (
-              <div key={fleet.oreId}>
-                <dt>{steamResourceName(fleet.oreId)} drills</dt>
-                <dd>
-                  {fleet.owned} owned · {fleet.rate.toString()}/s
-                </dd>
-              </div>
-            ))}
-          </>
-        ) : null}
-      </dl>
-    </section>
-  );
-
-  const processorBody = (
-    <>
-      <div className="controls" id="processor-controls">
-        <span>
-          <button
-            className="button"
-            id="run-steam-processor"
-            data-command="once"
-            aria-describedby="run-reason"
-            aria-disabled={Boolean(runAction?.blocker)}
-            onClick={() => {
-              if (runAction !== undefined) onActionClick(runAction, "processor");
-            }}
-          >
-            {runAction?.verb}
-          </button>
-          <small id="run-reason" style={{ display: "block" }}>
-            {runReasonText || null}
-          </small>
-        </span>
-        <button
-          className="button"
-          id="repeat-steam-processor"
-          data-command="repeat"
-          hidden={repeatAction?.visible !== true}
-          aria-disabled={Boolean(repeatAction?.blocker)}
-          onClick={() => {
-            if (repeatAction !== undefined) onActionClick(repeatAction, "processor");
-          }}
-        >
-          Repeat batches
-        </button>
-        <button
-          className="button"
-          id="toggle-steam-processor"
-          data-command="processor"
-          hidden={processor.runMode === "off"}
-          onClick={() => {
-            if (toggleProcessorAction !== undefined) onActionClick(toggleProcessorAction, "processor");
-          }}
-        >
-          {toggleProcessorAction?.verb}
-        </button>
-        <button
-          className="button"
-          id="stop-repeat-steam-processor"
-          data-command="stop"
-          hidden={processor.runMode !== "repeat"}
-          onClick={() => {
-            if (stopAction !== undefined) onActionClick(stopAction, "processor");
-          }}
-        >
-          Finish current batch
-        </button>
-      </div>
-      {result("processor", runReasonText)}
-      <p id="processor-status" className={processorShortage ? "shortage" : undefined}>
-        {processorStatus}
-      </p>
-      <button
-        className="jump"
-        id="processor-jump"
-        data-jump={processorJump?.controlId}
-        hidden={processorJump === null}
-        onClick={() => {
-          if (processorJump !== null) jumpTo(processorJump);
-        }}
-      >
-        {processorJump !== null ? jumpLabel(processorJump) : null}
-      </button>
-      <div className="progress">
-        <small id="processor-progress">{processorProgress}</small>
-        <progress
-          aria-label="Steam batch progress"
-          id="processor-meter"
-          max={batch?.durationTicks ?? 5}
-          value={processorElapsed}
-        />
-      </div>
-      <div className="progress">
-        <small id="proof-label">
-          {clampCurrent(view.proof.ticks, view.proof.ticksTarget)}/{view.proof.ticksTarget} productive s
-        </small>
-        <progress
-          aria-label="Uninterrupted Steam proof in seconds"
-          id="proof-meter"
-          max={view.proof.ticksTarget}
-          value={clampCurrent(view.proof.ticks, view.proof.ticksTarget)}
-        />
-        <small id="proof-batches">
-          {clampCurrent(view.proof.batches, view.proof.batchesTarget)}/{view.proof.batchesTarget} repeat batches
-        </small>
-      </div>
-      <div className="notice" id="victory" hidden={!view.proof.won}>
-        <h3>Steam Age complete</h3>
-        <p>
-          Six consecutive repeat batches deposited 12 copper ingots in 30 productive seconds. Future LV machines will
-          turn Steam into electrical power.
-        </p>
-      </div>
-    </>
-  );
-
   const inInventory = tab === "inventory";
   const workDiv = (
     <div className="work stack">
       <section className="compact-worksite" id="inventory" role="tabpanel" aria-labelledby="tab-inventory" hidden={!inInventory}>
         <h2>Inventory</h2>
-        {inInventory ? <div className="scene-surface">{sceneSurface}</div> : null}
+        {inInventory ? <div className="scene-surface"><StationScene kind="inventory" /></div> : null}
         {inInventory && <InventoryGrid rows={view.stockRows} />}
       </section>
       <section className="panel notice" id="recovery" hidden={runtime.recovery === null} aria-labelledby="recovery-title" data-requirements="M07 M08">
@@ -1322,157 +475,72 @@ export function SteamMvpScreen() {
       <div role="status" id="feedback" className={message.owner === "system" ? "action-result" : "spoken-only"}>
         <span key={message.sequence}>{message.text}</span>
       </div>
-      <section id="gathering" role="tabpanel" aria-labelledby="tab-gathering" hidden={topTab !== "gathering"}>
-        <nav className="rail" role="tablist" aria-label="Gathering locations" aria-orientation="vertical"
-          onKeyDown={(event) => {
-            let next: LocationId;
-            if (event.key === "Home") next = "forest";
-            else if (event.key === "End") next = "mine";
-            else if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
-              next = location === "forest" ? "mine" : "forest";
-            } else return;
-            event.preventDefault();
-            setLocation(next);
-            document.getElementById(`tab-${next}`)?.focus();
-          }}
-        >
-          {LOCATIONS.map(({ id, label }) => (
-            <button key={id} className="plate" role="tab" id={`tab-${id}`} title={label}
-              aria-controls={id} aria-selected={location === id} tabIndex={location === id ? 0 : -1}
-              onClick={() => setLocation(id)}
-            >
-              <PixelIcon name={id} /><span className="caption">{label}</span>
-            </button>
-          ))}
-        </nav>
-        <section className="compact-worksite" id="forest" role="tabpanel" aria-labelledby="tab-forest" data-requirements="M01 M02" hidden={tab !== "forest"}>
-          <h2 className="screen-title">Forest</h2>
-          {tab === "forest" ? <div className="scene-surface">{sceneSurface}</div> : null}
-          <div id="forest-actions" className="panel compact-actions" aria-label="Available actions">
-            {tab === "forest" ? [
-              renderActionGroup("Forest edge", forestEdgeRows),
-              renderActionGroup("Riverbank", riverbankVeinRows),
-            ] : null}
-          </div>
-        </section>
-        <section className="compact-worksite" id="mine" role="tabpanel" aria-labelledby="tab-mine" hidden={tab !== "mine"} data-requirements="M01 M03 M08">
-          <div className="heading">
-            <h2 className="screen-title">Mine</h2>
-            <small id="tool-state">{equippedPick !== undefined ? equippedPick.name : "Bare hands"}</small>
-          </div>
-          {tab === "mine" ? <div className="scene-surface">{sceneSurface}</div> : null}
-          <div className="panel">
-            <div className="mine-tools">
-              <section id="mine-controls" className="compact-group">
-                <h3>Prospecting</h3>
-                <div className="compact-row">
-                  <div>
-                    {equippedTier > 0 && (
-                      <div className="progress">
-                        <div className="compact-measure" id="identifying-progress">{samples} / {threshold} samples</div>
-                        <progress aria-label="Samples" value={samples} max={threshold} />
-                      </div>
-                    )}
-                    <small id="discover-vein-reason" className="compact-reason">{prospectReason}</small>
-                    {result("prospect", prospectReason)}
-                    {!prospectReason && message.owner !== "prospect" && (
-                      <small>{breaking ? "Break samples to identify the vein."
-                        : justIdentified ? discoveryText(targetCell.mixId) : "Search the rock field."}</small>
-                    )}
-                  </div>
-                  <button className="button primary" id="discover-vein" aria-disabled={!!prospectReason}
-                    aria-describedby={prospectReason ? "discover-vein-reason" : "identifying-progress"} onClick={prospect}>
-                    {breaking ? "Break sample" : "Search for a vein"}
-                  </button>
-                </div>
-              </section>
-              <section id="mine-actions" className="compact-group">
-                <h3>Loose stone</h3>
-                <div className="compact-row">
-                  <div>
-                    <div className="pixel-row-name"><PixelIcon name="stone" /><b>Stone</b></div>
-                    {result("mine-stone", equippedTier < 1 ? "Requires Flint pickaxe." : "")}
-                    <small id="mine-stone-reason" className="compact-reason">
-                      {equippedTier < 1 ? "Requires Flint pickaxe." : message.owner !== "mine-stone" ? "+1 Stone per dig" : ""}
-                    </small>
-                  </div>
-                  <button className="button" id="mine-stone" aria-label="Dig stone"
-                    aria-disabled={equippedTier < 1}
-                    aria-describedby={equippedTier < 1 ? "mine-stone-reason" : undefined}
-                    onClick={onMineStonePress}>Dig stone</button>
-                </div>
-              </section>
-            </div>
-            <div className="vein-heading">
-              <p id="vein-counter">Prospected veins: {identifiedCount} of {veinContent.tuning.gridCells}</p>
-              <small id="equipped-pickaxe-level">Equipped pickaxe · Level {equippedTier}</small>
-            </div>
-            {result("veins")}
-            <div id="vein-list" ref={listRef} tabIndex={identifiedCount > 3 ? 0 : undefined}>
-              {tab === "mine" ? discoveredVeinCells.map(({ index, cell }) => {
-                const mix = veinContent.mixes.find((entry) => entry.id === cell.mixId);
-                const mixName = mix?.displayName ?? cell.mixId;
-                return (
-                  <VeinDepthRow
-                    key={`mine-vein-${index}`}
-                    cellIndex={index}
-                    cell={cell}
-                    mixName={mixName}
-                    equippedTier={equippedTier}
-                    content={veinContent}
-                    actionResult={veinActionResult(index)}
-                    onAction={(blockedNote) => onVeinRowAction(index, mixName, blockedNote)}
-                  />
-                );
-              }) : null}
-            </div>
-          </div>
-        </section>
-      </section>
-      <section className="compact-worksite" id="workshop" role="tabpanel" aria-labelledby="tab-workshop" hidden={tab !== "workshop"} data-requirements="M01 M02 M03">
-        {tab === "workshop" && <Production key={revision} state={state} stations={STATION_ROW_NAMES} rows={productionRows} station={station} focus={pendingFocusRef.current} open={openStation} product={product} furnaceWorkbench={<FurnaceWorkbench state={state} dispatch={store.dispatchSteam} build={() => openStation("build", "recipe-build-furnace")} />} />}
-      </section>
-      <section className="compact-worksite" id="power" role="tabpanel" aria-labelledby="tab-power" hidden={tab !== "power"} data-requirements="M03 M04 M08">
-        <div className="heading">
-          <h2>Power</h2>
-        </div>
-        {tab === "power" ? <div className="scene-surface">{sceneSurface}</div> : null}
-        <div className="power-split">
-          <div className="work-switch">
-            <button className="button" aria-pressed={!budget} onClick={() => setBudget(false)}>Installation</button>
-            <button className="button" aria-pressed={budget} onClick={() => setBudget(true)}>Steam budget</button>
-          </div>
-          <div className={"panel"+(budget ? " secondary-pane" : "")}>
-          <h3>Steam supply</h3>
-          <div id="power-actions">
-            {tab === "power" ? rows.map((action) => renderRow(action)) : null}
-          </div>
-          {boilerControlsBlock}
-          {boilerStatusBlock}
-          {legacyBlock}
-          </div>
-          <div className={"panel"+(budget ? "" : " secondary-pane")}>
-            <h3>Steam budget</h3>
-            {utilityKv}
-          </div>
-        </div>
-      </section>
-      <section className="compact-worksite" id="tower" role="tabpanel" aria-labelledby="tab-tower" hidden={tab !== "tower"} data-requirements="M03 M04 M05 M09">
-        <div className="heading">
-          <h2>Tower</h2>
-        </div>
-        {tab === "tower" ? <div className="scene-surface">{sceneSurface}</div> : null}
-        <div className="panel">
-          <div id="tower-actions">
-            {tab === "tower" ? rows.map((action) => renderRow(action)) : null}
-          </div>
-          <p className="muted">
-            Steam-smelt copper uses 1 copper ore and 4 Steam per second for 5 productive seconds. Output is 2 copper
-            ingots.
-          </p>
-          {processorBody}
-        </div>
-      </section>
+      <ForestPanel
+        topTab={topTab}
+        tab={tab}
+        location={location}
+        setLocation={setLocation}
+        sceneRef={forestSceneRef}
+        allTabAction={allTabAction}
+        onActionClick={onActionClick}
+        announce={announce}
+        result={result}
+        message={message}
+      >
+        <MinePanel
+          tab={tab}
+          veinState={veinRuntime.state}
+          identifiedCount={identifiedCount}
+          sampling={sampling}
+          setSampling={setSampling}
+          discovery={discovery}
+          setDiscovery={setDiscovery}
+          announce={announce}
+          result={result}
+          message={message}
+          listRef={listRef}
+          allTabAction={allTabAction}
+          onActionClick={onActionClick}
+        />
+      </ForestPanel>
+      <WorkshopPanel
+        tab={tab}
+        state={state}
+        station={station}
+        revision={revision}
+        pendingFocusRef={pendingFocusRef}
+        openStation={openStation}
+        allTabAction={allTabAction}
+        onActionClick={onActionClick}
+        announce={announce}
+        pickaxesOwned={veinRuntime.state.pickaxesOwned}
+      />
+      <PowerPanel
+        tab={tab}
+        state={state}
+        view={view}
+        budget={budget}
+        setBudget={setBudget}
+        toggleBoilerAction={toggleBoilerAction}
+        onActionClick={onActionClick}
+        announce={announce}
+        result={result}
+        jumpTo={jumpTo}
+        renderRow={renderRow}
+      />
+      <TowerPanel
+        tab={tab}
+        view={view}
+        runReasonText={runReasonText}
+        runAction={runAction}
+        repeatAction={repeatAction}
+        toggleProcessorAction={toggleProcessorAction}
+        stopAction={stopAction}
+        onActionClick={onActionClick}
+        result={result}
+        jumpTo={jumpTo}
+        renderRow={renderRow}
+      />
     </div>
   );
 
@@ -1580,24 +648,22 @@ export function SteamMvpScreen() {
       {bookOpen ? (
         <QuestBook
           entries={selectQuestBook(state)}
-          onProduction={targetId => {
+          onProduction={controlId => {
             setBookOpen(false);
-            const controlId = targetId.startsWith("craft-pickaxe-") ? targetId : "recipe-" + targetId;
-            jumpTo({tab: rowHomePanel(controlId), controlId});
+            jumpTo({tab: controlTab(steamContent, controlId), controlId});
           }}
           onClose={() => {
             setBookOpen(false);
-            document.getElementById("open-quest-book")?.focus();
+            focusById("open-quest-book");
           }}
         />
       ) : null}
       {adminOpen ? (
         <AdminPanel
-          steam={runtime}
           vein={veinRuntime}
           onClose={() => {
             setAdminOpen(false);
-            document.getElementById("settings-toggle")?.focus();
+            focusById("settings-toggle");
           }}
         />
       ) : null}

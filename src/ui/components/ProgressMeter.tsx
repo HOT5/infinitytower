@@ -1,5 +1,11 @@
+import type { ComponentProps } from "react";
+
 export function clampCurrent(current: number, target: number): number {
   return Math.min(current, target);
+}
+
+export function MachineProgress(props: ComponentProps<"progress">) {
+  return <progress {...props} />;
 }
 
 export interface ProgressBarProps {

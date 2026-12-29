@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { d } from "../../../src/lib/decimal";
-import { steamContent, validateSteamContent } from "../../../src/content/steam";
+import { steamContent } from "../../../src/content/steam";
+import { validateSteamContent } from "../../../src/content/validate";
 import { advanceSteam, applySteamCommand, createInitialSteamState } from "../../../src/engine/steam";
 import { allocateUtilities } from "../../../src/engine/utility";
 import type { SteamState } from "../../../src/engine/model";

@@ -3,6 +3,7 @@ import { act, render, screen } from "@testing-library/react";
 import { MineScreen } from "../../../src/ui/screens/MineScreen";
 import { store } from "../../../src/state/store";
 import { content } from "../../../src/content";
+import { SAVE_KEY, toEnvelope } from "../../../src/engine/save/schema";
 import { PRODUCER_OFFLINE_CAP_MS } from "../../../src/engine/power";
 
 const drill = content.drills[0];
@@ -21,24 +22,22 @@ function statValue(root: Element, label: string): string {
 
 function seedCoal(amount: number): void {
   act(() => {
-    const env = JSON.parse(decodeURIComponent(escape(atob(store.exportSave())))) as {
-      state: { mine: { inventory: Record<string, string> } };
-    };
+    const env = toEnvelope(store.getState(), Date.now());
     env.state.mine.inventory[coalId] = String(amount);
-    store.importSave(btoa(unescape(encodeURIComponent(JSON.stringify(env)))));
+    localStorage.setItem(SAVE_KEY, JSON.stringify(env));
+    store.reinitCoal();
   });
 }
 
 function seedStaff(population: number, stoker: number, miner: number, researcher: number): void {
   act(() => {
-    const env = JSON.parse(decodeURIComponent(escape(atob(store.exportSave())))) as {
-      state: { mine: { power: Record<string, number> } };
-    };
+    const env = toEnvelope(store.getState(), Date.now());
     env.state.mine.power.population = population;
     env.state.mine.power.stokerCount = stoker;
     env.state.mine.power.minerCount = miner;
     env.state.mine.power.researcherCount = researcher;
-    store.importSave(btoa(unescape(encodeURIComponent(JSON.stringify(env)))));
+    localStorage.setItem(SAVE_KEY, JSON.stringify(env));
+    store.reinitCoal();
   });
 }
 
@@ -155,13 +154,14 @@ describe("CoalResearchPanel — previews, gating and the buy controls (065 US1)"
     expect(panel.textContent).not.toMatch(/village/i);
     expect(panel.textContent).not.toMatch(/next era/i);
 
-    const blob = store.exportSave();
+    const blob = toEnvelope(store.getState(), Date.now());
     act(() => {
       store.dispatch({ type: "reset" });
     });
     expect(panel.querySelector(".research-sequence__card--era")?.textContent).not.toContain("Coal era complete");
     act(() => {
-      store.importSave(blob);
+      localStorage.setItem(SAVE_KEY, JSON.stringify(blob));
+      store.reinitCoal();
     });
     expect(panel.querySelector(".research-sequence__card--era")?.textContent).toContain(
       "Coal era complete",

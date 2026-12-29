@@ -36,12 +36,12 @@ content/ → engine/ → state/ → ui/
 - `state.ts`, `steam.ts`, `vein.ts`, `power.ts` — the pure simulation modules: coal-loop state, Steam Age commands/goals, vein mining, power settle. Pure and clock-free: time arrives as a parameter (Constitution IV).
 - `legacy.ts`, `utility.ts` — legacy-save carry-over + research overrides; shared requirement/recipe helpers.
 - `rng.ts` — explicit seeded deterministic PRNG (mulberry32). `Math.random()` is banned inside the engine.
-- `save/schema.ts`, `save/migrate.ts`, `save/storage.ts` — versioned save schema (v20 — `CURRENT_SAVE_VERSION`), forward migrations, autosave lifecycle. Current chain: v1–v4 all collapse to `discardAndSeed` (fresh starter mine); v5→v20 adds systems losslessly (shafts, backpack, robots, GTNH veins, tools, furnace, research, mining XP, prestige).
+- `save/schema.ts`, `save/migrate.ts`, `save/storage.ts` — versioned save schema (coal **v21** — `CURRENT_SAVE_VERSION`; steam **v29** — `STEAM_SAVE_VERSION`; vein **v4** — `VEIN_SAVE_VERSION`), forward migrations, autosave lifecycle. Coal `migrate()` accepts v21 only — older coal envelopes are rejected and `loadGame()` starts a fresh starter mine; steam v22–v28 migrate forward to v29.
 - `model.ts` — all types and state shape.
 
 **`src/state/store.ts`** — Framework-agnostic store: `getState()`, `subscribe()`, `dispatch(action)`. Reduces pure engine actions. Single source of truth for `MiningState`.
 
-**`src/ui/`** — React 18 components. Fixed 1280×720 landscape viewport with fit-to-window scaling (`src/lib/viewport.ts`). App shell in `App.tsx`; screens in `screens/`; reusable panels in `components/`.
+**`src/ui/`** — React 18 components. Fixed 1280×720 landscape viewport with fit-to-window scaling (`src/lib/viewport.ts`). App shell in `App.tsx`; screens in `screens/`; reusable panels in `components/` (the village scene is rendered with PixiJS — `components/VillageView.tsx`, lazily imported).
 
 **`src/lib/`** — `decimal.ts` (sole import of break_infinity.js — all other modules import via this wrapper), `format.ts` (compact number notation), `viewport.ts`.
 
@@ -57,7 +57,7 @@ content/ → engine/ → state/ → ui/
 
 4. **Deterministic Engine** — `resolve(action, site, content, rng)` is pure. No `Math.random()`, no `Date.now()` anywhere under `src/engine/`. Randomness is threaded via seeded RNG in `MiningState.rng`. Random rewards are bounded by authored min–max ranges; luck factors bias within bounds but never exceed them.
 
-5. **Save Versioning** — Every breaking state change bumps the save version and ships a forward migration. Current: v20. `loadGame()` never throws to the UI — malformed/unknown saves start fresh with a console warning.
+5. **Save Versioning** — Every breaking state change bumps the save version and ships a forward migration. Current: coal v21, steam v29, vein v4. `loadGame()` never throws to the UI — malformed/unknown saves start fresh with a console warning.
 
 6. **Composable Extraction Resolver (Principle XI)** — One pure `resolve()` folds ordered pure stages. New mechanics are data + one new stage handler. No combat code anywhere: no HP, attack, defence, or enemy AI. The smoke test has a combat-regex gate that fails the build if any of those words leak into the rendered UI.
 
@@ -98,12 +98,14 @@ Invoke the relevant skill before the work (superpowers rule). Which skill for wh
 - `game-sfx` — procedural Web Audio sound effects (strike / impact / ambient cues) for the game.
 - `web-game-playtest` — verifying a playable build with real inputs (clicks, taps, game state, console errors); use it for in-game checks.
 - `run-gates` — run typecheck / lint / test in order before merge.
-- `pixijs` / `pixijs-sound` — only when the code uses PixiJS; the game is plain Canvas 2D + React today.
+- `pixijs` / `pixijs-sound` — the game surface is Canvas 2D + React, but pixi.js is a declared dependency genuinely used by `src/ui/components/VillageView.tsx` (lazy `import("pixi.js")` for the village scene) — consult when touching that component.
 - `orchestration` — coordinator and worker management.
 
 ## Current State
 
-Single playable cohort: `src/ui/App.tsx` routes every profile to the **Steam Age MVP** (`SteamMvpScreen` — steam saves); the coal `MineScreen` shell is unrouted/dormant. Save schema: **v21** coal (`SAVE_KEY`, `CURRENT_SAVE_VERSION`) + **v22** steam (`STEAM_SAVE_KEY`, `STEAM_SAVE_VERSION`) in `src/engine/save/schema.ts`. Tests: **26 test files** on disk — the suite runs in CI only per owner policy; CI is the counting authority.
+Single playable cohort: `src/ui/App.tsx` routes every profile to the **Steam Age MVP** (`SteamMvpScreen` — steam saves); the coal `MineScreen` shell is unrouted/dormant. Save schema: **v21** coal (`SAVE_KEY`, `CURRENT_SAVE_VERSION`) + **v29** steam (`STEAM_SAVE_KEY`, `STEAM_SAVE_VERSION`) + **v4** vein cells (`VEIN_SAVE_KEY`, `VEIN_SAVE_VERSION`) in `src/engine/save/schema.ts`. Tests: **38 test files** on disk — the suite runs in CI only per owner policy; CI is the counting authority.
+
+Prototype dirs: `ds-lib/` (design-sync mini-package) and `previews/` (083 asset variants) live under `dormant/` — not shipped, not bundled, not linted or typechecked by the root tooling. `designs/` stays at the repo root because `scripts/extract-vein-atlas.mjs` reads `designs/mine-veins-cell-index.csv`.
 
 Delivered on `main` through the **Steam Age MVP (085)** — T1 catalog · T2 gathering/crafting · T3 steam tick · T4 persistence · T5 UI shell · T6 e2e — plus the **Pixelorama forest scene (113)**, multi-ore mining (084) and the village settlement scene (083). The authoritative history lives in the Feature Ledger (`.specify/memory/roadmap.md`).
 

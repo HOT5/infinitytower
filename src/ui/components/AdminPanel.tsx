@@ -1,38 +1,27 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { QUEST_CHAPTERS } from "../../content/quest-book";
-import { steamContent } from "../../content";
-import { createInitialSteamState } from "../../engine/steam";
-import { selectAdminCatalog, type AdminCatalog, type AdminCatalogEntry, type AdminCategory } from "../../state/steam-selectors";
-import { store, type SteamRuntime, type VeinRuntime } from "../../state/store";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useFocusTrap } from "../hooks/useFocusTrap";
+import { BookDialog } from "./BookDialog";
+import { selectAdminCatalog, questChapterOrder, type AdminCatalog, type AdminCatalogEntry, type AdminCategory } from "../../state/steam-selectors";
+import { store, type VeinRuntime } from "../../state/store";
 
 export interface AdminPanelProps {
-  steam: SteamRuntime;
   vein: VeinRuntime;
   onClose: () => void;
 }
 
-function ownedWord(entry: AdminCatalogEntry): boolean {
-  return entry.owned !== "Not completed" && entry.owned !== "Not installed" && entry.owned !== "Not owned" && entry.owned !== "0";
-}
-
 function chapterOrder(chapter: string | undefined): number {
-  if (chapter === undefined) return Number.MAX_SAFE_INTEGER;
-  const index = QUEST_CHAPTERS.findIndex((entry) => entry.name === chapter);
-  return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+  return chapter === undefined ? Number.MAX_SAFE_INTEGER : questChapterOrder(chapter);
 }
 
-export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
+export function AdminPanel({ vein, onClose }: AdminPanelProps) {
   const [categorySel, setCategorySel] = useState(0);
   const [selectedId, setSelectedId] = useState("");
   const [armed, setArmed] = useState(false);
-  const rootRef = useRef<HTMLDivElement | null>(null);
+  const rootRef = useFocusTrap(onClose);
   const firstCategoryRef = useRef<HTMLButtonElement | null>(null);
   const grantAllRef = useRef<HTMLButtonElement | null>(null);
 
-  const catalog: AdminCatalog = selectAdminCatalog(
-    steam.state ?? createInitialSteamState(Date.now(), steamContent),
-    vein.state,
-  );
+  const catalog: AdminCatalog = selectAdminCatalog(store.initialSteamState(), vein.state);
   const group = catalog[categorySel];
   const entries = group.entries;
   const selected = entries.find((entry) => entry.id === selectedId) ?? entries[0];
@@ -54,7 +43,7 @@ export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
   const grantCategory = (id: AdminCategory): void => {
     setArmed(false);
     if (id === "pickaxes") craftPickaxes();
-    else store.dispatchSteam({ kind: "adminGrant", scope: id, nowMs: Date.now() });
+    else store.dispatchSteam({ kind: "adminGrant", scope: id });
   };
 
   const handleGrantAll = (): void => {
@@ -63,7 +52,7 @@ export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
       return;
     }
     setArmed(false);
-    store.dispatchSteam({ kind: "adminGrant", scope: "all", nowMs: Date.now() });
+    store.dispatchSteam({ kind: "adminGrant", scope: "all" });
     craftPickaxes();
   };
 
@@ -72,31 +61,6 @@ export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
     const target = event.target;
     if (target instanceof Node && grantAllRef.current?.contains(target)) return;
     setArmed(false);
-  };
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      onClose();
-      return;
-    }
-    if (event.key !== "Tab") return;
-    const root = rootRef.current;
-    if (root === null) return;
-    const focusables = Array.from(
-      root.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
-    );
-    if (focusables.length === 0) return;
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    const active = document.activeElement;
-    if (event.shiftKey && (active === first || !root.contains(active))) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
   };
 
   const chapterGroups: readonly { name: string; list: readonly AdminCatalogEntry[] }[] = (() => {
@@ -123,7 +87,7 @@ export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
             onClick={() => setSelectedId(entry.id)}
           >
             <span className="quest-name">{entry.label}</span>
-            <span className={`state${ownedWord(entry) ? " completed" : ""}`}>{entry.owned}</span>
+            <span className={`state${entry.owned ? " completed" : ""}`}>{entry.ownedText}</span>
           </button>
         </li>
       ))}
@@ -131,44 +95,34 @@ export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
   );
 
   return (
-    <div
-      className="quest-book admin-book"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="admin-panel-title"
-      ref={rootRef}
-      onKeyDown={handleKeyDown}
+    <BookDialog
+      rootRef={rootRef}
+      extraClassName="admin-book"
+      titleId="admin-panel-title"
+      title="Admin Grants"
       onPointerDown={handlePointerDown}
+      actions={
+        <div className="mast-actions">
+          <button
+            type="button"
+            className={`button grant-all${armed ? " confirm" : ""}`}
+            ref={grantAllRef}
+            aria-pressed={armed}
+            onClick={handleGrantAll}
+          >
+            {armed ? "Confirm grant" : "Grant everything"}
+          </button>
+          <button type="button" className="quest-close" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      }
     >
-      <main className="book">
-        <header className="mast">
-          <div className="brand">
-            <div>
-              <p className="eyebrow">Infiniti Tower · Steam Age</p>
-              <h1 id="admin-panel-title">Admin Grants</h1>
-            </div>
-          </div>
-          <div className="mast-actions">
-            <button
-              type="button"
-              className={`button grant-all${armed ? " confirm" : ""}`}
-              ref={grantAllRef}
-              aria-pressed={armed}
-              onClick={handleGrantAll}
-            >
-              {armed ? "Confirm grant" : "Grant everything"}
-            </button>
-            <button type="button" className="quest-close" onClick={onClose}>
-              Close
-            </button>
-          </div>
-        </header>
-        <div className="spread">
           <nav className="chapters" aria-label="Categories">
             <h2 className="subhead">Categories</h2>
             <ul className="chapter-list">
               {catalog.map((category, index) => {
-                const ownedCount = category.entries.filter(ownedWord).length;
+                const ownedCount = category.entries.filter((entry) => entry.owned).length;
                 return (
                   <li key={category.id}>
                     <button
@@ -220,13 +174,11 @@ export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
                 <div>
                   <p className="plate-label">{selected.chapter ?? group.label}</p>
                   <h2 tabIndex={-1}>{selected.label}</h2>
-                  <span className={`state${ownedWord(selected) ? " completed" : ""}`}>{selected.owned}</span>
+                  <span className={`state${selected.owned ? " completed" : ""}`}>{selected.ownedText}</span>
                 </div>
               </div>
             )}
           </article>
-        </div>
-      </main>
-    </div>
+    </BookDialog>
   );
 }

@@ -1,5 +1,5 @@
 import { d } from "../lib/decimal";
-import type { GoalEvent, Requirement } from "./steam";
+import type { GoalEvent, Requirement } from "./types";
 
 export interface QuestObjective {
   label: string;
