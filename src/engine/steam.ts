@@ -11,6 +11,7 @@ import type {
   SteamContent,
 } from "../content/steam";
 import { applyFurnaceCommand, furnaceFuels, smeltFurnaceItem } from "./furnace";
+import { addOutputs, subtractInputs } from "./inventory";
 import { settleLegacyTick } from "./legacy";
 import { PRODUCER_OFFLINE_CAP_MS } from "./power";
 import { allocateUtilities, batchRecipeOf, requirementMet } from "./utility";
@@ -89,7 +90,11 @@ function bumpCounters(
   return copied ? { ...state, counters } : state;
 }
 
-function settleFacts(state: SteamState, content: SteamContent): SteamState {
+function settleGoals(
+  state: SteamState,
+  content: SteamContent,
+  isDone: (goal: GoalDef, current: SteamState) => boolean,
+): SteamState {
   let current = state;
   let changed = true;
   while (changed) {
@@ -97,16 +102,21 @@ function settleFacts(state: SteamState, content: SteamContent): SteamState {
     for (const goal of content.goals) {
       if (current.facts[goal.id] === true) continue;
       if (!requirementMet(current, goal.prerequisite)) continue;
-      const done = goal.events.every((event, index) => {
-        if (event.kind === "proof") return false;
-        return (current.counters[counterKey(goal.id, index)] ?? 0) >= event.target;
-      });
-      if (!done) continue;
+      if (!isDone(goal, current)) continue;
       current = { ...current, facts: { ...current.facts, [goal.id]: true } };
       changed = true;
     }
   }
   return current;
+}
+
+function settleFacts(state: SteamState, content: SteamContent): SteamState {
+  return settleGoals(state, content, (goal, current) =>
+    goal.events.every((event, index) => {
+      if (event.kind === "proof") return false;
+      return (current.counters[counterKey(goal.id, index)] ?? 0) >= event.target;
+    }),
+  );
 }
 
 function hasProofEvent(goal: GoalDef): boolean {
@@ -114,28 +124,17 @@ function hasProofEvent(goal: GoalDef): boolean {
 }
 
 function evaluateProof(state: SteamState, content: SteamContent): SteamState {
-  let current = state;
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const goal of content.goals) {
-      if (current.facts[goal.id] === true) continue;
-      if (!hasProofEvent(goal)) continue;
-      if (!requirementMet(current, goal.prerequisite)) continue;
-      const done = goal.events.every((event) => {
-        if (event.kind !== "proof") return true;
-        if (current.proof.batches < event.batches) return false;
-        if (current.proof.ticks < event.ticks) return false;
-        return Object.entries(event.output).every(
-          ([resourceId, qty]) => (current.proof.output[resourceId] ?? ZERO).gte(qty),
-        );
-      });
-      if (!done) continue;
-      current = { ...current, facts: { ...current.facts, [goal.id]: true } };
-      changed = true;
-    }
-  }
-  return current;
+  return settleGoals(state, content, (goal, current) => {
+    if (!hasProofEvent(goal)) return false;
+    return goal.events.every((event) => {
+      if (event.kind !== "proof") return true;
+      if (current.proof.batches < event.batches) return false;
+      if (current.proof.ticks < event.ticks) return false;
+      return Object.entries(event.output).every(
+        ([resourceId, qty]) => (current.proof.output[resourceId] ?? ZERO).gte(qty),
+      );
+    });
+  });
 }
 
 function newlyFacts(before: SteamState, after: SteamState): GoalId[] {
@@ -244,11 +243,7 @@ function settleMachineTick(state: SteamState, content: SteamContent): MachineTic
   }
   const completedRecipeCounts: Record<string, number> = {};
   for (const { recipe, counted } of completed) {
-    let nextInventory = current.inventory;
-    for (const [resourceId, qty] of Object.entries(recipe.outputs)) {
-      nextInventory = { ...nextInventory, [resourceId]: (nextInventory[resourceId] ?? ZERO).add(qty) };
-    }
-    current = { ...current, inventory: nextInventory };
+    current = addOutputs(current, recipe.outputs);
     completedRecipeCounts[recipe.id] = (completedRecipeCounts[recipe.id] ?? 0) + 1;
     if (counted) {
       const output = { ...current.proof.output };
@@ -313,14 +308,9 @@ export function advanceSteam(state: SteamState, nowMs: number, content: SteamCon
       slots[index] = null;
       const recipe = content.recipes.find(r => r.id === batch.recipeId);
       if (!recipe) continue;
-      const inventory = { ...current.inventory };
-      for (const [id, qty] of Object.entries(recipe.outputs)) {
-        inventory[id] = (inventory[id] ?? ZERO).add(qty);
-      }
-      for (const [id, qty] of Object.entries(batch.gain ?? {})) {
-        inventory[id] = (inventory[id] ?? ZERO).add(d(qty));
-      }
-      current = { ...current, inventory };
+      const gains: Record<string, Decimal> = {};
+      for (const [id, qty] of Object.entries(batch.gain ?? {})) gains[id] = d(qty);
+      current = addOutputs(addOutputs(current, recipe.outputs), gains);
       completedRecipeCounts[recipe.id] = (completedRecipeCounts[recipe.id] ?? 0) + 1;
       for (const factId of recipe.emitsFactIds ?? []) {
         current = { ...current, facts: { ...current.facts, [factId]: true } };
@@ -380,32 +370,12 @@ export function advanceSteam(state: SteamState, nowMs: number, content: SteamCon
   };
 }
 
-function subtractInputs(state: SteamState, inputs: AmountMap): SteamState {
-  let inventory = state.inventory;
-  for (const [resourceId, qty] of Object.entries(inputs)) {
-    inventory = { ...inventory, [resourceId]: (inventory[resourceId] ?? ZERO).sub(qty) };
-  }
-  return { ...state, inventory };
-}
-
-function addOutputs(state: SteamState, outputs: AmountMap): SteamState {
-  let inventory = state.inventory;
-  for (const [resourceId, qty] of Object.entries(outputs)) {
-    inventory = { ...inventory, [resourceId]: (inventory[resourceId] ?? ZERO).add(qty) };
-  }
-  return { ...state, inventory };
-}
-
 function applyGather(state: SteamState, sourceId: string, content: SteamContent): Transition {
   const source = content.sources.find((s) => s.id === sourceId);
   if (!source) return { state, blockReason: "invalid-command", facts: [] };
   if (!requirementMet(state, source.requirement)) return { state, blockReason: "locked", facts: [] };
-  let inventory = state.inventory;
-  for (const [resourceId, qty] of Object.entries(source.gain)) {
-    inventory = { ...inventory, [resourceId]: (inventory[resourceId] ?? ZERO).add(qty) };
-  }
   const gathered = bumpCounters(
-    { ...state, inventory },
+    addOutputs(state, source.gain),
     content,
     (event) => event.kind === "gather" && event.sourceId === source.id,
   );
@@ -423,10 +393,7 @@ function applyAdjust(
     if (have.lt(qty)) return { state, blockReason: "missing-input", facts: [] };
     inventory = { ...inventory, [resourceId]: have.sub(qty) };
   }
-  for (const [resourceId, qty] of Object.entries(gain)) {
-    inventory = { ...inventory, [resourceId]: (inventory[resourceId] ?? ZERO).add(qty) };
-  }
-  return { state: { ...state, inventory }, blockReason: null, facts: [] };
+  return { state: addOutputs({ ...state, inventory }, gain), blockReason: null, facts: [] };
 }
 
 export function installationFull(state: SteamState, content: SteamContent, id: string): boolean {
@@ -631,9 +598,9 @@ function applyAdminGrant(state: SteamState, scope: AdminGrantScope, content: Ste
       ...(grantResources ? content.resources : []),
       ...(grantMaterials ? veinContent.materials.map((material) => material.id) : []),
     ]);
-    for (const resourceId of ids) {
-      inventory = { ...inventory, [resourceId]: (inventory[resourceId] ?? ZERO).add(ADMIN_GRANT_AMOUNT) };
-    }
+    const grants: Record<string, Decimal> = {};
+    for (const resourceId of ids) grants[resourceId] = ADMIN_GRANT_AMOUNT;
+    inventory = addOutputs(state, grants).inventory;
   }
   let machines = state.machines;
   let furnaces = state.furnaces;
@@ -682,41 +649,60 @@ export function applySteamCommand(state: SteamState, command: SteamCommand, cont
   }
   const settled = advanceSteam(state, command.nowMs, content).state;
   let applied: Transition;
-  if (command.kind === "tick") {
-    applied = { state: settled, blockReason: null, facts: [] };
-  } else if (command.kind === "gather") {
-    applied = applyGather(settled, command.sourceId, content);
-  } else if (command.kind === "adjust") {
-    applied = applyAdjust(settled, command.gain, command.spend);
-  } else if (command.kind === "adminGrant") {
-    applied = applyAdminGrant(settled, command.scope, content);
-  } else if (command.kind === "startRecipe") {
-    applied = applyStartRecipe(settled, command.recipeId, content);
-  } else if (command.kind === "startSmeltBatch") {
-    applied = applySmeltBatch(settled, command, content);
-  } else if (command.kind === "loadFurnaceOre" || command.kind === "takeFurnaceOre" ||
-    command.kind === "setFurnaceFuel" ||
-    command.kind === "startFurnace" || command.kind === "setAllFurnaceFuel") {
-    applied = applyFurnaceCommand(settled, command, content);
-  } else if (command.kind === "runMachine") {
-    applied = applyRunMachine(settled, command, content);
-  } else if (command.kind === "stopRepeat") {
-    applied = applyStopRepeat(settled, command, content);
-  } else if (command.kind === "toggleMachine") {
-    applied = applyToggleMachine(settled, command, content);
-  } else if (command.kind === "setFuel") {
-    applied = applySetFuel(settled, command, content);
-  } else if (command.kind === "pickaxeCrafted") {
-    applied = {
-      state: settleFacts(
-        bumpCounters(settled, content, (event) => event.kind === "pickaxe" && event.tier === command.tier),
-        content,
-      ),
-      blockReason: null,
-      facts: [],
-    };
-  } else {
-    applied = applySetReserve(settled, command, content);
+  switch (command.kind) {
+    case "tick":
+      applied = { state: settled, blockReason: null, facts: [] };
+      break;
+    case "gather":
+      applied = applyGather(settled, command.sourceId, content);
+      break;
+    case "adjust":
+      applied = applyAdjust(settled, command.gain, command.spend);
+      break;
+    case "adminGrant":
+      applied = applyAdminGrant(settled, command.scope, content);
+      break;
+    case "startRecipe":
+      applied = applyStartRecipe(settled, command.recipeId, content);
+      break;
+    case "startSmeltBatch":
+      applied = applySmeltBatch(settled, command, content);
+      break;
+    case "loadFurnaceOre":
+    case "takeFurnaceOre":
+    case "setFurnaceFuel":
+    case "startFurnace":
+    case "setAllFurnaceFuel":
+      applied = applyFurnaceCommand(settled, command, content);
+      break;
+    case "runMachine":
+      applied = applyRunMachine(settled, command, content);
+      break;
+    case "stopRepeat":
+      applied = applyStopRepeat(settled, command, content);
+      break;
+    case "toggleMachine":
+      applied = applyToggleMachine(settled, command, content);
+      break;
+    case "setFuel":
+      applied = applySetFuel(settled, command, content);
+      break;
+    case "pickaxeCrafted":
+      applied = {
+        state: settleFacts(
+          bumpCounters(settled, content, (event) => event.kind === "pickaxe" && event.tier === command.tier),
+          content,
+        ),
+        blockReason: null,
+        facts: [],
+      };
+      break;
+    case "setReserve":
+      applied = applySetReserve(settled, command, content);
+      break;
+    default:
+      applied = (command satisfies never, { state: settled, blockReason: "invalid-command", facts: [] });
+      break;
   }
   return { ...applied, facts: newlyFacts(state, applied.state) };
 }
