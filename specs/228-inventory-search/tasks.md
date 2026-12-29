@@ -44,7 +44,7 @@ pre-implementation rebase requirement. No further merge work.
 
 **Purpose**: Constitution XII mandates the frontend-design gate before any visual change.
 
-- [ ] T001 [P] Invoke the `/frontend-design` skill (MANDATORY Constitution XII gate) BEFORE touching src/ui/components/InventoryGrid.tsx: decide the search input's placement, width, and styling inside the `#stock` panel (bare `<input type="search">` vs the `.search` wrapper family in src/ui/production.css; the furnace fuel drawer is the in-repo precedent). Behaviour, the accessible label, and the empty-state contract are already fixed by spec.md — the gate decides pixels only. Record its decisions as the brief for T003. No file changes.
+- [X] T001 [P] Invoke the `/frontend-design` skill (MANDATORY Constitution XII gate) BEFORE touching src/ui/components/InventoryGrid.tsx: decide the search input's placement, width, and styling inside the `#stock` panel (bare `<input type="search">` vs the `.search` wrapper family in src/ui/production.css; the furnace fuel drawer is the in-repo precedent). Behaviour, the accessible label, and the empty-state contract are already fixed by spec.md — the gate decides pixels only. Record its decisions as the brief for T003. No file changes.
 
 **Checkpoint**: Design decisions recorded — UI implementation may begin.
 
@@ -61,11 +61,11 @@ returns. No change to how items are gathered, stored, or displayed.
 
 ### Tests for User Story 1 (CI-only — write first, do NOT run locally)
 
-- [ ] T002 [US1] Write failing CI-only tests in the "inventory composition" describe block of tests/unit/ui/SteamMvpScreen.test.tsx covering US1 acceptance scenarios, reusing the file's existing walkthrough-seeding helpers (`runSteamWalkthrough`, `seedSteam`, `d`): (1) seeded inventory + query "limon" → only the Brown Limonite slot renders (FR-001, SC-001); (2) "LIMON" and "lim" also match it (case-insensitive substring, FR-002/SC-002); (3) clearing the field restores every owned slot (FR-004, US1 scenario 3); (4) a whitespace-only query shows every slot (edge case); (5) the input is keyboard-focusable with an accessible label, e.g. `getByRole("searchbox")` (FR-006, SC-004); (6) filtering preserves the existing slot order (FR-007). CI is the verification authority.
+- [X] T002 [US1] Write failing CI-only tests in the "inventory composition" describe block of tests/unit/ui/SteamMvpScreen.test.tsx covering US1 acceptance scenarios, reusing the file's existing walkthrough-seeding helpers (`runSteamWalkthrough`, `seedSteam`, `d`): (1) seeded inventory + query "limon" → only the Brown Limonite slot renders (FR-001, SC-001); (2) "LIMON" and "lim" also match it (case-insensitive substring, FR-002/SC-002); (3) clearing the field restores every owned slot (FR-004, US1 scenario 3); (4) a whitespace-only query shows every slot (edge case); (5) the input is keyboard-focusable with an accessible label, e.g. `getByRole("searchbox")` (FR-006, SC-004); (6) filtering preserves the existing slot order (FR-007). CI is the verification authority.
 
 ### Implementation for User Story 1
 
-- [ ] T003 [US1] Implement the live filter in src/ui/components/InventoryGrid.tsx per the T001 design brief and plan.md Implementation note 3: `const [query, setQuery] = useState("")`; `useFilteredPagination(rows, { text: query, name: row => row.name })` from src/ui/hooks/useFilteredPagination.ts (no `pageSize` → no pagination); render `visible` (not `rows`) in the existing `#ledger` list; `<input type="search">` above the grid following the established pattern in src/ui/components/FurnaceWorkbench.tsx line ~122 (`value`, `placeholder`, `aria-label` "Search inventory by name", `onChange`). Match target is `row.name` — the displayed name already resolved for vein materials by the stockRows selector (FR-002/FR-003: query "limonite" matches "Brown Limonite"; the id "brown-limonite" does not). Filtering only narrows the shown slots — no reorder, regroup, paginate; counts/reservations/rates untouched (FR-007, FR-008). Keep the tooltip/active-row logic working against the filtered list. No new dependency. No code comment.
+- [X] T003 [US1] Implement the live filter in src/ui/components/InventoryGrid.tsx per the T001 design brief and plan.md Implementation note 3: `const [query, setQuery] = useState("")`; `useFilteredPagination(rows, { text: query, name: row => row.name })` from src/ui/hooks/useFilteredPagination.ts (no `pageSize` → no pagination); render `visible` (not `rows`) in the existing `#ledger` list; `<input type="search">` above the grid following the established pattern in src/ui/components/FurnaceWorkbench.tsx line ~122 (`value`, `placeholder`, `aria-label` "Search inventory by name", `onChange`). Match target is `row.name` — the displayed name already resolved for vein materials by the stockRows selector (FR-002/FR-003: query "limonite" matches "Brown Limonite"; the id "brown-limonite" does not). Filtering only narrows the shown slots — no reorder, regroup, paginate; counts/reservations/rates untouched (FR-007, FR-008). Keep the tooltip/active-row logic working against the filtered list. No new dependency. No code comment.
 
 **Checkpoint**: US1 complete — live name search works; MVP shippable.
 
@@ -81,11 +81,11 @@ message with zero slots; empty inventory → "Inventory is empty." with no searc
 
 ### Tests for User Story 2 (CI-only — write first, do NOT run locally)
 
-- [ ] T004 [US2] Write failing CI-only tests in the same describe block of tests/unit/ui/SteamMvpScreen.test.tsx covering US2 acceptance scenarios: (1) non-matching query ("iron" on an inventory without iron) → "No matching items." message shown and zero `#ledger` slots (FR-005, SC-003); (2) empty inventory → "Inventory is empty." still shown and the search input is absent/hidden (FR-010, US2 scenario 2); (3) editing a no-match query into a matching one restores the slots without remounting (US2 scenario 3).
+- [X] T004 [US2] Write failing CI-only tests in the same describe block of tests/unit/ui/SteamMvpScreen.test.tsx covering US2 acceptance scenarios: (1) non-matching query ("iron" on an inventory without iron) → "No matching items." message shown and zero `#ledger` slots (FR-005, SC-003); (2) empty inventory → "Inventory is empty." still shown and the search input is absent/hidden (FR-010, US2 scenario 2); (3) editing a no-match query into a matching one restores the slots without remounting (US2 scenario 3).
 
 ### Implementation for User Story 2
 
-- [ ] T005 [US2] Add the empty/no-match states in src/ui/components/InventoryGrid.tsx: hide the search input when `rows.length === 0` (decision FR-010 — hidden beats inert); keep the existing `rows.length === 0 → "Inventory is empty."` check against the **unfiltered** rows; when `rows.length > 0 && visible.length === 0`, render "No matching items." (spec wording; same shape as the furnace drawer's "No matching fuel in inventory.") with zero slots. No state written anywhere (FR-008). No code comment.
+- [X] T005 [US2] Add the empty/no-match states in src/ui/components/InventoryGrid.tsx: hide the search input when `rows.length === 0` (decision FR-010 — hidden beats inert); keep the existing `rows.length === 0 → "Inventory is empty."` check against the **unfiltered** rows; when `rows.length > 0 && visible.length === 0`, render "No matching items." (spec wording; same shape as the furnace drawer's "No matching fuel in inventory.") with zero slots. No state written anywhere (FR-008). No code comment.
 
 **Checkpoint**: US1 + US2 both functional — feature complete.
 
@@ -93,11 +93,11 @@ message with zero slots; empty inventory → "Inventory is empty." with no searc
 
 ## Phase 5: Polish & Verification
 
-- [ ] T006 Run local gates `npm run typecheck` and `npm run lint` — both must be green. Do NOT run `npm run test` locally (CI-only owner policy); CI runs the T002/T004 tests.
-- [ ] T007 [P] Run `/ponytail-debt` to resolve any `ponytail:` comments introduced during implementation (none expected in a diff this small — they must all be removed; feature ships comment-free anyway).
-- [ ] T008 [P] Update the Feature Ledger in .specify/memory/roadmap.md with the shipped feature row per the SDD workflow.
-- [ ] T009 Validate with `/web-game-playtest` against `npm run dev` per plan.md Validation: profile owning several resources → Inventory tab → type "limon" → only Brown Limonite remains; type "zzz" → "No matching items."; clear → full grid returns; fresh profile → "Inventory is empty." with no search field; leave the tab and return → query is empty (transient remount); console clean (SC-005).
-- [ ] T010 FINAL — Verify the implementation matches spec.md: live substring filter on displayed name (FR-001–FR-004), vein-material name resolution via item 227 (FR-003), no-match + empty states (FR-005, FR-010), accessible labelled input (FR-006), order preserved (FR-007), pure view-layer with no save/schema/state change (FR-008, SC-005), no new dependencies (FR-009). Walk every acceptance scenario in spec.md against the built app and fix any mismatch.
+- [X] T006 Run local gates `npm run typecheck` and `npm run lint` — both must be green. Do NOT run `npm run test` locally (CI-only owner policy); CI runs the T002/T004 tests.
+- [X] T007 [P] Run `/ponytail-debt` to resolve any `ponytail:` comments introduced during implementation (none expected in a diff this small — they must all be removed; feature ships comment-free anyway).
+- [X] T008 [P] Update the Feature Ledger in .specify/memory/roadmap.md with the shipped feature row per the SDD workflow.
+- [X] T009 Validate with `/web-game-playtest` against `npm run dev` per plan.md Validation: profile owning several resources → Inventory tab → type "limon" → only Brown Limonite remains; type "zzz" → "No matching items."; clear → full grid returns; fresh profile → "Inventory is empty." with no search field; leave the tab and return → query is empty (transient remount); console clean (SC-005).
+- [X] T010 FINAL — Verify the implementation matches spec.md: live substring filter on displayed name (FR-001–FR-004), vein-material name resolution via item 227 (FR-003), no-match + empty states (FR-005, FR-010), accessible labelled input (FR-006), order preserved (FR-007), pure view-layer with no save/schema/state change (FR-008, SC-005), no new dependencies (FR-009). Walk every acceptance scenario in spec.md against the built app and fix any mismatch.
 
 ---
 
