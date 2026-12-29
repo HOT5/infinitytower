@@ -31,6 +31,13 @@ export function furnaceOreCount(load: FurnaceLoad): Decimal {
   return Object.values(load.ores).reduce((sum, amount) => sum.add(amount), ZERO);
 }
 
+export function furnaceFireHeatOre(load: FurnaceLoad, fuels: ReturnType<typeof furnaceFuels>): Decimal {
+  const fire = load.fire;
+  if (!fire) return ZERO;
+  const rate = fuels.find(fuel => fuel.resourceId === fire.resourceId)?.orePerUnit ?? ZERO;
+  return fire.heat.add(fire.reserved.mul(rate)).floor();
+}
+
 export function furnaceFuelPlan(state: SteamState, content: SteamContent, load: FurnaceLoad) {
   const fuels = furnaceFuels(content);
   const fuel = fuels.find(candidate => candidate.resourceId === (load.fuel ?? state.machines.furnace?.selectedFuel)) ?? fuels[0];

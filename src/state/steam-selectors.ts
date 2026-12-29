@@ -1,6 +1,14 @@
-import { furnaceOres } from "../engine/furnace";
+import {
+  furnaceFireHeatOre,
+  furnaceFiringRecipes,
+  furnaceFuelPlan,
+  furnaceFuels,
+  furnaceLoad,
+  furnaceOreCount,
+  furnaceOres,
+} from "../engine/furnace";
 import { furnaceFuelSpend, installationFull } from "../engine/steam";
-import { ZERO, d, type Decimal } from "../lib/decimal";
+import { ONE, ZERO, d, type Decimal } from "../lib/decimal";
 import { miningContent } from "../content/mining";
 import { veinContent } from "../content/veins";
 import type {
@@ -1245,4 +1253,135 @@ export function selectQuestBook(state: SteamState): readonly QuestBookEntry[] {
         : [];
     return { id: quest.id, status, objectives: questObjectives(state, quest), requiredTitles };
   });
+}
+
+export interface FurnaceFuelView {
+  resourceId: string;
+  name: string;
+  orePerUnitText: string;
+  heldText: string;
+}
+
+export interface FurnaceUnitPlanView {
+  fuelId: string;
+  unitsText: string;
+  orePerUnitText: string;
+  heldText: string;
+  hasHeld: boolean;
+}
+
+export interface FurnaceUnitView {
+  status: "Working" | "Out of fuel" | "Idle";
+  unitFuel: string | null;
+  oreCount: string;
+  ores: { oreId: string; name: string; amountText: string }[];
+  nextIngotId: string | null;
+  hasFire: boolean;
+  fireSmelted: string | null;
+  capacityText: string;
+  legacy: { label: string; ticks: number } | null;
+  plan: FurnaceUnitPlanView | null;
+  remainingText: string;
+  hasRemaining: boolean;
+  hasShortage: boolean;
+  shortageText: string;
+  canStart: boolean;
+  freshStart: boolean;
+  loaded: boolean;
+  hasLoadedOre: boolean;
+}
+
+export interface FurnaceWorkbenchView {
+  installed: number;
+  working: number;
+  shared: string | undefined;
+  owned: FurnaceFuelView[];
+  units: FurnaceUnitView[];
+  oreRows: { oreId: string; ingotId: string }[];
+  firingRows: { recipeId: string; label: string; oreId: string; need: Decimal; outputId: string }[];
+  firingFuel: { resourceId: string; amount: Decimal } | null;
+  slotFree: boolean;
+}
+
+function oreCountLabel(count: Decimal): string {
+  if (count.eq(ZERO)) return "0";
+  return `${count.toString()} ${count.eq(ONE) ? "ore" : "ores"}`;
+}
+
+export function selectFurnaceView(state: SteamState, content: SteamContent = steamContent): FurnaceWorkbenchView {
+  const fuels = furnaceFuels(content);
+  const installed = state.furnaces.length;
+  const shared = state.machines.furnace?.selectedFuel ?? fuels[0]?.resourceId;
+  const owned = fuels
+    .filter((fuel) => held(state, fuel.resourceId).gt(ZERO))
+    .map((fuel) => ({
+      resourceId: fuel.resourceId,
+      name: steamResourceName(fuel.resourceId),
+      orePerUnitText: fuel.orePerUnit.toString(),
+      heldText: held(state, fuel.resourceId).toString(),
+    }));
+  const units = state.furnaces.map((legacy, index): FurnaceUnitView => {
+    const load = furnaceLoad(state, index);
+    const count = furnaceOreCount(load);
+    const plan = furnaceFuelPlan(state, content, load);
+    const capacity = load.fire ? furnaceFireHeatOre(load, fuels) : plan?.capacity ?? ZERO;
+    const remaining = count.sub(capacity).max(ZERO);
+    const shortage = plan ? plan.units.sub(held(state, plan.fuel.resourceId)).max(ZERO) : ZERO;
+    const hasFire = load.fire !== null;
+    const hasLegacy = legacy !== null;
+    const hasLoadedOre = count.gt(ZERO);
+    const nextOre = Object.keys(load.ores)[0];
+    return {
+      status: hasLegacy || hasFire ? "Working" : load.exhausted ? "Out of fuel" : "Idle",
+      unitFuel: load.fuel,
+      oreCount: oreCountLabel(count),
+      ores: Object.entries(load.ores).map(([oreId, amount]) => ({
+        oreId,
+        name: steamResourceName(oreId),
+        amountText: amount.toString(),
+      })),
+      nextIngotId: nextOre !== undefined ? furnaceOres[nextOre] : null,
+      hasFire,
+      fireSmelted: load.fire?.smelted.toString() ?? null,
+      capacityText: capacity.toString(),
+      legacy: legacy === null ? null : { label: steamRecipeLabel(legacy.recipeId), ticks: legacy.ticksRemaining },
+      plan:
+        plan === null
+          ? null
+          : {
+              fuelId: plan.fuel.resourceId,
+              unitsText: plan.units.toString(),
+              orePerUnitText: plan.fuel.orePerUnit.toString(),
+              heldText: held(state, plan.fuel.resourceId).toString(),
+              hasHeld: held(state, plan.fuel.resourceId).gt(ZERO),
+            },
+      remainingText: remaining.toString(),
+      hasRemaining: remaining.gt(ZERO),
+      hasShortage: shortage.gt(ZERO),
+      shortageText: shortage.toString(),
+      canStart: !hasFire && !hasLegacy && hasLoadedOre && plan !== null && plan.capacity.gt(ZERO) && shortage.eq(ZERO),
+      freshStart: !hasFire && !hasLegacy && count.eq(ZERO),
+      loaded: !hasFire && !hasLegacy && hasLoadedOre,
+      hasLoadedOre,
+    };
+  });
+  const working = units.filter((unit) => unit.status === "Working").length;
+  return {
+    installed,
+    working,
+    shared,
+    owned,
+    units,
+    oreRows: Object.entries(furnaceOres)
+      .filter(([oreId]) => held(state, oreId).gte(ONE))
+      .map(([oreId, ingotId]) => ({ oreId, ingotId })),
+    firingRows: furnaceFiringRecipes(content).flatMap((recipe) => {
+      const input = Object.entries(recipe.inputs)[0];
+      const output = Object.entries(recipe.outputs)[0];
+      if (!input || !output || held(state, input[0]).lt(ONE)) return [];
+      return [{ recipeId: recipe.id, label: steamRecipeLabel(recipe.id), oreId: input[0], need: input[1], outputId: output[0] }];
+    }),
+    firingFuel: furnaceFuelSpend(state, content),
+    slotFree: state.furnaces.some((batch, index) => !batch && !state.furnaceWork[index]?.fire),
+  };
 }
