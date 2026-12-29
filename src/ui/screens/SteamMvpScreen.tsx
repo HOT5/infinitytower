@@ -10,7 +10,7 @@ import { OreSprite } from "../components/OreSprite";
 import { PixelIcon } from "../components/PixelIcon";
 import { AdminPanel } from "../components/AdminPanel";
 import { QuestBook } from "../components/QuestBook";
-import { clampCurrent } from "../components/ProgressMeter";
+import { clampCurrent, MachineProgress } from "../components/ProgressMeter";
 import { VeinDepthRow } from "../components/VeinDepthRow";
 import { VeinField } from "../components/VeinField";
 import { spriteCell } from "../components/veinAtlas";
@@ -179,6 +179,10 @@ function CompactAction({ id, state, icon, noun, measure, stateText, detail, acti
       {action}
     </div>
   );
+}
+
+function rowMeasure(inputsText: string | undefined, outputsText: string): string {
+  return [inputsText, outputsText].filter(Boolean).join(" → ");
 }
 
 export function SteamMvpScreen() {
@@ -620,7 +624,7 @@ export function SteamMvpScreen() {
         state={action.state}
         icon={<PixelIcon name={rowIconName(action)} />}
         noun={rowNoun(action)}
-        measure={[action.inputsText, action.outputsText].filter(Boolean).join(" → ")}
+        measure={rowMeasure(action.inputsText, action.outputsText)}
         stateText={reasonText || (complete ? "Complete" : "")}
         detail={<><small>{rowDetail(action)}</small>{jumpButton}{result(action.id, reasonText)}</>}
         action={actionButton}
@@ -649,7 +653,7 @@ export function SteamMvpScreen() {
         state={complete ? "complete" : reasonText ? "blocked" : "ready"}
         icon={sprite !== null ? <OreSprite cell={sprite} /> : <PixelIcon name={veinRowIconName(row.id)} />}
         noun={row.noun}
-        measure={[row.inputsText, row.outputsText].filter(Boolean).join(" → ")}
+        measure={rowMeasure(row.inputsText, row.outputsText)}
         stateText={reasonText}
         detail={row.detail || message.owner === row.id ? (
           <>{row.detail && <small>{row.detail}</small>}{result(row.id, reasonText)}</>
@@ -1152,7 +1156,7 @@ export function SteamMvpScreen() {
       </button>
       <div className="progress">
         <small id="processor-progress">{processorProgress}</small>
-        <progress
+        <MachineProgress
           aria-label="Steam batch progress"
           id="processor-meter"
           max={processorDuration}
@@ -1163,7 +1167,7 @@ export function SteamMvpScreen() {
         <small id="proof-label">
           {clampCurrent(view.proof.ticks, view.proof.ticksTarget)}/{view.proof.ticksTarget} productive s
         </small>
-        <progress
+        <MachineProgress
           aria-label="Uninterrupted Steam proof in seconds"
           id="proof-meter"
           max={view.proof.ticksTarget}
@@ -1260,7 +1264,7 @@ export function SteamMvpScreen() {
                     {equippedTier > 0 && (
                       <div className="progress">
                         <div className="compact-measure" id="identifying-progress">{samples} / {threshold} samples</div>
-                        <progress aria-label="Samples" value={samples} max={threshold} />
+                        <MachineProgress aria-label="Samples" value={samples} max={threshold} />
                       </div>
                     )}
                     <small id="discover-vein-reason" className="compact-reason">{prospectReason}</small>
@@ -1320,7 +1324,7 @@ export function SteamMvpScreen() {
         </section>
       </section>
       <section className="compact-worksite" id="workshop" role="tabpanel" aria-labelledby="tab-workshop" hidden={tab !== "workshop"} data-requirements="M01 M02 M03">
-        {tab === "workshop" && <Production key={revision} state={state} stations={STATION_ROW_NAMES} rows={productionRows} station={station} focus={pendingFocusRef.current} open={openStation} product={product} furnaceWorkbench={<FurnaceWorkbench state={state} dispatch={store.dispatchSteam} build={() => openStation("build", "recipe-build-furnace")} />} />}
+        {tab === "workshop" && <Production resetKey={revision} state={state} stations={STATION_ROW_NAMES} rows={productionRows} station={station} focus={pendingFocusRef.current} open={openStation} product={product} furnaceWorkbench={<FurnaceWorkbench resetKey={revision} state={state} dispatch={store.dispatchSteam} build={() => openStation("build", "recipe-build-furnace")} />} />}
       </section>
       <section className="compact-worksite" id="power" role="tabpanel" aria-labelledby="tab-power" hidden={tab !== "power"} data-requirements="M03 M04 M08">
         <div className="heading">

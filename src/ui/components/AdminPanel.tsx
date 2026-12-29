@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useFocusTrap } from "../hooks/useFocusTrap";
+import { BookDialog } from "./BookDialog";
 import { selectAdminCatalog, questChapterOrder, type AdminCatalog, type AdminCatalogEntry, type AdminCategory } from "../../state/steam-selectors";
 import { store, type VeinRuntime } from "../../state/store";
 
@@ -94,38 +95,29 @@ export function AdminPanel({ vein, onClose }: AdminPanelProps) {
   );
 
   return (
-    <div
-      className="quest-book admin-book"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="admin-panel-title"
-      ref={rootRef}
+    <BookDialog
+      rootRef={rootRef}
+      extraClassName="admin-book"
+      titleId="admin-panel-title"
+      title="Admin Grants"
       onPointerDown={handlePointerDown}
+      actions={
+        <div className="mast-actions">
+          <button
+            type="button"
+            className={`button grant-all${armed ? " confirm" : ""}`}
+            ref={grantAllRef}
+            aria-pressed={armed}
+            onClick={handleGrantAll}
+          >
+            {armed ? "Confirm grant" : "Grant everything"}
+          </button>
+          <button type="button" className="quest-close" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      }
     >
-      <main className="book">
-        <header className="mast">
-          <div className="brand">
-            <div>
-              <p className="eyebrow">Infiniti Tower · Steam Age</p>
-              <h1 id="admin-panel-title">Admin Grants</h1>
-            </div>
-          </div>
-          <div className="mast-actions">
-            <button
-              type="button"
-              className={`button grant-all${armed ? " confirm" : ""}`}
-              ref={grantAllRef}
-              aria-pressed={armed}
-              onClick={handleGrantAll}
-            >
-              {armed ? "Confirm grant" : "Grant everything"}
-            </button>
-            <button type="button" className="quest-close" onClick={onClose}>
-              Close
-            </button>
-          </div>
-        </header>
-        <div className="spread">
           <nav className="chapters" aria-label="Categories">
             <h2 className="subhead">Categories</h2>
             <ul className="chapter-list">
@@ -187,8 +179,6 @@ export function AdminPanel({ vein, onClose }: AdminPanelProps) {
               </div>
             )}
           </article>
-        </div>
-      </main>
-    </div>
+    </BookDialog>
   );
 }

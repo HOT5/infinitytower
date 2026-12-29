@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { isWholeAmount } from "../../engine/furnace";
 import type { SteamState } from "../../engine/model";
 import { d, ONE, ZERO, type Decimal } from "../../lib/decimal";
 import { focusById } from "../../lib/focus";
+import { useFilteredPagination } from "../hooks/useFilteredPagination";
 import { held, selectFurnaceView, steamResourceName } from "../../state/steam-selectors";
 import type { SteamCommandInput } from "../../state/store";
 import { PixelIcon } from "./PixelIcon";
@@ -27,6 +28,7 @@ interface Props {
   state: SteamState;
   dispatch: (command: SteamCommandInput) => void;
   build: () => void;
+  resetKey?: number;
 }
 
 function quantity(text: string) {
@@ -34,9 +36,8 @@ function quantity(text: string) {
   return isWholeAmount(value) ? value : ZERO;
 }
 
-export function FurnaceWorkbench({ state, dispatch, build }: Props) {
+export function FurnaceWorkbench({ state, dispatch, build, resetKey }: Props) {
   const [selected, setSelected] = useState(0);
-  const [page, setPage] = useState(0);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
   const [drawer, setDrawer] = useState<"all" | "one" | null>(null);
@@ -44,9 +45,36 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
   const [pendingFuel, setPendingFuel] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [prevResetKey, setPrevResetKey] = useState(resetKey);
+  const oreListRef = useRef<HTMLDivElement>(null);
 
   const view = selectFurnaceView(state);
   const installed = view.installed;
+  const numberQuery = query.replace(/^\s*(?:furnace\s*)?#?/i, "").replace(/,/g, "").trim();
+  const roster = useFilteredPagination(view.units.map((_, i) => i), {
+    text: numberQuery,
+    pageSize,
+    matches: (i, q) => (filter === "All" || view.units[i].status === filter) && String(i + 1).startsWith(q),
+  });
+  const fuelRows = useFilteredPagination(view.owned, {
+    text: fuelQuery,
+    name: (fuel) => fuel.name,
+  });
+  if (prevResetKey !== resetKey) {
+    setPrevResetKey(resetKey);
+    setSelected(0);
+    roster.setPage(0);
+    setQuery("");
+    setFilter("All");
+    setDrawer(null);
+    setFuelQuery("");
+    setPendingFuel(null);
+    setConfirm(false);
+    setAmounts({});
+  }
+  useLayoutEffect(() => {
+    if (oreListRef.current !== null) oreListRef.current.scrollTop = 0;
+  }, [resetKey]);
   if (!installed) return null;
   const shared = view.shared;
   const working = view.working;
@@ -59,16 +87,9 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
   const choice = pendingFuel ?? shared;
   const choiceOwned = choice !== undefined && held(state,choice).gt(ZERO);
   const currentChoice = drawer === "all" ? choice : fuelId;
-  const matchingFuel = owned.filter(fuel => fuel.name.toLowerCase().includes(fuelQuery.trim().toLowerCase()))
-    .sort((a, b) => Number(b.resourceId === currentChoice) - Number(a.resourceId === currentChoice) ||
-      a.name.localeCompare(b.name));
-  const numberQuery = query.replace(/^\s*(?:furnace\s*)?#?/i, "").replace(/,/g, "").trim();
-  const matches: number[] = [];
-  view.units.forEach((entry, i) => {
-    if ((filter === "All" || entry.status === filter) && String(i + 1).startsWith(numberQuery)) matches.push(i);
-  });
-  const activePage = Math.min(page, Math.max(0, Math.ceil(matches.length / pageSize) - 1));
-  const visible = matches.slice(activePage * pageSize, (activePage + 1) * pageSize);
+  const matchingFuel = fuelRows.matches.sort((a, b) => Number(b.resourceId === currentChoice) - Number(a.resourceId === currentChoice) ||
+    a.name.localeCompare(b.name));
+  const { visible, matches, page: activePage, setPage } = roster;
 
   function toggleDrawer(scope: "one" | "all") {
     setDrawer(drawer === scope ? null : scope);
@@ -208,7 +229,7 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
               </button>)}
             </div>
           </div>
-          <div className="fw-ore-list" tabIndex={view.oreRows.length + view.firingRows.length > 4 ? 0 : undefined}>
+          <div className="fw-ore-list" ref={oreListRef} tabIndex={view.oreRows.length + view.firingRows.length > 4 ? 0 : undefined}>
             {view.oreRows.map(row => {
               const amount = quantity(amounts[row.oreId] ?? "1");
               return <div className="fw-ore-row" key={row.oreId}><span className="fw-icon-text"><PixelIcon name={row.oreId} pixels={stockPixels[row.oreId]} /><span><b>{name(row.oreId)}</b>

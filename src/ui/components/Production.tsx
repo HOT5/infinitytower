@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { SteamState } from "../../engine/model";
 import { type Decimal } from "../../lib/decimal";
+import { useFilteredPagination } from "../hooks/useFilteredPagination";
 import { held, steamResourceName } from "../../state/steam-selectors";
 import { stockPixels } from "./stockPixels";
 import { PixelIcon } from "./PixelIcon";
@@ -38,17 +39,32 @@ interface Props {
   rows: ProductionRow[];
   product: (id: string) => string;
   furnaceWorkbench?: ReactNode;
+  resetKey?: number;
 }
 
-export function Production({state,station,stations,focus,open,rows,product,furnaceWorkbench}: Props) {
+export function Production({state,station,stations,focus,open,rows,product,furnaceWorkbench,resetKey}: Props) {
   const [selection,setSelection] = useState(focus);
-  const [linkedFurnaceRecipe] = useState(station === "furnace" ? focus : null);
+  const [linkedFurnaceRecipe,setLinkedFurnaceRecipe] = useState(station === "furnace" ? focus : null);
   const [query,setQuery] = useState("");
   const [filter,setFilter] = useState("All");
+  const [prevResetKey,setPrevResetKey] = useState(resetKey);
   const search = useRef<HTMLInputElement>(null);
   const rail = useRef<HTMLDivElement>(null);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
   const installed = Object.keys(stations).filter(id => state.machines[id]?.installed);
   const previous = useRef(installed);
+  if (prevResetKey !== resetKey) {
+    setPrevResetKey(resetKey);
+    setQuery("");
+    setFilter("All");
+    setSelection(focus);
+    setLinkedFurnaceRecipe(station === "furnace" ? focus : null);
+    previous.current = installed;
+  }
+  useLayoutEffect(() => {
+    if (rail.current !== null) rail.current.scrollTop = 0;
+    if (scrollAreaRef.current !== null) scrollAreaRef.current.scrollTop = 0;
+  }, [resetKey]);
   useEffect(() => {
     const added = installed.find(id => !previous.current.includes(id));
     previous.current = installed;
@@ -60,8 +76,11 @@ export function Production({state,station,stations,focus,open,rows,product,furna
   const table = station === "workbench";
   const furnace = station === "furnace";
   const build = station === "build";
-  const visible = rows.filter(row => (!furnace || row.id === linkedFurnaceRecipe) && (!table || filter === "All" || category(row.id) === filter) &&
-    row.noun.toLowerCase().includes(query.trim().toLowerCase()));
+  const { visible } = useFilteredPagination(rows, {
+    text: query,
+    name: (row) => row.noun,
+    matches: (row) => (!furnace || row.id === linkedFurnaceRecipe) && (!table || filter === "All" || category(row.id) === filter),
+  });
   const selected = visible.find(row => row.id === selection) ?? visible[0];
   useEffect(() => {
     if (table) setSelection(selected?.id ?? null);
@@ -95,7 +114,7 @@ export function Production({state,station,stations,focus,open,rows,product,furna
         </label>
       </div>
       {selected ? <div className="book-split">
-        <div className="book-list bounded scrollable" key={query+filter}>
+        <div className="book-list bounded scrollable" key={query+filter} ref={scrollAreaRef}>
           {visible.map(row => {
             const ready = !row.complete && !row.reason;
             return <button key={row.id} className="filter name" aria-pressed={selected.id === row.id} onClick={() => setSelection(row.id)}>
@@ -113,7 +132,7 @@ export function Production({state,station,stations,focus,open,rows,product,furna
     </> : <>
     <h2>{build ? "Available to build" : "Recipes"}</h2>
     {!furnace && state.manualBatch && <div className="meta" role="status">{product(state.manualBatch.recipeId)} · {state.manualBatch.ticksRemaining} s</div>}
-    <div className={visible.length > 4 ? "bounded scrollable" : "bounded"}>
+    <div className={visible.length > 4 ? "bounded scrollable" : "bounded"} ref={scrollAreaRef}>
       {visible.map(row => {
         const blocked = !!row.reason || !!row.complete;
         return <article className="recipe" key={row.id}>

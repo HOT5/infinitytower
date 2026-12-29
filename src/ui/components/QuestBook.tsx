@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useFocusTrap } from "../hooks/useFocusTrap";
+import { BookDialog } from "./BookDialog";
 import {
   QUEST_CHAPTERS,
   QUEST_GLYPHS,
@@ -127,29 +128,21 @@ export function QuestBook({ entries, onClose, onProduction }: QuestBookProps) {
   if (entry === undefined || quest === undefined) return <div className="quest-book" ref={rootRef} />;
 
   return (
-    <div
-      className="quest-book"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="quest-book-title"
-      ref={rootRef}
+    <BookDialog
+      rootRef={rootRef}
+      titleId="quest-book-title"
+      title="Quest Book"
+      icon={
+        <span className="book-icon">
+          <QuestIcon name="book" scale={2} />
+        </span>
+      }
+      actions={
+        <button type="button" className="quest-close" onClick={onClose}>
+          Close
+        </button>
+      }
     >
-      <main className="book">
-        <header className="mast">
-          <div className="brand">
-            <span className="book-icon">
-              <QuestIcon name="book" scale={2} />
-            </span>
-            <div>
-              <p className="eyebrow">Infiniti Tower · Steam Age</p>
-              <h1 id="quest-book-title">Quest Book</h1>
-            </div>
-          </div>
-          <button type="button" className="quest-close" onClick={onClose}>
-            Close
-          </button>
-        </header>
-        <div className="spread">
           <nav className="chapters" aria-label="Chapters">
             <h2 className="subhead">Chapters</h2>
             <ul className="chapter-list">
@@ -248,8 +241,6 @@ export function QuestBook({ entries, onClose, onProduction }: QuestBookProps) {
               Back to quests
             </button>
           </article>
-        </div>
-      </main>
-    </div>
+    </BookDialog>
   );
 }
