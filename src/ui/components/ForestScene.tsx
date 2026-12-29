@@ -254,7 +254,7 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
       particlesRef.current = stepParticles(particlesRef.current, dt);
       publishFalling();
       if (!document.hidden) drawRef.current();
-      if (isIdle()) {
+      if (reducedRef.current && isIdle()) {
         cancelAnimationFrame(raf);
         running = false;
         return;

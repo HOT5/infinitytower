@@ -366,7 +366,29 @@ describe("Steam MVP shell — forest scene", () => {
     expect(sceneCanvas().getAttribute("data-forest-flint")).toBe("0");
   });
 
-  it("parks the forest render loop when idle and resumes it on a riverbank pulse", () => {
+  const mockReducedMotion = (): void => {
+    vi.spyOn(window, "matchMedia").mockImplementation((query: string) =>
+      ({
+        matches: query.includes("reduced"),
+        media: query,
+        onchange: null,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList,
+    );
+  };
+
+  it("keeps the forest loop ticking while the forest screen is selected", () => {
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
+    openForest();
+    const mounted = getContext.mock.calls.length;
+    vi.advanceTimersByTime(1000);
+    expect(getContext.mock.calls.length).toBeGreaterThan(mounted + 10);
+  });
+
+  it("parks the forest loop after one drawn frame when idle under reduced motion", () => {
+    mockReducedMotion();
     const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
     openForest();
     const mounted = getContext.mock.calls.length;
@@ -375,16 +397,20 @@ describe("Steam MVP shell — forest scene", () => {
     expect(firstFrame).toBe(mounted + 1);
     vi.advanceTimersByTime(1000);
     expect(getContext.mock.calls.length).toBe(firstFrame);
+  });
+
+  it("runs the forest loop through a riverbank pulse window under reduced motion and re-parks", () => {
+    mockReducedMotion();
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
+    openForest();
+    vi.advanceTimersByTime(16);
+    const parked = getContext.mock.calls.length;
     fireEvent.click(document.getElementById("forest-dirt")!);
-    vi.advanceTimersByTime(16);
-    expect(getContext.mock.calls.length).toBe(firstFrame + 1);
-    vi.advanceTimersByTime(16);
-    expect(getContext.mock.calls.length).toBe(firstFrame + 2);
     vi.advanceTimersByTime(1000);
-    const reparked = getContext.mock.calls.length;
-    expect(reparked).toBeGreaterThan(firstFrame + 2);
+    const afterWindow = getContext.mock.calls.length;
+    expect(afterWindow).toBeGreaterThan(parked);
     vi.advanceTimersByTime(1000);
-    expect(getContext.mock.calls.length).toBe(reparked);
+    expect(getContext.mock.calls.length).toBe(afterWindow);
   });
 });
 
