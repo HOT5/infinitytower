@@ -72,6 +72,7 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
   const capacity = fire ? fire.heat.add(fire.reserved.mul(fireRate)).floor() : plan?.capacity ?? ZERO;
   const remaining = count.sub(capacity).max(ZERO);
   const nextOre = Object.keys(unit.ores)[0];
+  const oreRows = Object.entries(furnaceOres).filter(([id]) => held(id).gte(ONE));
   const shortage = plan ? plan.units.sub(held(plan.fuel.resourceId)).max(ZERO) : ZERO;
   const canStart = !fire && !legacy && count.gt(ZERO) && !!plan && plan.capacity.gt(ZERO) && shortage.eq(ZERO);
 
@@ -209,20 +210,22 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
           </div>
         </div>
         <section className="fw-well"><h3>Load from inventory</h3>
-          {Object.entries(furnaceOres).filter(([id]) => held(id).gte(ONE)).map(([id, ingot]) => {
-            const amount = quantity(amounts[id] ?? "1");
-            return <div className="fw-ore-row" key={id}><span className="fw-icon-text"><PixelIcon name={id} pixels={stockPixels[id]} /><span><b>{name(id)}</b>
-              <small>{held(id).toString()} in inventory · makes {name(ingot).toLowerCase()}</small></span></span>
-              <input aria-label={`Quantity of ${name(id)} to load`} inputMode="numeric" value={amounts[id] ?? "1"}
-                onChange={event => setAmounts({ ...amounts, [id]: event.target.value })} />
-              <button className="filter" id={`smelt-${id}`} aria-label={`Load ${name(id)}`} disabled={amount.lt(ONE) || amount.gt(held(id))}
-                onClick={() => {
-                  dispatch({ kind: "loadFurnaceOre", index, oreId: id, amount, nowMs: Date.now() });
-                  setAmounts({ ...amounts, [id]: "1" });
-                }}>Load</button>
-            </div>;
-          })}
-          {!Object.keys(furnaceOres).some(id => held(id).gte(ONE)) && <p className="meta">No smeltable ore in inventory.</p>}
+          <div className="fw-ore-list" tabIndex={oreRows.length > 4 ? 0 : undefined}>
+            {oreRows.map(([id, ingot]) => {
+              const amount = quantity(amounts[id] ?? "1");
+              return <div className="fw-ore-row" key={id}><span className="fw-icon-text"><PixelIcon name={id} pixels={stockPixels[id]} /><span><b>{name(id)}</b>
+                <small>{held(id).toString()} in inventory · makes {name(ingot).toLowerCase()}</small></span></span>
+                <input aria-label={`Quantity of ${name(id)} to load`} inputMode="numeric" value={amounts[id] ?? "1"}
+                  onChange={event => setAmounts({ ...amounts, [id]: event.target.value })} />
+                <button className="filter" id={`smelt-${id}`} aria-label={`Load ${name(id)}`} disabled={amount.lt(ONE) || amount.gt(held(id))}
+                  onClick={() => {
+                    dispatch({ kind: "loadFurnaceOre", index, oreId: id, amount, nowMs: Date.now() });
+                    setAmounts({ ...amounts, [id]: "1" });
+                  }}>Load</button>
+              </div>;
+            })}
+          </div>
+          {!oreRows.length && <p className="meta">No smeltable ore in inventory.</p>}
         </section>
         {!fire && !legacy && count.gt(ZERO) && plan && <div className="fw-line meta"><span>Fuel to load</span>
           <span>{plan.units.toString()} × {name(plan.fuel.resourceId)}</span></div>}

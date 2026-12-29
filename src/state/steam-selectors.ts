@@ -175,6 +175,7 @@ const RESOURCE_NAMES: Readonly<Record<string, string>> = {
   "clay-bucket": "Clay bucket",
   "oven-gloves": "Oven gloves",
   ironIngot: "Iron ingot",
+  goldIngot: "Gold ingot",
   brick: "Brick",
   "redstone-ore": "Redstone ore",
   "redstone-dust": "Redstone dust",

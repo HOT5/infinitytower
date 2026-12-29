@@ -127,6 +127,7 @@ export const steamContent: SteamContent = {
     "clay-bucket",
     "oven-gloves",
     "ironIngot",
+    "goldIngot",
     "brick",
     "redstone-ore",
     "redstone-dust",

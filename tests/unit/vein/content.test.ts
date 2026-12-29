@@ -187,6 +187,7 @@ describe("vein content catalog — contract exactness (quickstart Scenario 1)", 
       { ingotId: "copperIngot", sources: ["copper", "chalcopyrite", "malachite"] },
       { ingotId: "tinIngot", sources: ["tin", "cassiterite", "cassiteritesand"] },
       { ingotId: "ironIngot", sources: ["iron", "magnetite", "brownlimonite", "yellowlimonite", "bandediron", "graniticmineralsand", "basalticmineralsand"] },
+      { ingotId: "goldIngot", sources: ["gold"] },
     ]);
     expect(veinContent.directUseExempt).toEqual(["coal", "lignite"]);
     expect(veinContent.tuning).toEqual({
