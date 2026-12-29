@@ -365,6 +365,27 @@ describe("Steam MVP shell — forest scene", () => {
     fireEvent.click(sceneCanvas());
     expect(sceneCanvas().getAttribute("data-forest-flint")).toBe("0");
   });
+
+  it("parks the forest render loop when idle and resumes it on a riverbank pulse", () => {
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
+    openForest();
+    const mounted = getContext.mock.calls.length;
+    vi.advanceTimersByTime(16);
+    const firstFrame = getContext.mock.calls.length;
+    expect(firstFrame).toBe(mounted + 1);
+    vi.advanceTimersByTime(1000);
+    expect(getContext.mock.calls.length).toBe(firstFrame);
+    fireEvent.click(document.getElementById("forest-dirt")!);
+    vi.advanceTimersByTime(16);
+    expect(getContext.mock.calls.length).toBe(firstFrame + 1);
+    vi.advanceTimersByTime(16);
+    expect(getContext.mock.calls.length).toBe(firstFrame + 2);
+    vi.advanceTimersByTime(1000);
+    const reparked = getContext.mock.calls.length;
+    expect(reparked).toBeGreaterThan(firstFrame + 2);
+    vi.advanceTimersByTime(1000);
+    expect(getContext.mock.calls.length).toBe(reparked);
+  });
 });
 
 describe("Steam MVP shell — mine prospect lock and identification readout", () => {

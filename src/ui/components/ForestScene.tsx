@@ -95,6 +95,7 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
   const drawRef = useRef<() => void>(() => undefined);
   const fallsRef = useRef<string[]>([]);
   const fallingRef = useRef(-1);
+  const kickRef = useRef<() => void>(() => undefined);
 
   const publishFalling = (): void => {
     const canvas = canvasRef.current;
@@ -141,7 +142,7 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
     }
     ctx.drawImage(terrain, 0, 0);
     paintExtended(ctx, SCENE_W, SCENE_H, SCENE_LEFT, SCENE_TOP, () =>
-      drawWater(ctx, timeRef.current, glintsRef.current),
+      drawWater(ctx, reducedRef.current ? 0 : timeRef.current, glintsRef.current),
     );
     ctx.translate(SCENE_LEFT, SCENE_TOP);
     paintClayPatch(paint);
@@ -173,6 +174,7 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
     const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     const updateMotion = (): void => {
       reducedRef.current = motion?.matches ?? false;
+      if (!reducedRef.current) kickRef.current();
     };
     updateMotion();
     motion?.addEventListener?.("change", updateMotion);
@@ -217,6 +219,16 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
+    let running = false;
+    const windowActive = (start: number | undefined): boolean =>
+      start !== undefined && timeRef.current - start < RIVERBANK_DURATION;
+    const isIdle = (): boolean => {
+      if (treesRef.current.some((tree) => tree.fall.phase !== "ready")) return false;
+      if (particlesRef.current.length > 0) return false;
+      if (shakeRef.current !== 0) return false;
+      if (windowActive(flintRef.current)) return false;
+      return RIVERBANK_ACTIONS.every((action) => !windowActive(riverbankRef.current[action]));
+    };
     const loop = (now: number): void => {
       const dt = Math.min(0.033, Math.max(0, (now - last) / 1000));
       last = now;
@@ -242,9 +254,21 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
       particlesRef.current = stepParticles(particlesRef.current, dt);
       publishFalling();
       if (!document.hidden) drawRef.current();
+      if (isIdle()) {
+        cancelAnimationFrame(raf);
+        running = false;
+        return;
+      }
       raf = requestAnimationFrame(loop);
     };
-    raf = requestAnimationFrame(loop);
+    const ensureRunning = (): void => {
+      if (running) return;
+      running = true;
+      last = performance.now();
+      raf = requestAnimationFrame(loop);
+    };
+    kickRef.current = ensureRunning;
+    ensureRunning();
     return () => cancelAnimationFrame(raf);
   }, []);
 
@@ -254,9 +278,11 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
         flintRef.current = timeRef.current;
         flintCountRef.current += 1;
         canvasRef.current?.setAttribute("data-forest-flint", String(flintCountRef.current));
+        kickRef.current();
         return;
       }
       riverbankRef.current[key] = timeRef.current;
+      kickRef.current();
     },
     fell: () => {
       audioRef.current?.unlock();
@@ -265,6 +291,7 @@ export const ForestScene = forwardRef<ForestSceneHandle>(function ForestScene(_p
       if (standing.length === 0) return;
       const tree = standing[Math.floor(Math.random() * standing.length)];
       if (strikeFall(tree.fall)) {
+        kickRef.current();
         audioRef.current?.play("strike", tree.seed);
         burst(particlesRef.current, tree.shape.x, tree.shape.y, 3, 0, 20, 47, timeRef.current);
         const [ux, uy] = fallDir(tree.shape);
