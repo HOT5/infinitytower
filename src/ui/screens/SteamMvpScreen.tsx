@@ -18,7 +18,6 @@ import { equippedLevel } from "../../engine/vein";
 import type { VeinCell } from "../../engine/model";
 import { steamContent, veinContent } from "../../content";
 import { createInitialSteamState } from "../../engine/steam";
-import { SAVE_KEY, STEAM_BACKUP_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../../engine/save/schema";
 import { ZERO } from "../../lib/decimal";
 import { focusById } from "../../lib/focus";
 import { store, type SteamTransition } from "../../state/store";
@@ -496,20 +495,9 @@ export function SteamMvpScreen() {
 
   const handleResetProgress = (): void => {
     setSettingsOpen(false);
-    let storageOk = true;
-    try {
-      localStorage.removeItem(VEIN_SAVE_KEY);
-      localStorage.removeItem(SAVE_KEY);
-      localStorage.removeItem(STEAM_SAVE_KEY);
-      localStorage.removeItem(STEAM_BACKUP_KEY);
-    } catch {
-      storageOk = false;
-    }
-    store.dispatch({ type: "reset" });
-    store.reinitVein();
+    const storageOk = store.resetSteamProfile();
     setSampling(false);
     setDiscovery(null);
-    store.reinitSteam();
     setTab("forest");
     focusById("tab-gathering");
     announce("system", storageOk ? "Progress reset." : "Storage unavailable — reset applies to this session only.");

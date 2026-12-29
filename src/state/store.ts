@@ -29,7 +29,7 @@ import {
   startAutosave,
   startVeinAutosave,
 } from "../engine/save/storage";
-import { SAVE_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../engine/save/schema";
+import { SAVE_KEY, STEAM_BACKUP_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../engine/save/schema";
 import type { SteamRecoveryView } from "./steam-selectors";
 
 type DistributiveOmit<T, K extends keyof T> = T extends unknown ? Omit<T, K> : never;
@@ -155,6 +155,7 @@ export interface Store {
   exportSteam(): string | null;
   importSteam(text: string): { ok: true } | { ok: false; reason: string };
   startNewSteamProfile(): void;
+  resetSteamProfile(): boolean;
   reinitSteam(nowMs?: number): void;
   getVein(): VeinRuntime;
   dispatchVein(command: VeinCommand): VeinTransition;
@@ -286,6 +287,23 @@ export function createStore(): Store {
     veinRuntime = initVeinRuntime(nowMs);
     emit();
   };
+  const resetSteamProfile = (): boolean => {
+    let storageOk = true;
+    try {
+      localStorage.removeItem(VEIN_SAVE_KEY);
+      localStorage.removeItem(SAVE_KEY);
+      localStorage.removeItem(STEAM_SAVE_KEY);
+      localStorage.removeItem(STEAM_BACKUP_KEY);
+    } catch {
+      storageOk = false;
+    }
+    resetGame();
+    coalState = createInitialMiningState(content, Date.now());
+    emit();
+    reinitVein();
+    reinitSteam();
+    return storageOk;
+  };
   return {
     getState,
     subscribe: (listener) => {
@@ -318,6 +336,7 @@ export function createStore(): Store {
     },
     importSteam,
     startNewSteamProfile,
+    resetSteamProfile,
     reinitSteam,
     getVein,
     dispatchVein,
