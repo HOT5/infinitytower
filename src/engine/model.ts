@@ -193,7 +193,7 @@ export interface ReplayResult {
 
 export type ResumeResult =
   | { ok: true; state: SteamState; summary: ReplaySummary }
-  | { ok: false; raw: unknown; reason: string };
+  | { ok: false; raw: unknown; reason: string; slotProtected?: boolean };
 
 export interface UtilityReservation {
   machineId: MachineId;

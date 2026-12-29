@@ -77,10 +77,7 @@ export function resetGame(): void {
   }
 }
 
-let steamSlotProtected = false;
-
 export function loadSteamGame(nowMs: number, content: SteamContent): ResumeResult {
-  steamSlotProtected = false;
   let steamRaw: string | null = null;
   let legacyRaw: string | null = null;
   try {
@@ -88,8 +85,7 @@ export function loadSteamGame(nowMs: number, content: SteamContent): ResumeResul
     legacyRaw = localStorage.getItem(SAVE_KEY);
   } catch (err) {
     console.warn("[steam-save] read failed:", err);
-    steamSlotProtected = true;
-    return { ok: false, raw: null, reason: "storage read failed" };
+    return { ok: false, raw: null, reason: "storage read failed", slotProtected: true };
   }
   const candidateRaw = steamRaw ?? legacyRaw;
   if (candidateRaw === null) {
@@ -101,20 +97,17 @@ export function loadSteamGame(nowMs: number, content: SteamContent): ResumeResul
     parsed = JSON.parse(candidateRaw);
   } catch (err) {
     console.warn("[steam-save] invalid payload, preserving bytes:", err);
-    steamSlotProtected = true;
-    return { ok: false, raw: candidateRaw, reason: "invalid JSON payload" };
+    return { ok: false, raw: candidateRaw, reason: "invalid JSON payload", slotProtected: true };
   }
   const result = resumeSteamSave(parsed, nowMs, content);
   if (!result.ok) {
-    steamSlotProtected = true;
-    return result;
+    return { ...result, slotProtected: true };
   }
   saveSteamGame(result.state, nowMs);
   return result;
 }
 
 export function saveSteamGame(state: SteamState, nowMs: number): boolean {
-  if (steamSlotProtected) return false;
   try {
     localStorage.setItem(STEAM_SAVE_KEY, JSON.stringify(toSteamEnvelope(state, nowMs)));
     return true;
@@ -143,7 +136,6 @@ export function importSteamSave(text: string, nowMs: number, content: SteamConte
     const current = localStorage.getItem(STEAM_SAVE_KEY);
     if (current !== null) localStorage.setItem(STEAM_BACKUP_KEY, current);
     localStorage.setItem(STEAM_SAVE_KEY, JSON.stringify(toSteamEnvelope(result.state, nowMs)));
-    steamSlotProtected = false;
     return result;
   } catch (err) {
     console.warn("[steam-save] import write failed; active slot preserved:", err);

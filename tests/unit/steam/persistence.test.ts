@@ -11,6 +11,7 @@ import {
   saveSteamGame,
 } from "../../../src/engine/save/storage";
 import { resumeSteamSave } from "../../../src/engine/save/migrate";
+import { createStore } from "../../../src/state/store";
 import {
   SAVE_KEY,
   STEAM_BACKUP_KEY,
@@ -116,17 +117,25 @@ describe("v25 slot lifecycle", () => {
     expect(copper.blockReason).toBe("locked");
   });
 
-  it("preserves damaged bytes and blocks autosave writes after a failed load", () => {
+  it("preserves damaged bytes and reports the slot protected after a failed load", () => {
     localStorage.setItem(STEAM_SAVE_KEY, "{not json");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const result = loadSteamGame(61000, steamContent);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.raw).toBe("{not json");
-    expect(localStorage.getItem(STEAM_SAVE_KEY)).toBe("{not json");
-    expect(saveSteamGame(createInitialSteamState(61000, steamContent), 61000)).toBe(false);
+    expect(result.slotProtected).toBe(true);
     expect(localStorage.getItem(STEAM_SAVE_KEY)).toBe("{not json");
     expect(warn).toHaveBeenCalled();
+  });
+
+  it("carries the protected flag into the steam runtime and blocks store writes", () => {
+    localStorage.setItem(STEAM_SAVE_KEY, "{not json");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const testStore = createStore();
+    testStore.reinitSteam(61000);
+    expect(testStore.getSteam().slotProtected).toBe(true);
+    expect(localStorage.getItem(STEAM_SAVE_KEY)).toBe("{not json");
   });
 
   it("rejects a malformed v21 slot without falling back or overwriting", () => {

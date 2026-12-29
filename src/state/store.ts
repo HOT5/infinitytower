@@ -91,6 +91,7 @@ export interface SteamRuntime {
   recovery: SteamRecoveryView | null;
   originalRaw: string | null;
   storageProblem: string | null;
+  slotProtected: boolean;
 }
 
 function initSteamRuntime(nowMs: number): SteamRuntime {
@@ -106,6 +107,7 @@ function initSteamRuntime(nowMs: number): SteamRuntime {
       recovery: { reason: "storage read failed" },
       originalRaw: null,
       storageProblem: STORAGE_PROBLEM,
+      slotProtected: true,
     };
   }
   const result = loadSteamGame(nowMs, steamContent);
@@ -116,6 +118,7 @@ function initSteamRuntime(nowMs: number): SteamRuntime {
       recovery: { reason: result.reason },
       originalRaw: typeof result.raw === "string" ? result.raw : (steamRaw ?? legacyRaw),
       storageProblem: result.raw === null ? STORAGE_PROBLEM : null,
+      slotProtected: result.slotProtected === true,
     };
   }
   const migrated = result.state.legacy !== undefined;
@@ -125,6 +128,7 @@ function initSteamRuntime(nowMs: number): SteamRuntime {
     recovery: null,
     originalRaw: migrated ? legacyRaw : null,
     storageProblem: null,
+    slotProtected: false,
   };
 }
 
@@ -182,6 +186,11 @@ export function createStore(): Store {
     veinRuntime ??= initVeinRuntime(Date.now());
     return veinRuntime;
   };
+  const persistSteam = (runtime: SteamRuntime, state: SteamState, nowMs: number, save: boolean): SteamRuntime => {
+    if (!save || runtime.storageProblem !== null) return runtime;
+    const saved = !runtime.slotProtected && saveSteamGame(state, nowMs);
+    return saved ? runtime : { ...runtime, storageProblem: STORAGE_PROBLEM };
+  };
   const dispatch = (action: Action): void => {
     if (action.type === "reset") {
       resetGame();
@@ -202,11 +211,7 @@ export function createStore(): Store {
     const nowMs = Date.now();
     const transition = applySteamCommand(previous.state, { ...command, nowMs }, steamContent);
     if (command.kind === "tick" && transition.state === previous.state) return null;
-    steamRuntime = { ...previous, state: transition.state };
-    if (command.kind !== "tick" && steamRuntime.storageProblem === null) {
-      const saved = saveSteamGame(transition.state, nowMs);
-      if (!saved) steamRuntime = { ...steamRuntime, storageProblem: STORAGE_PROBLEM };
-    }
+    steamRuntime = persistSteam({ ...previous, state: transition.state }, transition.state, nowMs, command.kind !== "tick");
     emit();
     return { ...transition, gain: deltaFor(previous.state, transition.state, steamContent) };
   };
@@ -215,11 +220,7 @@ export function createStore(): Store {
     const current = runtime.state;
     if (current?.legacy === undefined) return;
     const next: SteamState = { ...current, legacy: { ...current.legacy, enabled: !current.legacy.enabled } };
-    steamRuntime = { ...runtime, state: next };
-    if (steamRuntime.storageProblem === null) {
-      const saved = saveSteamGame(next, Date.now());
-      if (!saved) steamRuntime = { ...steamRuntime, storageProblem: STORAGE_PROBLEM };
-    }
+    steamRuntime = persistSteam({ ...runtime, state: next }, next, Date.now(), true);
     emit();
   };
   const importSteam = (text: string): { ok: true } | { ok: false; reason: string } => {
@@ -230,6 +231,7 @@ export function createStore(): Store {
       state: result.state,
       recovery: null,
       storageProblem: null,
+      slotProtected: false,
     };
     emit();
     return { ok: true };
@@ -244,6 +246,7 @@ export function createStore(): Store {
           state: result.state,
           recovery: null,
           storageProblem: NEW_PROFILE_NOTE,
+          slotProtected: false,
         }
       : {
           ...getSteam(),
