@@ -373,4 +373,38 @@ describe("Furnace Workbench", () => {
     expect(stock(state, "creosote")).toBe("0.6875");
     expect(state.furnaceWork[1].fire).toBeNull();
   });
+
+  it("one-click sequence: loading then starting from idle and empty lights the furnace", () => {
+    let state = toFurnace();
+    const nowMs = state.cursorMs;
+    state = { ...state, inventory: { ...state.inventory, copper: d(3), charcoal: d(1) } };
+    state = applySteamCommand(state, { kind: "loadFurnaceOre", index: 0, oreId: "copper", amount: d(1), nowMs }, S).state;
+    const start = applySteamCommand(state, { kind: "startFurnace", index: 0, nowMs }, S);
+    expect(start.blockReason).toBeNull();
+    expect(stock(start.state, "copper")).toBe("2");
+    expect(stock(start.state, "charcoal")).toBe("0");
+    expect(start.state.furnaceWork[0].ores.copper.toString()).toBe("1");
+    expect(start.state.furnaceWork[0].fire?.resourceId).toBe("charcoal");
+  });
+
+  it("keeps batching loads while the furnace sits idle and unlit", () => {
+    let state = toFurnace();
+    const nowMs = state.cursorMs;
+    state = { ...state, inventory: { ...state.inventory, copper: d(9) } };
+    state = applySteamCommand(state, { kind: "loadFurnaceOre", index: 0, oreId: "copper", amount: d(2), nowMs }, S).state;
+    state = applySteamCommand(state, { kind: "loadFurnaceOre", index: 0, oreId: "copper", amount: d(3), nowMs }, S).state;
+    expect(stock(state, "copper")).toBe("4");
+    expect(state.furnaceWork[0].ores.copper.toString()).toBe("5");
+    expect(state.furnaceWork[0].fire).toBeNull();
+  });
+
+  it("blocks the one-click start while fuel is short and leaves the load in place", () => {
+    let state = toFurnace();
+    const nowMs = state.cursorMs;
+    state = { ...state, inventory: { ...state.inventory, copper: d(2), charcoal: d(0) } };
+    state = applySteamCommand(state, { kind: "loadFurnaceOre", index: 0, oreId: "copper", amount: d(2), nowMs }, S).state;
+    const start = applySteamCommand(state, { kind: "startFurnace", index: 0, nowMs }, S);
+    expect(start.blockReason).toBe("missing-input");
+    expect(state.furnaceWork[0].ores.copper.toString()).toBe("2");
+  });
 });

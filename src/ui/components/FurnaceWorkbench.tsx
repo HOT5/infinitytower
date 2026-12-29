@@ -2,7 +2,7 @@ import { useState } from "react";
 import { steamContent } from "../../content";
 import { furnaceFuelPlan, furnaceFuels, furnaceLoad, furnaceOreCount, furnaceOres, isWholeAmount } from "../../engine/furnace";
 import type { FurnaceCommand, SteamState } from "../../engine/model";
-import { d, ONE, ZERO } from "../../lib/decimal";
+import { d, ONE, ZERO, type Decimal } from "../../lib/decimal";
 import { steamResourceName } from "../../state/steam-selectors";
 import { PixelIcon } from "./PixelIcon";
 import { stockPixels } from "./stockPixels";
@@ -11,6 +11,16 @@ import "./furnace-workbench.css";
 const fuels = furnaceFuels(steamContent);
 const pageSize = 6;
 const statuses = ["All", "Idle", "Working", "Out of fuel"];
+const presets = ["1", "10", "Max"] as const;
+
+function presetLabel(preset: (typeof presets)[number]) {
+  return preset === "Max" ? "Set all quantities to the max held" : `Set all quantities to ${preset}`;
+}
+
+function presetAmount(preset: (typeof presets)[number], heldAmount: Decimal): string {
+  const target = preset === "Max" ? heldAmount : preset === "10" ? d(10) : ONE;
+  return heldAmount.lt(target) ? heldAmount.toString() : target.toString();
+}
 
 interface Props {
   state: SteamState;
@@ -69,6 +79,7 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
   const visible = matches.slice(activePage * pageSize, (activePage + 1) * pageSize);
   const count = furnaceOreCount(unit);
   const fire = unit.fire;
+  const oneClick = !fire && !legacy && count.eq(ZERO);
   const fireRate = fuels.find(fuel => fuel.resourceId === fire?.resourceId)?.orePerUnit ?? ZERO;
   const capacity = fire ? fire.heat.add(fire.reserved.mul(fireRate)).floor() : plan?.capacity ?? ZERO;
   const remaining = count.sub(capacity).max(ZERO);
@@ -223,7 +234,14 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
             {remaining.gt(ZERO) && <p className="warn">{remaining.toString()} ore will stay loaded.</p>}
           </div>
         </div>
-        <section className="fw-well"><h3>Load from inventory</h3>
+        <section className="fw-well"><div className="fw-line"><h3>Load from inventory</h3>
+            <div className="fw-presets" role="group" aria-label="Quantity presets">
+              {presets.map(preset => <button key={preset} className="filter" aria-label={presetLabel(preset)}
+                onClick={() => setAmounts(Object.fromEntries(oreRows.map(([id]) => [id, presetAmount(preset, held(id))])))}>
+                {preset}
+              </button>)}
+            </div>
+          </div>
           <div className="fw-ore-list" tabIndex={oreRows.length > 4 ? 0 : undefined}>
             {oreRows.map(([id, ingot]) => {
               const amount = quantity(amounts[id] ?? "1");
@@ -231,11 +249,13 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
                 <small>{held(id).toString()} in inventory · makes {name(ingot).toLowerCase()}</small></span></span>
                 <input aria-label={`Quantity of ${name(id)} to load`} inputMode="numeric" value={amounts[id] ?? "1"}
                   onChange={event => setAmounts({ ...amounts, [id]: event.target.value })} />
-                <button className="filter" id={`smelt-${id}`} aria-label={`Load ${name(id)}`} disabled={amount.lt(ONE) || amount.gt(held(id))}
+                <button className="filter" id={`smelt-${id}`} aria-label={`${oneClick ? "Smelt" : "Load"} ${name(id)}`}
+                  disabled={amount.lt(ONE) || amount.gt(held(id))}
                   onClick={() => {
                     dispatch({ kind: "loadFurnaceOre", index, oreId: id, amount, nowMs: Date.now() });
+                    if (oneClick) dispatch({ kind: "startFurnace", index, nowMs: Date.now() });
                     setAmounts({ ...amounts, [id]: "1" });
-                  }}>Load</button>
+                  }}>{oneClick ? "Smelt" : "Load"}</button>
               </div>;
             })}
           </div>
