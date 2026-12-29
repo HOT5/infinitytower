@@ -208,7 +208,7 @@ const SOURCE_LABELS: Readonly<Record<string, string>> = {
   "forest-dirt": "Dig dirt",
   "forest-sand": "Collect sand",
   "field-scavenge": "Scavenge the field",
-  "mine-stone": "Collect loose stone",
+  "mine-stone": "Dig stone",
   "mine-copper": "Mine copper",
   "mine-tin": "Mine tin",
   "mine-iron": "Mine iron",

@@ -1300,10 +1300,10 @@ export function SteamMvpScreen() {
                       {equippedTier < 1 ? "Requires Flint pickaxe." : message.owner !== "mine-stone" ? "+1 Stone per dig" : ""}
                     </small>
                   </div>
-                  <button className="button" id="mine-stone" aria-label="Dig stone"
+                  <button className="button" id="mine-stone" aria-label={steamSourceLabel("mine-stone")}
                     aria-disabled={equippedTier < 1}
                     aria-describedby={equippedTier < 1 ? "mine-stone-reason" : undefined}
-                    onClick={onMineStonePress}>Dig stone</button>
+                    onClick={onMineStonePress}>{steamSourceLabel("mine-stone")}</button>
                 </div>
               </section>
             </div>
