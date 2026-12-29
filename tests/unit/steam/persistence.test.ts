@@ -395,6 +395,15 @@ describe("v25 slot lifecycle", () => {
     if (gathered === null) throw new Error("expected a gather transition");
     expect(gathered.blockReason).toBeNull();
     expect(stock(gathered.state, "stone")).toBe("1");
+
+    let notifications = 0;
+    const unsubscribe = testStore.subscribe(() => {
+      notifications += 1;
+    });
+    const stopStart = testStore.start();
+    expect(notifications).toBe(1);
+    stopStart();
+    unsubscribe();
   });
 });
 

@@ -332,6 +332,7 @@ export function createStore(): Store {
       getState();
       getSteam();
       getVein();
+      emit();
       const stopVeinAutosave = startVeinAutosave(() => getVein().state, () => Date.now());
       return () => {
         stopVeinAutosave();
