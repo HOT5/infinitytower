@@ -14,6 +14,7 @@ const firingRecipes = furnaceFiringRecipes(steamContent);
 const pageSize = 6;
 const statuses = ["All", "Idle", "Working", "Out of fuel"];
 const presets = ["1", "10", "Max"] as const;
+const smeltAction = "Smelt";
 
 function presetLabel(preset: (typeof presets)[number]) {
   return preset === "Max" ? "Set all quantities to the max held" : `Set all quantities to ${preset}`;
@@ -264,20 +265,20 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
                 <small>{held(id).toString()} in inventory · makes {name(ingot).toLowerCase()}</small></span></span>
                 <input aria-label={`Quantity of ${name(id)} to load`} inputMode="numeric" value={amounts[id] ?? "1"}
                   onChange={event => setAmounts({ ...amounts, [id]: event.target.value })} />
-                <button className="filter" id={`smelt-${id}`} aria-label={`Smelt ${name(id)}`}
+                <button className="filter" id={`smelt-${id}`} aria-label={`${smeltAction} ${name(id)}`}
                   disabled={amount.lt(ONE) || amount.gt(held(id))}
                   onClick={() => {
                     dispatch({ kind: "loadFurnaceOre", index, oreId: id, amount, nowMs: Date.now() });
                     if (freshStart) dispatch({ kind: "startFurnace", index, nowMs: Date.now() });
                     setAmounts({ ...amounts, [id]: "1" });
-                  }}>Smelt</button>
+                  }}>{smeltAction}</button>
               </div>;
             })}
             {firingRows.map(row =>
               <div className="fw-ore-row fw-fire-row" key={row.recipe.id}><span className="fw-icon-text"><PixelIcon name={row.oreId} pixels={stockPixels[row.oreId]} /><span><b>{steamRecipeLabel(row.recipe.id)}</b>
                 <small>{held(row.oreId).toString()} in inventory · makes {name(row.outputId).toLowerCase()}</small></span></span>
-                <button className="filter" aria-label={`Fire ${name(row.oreId)}`} disabled={held(row.oreId).lt(row.need) || !slotFree || (firingFuel !== null && held(firingFuel.resourceId).lt(firingFuel.amount))}
-                  onClick={() => dispatch({ kind: "startRecipe", recipeId: row.recipe.id, nowMs: Date.now() })}>Fire</button>
+                <button className="filter" aria-label={`${smeltAction} ${name(row.oreId)}`} disabled={held(row.oreId).lt(row.need) || !slotFree || (firingFuel !== null && held(firingFuel.resourceId).lt(firingFuel.amount))}
+                  onClick={() => dispatch({ kind: "startRecipe", recipeId: row.recipe.id, nowMs: Date.now() })}>{smeltAction}</button>
               </div>)}
           </div>
           {!oreRows.length && !firingRows.length && <p className="meta">No smeltable ore in inventory.</p>}
