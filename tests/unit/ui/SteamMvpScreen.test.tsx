@@ -79,7 +79,7 @@ describe("Steam MVP shell — machine states", () => {
     render(<SteamMvpScreen />);
     fireEvent.click(screen.getByRole("tab", { name: "Production" }));
     fireEvent.click(screen.getByTitle("Furnace"));
-    expect(screen.getByText("Finishing current work · 2 s")).toBeVisible();
+    expect(screen.getByText("Working · Alloy bronze · 2 s")).toBeVisible();
     expect(screen.getByRole("button", { name: "Start smelting in #1" })).toBeDisabled();
   });
 

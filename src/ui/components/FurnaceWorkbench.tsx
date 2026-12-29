@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { steamContent } from "../../content";
-import { furnaceFuelPlan, furnaceFuels, furnaceLoad, furnaceOreCount, furnaceOres, isWholeAmount } from "../../engine/furnace";
-import type { FurnaceCommand, SteamState } from "../../engine/model";
+import { furnaceFiringRecipes, furnaceFuelPlan, furnaceFuels, furnaceLoad, furnaceOreCount, furnaceOres, isWholeAmount } from "../../engine/furnace";
+import { furnaceFuelSpend } from "../../engine/steam";
+import type { SteamCommand, SteamState } from "../../engine/model";
 import { d, ONE, ZERO, type Decimal } from "../../lib/decimal";
-import { steamResourceName } from "../../state/steam-selectors";
+import { steamRecipeLabel, steamResourceName } from "../../state/steam-selectors";
 import { PixelIcon } from "./PixelIcon";
 import { stockPixels } from "./stockPixels";
 import "./furnace-workbench.css";
 
 const fuels = furnaceFuels(steamContent);
+const firingRecipes = furnaceFiringRecipes(steamContent);
 const pageSize = 6;
 const statuses = ["All", "Idle", "Working", "Out of fuel"];
 const presets = ["1", "10", "Max"] as const;
@@ -29,7 +31,7 @@ function oreCountLabel(count: Decimal): string {
 
 interface Props {
   state: SteamState;
-  dispatch: (command: FurnaceCommand) => void;
+  dispatch: (command: SteamCommand) => void;
   build: () => void;
 }
 
@@ -91,6 +93,14 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
   const remaining = count.sub(capacity).max(ZERO);
   const nextOre = Object.keys(unit.ores)[0];
   const oreRows = Object.entries(furnaceOres).filter(([id]) => held(id).gte(ONE));
+  const firingRows = firingRecipes.flatMap(recipe => {
+    const input = Object.entries(recipe.inputs)[0];
+    const output = Object.entries(recipe.outputs)[0];
+    if (!input || !output || held(input[0]).lt(ONE)) return [];
+    return [{ recipe, oreId: input[0], need: input[1], outputId: output[0] }];
+  });
+  const firingFuel = furnaceFuelSpend(state, steamContent);
+  const slotFree = state.furnaces.some((batch, i) => !batch && !state.furnaceWork[i]?.fire);
   const shortage = plan ? plan.units.sub(held(plan.fuel.resourceId)).max(ZERO) : ZERO;
   const canStart = !fire && !legacy && count.gt(ZERO) && !!plan && plan.capacity.gt(ZERO) && shortage.eq(ZERO);
 
@@ -211,7 +221,7 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
         {fire && <div className="fw-well"><b>Smelting one item per second</b>
           <p className="meta">{fire.smelted.toString()} smelted · {capacity.toString()} ore of heat left</p>
         </div>}
-        {legacy && <p className="meta">Finishing current work · {legacy.ticksRemaining} s</p>}
+        {legacy && <p className="meta">Working · {steamRecipeLabel(legacy.recipeId)} · {legacy.ticksRemaining} s</p>}
         <section className="fw-well">
           <div className="fw-line"><div className="fw-icon-text">{fuelId && <PixelIcon name={fuelId} />}<span><b>{name(fuelId)}</b>
             <small>{!unit.fuel && "Shared · "}{plan && `${plan.fuel.orePerUnit.toString()} ore per unit · ${held(plan.fuel.resourceId).gt(ZERO) ? held(plan.fuel.resourceId).toString()+" held" : "Out of stock"}`}</small></span></div>
@@ -247,7 +257,7 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
               </button>)}
             </div>
           </div>
-          <div className="fw-ore-list" tabIndex={oreRows.length > 4 ? 0 : undefined}>
+          <div className="fw-ore-list" tabIndex={oreRows.length + firingRows.length > 4 ? 0 : undefined}>
             {oreRows.map(([id, ingot]) => {
               const amount = quantity(amounts[id] ?? "1");
               return <div className="fw-ore-row" key={id}><span className="fw-icon-text"><PixelIcon name={id} pixels={stockPixels[id]} /><span><b>{name(id)}</b>
@@ -263,8 +273,14 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
                   }}>Smelt</button>
               </div>;
             })}
+            {firingRows.map(row =>
+              <div className="fw-ore-row fw-fire-row" key={row.recipe.id}><span className="fw-icon-text"><PixelIcon name={row.oreId} pixels={stockPixels[row.oreId]} /><span><b>{steamRecipeLabel(row.recipe.id)}</b>
+                <small>{held(row.oreId).toString()} in inventory · makes {name(row.outputId).toLowerCase()}</small></span></span>
+                <button className="filter" aria-label={`Fire ${name(row.oreId)}`} disabled={held(row.oreId).lt(row.need) || !slotFree || (firingFuel !== null && held(firingFuel.resourceId).lt(firingFuel.amount))}
+                  onClick={() => dispatch({ kind: "startRecipe", recipeId: row.recipe.id, nowMs: Date.now() })}>Fire</button>
+              </div>)}
           </div>
-          {!oreRows.length && <p className="meta">No smeltable ore in inventory.</p>}
+          {!oreRows.length && !firingRows.length && <p className="meta">No smeltable ore in inventory.</p>}
         </section>
         {idleLoaded && plan && <div className="fw-line meta"><span>Fuel needed</span>
           <span>{plan.units.toString()} × {name(plan.fuel.resourceId)} · up to {plan.capacity.toString()} ore</span></div>}
