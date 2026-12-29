@@ -129,21 +129,23 @@ describe("FurnaceWorkbench — one-click smelt + quantity presets (206)", () => 
   });
 });
 
-describe("FurnaceWorkbench — firing recipe rows (207)", () => {
-  it("firing rows appear with name, held count and output while the input is held", () => {
+describe("FurnaceWorkbench — firing items share the unified smelt row", () => {
+  it("firing rows render the same row shape as ore rows", () => {
     renderWorkbench(firingState());
-    expect(screen.getByText("Fire clay bucket")).toBeInTheDocument();
+    expect(screen.getByText("Unfired clay bucket")).toBeInTheDocument();
     expect(screen.getByText("1 in inventory · makes clay bucket")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Smelt Fire clay bucket" })).toBeEnabled();
-    expect(screen.getByText("Fire bricks")).toBeInTheDocument();
+    expect(screen.getByLabelText("Quantity of Unfired clay bucket to load")).toHaveValue("1");
+    expect(screen.getByRole("button", { name: "Smelt Unfired clay bucket" })).toBeEnabled();
+    expect(screen.getByText("Clay")).toBeInTheDocument();
     expect(screen.getByText("2 in inventory · makes brick")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Smelt Fire bricks" })).toBeEnabled();
+    expect(screen.getByLabelText("Quantity of Clay to load")).toHaveValue("1");
+    expect(screen.getByRole("button", { name: "Smelt Clay" })).toBeEnabled();
   });
 
   it("firing rows are absent when neither input is held", () => {
     const { container } = renderWorkbench(workbenchState());
-    expect(screen.queryByText("Fire clay bucket")).toBeNull();
-    expect(screen.queryByText("Fire bricks")).toBeNull();
+    expect(screen.queryByText("Unfired clay bucket")).toBeNull();
+    expect(screen.queryByText("Clay")).toBeNull();
     expect(loadStemCount(container)).toBeLessThanOrEqual(2);
   });
 
@@ -152,37 +154,35 @@ describe("FurnaceWorkbench — firing recipe rows (207)", () => {
     expect(screen.queryByText("Alloy bronze")).toBeNull();
   });
 
-  it("one click starts the firing batch through startRecipe", () => {
+  it("one click loads a firing item into the furnace and lights it", () => {
     const { dispatched, getState } = renderWorkbench(firingState());
-    fireEvent.click(screen.getByRole("button", { name: "Smelt Fire clay bucket" }));
-    expect(dispatched).toHaveLength(1);
-    expect(dispatched[0]).toMatchObject({ kind: "startRecipe", recipeId: "fire-clay-bucket" });
-    expect(getState().furnaces[0]).toEqual({ recipeId: "fire-clay-bucket", ticksRemaining: 2 });
+    fireEvent.click(screen.getByRole("button", { name: "Smelt Unfired clay bucket" }));
+    expect(dispatched.map((command) => command.kind)).toEqual(["loadFurnaceOre", "startFurnace"]);
+    expect(getState().furnaceWork[0].ores["clay-bucket-unfired"].toString()).toBe("1");
     expect(getState().inventory["clay-bucket-unfired"].toString()).toBe("0");
     expect(getState().inventory.charcoal.toString()).toBe("1");
-    expect(screen.getByText("Working · Fire clay bucket · 2 s")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Smelt Fire bricks" })).toBeDisabled();
   });
 
-  it("a running firing batch shows its recipe name as Working", () => {
+  it("a legacy firing batch still shows as Working while rows stay loadable", () => {
     const state = firingState();
     state.furnaces[0] = { recipeId: "fire-brick", ticksRemaining: 3 };
     renderWorkbench(state);
     expect(screen.getByText("Working · Fire bricks · 3 s")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Smelt Fire clay bucket" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Smelt Fire bricks" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Smelt Clay" })).toBeEnabled();
   });
 
-  it("fire button is disabled while the input is short of the recipe amount", () => {
+  it("holding less than the old recipe amount still offers the full-quantity row", () => {
     renderWorkbench(firingState({ clay: d(1) }));
     expect(screen.getByText("1 in inventory · makes brick")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Smelt Fire bricks" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Smelt Fire clay bucket" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Smelt Clay" })).toBeEnabled();
   });
 
-  it("fire buttons are disabled while fuel is out", () => {
-    renderWorkbench(firingState({ charcoal: d(0) }));
-    expect(screen.getByRole("button", { name: "Smelt Fire clay bucket" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Smelt Fire bricks" })).toBeDisabled();
+  it("fuel gates the start, not the load", () => {
+    const { dispatched, getState } = renderWorkbench(firingState({ charcoal: d(0) }));
+    expect(screen.getByRole("button", { name: "Smelt Unfired clay bucket" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Smelt Unfired clay bucket" }));
+    expect(dispatched.map((command) => command.kind)).toEqual(["loadFurnaceOre", "startFurnace"]);
+    expect(getState().furnaceWork[0].ores["clay-bucket-unfired"].toString()).toBe("1");
+    expect(getState().furnaceWork[0].fire).toBeNull();
   });
 });

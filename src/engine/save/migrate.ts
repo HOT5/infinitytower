@@ -2,7 +2,7 @@ import { ZERO, d, type Decimal } from "../../lib/decimal";
 import { miningContent } from "../../content/mining";
 import { REMOVED_GOAL_IDS } from "../../content/quest-book";
 import { layerBlockBudget, type VeinContent } from "../../content/veins";
-import { furnaceFuels, furnaceOres, isWholeAmount } from "../furnace";
+import { furnaceFuels, furnaceSmeltables, isWholeAmount } from "../furnace";
 import { advanceSteam, createInitialSteamState, zeroSummary } from "../steam";
 import { generateVeinField } from "../vein";
 import type {
@@ -242,6 +242,7 @@ function deserializeSteamState(raw: unknown, content: SteamContent): SteamState 
   if (raw.furnaceWork !== undefined) {
     if (!isPlainObject(raw.furnaceWork)) throw new Error("invalid furnace work");
     const fuelIds = new Set(furnaceFuels(content).map(fuel => fuel.resourceId));
+    const smeltables = furnaceSmeltables(content);
     for (const [key, value] of Object.entries(raw.furnaceWork)) {
       const index = Number(key);
       if (!Number.isInteger(index) || String(index) !== key || index < 0 || index >= furnaces.length || !isPlainObject(value)) {
@@ -249,7 +250,7 @@ function deserializeSteamState(raw: unknown, content: SteamContent): SteamState 
       }
       const ores = parseDecimalMap(value.ores, "furnace ores");
       for (const [oreId, qty] of Object.entries(ores)) {
-        if (!Object.prototype.hasOwnProperty.call(furnaceOres, oreId) || !isWholeAmount(qty) || !qty.gt(ZERO)) throw new Error("invalid loaded ore");
+        if (!Object.prototype.hasOwnProperty.call(smeltables, oreId) || !isWholeAmount(qty) || !qty.gt(ZERO)) throw new Error("invalid loaded ore");
       }
       const fuel = value.fuel;
       if (fuel !== null && (typeof fuel !== "string" || !fuelIds.has(fuel))) throw new Error("invalid furnace fuel");

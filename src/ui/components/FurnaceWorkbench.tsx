@@ -225,35 +225,30 @@ export function FurnaceWorkbench({ state, dispatch, build, resetKey }: Props) {
         <section className="fw-well"><div className="fw-line"><h3>Load from inventory</h3>
             <div className="fw-presets" role="group" aria-label="Quantity presets">
               {presets.map(preset => <button key={preset} className="filter" aria-label={presetLabel(preset)}
-                onClick={() => setAmounts(Object.fromEntries(view.oreRows.map(row => [row.oreId, presetAmount(preset, held(state, row.oreId))])))}>
+                onClick={() => setAmounts(Object.fromEntries(view.rows.map(row => [row.itemId, presetAmount(preset, held(state, row.itemId))])))}>
                 {preset}
               </button>)}
             </div>
           </div>
-          <div className="fw-ore-list" ref={oreListRef} tabIndex={view.oreRows.length + view.firingRows.length > 4 ? 0 : undefined}>
-            {view.oreRows.map(row => {
-              const amount = quantity(amounts[row.oreId] ?? "1");
-              return <div className="fw-ore-row" key={row.oreId}><span className="fw-icon-text"><ResourceIcon id={row.oreId} /><span><b>{name(row.oreId)}</b>
-                <small>{held(state,row.oreId).toString()} in inventory · makes {name(row.ingotId).toLowerCase()}</small></span></span>
-                <input aria-label={`Quantity of ${name(row.oreId)} to load`} inputMode="numeric" value={amounts[row.oreId] ?? "1"}
-                  onChange={event => setAmounts({ ...amounts, [row.oreId]: event.target.value })} />
-                <button className="filter" id={`smelt-${row.oreId}`} aria-label={`${smeltAction} ${name(row.oreId)}`}
-                  disabled={amount.lt(ONE) || amount.gt(held(state,row.oreId))}
+          <div className="fw-ore-list" ref={oreListRef} tabIndex={view.rows.length > 4 ? 0 : undefined}>
+            {view.rows.map(row => {
+              const heldAmount = held(state, row.itemId);
+              const amount = quantity(amounts[row.itemId] ?? "1");
+              return <div className="fw-ore-row" key={row.itemId}><span className="fw-icon-text"><ResourceIcon id={row.itemId} /><span><b>{name(row.itemId)}</b>
+                <small>{heldAmount.toString()} in inventory · makes {name(row.outputId).toLowerCase()}</small></span></span>
+                <input aria-label={`Quantity of ${name(row.itemId)} to load`} inputMode="numeric" value={amounts[row.itemId] ?? "1"}
+                  onChange={event => setAmounts({ ...amounts, [row.itemId]: event.target.value })} />
+                <button className="filter" id={`smelt-${row.itemId}`} aria-label={`${smeltAction} ${name(row.itemId)}`}
+                  disabled={amount.lt(ONE) || amount.gt(heldAmount)}
                   onClick={() => {
-                    dispatch({ kind: "loadFurnaceOre", index, oreId: row.oreId, amount });
+                    dispatch({ kind: "loadFurnaceOre", index, oreId: row.itemId, amount });
                     if (unit.freshStart) dispatch({ kind: "startFurnace", index });
-                    setAmounts({ ...amounts, [row.oreId]: "1" });
+                    setAmounts({ ...amounts, [row.itemId]: "1" });
                   }}>{smeltAction}</button>
               </div>;
             })}
-            {view.firingRows.map(row =>
-              <div className="fw-ore-row fw-fire-row" key={row.recipeId}><span className="fw-icon-text"><PixelIcon name={row.oreId} pixels={stockPixels[row.oreId]} /><span><b>{row.label}</b>
-                <small>{held(state,row.oreId).toString()} in inventory · makes {name(row.outputId).toLowerCase()}</small></span></span>
-                <button className="filter" aria-label={`${smeltAction} ${row.label}`} disabled={held(state,row.oreId).lt(row.need) || !view.slotFree || (view.firingFuel !== null && held(state,view.firingFuel.resourceId).lt(view.firingFuel.amount))}
-                  onClick={() => dispatch({ kind: "startRecipe", recipeId: row.recipeId })}>{smeltAction}</button>
-              </div>)}
           </div>
-          {!view.oreRows.length && !view.firingRows.length && <p className="meta">No smeltable ore in inventory.</p>}
+          {!view.rows.length && <p className="meta">No smeltable items in inventory.</p>}
         </section>
         {unit.loaded && plan && <div className="fw-line meta"><span>Fuel needed</span>
           <span>{plan.unitsText} × {name(plan.fuelId)}</span></div>}

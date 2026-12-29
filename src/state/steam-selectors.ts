@@ -1,11 +1,10 @@
 import {
   furnaceFireHeatOre,
-  furnaceFiringRecipes,
   furnaceFuelPlan,
   furnaceFuels,
   furnaceLoad,
   furnaceOreCount,
-  furnaceOres,
+  furnaceSmeltables,
 } from "../engine/furnace";
 import { furnaceFuelSpend, installationFull } from "../engine/steam";
 import { ONE, ZERO, d, type Decimal } from "../lib/decimal";
@@ -943,9 +942,11 @@ export function selectSteamView(state: SteamState, content: SteamContent, tab: S
   const addNet = (resourceId: string, qty: Decimal): void => {
     net[resourceId] = (net[resourceId] ?? ZERO).add(qty);
   };
+  const netSmeltables = furnaceSmeltables(content);
   for (const load of Object.values(state.furnaceWork)) {
     const ore = Object.keys(load.ores)[0];
-    if (load.fire && ore) addNet(furnaceOres[ore], d(1));
+    const entry = ore !== undefined ? netSmeltables[ore] : undefined;
+    if (load.fire && entry !== undefined) addNet(entry.outputId, entry.perUnit);
   }
   for (const manual of [state.manualBatch, ...state.furnaces]) {
     if (!manual) continue;
@@ -1303,10 +1304,7 @@ export interface FurnaceWorkbenchView {
   shared: string | undefined;
   owned: FurnaceFuelView[];
   units: FurnaceUnitView[];
-  oreRows: { oreId: string; ingotId: string }[];
-  firingRows: { recipeId: string; label: string; oreId: string; need: Decimal; outputId: string }[];
-  firingFuel: { resourceId: string; amount: Decimal } | null;
-  slotFree: boolean;
+  rows: { itemId: string; outputId: string }[];
 }
 
 function oreCountLabel(count: Decimal): string {
@@ -1316,6 +1314,7 @@ function oreCountLabel(count: Decimal): string {
 
 export function selectFurnaceView(state: SteamState, content: SteamContent = steamContent): FurnaceWorkbenchView {
   const fuels = furnaceFuels(content);
+  const smeltables = furnaceSmeltables(content);
   const installed = state.furnaces.length;
   const shared = state.machines.furnace?.selectedFuel ?? fuels[0]?.resourceId;
   const owned = fuels
@@ -1346,7 +1345,7 @@ export function selectFurnaceView(state: SteamState, content: SteamContent = ste
         name: steamResourceName(oreId),
         amountText: amount.toString(),
       })),
-      nextIngotId: nextOre !== undefined ? furnaceOres[nextOre] : null,
+      nextIngotId: nextOre !== undefined ? smeltables[nextOre]?.outputId ?? null : null,
       hasFire,
       fireSmelted: load.fire?.smelted.toString() ?? null,
       capacityText: capacity.toString(),
@@ -1378,16 +1377,8 @@ export function selectFurnaceView(state: SteamState, content: SteamContent = ste
     shared,
     owned,
     units,
-    oreRows: Object.entries(furnaceOres)
-      .filter(([oreId]) => held(state, oreId).gte(ONE))
-      .map(([oreId, ingotId]) => ({ oreId, ingotId })),
-    firingRows: furnaceFiringRecipes(content).flatMap((recipe) => {
-      const input = Object.entries(recipe.inputs)[0];
-      const output = Object.entries(recipe.outputs)[0];
-      if (!input || !output || held(state, input[0]).lt(ONE)) return [];
-      return [{ recipeId: recipe.id, label: steamRecipeLabel(recipe.id), oreId: input[0], need: input[1], outputId: output[0] }];
-    }),
-    firingFuel: furnaceFuelSpend(state, content),
-    slotFree: state.furnaces.some((batch, index) => !batch && !state.furnaceWork[index]?.fire),
+    rows: Object.entries(smeltables)
+      .filter(([itemId]) => held(state, itemId).gte(ONE))
+      .map(([itemId, entry]) => ({ itemId, outputId: entry.outputId })),
   };
 }
