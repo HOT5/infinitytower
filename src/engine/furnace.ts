@@ -1,4 +1,4 @@
-import { SMELT_BATCH_SIZE, type SteamContent } from "../content/steam";
+import { SMELT_BATCH_SIZE, type RecipeDef, type SteamContent } from "../content/steam";
 import { veinContent } from "../content/veins";
 import { ONE, ZERO, d, type Decimal } from "../lib/decimal";
 import type { FurnaceCommand, FurnaceLoad, SteamState, Transition } from "./model";
@@ -6,6 +6,14 @@ import type { FurnaceCommand, FurnaceLoad, SteamState, Transition } from "./mode
 export const furnaceOres = Object.fromEntries(veinContent.smeltRecipes.flatMap(recipe =>
   recipe.sources.map(source => [source, recipe.ingotId] as const)
 ));
+
+export function furnaceFiringRecipes(content: SteamContent): RecipeDef[] {
+  const allowed = content.machines.find(machine => machine.id === "furnace")?.allowedRecipeIds ?? [];
+  return allowed
+    .filter(id => id !== "smelt-batch" && id !== "alloy-bronze")
+    .map(id => content.recipes.find(recipe => recipe.id === id))
+    .filter((recipe): recipe is RecipeDef => recipe !== undefined);
+}
 
 export function furnaceFuels(content: SteamContent) {
   return (content.machines.find(machine => machine.id === "furnace")?.fuelAlternatives ?? []).map(fuel => ({
