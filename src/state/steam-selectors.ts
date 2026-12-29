@@ -24,7 +24,7 @@ import { QUESTS, QUEST_CHAPTERS, questEvents, questTitle, type QuestDef } from "
 import { steamContent } from "../content/steam";
 import { formatInt } from "../lib/format";
 import { allocateUtilities, batchRecipeOf, requirementMet } from "../engine/utility";
-import { researchedOverride } from "../engine/legacy";
+import { legacyTickRates } from "../engine/legacy";
 import type {
   BlockReason,
   SteamMachineState,
@@ -873,52 +873,24 @@ function machineView(ctx: SelectorContext, def: MachineDef): SteamMachineView {
 }
 
 function legacyRates(state: SteamState): SteamLegacyRatesView {
-  const legacy = state.legacy;
   const gen = miningContent.generators[0];
-  const lab = miningContent.labs[0];
-  const empty: SteamLegacyRatesView = {
-    fuelOreId: gen?.fuelOreId ?? "coal",
-    fuelBurned: ZERO,
-    power: ZERO,
-    science: ZERO,
-    fleets: [],
-  };
-  if (legacy === undefined || gen === undefined || lab === undefined) return empty;
-  const fuelBalance = state.inventory[gen.fuelOreId] ?? ZERO;
-  const demand = d(legacy.generatorCount).mul(gen.burnPerSec);
-  const fuelBurned =
-    legacy.generatorCount > 0 && fuelBalance.gt(ZERO)
-      ? demand.lt(fuelBalance)
-        ? demand
-        : fuelBalance
-      : ZERO;
-  const starved = legacy.generatorCount <= 0 || fuelBalance.lte(ZERO);
-  const power = starved
-    ? ZERO
-    : d(legacy.generatorCount).mul(researchedOverride("generatorPower", legacy.researchedIds) ?? gen.powerPerSec);
-  let science = ZERO;
-  const fleets: SteamLegacyRatesView["fleets"] = [];
-  let remaining = ZERO;
-  if (power.gt(ZERO)) {
-    const labBudget = power.mul(d(legacy.labSharePercent)).div(d(100)).floor();
-    const labsRunning = Math.min(legacy.labCount, labBudget.div(lab.powerDrawPerSec).floor().toNumber());
-    if (labsRunning > 0) science = d(labsRunning).mul(lab.sciencePerSec);
-    remaining = power.sub(labBudget);
+  const rates = legacyTickRates(state);
+  if (rates === null) {
+    return {
+      fuelOreId: gen?.fuelOreId ?? "coal",
+      fuelBurned: ZERO,
+      power: ZERO,
+      science: ZERO,
+      fleets: [],
+    };
   }
-  miningContent.drills.forEach((fleet, index) => {
-    const owned = legacy.drillCounts[fleet.digsOreId] ?? 0;
-    if (owned <= 0) return;
-    let running = 0;
-    if (remaining.gt(ZERO)) {
-      const capacity = remaining.div(fleet.powerDrawPerSec).floor();
-      running = capacity.lt(d(owned)) ? capacity.toNumber() : owned;
-      if (running > 0) remaining = remaining.sub(d(running).mul(fleet.powerDrawPerSec));
-    }
-    const digRate =
-      index === 0 ? (researchedOverride("drillDig", legacy.researchedIds) ?? fleet.digPerSec) : fleet.digPerSec;
-    fleets.push({ oreId: fleet.digsOreId, owned, rate: d(running).mul(digRate) });
-  });
-  return { fuelOreId: gen.fuelOreId, fuelBurned, power, science, fleets };
+  return {
+    fuelOreId: rates.fuelOreId,
+    fuelBurned: rates.fuelBurned,
+    power: rates.power,
+    science: rates.science,
+    fleets: rates.fleets.map((fleet) => ({ oreId: fleet.oreId, owned: fleet.owned, rate: fleet.rate })),
+  };
 }
 
 export function selectSteamView(state: SteamState, content: SteamContent, tab: SteamTabId): SteamViewModel {
