@@ -22,6 +22,11 @@ function presetAmount(preset: (typeof presets)[number], heldAmount: Decimal): st
   return heldAmount.lt(target) ? heldAmount.toString() : target.toString();
 }
 
+function oreCountLabel(count: Decimal): string {
+  if (count.eq(ZERO)) return "0";
+  return `${count.toString()} ${count.eq(ONE) ? "ore" : "ores"}`;
+}
+
 interface Props {
   state: SteamState;
   dispatch: (command: FurnaceCommand) => void;
@@ -79,7 +84,8 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
   const visible = matches.slice(activePage * pageSize, (activePage + 1) * pageSize);
   const count = furnaceOreCount(unit);
   const fire = unit.fire;
-  const oneClick = !fire && !legacy && count.eq(ZERO);
+  const freshStart = !fire && !legacy && count.eq(ZERO);
+  const idleLoaded = !fire && !legacy && count.gt(ZERO);
   const fireRate = fuels.find(fuel => fuel.resourceId === fire?.resourceId)?.orePerUnit ?? ZERO;
   const capacity = fire ? fire.heat.add(fire.reserved.mul(fireRate)).floor() : plan?.capacity ?? ZERO;
   const remaining = count.sub(capacity).max(ZERO);
@@ -185,7 +191,7 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
           return <button className="fw-fuel-row filter" key={i} aria-pressed={i === index} onClick={() => {
             setSelected(i); setLimitDraft(null); if (drawer === "one") setDrawer(null);
           }}><span className="fw-icon-text"><PixelIcon name="furnace" /><span><b>Furnace #{i+1}</b>
-            <small>{name(slot.fuel ?? shared)} · {furnaceOreCount(slot).toString()} loaded</small></span></span>
+            <small>{name(slot.fuel ?? shared)} · {oreCountLabel(furnaceOreCount(slot))}</small></span></span>
             {statusOf(state,i) !== "Idle" && <small className="fw-unit-status">{statusOf(state,i)}</small>}
           </button>;
         })}</div>
@@ -221,17 +227,16 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
           </div>{plan && <span className="warn">{unit.limit.mul(plan.fuel.orePerUnit).toString()} ore capacity</span>}</div>
         </section>
         <div className="fw-well fw-flow">
-          <div><div className="fw-line"><h3>Loaded ore</h3><span className="warn">{count.toString()} loaded</span></div>
+          <div><div className="fw-line"><h3>Loaded ore</h3><span className="warn">{oreCountLabel(count)}</span></div>
             {Object.entries(unit.ores).map(([id, amount]) => <div className="fw-line" key={id}><span className="fw-icon-text"><PixelIcon name={id} pixels={stockPixels[id]} />
               {name(id)} ×{amount.toString()}</span><button className="filter" aria-label={`Take ${amount.toString()} ${name(id)}`}
                 onClick={() => dispatch({ kind: "takeFurnaceOre", index, oreId: id, nowMs: Date.now() })}>Take {amount.toString()}</button></div>)}
-            {!nextOre && <p className="meta">No ore loaded.</p>}
           </div>
           <span className="fw-arrow" aria-hidden="true">→</span>
           <div><h3>{nextOre ? "Next item" : "Output to inventory"}</h3>
             {nextOre ? <p className="fw-icon-text"><PixelIcon name={furnaceOres[nextOre]} pixels={stockPixels[furnaceOres[nextOre]]} />{name(furnaceOres[nextOre])}</p>
-              : <p className="meta">Load ore to see the result.</p>}
-            {remaining.gt(ZERO) && <p className="warn">{remaining.toString()} ore will stay loaded.</p>}
+              : <p className="meta">Smelt ore to see the result.</p>}
+            {remaining.gt(ZERO) && <p className="warn">{remaining.toString()} ore will remain.</p>}
           </div>
         </div>
         <section className="fw-well"><div className="fw-line"><h3>Load from inventory</h3>
@@ -249,23 +254,23 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
                 <small>{held(id).toString()} in inventory · makes {name(ingot).toLowerCase()}</small></span></span>
                 <input aria-label={`Quantity of ${name(id)} to load`} inputMode="numeric" value={amounts[id] ?? "1"}
                   onChange={event => setAmounts({ ...amounts, [id]: event.target.value })} />
-                <button className="filter" id={`smelt-${id}`} aria-label={`${oneClick ? "Smelt" : "Load"} ${name(id)}`}
+                <button className="filter" id={`smelt-${id}`} aria-label={`Smelt ${name(id)}`}
                   disabled={amount.lt(ONE) || amount.gt(held(id))}
                   onClick={() => {
                     dispatch({ kind: "loadFurnaceOre", index, oreId: id, amount, nowMs: Date.now() });
-                    if (oneClick) dispatch({ kind: "startFurnace", index, nowMs: Date.now() });
+                    if (freshStart) dispatch({ kind: "startFurnace", index, nowMs: Date.now() });
                     setAmounts({ ...amounts, [id]: "1" });
-                  }}>{oneClick ? "Smelt" : "Load"}</button>
+                  }}>Smelt</button>
               </div>;
             })}
           </div>
           {!oreRows.length && <p className="meta">No smeltable ore in inventory.</p>}
         </section>
-        {!fire && !legacy && count.gt(ZERO) && plan && <div className="fw-line meta"><span>Fuel to load</span>
+        {idleLoaded && plan && <div className="fw-line meta"><span>Fuel needed</span>
           <span>{plan.units.toString()} × {name(plan.fuel.resourceId)} · up to {plan.capacity.toString()} ore</span></div>}
         {shortage.gt(ZERO) && count.gt(ZERO) && !fire && <p className="warn">Need {shortage.toString()} more {name(fuelId).toLowerCase()}.</p>}
-        <button className="craft fw-start" id="furnace-start" disabled={!canStart}
-          onClick={() => dispatch({ kind: "startFurnace", index, nowMs: Date.now() })}>Start smelting in #{index+1}</button>
+        {idleLoaded && <button className="craft fw-start" id="furnace-start" disabled={!canStart}
+          onClick={() => dispatch({ kind: "startFurnace", index, nowMs: Date.now() })}>Start smelting in #{index+1}</button>}
       </section>
     </div>
   </section>;

@@ -38,32 +38,42 @@ function renderWorkbench(initial: SteamState) {
       bump();
     }} build={() => {}} />;
   }
-  render(<Harness />);
-  return { dispatched, getState: () => state };
+  const view = render(<Harness />);
+  return { dispatched, getState: () => state, container: view.container };
+}
+
+function loadStemCount(container: HTMLElement): number {
+  return container.textContent?.match(/load/gi)?.length ?? 0;
 }
 
 describe("FurnaceWorkbench — one-click smelt + quantity presets (206)", () => {
-  it("idle and empty: every ore row reads Smelt and one click loads the ore and lights the furnace", () => {
-    const { dispatched } = renderWorkbench(workbenchState());
+  it("idle and empty: rows read Smelt, Start is hidden, and one click loads and lights the furnace", () => {
+    const { dispatched, container } = renderWorkbench(workbenchState());
     expect(screen.getByRole("button", { name: "Smelt Copper ore" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Smelt Tin ore" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Start smelting/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Smelt Copper ore" }));
     expect(dispatched.map((command) => command.kind)).toEqual(["loadFurnaceOre", "startFurnace"]);
-    expect(screen.getByText("1 loaded")).toBeInTheDocument();
+    expect(screen.getByText("1 ore")).toBeInTheDocument();
     expect(screen.getByText("Smelting one item per second")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Load Copper ore" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Start smelting in #1/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Smelt Copper ore" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Start smelting/ })).toBeNull();
+    expect(loadStemCount(container)).toBeLessThanOrEqual(2);
   });
 
-  it("ore already loaded: rows read Load and one click only batches more ore in", () => {
-    const { dispatched, getState } = renderWorkbench(workbenchState({ furnaceWork: { 0: loadedLoad({ copper: "2" }) } }));
-    expect(screen.getByRole("button", { name: "Load Copper ore" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Smelt/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Load Tin ore" }));
+  it("ore already loaded: rows still read Smelt and one click only queues more ore into the batch", () => {
+    const { dispatched, getState, container } = renderWorkbench(workbenchState({ furnaceWork: { 0: loadedLoad({ copper: "2" }) } }));
+    expect(screen.getByRole("button", { name: "Smelt Copper ore" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Load/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Start smelting in #1/ })).toBeEnabled();
+    expect(screen.getByText("Fuel needed")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Smelt Tin ore" }));
     expect(dispatched.map((command) => command.kind)).toEqual(["loadFurnaceOre"]);
     expect(getState().furnaceWork[0].ores.copper.toString()).toBe("2");
     expect(getState().furnaceWork[0].ores.tin.toString()).toBe("1");
     expect(getState().furnaceWork[0].fire).toBeNull();
+    expect(screen.getByText("3 ores")).toBeInTheDocument();
+    expect(loadStemCount(container)).toBeLessThanOrEqual(2);
   });
 
   it("preset chips set every row quantity, clamped per row to what is held", () => {
@@ -81,19 +91,29 @@ describe("FurnaceWorkbench — one-click smelt + quantity presets (206)", () => 
     expect(tinInput()).toHaveValue("1");
   });
 
-  it("start button stays disabled while nothing is loaded", () => {
+  it("start button is hidden while the furnace is idle and empty", () => {
     renderWorkbench(workbenchState());
-    expect(screen.getByRole("button", { name: /Start smelting in #1/ })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /Start smelting/ })).toBeNull();
   });
 
-  it("start button enables once a loadable pile sits in the furnace with fuel held", () => {
+  it("start button shows and enables once a loadable pile sits in the furnace with fuel held", () => {
     renderWorkbench(workbenchState({ furnaceWork: { 0: loadedLoad({ copper: "3" }) } }));
     expect(screen.getByRole("button", { name: /Start smelting in #1/ })).toBeEnabled();
   });
 
-  it("start button stays disabled when the fuel is short", () => {
+  it("start button shows disabled when the fuel is short", () => {
     const state = workbenchState({ furnaceWork: { 0: loadedLoad({ copper: "3" }) } });
     renderWorkbench({ ...state, inventory: { ...state.inventory, charcoal: d(0) } });
     expect(screen.getByRole("button", { name: /Start smelting in #1/ })).toBeDisabled();
+  });
+
+  it("copy keeps the load stem to the two allowed headings and drops the empty-state line", () => {
+    const { container } = renderWorkbench(workbenchState());
+    const text = container.textContent ?? "";
+    expect(loadStemCount(container)).toBe(2);
+    expect(text).toContain("Loaded ore");
+    expect(text).toContain("Load from inventory");
+    expect(text).toContain("Smelt ore to see the result.");
+    expect(text).not.toContain("No ore loaded.");
   });
 });
