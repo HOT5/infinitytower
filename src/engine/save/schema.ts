@@ -231,12 +231,13 @@ export function serialize(state: MiningState): SerializedState {
   };
 }
 
-export function deserialize(s: SerializedState): MiningState {
+export function deserialize(s: unknown): MiningState {
+  const state = asObject(s, "state");
   return {
     version: CURRENT_SAVE_VERSION,
-    rng: deserializeRng(s.rng),
-    mine: deserializeMine(s.mine),
-    lastTick: asInt(s.lastTick, "lastTick"),
+    rng: deserializeRng(state.rng),
+    mine: deserializeMine(state.mine),
+    lastTick: asInt(state.lastTick, "lastTick"),
   };
 }
 

@@ -33,7 +33,7 @@ export function loadGame(content: MiningContent, nowMs: number): MiningState {
       return createInitialMiningState(content, nowMs);
     }
     const migrated = migrate(validation.value);
-    const state = deserialize(migrated.state as never);
+    const state = deserialize(migrated.state);
     const produced = settleProducers(state, content, nowMs - state.lastTick);
     return { ...produced, lastTick: nowMs };
   } catch (err) {
