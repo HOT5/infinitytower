@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { d } from "../../lib/decimal";
 import { formatDecimal } from "../../lib/format";
 import type { SteamStockRow } from "../../state/steam-selectors";
+import { useFilteredPagination } from "../hooks/useFilteredPagination";
 import { ResourceIcon } from "./ResourceIcon";
 
 function count(value: string) {
@@ -51,14 +52,25 @@ function StockTip({ anchor, row }: { anchor: HTMLButtonElement; row: SteamStockR
 
 export function InventoryGrid({ rows }: { rows: SteamStockRow[] }) {
   const [active, setActive] = useState<HTMLButtonElement | null>(null);
-  const selected = active && rows.find(row => row.resourceId === active.dataset.resource);
+  const [query, setQuery] = useState("");
+  const { visible } = useFilteredPagination(rows, { text: query, name: row => row.name });
+  const selected = active && visible.find(row => row.resourceId === active.dataset.resource);
   if (active && !selected) setActive(null);
 
   return (
     <section className="panel stock-panel" id="stock" tabIndex={-1} data-requirements="M02 M04">
       {rows.length === 0 && <p>Inventory is empty.</p>}
+      {rows.length > 0 &&
+        <input
+          type="search"
+          value={query}
+          placeholder="Search inventory"
+          aria-label="Search inventory by name"
+          onChange={event => setQuery(event.target.value)}
+        />}
+      {rows.length > 0 && visible.length === 0 && <p>No matching items.</p>}
       <ul id="ledger" aria-label="Items">
-        {rows.map(row => (
+        {visible.map(row => (
             <li key={row.resourceId}>
               <button
                 type="button"

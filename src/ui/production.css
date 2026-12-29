@@ -213,6 +213,8 @@
   & > * { min-width:0; overflow:auto; margin:0; }
 }
 .steam-screen #inventory #stock { padding:8px; }
+.steam-screen #inventory #stock > input[type="search"] { width:100%; margin:0 0 6px; padding:5px 8px; color:var(--text); background:var(--well); border:1px solid var(--edge); border-radius:0; }
+.steam-screen #inventory #stock > input[type="search"]::placeholder { color:var(--muted); }
 #inventory #ledger {
   display:grid;
   grid-template-columns:repeat(auto-fill,minmax(62px,1fr));

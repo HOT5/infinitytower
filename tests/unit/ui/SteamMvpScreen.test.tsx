@@ -173,6 +173,101 @@ describe("Steam MVP shell — inventory composition", () => {
     expect(document.querySelector("#inventory #smelt-batch")).toBeNull();
   });
 
+  const openInventoryWith = (mutate: (state: SteamState) => void = () => {}): void => {
+    const state = runSteamWalkthrough(steamContent, 637000);
+    mutate(state);
+    seedSteam(state, 637000);
+    render(<SteamMvpScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
+  };
+
+  const slotLabels = (): string[] =>
+    Array.from(document.querySelectorAll("#ledger button")).map((button) => button.getAttribute("aria-label") ?? "");
+
+  const inventorySearch = (): HTMLInputElement => screen.getByRole("searchbox", { name: "Search inventory by name" });
+
+  it("narrows the stock slots to matching displayed names as the query is typed", () => {
+    openInventoryWith((state) => {
+      state.inventory["brownlimonite"] = d(2);
+    });
+    fireEvent.change(inventorySearch(), { target: { value: "limon" } });
+    expect(slotLabels()).toEqual(["Brown Limonite, 2"]);
+  });
+
+  it("matches queries case-insensitively and by partial fragment", () => {
+    openInventoryWith((state) => {
+      state.inventory["brownlimonite"] = d(2);
+    });
+    const search = inventorySearch();
+    fireEvent.change(search, { target: { value: "LIMON" } });
+    expect(slotLabels()).toEqual(["Brown Limonite, 2"]);
+    fireEvent.change(search, { target: { value: "lim" } });
+    expect(slotLabels()).toEqual(["Brown Limonite, 2"]);
+  });
+
+  it("restores every owned slot when the query is cleared or whitespace-only", () => {
+    openInventoryWith((state) => {
+      state.inventory["brownlimonite"] = d(2);
+    });
+    const search = inventorySearch();
+    const owned = slotLabels().length;
+    expect(owned).toBeGreaterThan(1);
+    fireEvent.change(search, { target: { value: "limon" } });
+    expect(slotLabels()).toHaveLength(1);
+    fireEvent.change(search, { target: { value: "" } });
+    expect(slotLabels()).toHaveLength(owned);
+    fireEvent.change(search, { target: { value: "limon" } });
+    fireEvent.change(search, { target: { value: "   " } });
+    expect(slotLabels()).toHaveLength(owned);
+  });
+
+  it("keeps the search field focusable and labelled for keyboard use", () => {
+    openInventoryWith();
+    const search = inventorySearch();
+    search.focus();
+    expect(search).toHaveFocus();
+  });
+
+  it("preserves the ledger order when filtering", () => {
+    openInventoryWith();
+    const before = slotLabels();
+    fireEvent.change(inventorySearch(), { target: { value: "copper" } });
+    const after = slotLabels();
+    expect(after.length).toBeGreaterThan(1);
+    expect(after).toEqual(before.filter((label) => label.toLowerCase().includes("copper")));
+  });
+
+  it("shows a no-match message when the query matches nothing", () => {
+    openInventoryWith((state) => {
+      state.inventory["iron"] = ZERO;
+      state.inventory["ironIngot"] = ZERO;
+    });
+    fireEvent.change(inventorySearch(), { target: { value: "iron" } });
+    expect(screen.getByText("No matching items.")).toBeInTheDocument();
+    expect(slotLabels()).toHaveLength(0);
+  });
+
+  it("hides the search field when the inventory is empty", () => {
+    render(<SteamMvpScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
+    expect(screen.getByText("Inventory is empty.")).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+
+  it("recovers from a no-match query by editing it without remounting", () => {
+    openInventoryWith((state) => {
+      state.inventory["brownlimonite"] = d(2);
+    });
+    const search = inventorySearch();
+    fireEvent.change(search, { target: { value: "zzz" } });
+    expect(screen.getByText("No matching items.")).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "limon" } });
+    expect(slotLabels()).toEqual(["Brown Limonite, 2"]);
+    expect(screen.queryByText("No matching items.")).toBeNull();
+    expect(screen.getByRole("searchbox")).toBe(search);
+    expect(search).toHaveValue("limon");
+  });
+
   it("drops the outpost panel from the shell", () => {
     const { container } = render(<SteamMvpScreen />);
     expect(container.querySelector("#outpost")).toBeNull();
