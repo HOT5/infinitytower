@@ -275,7 +275,6 @@ export interface SerializedSteamState {
   furnaceWork: Record<number, {
     ores: Record<string, string>;
     fuel: string | null;
-    limit: string;
     fire: { resourceId: string; reserved: string; heat: string; smelted: string } | null;
     exhausted: boolean;
   }>;
@@ -304,7 +303,6 @@ export function serializeSteam(state: SteamState): SerializedSteamState {
     furnaceWork: Object.fromEntries(Object.entries(state.furnaceWork).map(([index, load]) => [index, {
       ...load,
       ores: serializeDecimalMap(load.ores),
-      limit: load.limit.toString(),
       fire: load.fire && {
         resourceId: load.fire.resourceId,
         reserved: load.fire.reserved.toString(),

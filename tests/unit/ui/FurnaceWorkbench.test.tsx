@@ -4,14 +4,13 @@ import { useReducer } from "react";
 import { FurnaceWorkbench } from "../../../src/ui/components/FurnaceWorkbench";
 import { applySteamCommand, createInitialSteamState } from "../../../src/engine/steam";
 import { steamContent } from "../../../src/content/steam";
-import { d, ONE } from "../../../src/lib/decimal";
+import { d } from "../../../src/lib/decimal";
 import type { FurnaceCommand, FurnaceLoad, SteamState } from "../../../src/engine/model";
 
 function loadedLoad(ores: Record<string, string>): FurnaceLoad {
   return {
     ores: Object.fromEntries(Object.entries(ores).map(([id, amount]) => [id, d(amount)])),
     fuel: null,
-    limit: ONE,
     fire: null,
     exhausted: false,
   };

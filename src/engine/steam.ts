@@ -695,7 +695,7 @@ export function applySteamCommand(state: SteamState, command: SteamCommand, cont
   } else if (command.kind === "startSmeltBatch") {
     applied = applySmeltBatch(settled, command, content);
   } else if (command.kind === "loadFurnaceOre" || command.kind === "takeFurnaceOre" ||
-    command.kind === "setFurnaceFuel" || command.kind === "setFurnaceFuelLimit" ||
+    command.kind === "setFurnaceFuel" ||
     command.kind === "startFurnace" || command.kind === "setAllFurnaceFuel") {
     applied = applyFurnaceCommand(settled, command, content);
   } else if (command.kind === "runMachine") {

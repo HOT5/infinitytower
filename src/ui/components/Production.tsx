@@ -162,11 +162,10 @@ function RecipeCard({row,state}: {row: ProductionRow; state: SteamState}) {
       <h3>Materials spent</h3>
       {Object.entries(row.inputs ?? {}).map(([id,need]) => {
         const have = state.inventory[id] ?? ZERO;
-        const short = need.sub(have);
         return <div key={id} className="book-cost">
           <BookIcon id={id} />{steamResourceName(id)}
           <span>Have {have.toString()} / Need {need.toString()}</span>
-          {short.gt(ZERO) ? <b className="warn">{short.toString()} short</b> : <b className="good" aria-label="Enough">&#10003;</b>}
+          {have.gte(need) && <b className="good" aria-label="Enough">&#10003;</b>}
         </div>;
       })}
     </section>
