@@ -178,6 +178,7 @@ export function createStore(): Store {
   const dispatchSteam = (command: SteamCommand): void => {
     if (steamRuntime.state === null) return;
     const transition = applySteamCommand(steamRuntime.state, command, steamContent);
+    if (command.kind === "tick" && transition.state === steamRuntime.state) return;
     steamRuntime = { ...steamRuntime, state: transition.state };
     if (command.kind !== "tick" && steamRuntime.storageProblem === null) {
       const saved = saveSteamGame(transition.state, command.nowMs);
