@@ -1,13 +1,9 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useFocusTrap } from "../hooks/useFocusTrap";
-import { QUEST_CHAPTERS } from "../../content/quest-book";
-import { steamContent } from "../../content";
-import { createInitialSteamState } from "../../engine/steam";
-import { selectAdminCatalog, type AdminCatalog, type AdminCatalogEntry, type AdminCategory } from "../../state/steam-selectors";
-import { store, type SteamRuntime, type VeinRuntime } from "../../state/store";
+import { selectAdminCatalog, questChapterOrder, type AdminCatalog, type AdminCatalogEntry, type AdminCategory } from "../../state/steam-selectors";
+import { store, type VeinRuntime } from "../../state/store";
 
 export interface AdminPanelProps {
-  steam: SteamRuntime;
   vein: VeinRuntime;
   onClose: () => void;
 }
@@ -17,12 +13,10 @@ function ownedWord(entry: AdminCatalogEntry): boolean {
 }
 
 function chapterOrder(chapter: string | undefined): number {
-  if (chapter === undefined) return Number.MAX_SAFE_INTEGER;
-  const index = QUEST_CHAPTERS.findIndex((entry) => entry.name === chapter);
-  return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+  return chapter === undefined ? Number.MAX_SAFE_INTEGER : questChapterOrder(chapter);
 }
 
-export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
+export function AdminPanel({ vein, onClose }: AdminPanelProps) {
   const [categorySel, setCategorySel] = useState(0);
   const [selectedId, setSelectedId] = useState("");
   const [armed, setArmed] = useState(false);
@@ -30,10 +24,7 @@ export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
   const firstCategoryRef = useRef<HTMLButtonElement | null>(null);
   const grantAllRef = useRef<HTMLButtonElement | null>(null);
 
-  const catalog: AdminCatalog = selectAdminCatalog(
-    steam.state ?? createInitialSteamState(Date.now(), steamContent),
-    vein.state,
-  );
+  const catalog: AdminCatalog = selectAdminCatalog(store.initialSteamState(), vein.state);
   const group = catalog[categorySel];
   const entries = group.entries;
   const selected = entries.find((entry) => entry.id === selectedId) ?? entries[0];

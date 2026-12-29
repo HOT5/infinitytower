@@ -138,18 +138,18 @@ describe("selectQuestBook", () => {
   it("expands the proof event into labelled batches, ticks and ingots", () => {
     const freshEntries = selectQuestBook(fresh());
     expect(entryOf(freshEntries, "q-steam-proven").objectives).toEqual([
-      { label: "Complete Steam copper batches", current: 0, target: 6, met: false },
-      { label: "Supply processing ticks", current: 0, target: 30, met: false },
-      { label: "Produce copper ingots", current: 0, target: 12, met: false },
+      { label: "Complete Steam copper batches", current: 0, target: 6, met: false, jump: null },
+      { label: "Supply processing ticks", current: 0, target: 30, met: false, jump: null },
+      { label: "Produce copper ingots", current: 0, target: 12, met: false, jump: null },
     ]);
     const mid: SteamState = {
       ...fresh(),
       proof: { batches: 3, ticks: 10, output: { copperIngot: d(4) } },
     };
     expect(entryOf(selectQuestBook(mid), "q-steam-proven").objectives).toEqual([
-      { label: "Complete Steam copper batches", current: 3, target: 6, met: false },
-      { label: "Supply processing ticks", current: 10, target: 30, met: false },
-      { label: "Produce copper ingots", current: 4, target: 12, met: false },
+      { label: "Complete Steam copper batches", current: 3, target: 6, met: false, jump: null },
+      { label: "Supply processing ticks", current: 10, target: 30, met: false, jump: null },
+      { label: "Produce copper ingots", current: 4, target: 12, met: false, jump: null },
     ]);
   });
 });

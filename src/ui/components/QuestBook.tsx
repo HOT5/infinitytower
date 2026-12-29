@@ -1,4 +1,3 @@
-import { steamContent } from "../../content";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import {
@@ -13,8 +12,6 @@ import {
 } from "../../content/quest-book";
 import {
   STEAM_TAB_LABELS,
-  controlTab,
-  eventControlId,
   type QuestBookEntry,
 } from "../../state/steam-selectors";
 import { ProgressBar } from "./ProgressMeter";
@@ -238,12 +235,14 @@ export function QuestBook({ entries, onClose, onProduction }: QuestBookProps) {
               <h3 className="subhead">Rewards</h3>
               <p className="reward">{quest.reward}</p>
             </section>
-            {quest.objectives.map(({event}, index) => {
-              if (event.kind !== "install" && event.kind !== "recipe" && event.kind !== "pickaxe") return null;
-              const controlId = eventControlId(steamContent, event);
-              return controlId && onProduction ? <button className="button" key={index} onClick={() => onProduction(controlId)}>
-                Open {STEAM_TAB_LABELS[controlTab(steamContent, controlId)]} · {quest.objectives[index].label}
-              </button> : null;
+            {entry.objectives.map((objective, index) => {
+              const jump = objective.jump;
+              if (jump === null || onProduction === undefined) return null;
+              const controlId = jump.controlId;
+              const tab = jump.tab;
+              return <button className="button" key={index} onClick={() => onProduction(controlId)}>
+                Open {STEAM_TAB_LABELS[tab]} · {objective.label}
+              </button>;
             })}
             <button type="button" className="back" onClick={handleBack}>
               Back to quests

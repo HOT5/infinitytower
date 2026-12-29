@@ -1486,7 +1486,6 @@ export function SteamMvpScreen() {
       ) : null}
       {adminOpen ? (
         <AdminPanel
-          steam={runtime}
           vein={veinRuntime}
           onClose={() => {
             setAdminOpen(false);

@@ -20,7 +20,7 @@ import type {
   SourceDef,
   SteamContent,
 } from "../content/steam";
-import { QUESTS, questEvents, questTitle, type QuestDef } from "../content/quest-book";
+import { QUESTS, QUEST_CHAPTERS, questEvents, questTitle, type QuestDef } from "../content/quest-book";
 import { steamContent } from "../content/steam";
 import { formatInt } from "../lib/format";
 import { allocateUtilities, batchRecipeOf, requirementMet } from "../engine/utility";
@@ -1104,6 +1104,18 @@ export interface QuestBookObjective {
   current: number;
   target: number;
   met: boolean;
+  jump: SteamJumpTarget | null;
+}
+
+function questJump(event: GoalEvent): SteamJumpTarget | null {
+  if (event.kind !== "install" && event.kind !== "recipe" && event.kind !== "pickaxe") return null;
+  const controlId = eventControlId(steamContent, event);
+  return controlId === null ? null : { tab: controlTab(steamContent, controlId), controlId };
+}
+
+export function questChapterOrder(chapterName: string): number {
+  const index = QUEST_CHAPTERS.findIndex((entry) => entry.name === chapterName);
+  return index === -1 ? Number.MAX_SAFE_INTEGER : index;
 }
 
 export interface QuestBookEntry {
@@ -1133,7 +1145,7 @@ function questObjectives(state: SteamState, quest: QuestDef): QuestBookObjective
       const index = goal.events.indexOf(event);
       const current = eventProgress(state, goal, index);
       const target = eventTarget(event);
-      rows.push({ label: objective.label, current, target, met: current >= target });
+      rows.push({ label: objective.label, current, target, met: current >= target, jump: questJump(event) });
       continue;
     }
     const occurrence = proofSeen.get(event) ?? 0;
@@ -1141,18 +1153,18 @@ function questObjectives(state: SteamState, quest: QuestDef): QuestBookObjective
     if (occurrence === 0) {
       const current = state.proof.batches;
       const target = event.batches;
-      rows.push({ label: objective.label, current, target, met: current >= target });
+      rows.push({ label: objective.label, current, target, met: current >= target, jump: questJump(event) });
     } else if (occurrence === 1) {
       const current = state.proof.ticks;
       const target = event.ticks;
-      rows.push({ label: objective.label, current, target, met: current >= target });
+      rows.push({ label: objective.label, current, target, met: current >= target, jump: questJump(event) });
     } else {
       const ingot = firstEntry(event.output);
       if (ingot === null) continue;
       const [resourceId, targetQty] = ingot;
       const current = (state.proof.output[resourceId] ?? ZERO).toNumber();
       const target = targetQty.toNumber();
-      rows.push({ label: objective.label, current, target, met: current >= target });
+      rows.push({ label: objective.label, current, target, met: current >= target, jump: questJump(event) });
     }
   }
   return rows;

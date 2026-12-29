@@ -154,6 +154,7 @@ export interface Store {
   reinitCoal(nowMs?: number): void;
   start(): () => void;
   getSteam(): SteamRuntime;
+  initialSteamState(): SteamState;
   dispatchSteam(command: SteamCommandInput): SteamTransition | null;
   toggleSteamLegacy(): void;
   exportSteam(): string | null;
@@ -186,6 +187,7 @@ export function createStore(): Store {
     veinRuntime ??= initVeinRuntime(Date.now());
     return veinRuntime;
   };
+  const initialSteamState = (): SteamState => getSteam().state ?? createInitialSteamState(Date.now(), steamContent);
   const persistSteam = (runtime: SteamRuntime, state: SteamState, nowMs: number, save: boolean): SteamRuntime => {
     if (!save || runtime.storageProblem !== null) return runtime;
     const saved = !runtime.slotProtected && saveSteamGame(state, nowMs);
@@ -331,6 +333,7 @@ export function createStore(): Store {
       };
     },
     getSteam,
+    initialSteamState,
     dispatchSteam,
     toggleSteamLegacy,
     exportSteam: () => {
