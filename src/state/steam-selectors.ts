@@ -275,7 +275,7 @@ const VEIN_MATERIAL_NAMES: ReadonlyMap<string, string> = new Map(
 );
 
 export function steamResourceName(resourceId: string): string {
-  return RESOURCE_NAMES[resourceId] ?? resourceId;
+  return RESOURCE_NAMES[resourceId] ?? VEIN_MATERIAL_NAMES.get(resourceId) ?? resourceId;
 }
 
 export function steamSourceLabel(sourceId: string): string {

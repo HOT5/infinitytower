@@ -248,7 +248,7 @@ export function FurnaceWorkbench({ state, dispatch, build, resetKey }: Props) {
             {view.firingRows.map(row =>
               <div className="fw-ore-row fw-fire-row" key={row.recipeId}><span className="fw-icon-text"><PixelIcon name={row.oreId} pixels={stockPixels[row.oreId]} /><span><b>{row.label}</b>
                 <small>{held(state,row.oreId).toString()} in inventory · makes {name(row.outputId).toLowerCase()}</small></span></span>
-                <button className="filter" aria-label={`${smeltAction} ${name(row.oreId)}`} disabled={held(state,row.oreId).lt(row.need) || !view.slotFree || (view.firingFuel !== null && held(state,view.firingFuel.resourceId).lt(view.firingFuel.amount))}
+                <button className="filter" aria-label={`${smeltAction} ${row.label}`} disabled={held(state,row.oreId).lt(row.need) || !view.slotFree || (view.firingFuel !== null && held(state,view.firingFuel.resourceId).lt(view.firingFuel.amount))}
                   onClick={() => dispatch({ kind: "startRecipe", recipeId: row.recipeId })}>{smeltAction}</button>
               </div>)}
           </div>
