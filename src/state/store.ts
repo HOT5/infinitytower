@@ -11,9 +11,10 @@ import {
   setTapTarget,
   settleProducers,
 } from "../engine/power";
-import type { MiningState, SteamCommand, SteamState, VeinCommand, VeinState, VeinTransition } from "../engine/model";
+import type { Decimal } from "../lib/decimal";
+import type { MiningState, SteamCommand, SteamState, Transition, VeinCommand, VeinState, VeinTransition } from "../engine/model";
 import { createInitialMiningState } from "../engine/state";
-import { createInitialSteamState, applySteamCommand } from "../engine/steam";
+import { createInitialSteamState, applySteamCommand, deltaFor } from "../engine/steam";
 import { applyVeinCommand } from "../engine/vein";
 import {
   exportSteamSave,
@@ -34,6 +35,10 @@ import type { SteamRecoveryView } from "./steam-selectors";
 type DistributiveOmit<T, K extends keyof T> = T extends unknown ? Omit<T, K> : never;
 
 export type SteamCommandInput = DistributiveOmit<SteamCommand, "nowMs">;
+
+export interface SteamTransition extends Transition {
+  gain: Record<string, Decimal>;
+}
 
 const STORAGE_PROBLEM = "Browser storage unavailable. Export to save this session.";
 const NEW_PROFILE_NOTE = "New profile started. Original data is still available for export.";
@@ -145,7 +150,7 @@ export interface Store {
   reinitCoal(nowMs?: number): void;
   start(): () => void;
   getSteam(): SteamRuntime;
-  dispatchSteam(command: SteamCommandInput): void;
+  dispatchSteam(command: SteamCommandInput): SteamTransition | null;
   toggleSteamLegacy(): void;
   exportSteam(): string | null;
   importSteam(text: string): { ok: true } | { ok: false; reason: string };
@@ -176,17 +181,19 @@ export function createStore(): Store {
       emit();
     }
   };
-  const dispatchSteam = (command: SteamCommandInput): void => {
-    if (steamRuntime.state === null) return;
+  const dispatchSteam = (command: SteamCommandInput): SteamTransition | null => {
+    const previous = steamRuntime;
+    if (previous.state === null) return null;
     const nowMs = Date.now();
-    const transition = applySteamCommand(steamRuntime.state, { ...command, nowMs }, steamContent);
-    if (command.kind === "tick" && transition.state === steamRuntime.state) return;
-    steamRuntime = { ...steamRuntime, state: transition.state };
+    const transition = applySteamCommand(previous.state, { ...command, nowMs }, steamContent);
+    if (command.kind === "tick" && transition.state === previous.state) return null;
+    steamRuntime = { ...previous, state: transition.state };
     if (command.kind !== "tick" && steamRuntime.storageProblem === null) {
       const saved = saveSteamGame(transition.state, nowMs);
       if (!saved) steamRuntime = { ...steamRuntime, storageProblem: STORAGE_PROBLEM };
     }
     emit();
+    return { ...transition, gain: deltaFor(previous.state, transition.state, steamContent) };
   };
   const toggleSteamLegacy = (): void => {
     const current = steamRuntime.state;

@@ -146,7 +146,7 @@ function newlyFacts(before: SteamState, after: SteamState): GoalId[] {
   return facts;
 }
 
-function deltaFor(before: SteamState, after: SteamState, content: SteamContent): Record<string, Decimal> {
+export function deltaFor(before: SteamState, after: SteamState, content: SteamContent): Record<string, Decimal> {
   const delta: Record<string, Decimal> = {};
   for (const resourceId of content.resources) {
     delta[resourceId] = (after.inventory[resourceId] ?? ZERO).sub(before.inventory[resourceId] ?? ZERO);

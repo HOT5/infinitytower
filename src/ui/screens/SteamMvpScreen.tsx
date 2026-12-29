@@ -21,7 +21,7 @@ import { createInitialSteamState } from "../../engine/steam";
 import { SAVE_KEY, STEAM_BACKUP_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../../engine/save/schema";
 import { ZERO } from "../../lib/decimal";
 import { focusById } from "../../lib/focus";
-import { store } from "../../state/store";
+import { store, type SteamTransition } from "../../state/store";
 import {
   STATION_ROW_NAMES,
   controlTab,
@@ -439,14 +439,14 @@ export function SteamMvpScreen() {
     return describeBlocker(action.blocker);
   };
 
-  const onActionClick = (action: SteamActionView, owner = action.id): void => {
+  const onActionClick = (action: SteamActionView, owner = action.id): SteamTransition | null => {
     if (action.blocker !== null) {
       announce(owner, action.kind === "row" ? rowBlocker(action) : runReasonText || "An order is active.");
-      return;
+      return null;
     }
-    if (action.command === null) return;
+    if (action.command === null) return null;
     const command = action.command;
-    store.dispatchSteam(command);
+    const transition = store.dispatchSteam(command);
     announce(
       owner,
       command.kind === "gather" || command.kind === "startRecipe"
@@ -459,6 +459,7 @@ export function SteamMvpScreen() {
             ? "Repeat ends after the current batch."
             : "Controls updated.",
     );
+    return transition;
   };
 
   const handleExport = (): void => {
@@ -710,9 +711,8 @@ export function SteamMvpScreen() {
   const onRiverbankPress = (resource: RiverbankAction): void => {
     const action = resource === "water" ? riverWater : allTabAction(`gather-forest-${resource}`);
     if (action === undefined) return;
-    const before = held(store.getSteam().state, resource);
-    onActionClick(action, `forest-${resource}`);
-    const gain = held(store.getSteam().state, resource).sub(before);
+    const transition = onActionClick(action, `forest-${resource}`);
+    const gain = transition?.gain[resource] ?? ZERO;
     if (!gain.gt(ZERO)) return;
     const verb = resource === "clay" || resource === "dirt" ? "Dug" : "Collected";
     announce(`forest-${resource}`, `${verb} ${gain.toString()} ${resource}.`);
@@ -753,9 +753,8 @@ export function SteamMvpScreen() {
     }
     const action = allTabAction("gather-mine-stone");
     if (action === undefined) return;
-    const before = held(store.getSteam().state, "stone");
-    onActionClick(action, "mine-stone");
-    const gain = held(store.getSteam().state, "stone").sub(before);
+    const transition = onActionClick(action, "mine-stone");
+    const gain = transition?.gain["stone"] ?? ZERO;
     if (!gain.gt(ZERO)) return;
     announce("mine-stone", `Dug ${gain.toString()} stone.`);
   };
