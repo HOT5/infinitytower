@@ -379,38 +379,46 @@ describe("Steam MVP shell — forest scene", () => {
     );
   };
 
+  const trackForestFrames = (): (() => number) => {
+    const orig = window.requestAnimationFrame;
+    let count = 0;
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      if ((new Error().stack || "").includes("ForestScene")) count += 1;
+      return orig(cb);
+    });
+    return () => count;
+  };
+
   it("keeps the forest loop ticking while the forest screen is selected", () => {
-    const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
+    const frames = trackForestFrames();
     openForest();
-    const mounted = getContext.mock.calls.length;
     vi.advanceTimersByTime(1000);
-    expect(getContext.mock.calls.length).toBeGreaterThan(mounted + 10);
+    expect(frames()).toBeGreaterThan(10);
   });
 
   it("parks the forest loop after one drawn frame when idle under reduced motion", () => {
     mockReducedMotion();
-    const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
+    const frames = trackForestFrames();
     openForest();
-    const mounted = getContext.mock.calls.length;
-    vi.advanceTimersByTime(16);
-    const firstFrame = getContext.mock.calls.length;
-    expect(firstFrame).toBe(mounted + 1);
+    vi.advanceTimersByTime(100);
+    expect(frames()).toBe(1);
     vi.advanceTimersByTime(1000);
-    expect(getContext.mock.calls.length).toBe(firstFrame);
+    expect(frames()).toBe(1);
   });
 
   it("runs the forest loop through a riverbank pulse window under reduced motion and re-parks", () => {
     mockReducedMotion();
-    const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
+    const frames = trackForestFrames();
     openForest();
-    vi.advanceTimersByTime(16);
-    const parked = getContext.mock.calls.length;
+    vi.advanceTimersByTime(100);
+    expect(frames()).toBe(1);
     fireEvent.click(document.getElementById("forest-dirt")!);
+    expect(frames()).toBe(2);
     vi.advanceTimersByTime(1000);
-    const afterWindow = getContext.mock.calls.length;
-    expect(afterWindow).toBeGreaterThan(parked);
+    expect(frames()).toBeGreaterThan(2);
+    const afterWindow = frames();
     vi.advanceTimersByTime(1000);
-    expect(getContext.mock.calls.length).toBe(afterWindow);
+    expect(frames()).toBe(afterWindow);
   });
 });
 
