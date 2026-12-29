@@ -102,7 +102,10 @@ function deserializeRng(raw: unknown): RngState {
 function deserializeDecimalMap(raw: unknown, field: string): Record<string, Decimal> {
   const obj = asObject(raw, field);
   const out: Record<string, Decimal> = {};
-  for (const [key, value] of Object.entries(obj)) out[key] = parseDecimal(value, `${field}.${key}`);
+  for (const [key, value] of Object.entries(obj)) {
+    if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
+    out[key] = parseDecimal(value, `${field}.${key}`);
+  }
   return out;
 }
 

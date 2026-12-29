@@ -247,6 +247,21 @@ describe("v21 legacy save compatibility (SC-005)", () => {
     expect(restored.mine.power.tapOreId).toBe(state.mine.power.tapOreId);
   });
 
+  it("drops prototype-pollution keys from the inventory map without re-prototyping", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const nowMs = 1_700_000_000_000;
+    const raw = JSON.parse(
+      `{"rng":{"seed":"proto","counter":0},"mine":{"inventory":{"__proto__":"1","constructor":"2","prototype":"3","${COAL}":"4321"},"power":{}},"lastTick":${nowMs}}`,
+    );
+    const loaded = deserialize(raw);
+    const inventory = loaded.mine.inventory;
+    expect(Object.getPrototypeOf(inventory)).toBe(Object.prototype);
+    for (const key of ["__proto__", "constructor", "prototype"]) {
+      expect(Object.prototype.hasOwnProperty.call(inventory, key)).toBe(false);
+    }
+    expect(inventory[COAL].toString()).toBe("4321");
+  });
+
   it("malformed drill counts and tap target degrade with warns, never throw", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const nowMs = 1_700_000_000_000;

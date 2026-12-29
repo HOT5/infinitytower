@@ -183,6 +183,25 @@ describe("v25 slot lifecycle", () => {
     }
   });
 
+  it("drops prototype-pollution keys from the inventory map without re-prototyping", () => {
+    const envelope = toSteamEnvelope(createInitialSteamState(61000, steamContent), 61000);
+    const hostile = {
+      ...envelope,
+      state: { ...envelope.state, inventory: JSON.parse('{"__proto__":"1","constructor":"2","coal":"5"}') },
+    };
+    localStorage.setItem(STEAM_SAVE_KEY, JSON.stringify(hostile));
+    const loaded = loadSteamGame(61000, steamContent);
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    const inventory = loaded.state.inventory;
+    expect(Object.getPrototypeOf(inventory)).toBe(Object.prototype);
+    for (const key of ["__proto__", "constructor", "prototype"]) {
+      expect(Object.prototype.hasOwnProperty.call(inventory, key)).toBe(false);
+    }
+    expect(stock(loaded.state, "coal")).toBe("5");
+    expect(localStorage.getItem(STEAM_SAVE_KEY)).not.toContain("__proto__");
+  });
+
   it("rejects unknown active recipes and machines", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const base = () => toSteamEnvelope(createInitialSteamState(61000, steamContent), 61000);

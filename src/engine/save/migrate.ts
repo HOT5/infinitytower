@@ -49,6 +49,7 @@ function parseDecimalMap(raw: unknown, field: string): Record<string, Decimal> {
   if (!isPlainObject(raw)) throw new Error(`invalid ${field}`);
   const out: Record<string, Decimal> = {};
   for (const [key, value] of Object.entries(raw)) {
+    if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
     const qty = parseDecimal(value, `${field}.${key}`);
     if (qty.lt(ZERO)) throw new Error(`negative balance for "${key}"`);
     out[key] = qty;
