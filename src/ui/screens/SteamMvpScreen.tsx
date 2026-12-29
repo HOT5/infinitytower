@@ -68,7 +68,7 @@ const SOURCE_TABS: readonly SteamTabId[] = ["forest", "mine", "workshop", "power
 
 function describeBlocker(
   blocker: SteamBlockerView,
-  context?: { machineId?: string; view?: SteamViewModel },
+  context?: { view?: SteamViewModel },
 ): string {
   switch (blocker.reason) {
     case "locked":
@@ -83,13 +83,8 @@ function describeBlocker(
       return "Complete";
     case "disabled":
       return "Paused.";
-    case "no-order": {
-      const behavior =
-        context?.machineId !== undefined
-          ? steamContent.machines.find((m) => m.id === context.machineId)?.behavior
-          : undefined;
-      return behavior === "supply" ? "No demand." : "No order.";
-    }
+    case "no-order":
+      return blocker.args.behavior === "supply" ? "No demand." : "No order.";
     case "no-water":
       return `No water. Need ${steamUnit(Number(blocker.args.amount ?? 0), "water")}.`;
     case "no-fuel":
@@ -100,11 +95,12 @@ function describeBlocker(
       ).toLowerCase()} or a lower reserve.`;
     case "insufficient-utility": {
       if (context?.view === undefined) return "Insufficient Steam.";
-      const supply = steamContent.machines.find((m) => m.behavior === "supply");
-      const cause = supply !== undefined ? context.view.machineViews[supply.id]?.displayBlocker : undefined;
+      const supplyMachineId = blocker.args.supplyMachineId;
+      const cause =
+        supplyMachineId !== undefined ? context.view.machineViews[supplyMachineId]?.displayBlocker : undefined;
       if (cause == null) return "Insufficient Steam.";
       if (cause.reason === "disabled") return "Insufficient Steam. Boiler paused.";
-      return `Insufficient Steam. ${describeBlocker(cause, { machineId: supply?.id, view: context.view })}`;
+      return `Insufficient Steam. ${describeBlocker(cause, { view: context.view })}`;
     }
     default:
       return "Action unavailable.";
@@ -290,7 +286,7 @@ export function SteamMvpScreen() {
     const processorView = view.machineViews["steam-processor"];
     const sig =
       processorView !== undefined && processorView.runMode !== "off" && processorView.displayBlocker !== null
-        ? describeBlocker(processorView.displayBlocker, { machineId: "steam-processor", view })
+        ? describeBlocker(processorView.displayBlocker, { view })
         : "";
     if (prevBlockerSigRef.current !== null && sig !== prevBlockerSigRef.current && sig !== "") {
       messages.push(sig);
@@ -371,7 +367,7 @@ export function SteamMvpScreen() {
   const boilerStatus = !boilerInstalled
     ? "Boiler unlocks after bronze."
     : boiler.displayBlocker !== null
-      ? describeBlocker(boiler.displayBlocker, { machineId: "steam-boiler", view })
+      ? describeBlocker(boiler.displayBlocker, { view })
       : "Producing Steam.";
   const boilerShortage =
     boiler.enabled &&
@@ -398,12 +394,9 @@ export function SteamMvpScreen() {
   const processorElapsed = batch !== null ? batch.durationTicks - batch.ticksRemaining : 0;
   const processorStatus =
     batch !== null && processorBlock !== null
-      ? `Paused at ${processorElapsed}/${batch.durationTicks} s. ${describeBlocker(processorBlock, {
-          machineId: "steam-processor",
-          view,
-        })}`
+      ? `Paused at ${processorElapsed}/${batch.durationTicks} s. ${describeBlocker(processorBlock, { view })}`
       : processorBlock !== null
-        ? describeBlocker(processorBlock, { machineId: "steam-processor", view })
+        ? describeBlocker(processorBlock, { view })
         : `Processing ${steamProcessorItemName()}.`;
   const processorShortage = processor.runMode !== "off" && processorBlock !== null;
   const processorJump = processorBlock?.jump ?? null;

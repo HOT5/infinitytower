@@ -780,8 +780,9 @@ function machineBlockerView(
 ): SteamBlockerView {
   switch (reason) {
     case "disabled":
-    case "no-order":
       return { reason, args: {}, jump: null };
+    case "no-order":
+      return { reason, args: { behavior: def.behavior }, jump: null };
     case "no-water": {
       const entry = firstEntry(def.perTickInputs ?? {});
       return {
@@ -933,6 +934,7 @@ export function selectSteamView(state: SteamState, content: SteamContent, tab: S
     if (view.displayBlocker?.reason === "insufficient-utility" && supplyDef !== undefined) {
       view.displayBlocker = {
         ...view.displayBlocker,
+        args: { ...view.displayBlocker.args, supplyMachineId: supplyDef.id },
         jump: machineViews[supplyDef.id]?.displayBlocker?.jump ?? null,
       };
     }
