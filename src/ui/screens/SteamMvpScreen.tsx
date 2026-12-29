@@ -1,5 +1,6 @@
 import { InventoryGrid } from "../components/InventoryGrid";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type ReactNode } from "react";
+import { useFocusTrap } from "../hooks/useFocusTrap";
 import { ForestScene, type ForestSceneHandle } from "../components/ForestScene";
 import { type RiverbankAction } from "../components/forestRiverbankArt";
 import { FurnaceWorkbench } from "../components/FurnaceWorkbench";
@@ -19,8 +20,10 @@ import { steamContent, veinContent } from "../../content";
 import { createInitialSteamState } from "../../engine/steam";
 import { SAVE_KEY, STEAM_BACKUP_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../../engine/save/schema";
 import { ZERO } from "../../lib/decimal";
+import { focusById } from "../../lib/focus";
 import { store } from "../../state/store";
 import {
+  held,
   selectQuestBook,
   selectSteamView,
   steamInputJumpTarget,
@@ -280,7 +283,13 @@ export function SteamMvpScreen() {
   const pendingFocusRef = useRef<string | null>(null);
   const tabRefs = useRef(new Map<TopTab, HTMLButtonElement | null>());
   const settingsChipRef = useRef<HTMLButtonElement | null>(null);
-  const settingsWrapperRef = useRef<HTMLDivElement | null>(null);
+  const settingsWrapperRef = useFocusTrap(
+    () => {
+      setSettingsOpen(false);
+      settingsChipRef.current?.focus();
+    },
+    { trapTab: false, closeOnOutsidePointerDown: true, hideBackground: false },
+  );
   const prevFactsRef = useRef<Record<string, boolean> | null>(null);
   const prevCountersRef = useRef<Record<string, number> | null>(null);
   const prevBlockerSigRef = useRef<string | null>(null);
@@ -292,7 +301,7 @@ export function SteamMvpScreen() {
     if (!hasState) return;
     let raf = 0;
     const tick = () => {
-      store.dispatchSteam({ kind: "tick", nowMs: Date.now() });
+      store.dispatchSteam({ kind: "tick" });
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -359,35 +368,8 @@ export function SteamMvpScreen() {
     const id = pendingFocusRef.current;
     if (id === null) return;
     pendingFocusRef.current = null;
-    const el = document.getElementById(id);
-    if (el === null) return;
-    el.focus();
-    el.scrollIntoView?.({ block: "nearest" });
+    focusById(id);
   });
-
-  useEffect(() => {
-    if (!settingsOpen) return;
-    const chip = settingsChipRef.current;
-    const wrapper = settingsWrapperRef.current;
-    const close = (): void => {
-      setSettingsOpen(false);
-      chip?.focus();
-    };
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") close();
-    };
-    const onPointerDown = (event: PointerEvent): void => {
-      const target = event.target;
-      if (wrapper !== null && target instanceof Node && wrapper.contains(target)) return;
-      close();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("pointerdown", onPointerDown);
-    };
-  }, [settingsOpen]);
 
   const selectTab = (id: TopTab, moveFocus: boolean): void => {
     setTopTab(id);
@@ -403,7 +385,7 @@ export function SteamMvpScreen() {
     setTab("workshop");
   };
   const utilityRow = view.utilityRows.length > 0 ? view.utilityRows[0] : null;
-  const waterText = (state.inventory["water"] ?? ZERO).toString();
+  const waterText = held(state, "water").toString();
 
   const allTabAction = (id: string): SteamActionView | undefined => {
     for (const allTabView of allTabViews) {
@@ -450,7 +432,7 @@ export function SteamMvpScreen() {
       setTab(target.tab);
       return;
     }
-    document.getElementById(target.controlId)?.focus();
+    focusById(target.controlId);
   };
 
   const boiler = view.machineViews["steam-boiler"];
@@ -541,7 +523,7 @@ export function SteamMvpScreen() {
     }
     if (action.command === null) return;
     const command = action.command;
-    store.dispatchSteam({ ...command, nowMs: Date.now() });
+    store.dispatchSteam(command);
     announce(
       owner,
       command.kind === "gather" || command.kind === "startRecipe"
@@ -575,7 +557,7 @@ export function SteamMvpScreen() {
       const result = store.importSteam(String(reader.result ?? ""));
       if (result.ok) {
         announce("system", "Save imported.");
-        document.getElementById(`tab-${topTab}`)?.focus();
+        focusById(`tab-${topTab}`);
       } else {
         announce("system", result.reason);
       }
@@ -585,7 +567,7 @@ export function SteamMvpScreen() {
 
   const handleNewProfile = (): void => {
     store.startNewSteamProfile();
-    document.getElementById("tab-gathering")?.focus();
+    focusById("tab-gathering");
   };
 
   const handleResetProgress = (): void => {
@@ -605,7 +587,7 @@ export function SteamMvpScreen() {
     setDiscovery(null);
     store.reinitSteam();
     setTab("forest");
-    document.getElementById("tab-gathering")?.focus();
+    focusById("tab-gathering");
     announce("system", storageOk ? "Progress reset." : "Storage unavailable — reset applies to this session only.");
   };
 
@@ -619,7 +601,6 @@ export function SteamMvpScreen() {
       kind: "setFuel",
       machineId: "steam-boiler",
       resourceId: event.target.value,
-      nowMs: Date.now(),
     });
     announce("boiler", "Controls updated.");
   };
@@ -630,7 +611,7 @@ export function SteamMvpScreen() {
       announce("boiler", "Enter a nonnegative whole number.");
       return;
     }
-    store.dispatchSteam({ kind: "setReserve", machineId: "steam-boiler", amount, nowMs: Date.now() });
+    store.dispatchSteam({ kind: "setReserve", machineId: "steam-boiler", amount });
     announce("boiler", "Controls updated.");
   };
 
@@ -740,7 +721,7 @@ export function SteamMvpScreen() {
     if (sourceId === "forest-wood") forestSceneRef.current?.fell();
     const action = allTabAction(`gather-${sourceId}`);
     if (action === undefined || action.command === null) return;
-    store.dispatchSteam({ ...action.command, nowMs: Date.now() });
+    store.dispatchSteam(action.command);
     announce(id, `${label} accepted.`);
   };
 
@@ -806,9 +787,9 @@ export function SteamMvpScreen() {
   const onRiverbankPress = (resource: RiverbankAction): void => {
     const action = resource === "water" ? riverWater : allTabAction(`gather-forest-${resource}`);
     if (action === undefined) return;
-    const before = store.getSteam().state?.inventory[resource] ?? ZERO;
+    const before = held(store.getSteam().state, resource);
     onActionClick(action, `forest-${resource}`);
-    const gain = (store.getSteam().state?.inventory[resource] ?? ZERO).sub(before);
+    const gain = held(store.getSteam().state, resource).sub(before);
     if (!gain.gt(ZERO)) return;
     const verb = resource === "clay" || resource === "dirt" ? "Dug" : "Collected";
     announce(`forest-${resource}`, `${verb} ${gain.toString()} ${resource}.`);
@@ -849,9 +830,9 @@ export function SteamMvpScreen() {
     }
     const action = allTabAction("gather-mine-stone");
     if (action === undefined) return;
-    const before = store.getSteam().state?.inventory["stone"] ?? ZERO;
+    const before = held(store.getSteam().state, "stone");
     onActionClick(action, "mine-stone");
-    const gain = (store.getSteam().state?.inventory["stone"] ?? ZERO).sub(before);
+    const gain = held(store.getSteam().state, "stone").sub(before);
     if (!gain.gt(ZERO)) return;
     announce("mine-stone", `Dug ${gain.toString()} stone.`);
   };
@@ -864,7 +845,7 @@ export function SteamMvpScreen() {
     const prereqOwned = def.prerequisiteTier === null || veinRuntime.state.pickaxesOwned.includes(def.prerequisiteTier);
     const missing: string[] = [];
     for (const [id, qty] of Object.entries(def.inputs)) {
-      const shortfall = qty.sub(state.inventory[id] ?? ZERO);
+      const shortfall = qty.sub(held(state, id));
       if (shortfall.gt(ZERO)) {
         missing.push(`${shortfall.toString()} ${STOCK_LABELS[id] ?? id}`);
       }
@@ -1333,7 +1314,7 @@ export function SteamMvpScreen() {
             } else return;
             event.preventDefault();
             setLocation(next);
-            document.getElementById(`tab-${next}`)?.focus();
+            focusById(`tab-${next}`);
           }}
         >
           {LOCATIONS.map(({ id, label }) => (
@@ -1587,7 +1568,7 @@ export function SteamMvpScreen() {
           }}
           onClose={() => {
             setBookOpen(false);
-            document.getElementById("open-quest-book")?.focus();
+            focusById("open-quest-book");
           }}
         />
       ) : null}
@@ -1597,7 +1578,7 @@ export function SteamMvpScreen() {
           vein={veinRuntime}
           onClose={() => {
             setAdminOpen(false);
-            document.getElementById("settings-toggle")?.focus();
+            focusById("settings-toggle");
           }}
         />
       ) : null}

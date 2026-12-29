@@ -16,9 +16,7 @@ import { createInitialMiningState } from "../engine/state";
 import { createInitialSteamState, applySteamCommand } from "../engine/steam";
 import { applyVeinCommand } from "../engine/vein";
 import {
-  exportSave as exportSaveString,
   exportSteamSave,
-  importSave as importSaveString,
   importSteamSave,
   loadGame,
   loadSteamGame,
@@ -32,6 +30,10 @@ import {
 } from "../engine/save/storage";
 import { SAVE_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../engine/save/schema";
 import type { SteamRecoveryView } from "./steam-selectors";
+
+type DistributiveOmit<T, K extends keyof T> = T extends unknown ? Omit<T, K> : never;
+
+export type SteamCommandInput = DistributiveOmit<SteamCommand, "nowMs">;
 
 const STORAGE_PROBLEM = "Browser storage unavailable. Export to save this session.";
 const NEW_PROFILE_NOTE = "New profile started. Original data is still available for export.";
@@ -140,11 +142,10 @@ export interface Store {
   getState(): MiningState;
   subscribe(listener: () => void): () => void;
   dispatch(action: Action): void;
-  exportSave(): string;
-  importSave(text: string): void;
+  reinitCoal(nowMs?: number): void;
   start(): () => void;
   getSteam(): SteamRuntime;
-  dispatchSteam(command: SteamCommand): void;
+  dispatchSteam(command: SteamCommandInput): void;
   toggleSteamLegacy(): void;
   exportSteam(): string | null;
   importSteam(text: string): { ok: true } | { ok: false; reason: string };
@@ -175,13 +176,14 @@ export function createStore(): Store {
       emit();
     }
   };
-  const dispatchSteam = (command: SteamCommand): void => {
+  const dispatchSteam = (command: SteamCommandInput): void => {
     if (steamRuntime.state === null) return;
-    const transition = applySteamCommand(steamRuntime.state, command, steamContent);
+    const nowMs = Date.now();
+    const transition = applySteamCommand(steamRuntime.state, { ...command, nowMs }, steamContent);
     if (command.kind === "tick" && transition.state === steamRuntime.state) return;
     steamRuntime = { ...steamRuntime, state: transition.state };
     if (command.kind !== "tick" && steamRuntime.storageProblem === null) {
-      const saved = saveSteamGame(transition.state, command.nowMs);
+      const saved = saveSteamGame(transition.state, nowMs);
       if (!saved) steamRuntime = { ...steamRuntime, storageProblem: STORAGE_PROBLEM };
     }
     emit();
@@ -249,12 +251,12 @@ export function createStore(): Store {
       steamRuntime.state !== null &&
       (Object.keys(gain).length > 0 || Object.keys(spend).length > 0)
     ) {
-      dispatchSteam({ kind: "adjust", gain, spend, nowMs: Date.now() });
+      dispatchSteam({ kind: "adjust", gain, spend });
     } else {
       emit();
     }
     if (command.kind === "craftPickaxe" && transition.blockReason === null) {
-      dispatchSteam({ kind: "pickaxeCrafted", tier: command.tier, nowMs: Date.now() });
+      dispatchSteam({ kind: "pickaxeCrafted", tier: command.tier });
     }
     return transition;
   };
@@ -269,10 +271,8 @@ export function createStore(): Store {
       return () => listeners.delete(listener);
     },
     dispatch,
-    exportSave: () => exportSaveString(state, Date.now()),
-    importSave: (text) => {
-      state = importSaveString(text, Date.now(), content);
-      saveGame(state, Date.now());
+    reinitCoal: (nowMs: number = Date.now()) => {
+      state = loadGame(content, nowMs);
       emit();
     },
     start: () => {

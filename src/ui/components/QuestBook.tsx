@@ -1,5 +1,6 @@
 import { steamContent } from "../../content";
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useFocusTrap } from "../hooks/useFocusTrap";
 import {
   QUEST_CHAPTERS,
   QUEST_GLYPHS,
@@ -75,11 +76,11 @@ export interface QuestBookProps {
 export function QuestBook({ entries, onClose, onProduction }: QuestBookProps) {
   const [chapterSel, setChapterSel] = useState(-1);
   const [selectedId, setSelectedId] = useState(QUEST_CHAPTERS[0].goalIds[0]);
-  const rootRef = useRef<HTMLDivElement | null>(null);
   const firstChapterRef = useRef<HTMLButtonElement | null>(null);
   const ledgerRef = useRef<HTMLElement | null>(null);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
   const didSelectRef = useRef(false);
+  const rootRef = useFocusTrap(onClose);
 
   useEffect(() => {
     firstChapterRef.current?.focus();
@@ -121,31 +122,6 @@ export function QuestBook({ entries, onClose, onProduction }: QuestBookProps) {
     row?.focus();
   };
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      onClose();
-      return;
-    }
-    if (event.key !== "Tab") return;
-    const root = rootRef.current;
-    if (root === null) return;
-    const focusables = Array.from(
-      root.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
-    );
-    if (focusables.length === 0) return;
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    const active = document.activeElement;
-    if (event.shiftKey && (active === first || !root.contains(active))) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
-
   if (entry === undefined || quest === undefined) return <div className="quest-book" ref={rootRef} />;
 
   return (
@@ -155,7 +131,6 @@ export function QuestBook({ entries, onClose, onProduction }: QuestBookProps) {
       aria-modal="true"
       aria-labelledby="quest-book-title"
       ref={rootRef}
-      onKeyDown={handleKeyDown}
     >
       <main className="book">
         <header className="mast">

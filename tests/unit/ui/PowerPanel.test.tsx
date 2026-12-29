@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import { MineScreen } from "../../../src/ui/screens/MineScreen";
 import { store } from "../../../src/state/store";
+import { SAVE_KEY, toEnvelope } from "../../../src/engine/save/schema";
 import { content } from "../../../src/content";
 
 const drill = content.drills[0];
@@ -21,14 +22,13 @@ function swingCoal(count: number): void {
 
 function seedStaff(population: number, stoker: number, miner: number, researcher: number): void {
   act(() => {
-    const env = JSON.parse(decodeURIComponent(escape(atob(store.exportSave())))) as {
-      state: { mine: { power: Record<string, number> } };
-    };
+    const env = toEnvelope(store.getState(), Date.now());
     env.state.mine.power.population = population;
     env.state.mine.power.stokerCount = stoker;
     env.state.mine.power.minerCount = miner;
     env.state.mine.power.researcherCount = researcher;
-    store.importSave(btoa(unescape(encodeURIComponent(JSON.stringify(env)))));
+    localStorage.setItem(SAVE_KEY, JSON.stringify(env));
+    store.reinitCoal();
   });
 }
 

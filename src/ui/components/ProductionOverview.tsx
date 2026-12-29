@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { content } from "../../content";
 import { store } from "../../state/store";
-import { ZERO } from "../../lib/decimal";
+import { held } from "../../state/steam-selectors";
 import { fleetViews, minerCount } from "../../engine/power";
 import type { FleetView } from "../../engine/power";
 import { formatInt } from "../../lib/format";
@@ -25,7 +25,7 @@ export function ProductionOverview() {
       <h3 className="machine-card__head">Ore channels · {minerCount(state)} miners</h3>
       {views.map((view) => {
         const fleet = content.drills.find((f) => f.digsOreId === view.oreId);
-        const stock = state.mine.inventory[view.oreId] ?? ZERO;
+        const stock = held(state.mine, view.oreId);
         return (
           <div key={view.oreId} className="ore-row">
             <span className="ore-row__name">{oreName(view.oreId)}</span>

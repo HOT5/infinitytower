@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useFocusTrap } from "../hooks/useFocusTrap";
 import { QUEST_CHAPTERS } from "../../content/quest-book";
 import { steamContent } from "../../content";
 import { createInitialSteamState } from "../../engine/steam";
@@ -25,7 +26,7 @@ export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
   const [categorySel, setCategorySel] = useState(0);
   const [selectedId, setSelectedId] = useState("");
   const [armed, setArmed] = useState(false);
-  const rootRef = useRef<HTMLDivElement | null>(null);
+  const rootRef = useFocusTrap(onClose);
   const firstCategoryRef = useRef<HTMLButtonElement | null>(null);
   const grantAllRef = useRef<HTMLButtonElement | null>(null);
 
@@ -54,7 +55,7 @@ export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
   const grantCategory = (id: AdminCategory): void => {
     setArmed(false);
     if (id === "pickaxes") craftPickaxes();
-    else store.dispatchSteam({ kind: "adminGrant", scope: id, nowMs: Date.now() });
+    else store.dispatchSteam({ kind: "adminGrant", scope: id });
   };
 
   const handleGrantAll = (): void => {
@@ -63,7 +64,7 @@ export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
       return;
     }
     setArmed(false);
-    store.dispatchSteam({ kind: "adminGrant", scope: "all", nowMs: Date.now() });
+    store.dispatchSteam({ kind: "adminGrant", scope: "all" });
     craftPickaxes();
   };
 
@@ -72,31 +73,6 @@ export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
     const target = event.target;
     if (target instanceof Node && grantAllRef.current?.contains(target)) return;
     setArmed(false);
-  };
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      onClose();
-      return;
-    }
-    if (event.key !== "Tab") return;
-    const root = rootRef.current;
-    if (root === null) return;
-    const focusables = Array.from(
-      root.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
-    );
-    if (focusables.length === 0) return;
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    const active = document.activeElement;
-    if (event.shiftKey && (active === first || !root.contains(active))) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
   };
 
   const chapterGroups: readonly { name: string; list: readonly AdminCatalogEntry[] }[] = (() => {
@@ -137,7 +113,6 @@ export function AdminPanel({ steam, vein, onClose }: AdminPanelProps) {
       aria-modal="true"
       aria-labelledby="admin-panel-title"
       ref={rootRef}
-      onKeyDown={handleKeyDown}
       onPointerDown={handlePointerDown}
     >
       <main className="book">

@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { content } from "../../content";
 import { Decimal, ZERO } from "../../lib/decimal";
 import { store } from "../../state/store";
+import { held } from "../../state/steam-selectors";
 import { CoalResearchPanel } from "../components/CoalResearchPanel";
 import { GeneratorCard, LabCard, PowerSplitCard, StarvedBanner } from "../components/PowerPanel";
 import { ProductionOverview } from "../components/ProductionOverview";
@@ -42,7 +43,7 @@ export function MineScreen() {
   const gained: FloatItem[] = [];
   for (const ore of content.oreTypes) {
     const before = prevInvRef.current[ore.id] ?? ZERO;
-    const now = state.mine.inventory[ore.id] ?? ZERO;
+    const now = held(state.mine, ore.id);
     if (now.gt(before)) gained.push({ oreId: ore.id, name: ore.displayName, value: now.sub(before) });
   }
   if (gained.length > 0) {

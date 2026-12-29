@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SteamState } from "../../engine/model";
-import { type Decimal, ZERO } from "../../lib/decimal";
-import { steamResourceName } from "../../state/steam-selectors";
+import { type Decimal } from "../../lib/decimal";
+import { held, steamResourceName } from "../../state/steam-selectors";
 import { stockPixels } from "./stockPixels";
 import { PixelIcon } from "./PixelIcon";
 import { StationScene } from "./StationScene";
@@ -161,7 +161,7 @@ function RecipeCard({row,state}: {row: ProductionRow; state: SteamState}) {
     <section>
       <h3>Materials spent</h3>
       {Object.entries(row.inputs ?? {}).map(([id,need]) => {
-        const have = state.inventory[id] ?? ZERO;
+        const have = held(state, id);
         return <div key={id} className="book-cost">
           <BookIcon id={id} />{steamResourceName(id)}
           <span>Have {have.toString()} / Need {need.toString()}</span>

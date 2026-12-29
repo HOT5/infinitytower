@@ -318,8 +318,11 @@ function firstEntry(map: Readonly<Record<string, Decimal>>): [string, Decimal] |
   return entries.length > 0 ? [entries[0][0], entries[0][1]] : null;
 }
 
-function held(state: SteamState, resourceId: string): Decimal {
-  return state.inventory[resourceId] ?? ZERO;
+export function held(
+  state: { inventory: Readonly<Record<string, Decimal>> } | null | undefined,
+  resourceId: string,
+): Decimal {
+  return state?.inventory[resourceId] ?? ZERO;
 }
 
 function fuelAlt(def: MachineDef, ms: SteamMachineState | undefined) {
