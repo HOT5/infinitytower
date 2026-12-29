@@ -151,6 +151,7 @@ export const veinContent: VeinContent = {
     { ingotId: "copperIngot", sources: ["copper", "chalcopyrite", "malachite"] },
     { ingotId: "tinIngot", sources: ["tin", "cassiterite", "cassiteritesand"] },
     { ingotId: "ironIngot", sources: ["iron", "magnetite", "brownlimonite", "yellowlimonite", "bandediron", "graniticmineralsand", "basalticmineralsand"] },
+    { ingotId: "goldIngot", sources: ["gold"] },
   ],
   directUseExempt: ["coal", "lignite"],
   pickaxes: [

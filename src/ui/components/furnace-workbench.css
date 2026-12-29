@@ -21,6 +21,7 @@
 .fw-flow { grid-template-columns:minmax(0,1.4fr) auto minmax(0,1fr); align-items:center; }
 .fw-arrow,.fw-unit-status { color:var(--active); }
 .fw-fuel-list { display:grid; gap:4px; max-height:218px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:5px; }
+.fw-ore-list { display:grid; gap:8px; max-height:218px; overflow-y:auto; overflow-anchor:none; overscroll-behavior-y:contain; scrollbar-width:thin; }
 .fw-roster { display:grid; gap:5px; }
 .steam-screen #workshop .furnace-workbench .fw-fuel-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px; text-align:left; min-height:40px; }
 .fw-icon-text { min-width:0; overflow-wrap:anywhere; }

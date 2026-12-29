@@ -47,6 +47,7 @@ const pixelAliases: Readonly<Record<string, string>> = {
   tinIngot: "ingot",
   "bronze-ingot": "ingot",
   ironIngot: "ingot",
+  goldIngot: "ingot",
   "steam-boiler": "furnace",
   "steam-processor": "tower",
   workbench: "bench",
@@ -61,6 +62,7 @@ const pixelShades: Readonly<Record<string, Readonly<Record<string, string>>>> = 
   tin: { r: "#7f9ba3", y: "#d7e5df", o: "#afcacc" },
   iron: { r: "#946349", y: "#d0a481", o: "#b48668" },
   gold: { r: "#a17845", y: "#ffe7a2", o: "#e4bb63" },
+  goldIngot: { y: "#ffe7a2", o: "#e4bb63", t: "#c9973b", r: "#a17845", w: "#6e5518" },
   coal: { l: "#74848a", s: "#384449" },
   charcoal: { l: "#717b7d", s: "#354040" },
 };

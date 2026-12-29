@@ -339,6 +339,18 @@ describe("Furnace Workbench", () => {
     expect(state.furnaceWork[0].ores).toEqual({});
   });
 
+  it("covers gold as a plain-furnace smeltable ore in the load list", () => {
+    let state = toFurnace();
+    const nowMs = state.cursorMs;
+    state = { ...state, inventory: { ...state.inventory, gold: d(1), charcoal: d(1) } };
+    state = applySteamCommand(state, { kind: "loadFurnaceOre", index: 0, oreId: "gold", amount: d(1), nowMs }, S).state;
+    expect(stock(state, "gold")).toBe("0");
+    const start = applySteamCommand(state, { kind: "startFurnace", index: 0, nowMs }, S);
+    expect(start.blockReason).toBeNull();
+    const done = advanceSteam(start.state, nowMs + 1000, S).state;
+    expect(stock(done, "goldIngot")).toBe("1");
+  });
+
   it("round-trips an active fuel reservation and preserves independent furnaces", () => {
     let state = toFurnace();
     const nowMs = state.cursorMs;
