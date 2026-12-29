@@ -8,10 +8,6 @@ export interface AdminPanelProps {
   onClose: () => void;
 }
 
-function ownedWord(entry: AdminCatalogEntry): boolean {
-  return entry.owned !== "Not completed" && entry.owned !== "Not installed" && entry.owned !== "Not owned" && entry.owned !== "0";
-}
-
 function chapterOrder(chapter: string | undefined): number {
   return chapter === undefined ? Number.MAX_SAFE_INTEGER : questChapterOrder(chapter);
 }
@@ -90,7 +86,7 @@ export function AdminPanel({ vein, onClose }: AdminPanelProps) {
             onClick={() => setSelectedId(entry.id)}
           >
             <span className="quest-name">{entry.label}</span>
-            <span className={`state${ownedWord(entry) ? " completed" : ""}`}>{entry.owned}</span>
+            <span className={`state${entry.owned ? " completed" : ""}`}>{entry.ownedText}</span>
           </button>
         </li>
       ))}
@@ -134,7 +130,7 @@ export function AdminPanel({ vein, onClose }: AdminPanelProps) {
             <h2 className="subhead">Categories</h2>
             <ul className="chapter-list">
               {catalog.map((category, index) => {
-                const ownedCount = category.entries.filter(ownedWord).length;
+                const ownedCount = category.entries.filter((entry) => entry.owned).length;
                 return (
                   <li key={category.id}>
                     <button
@@ -186,7 +182,7 @@ export function AdminPanel({ vein, onClose }: AdminPanelProps) {
                 <div>
                   <p className="plate-label">{selected.chapter ?? group.label}</p>
                   <h2 tabIndex={-1}>{selected.label}</h2>
-                  <span className={`state${ownedWord(selected) ? " completed" : ""}`}>{selected.owned}</span>
+                  <span className={`state${selected.owned ? " completed" : ""}`}>{selected.ownedText}</span>
                 </div>
               </div>
             )}

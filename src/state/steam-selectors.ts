@@ -1176,7 +1176,8 @@ export interface AdminCatalogEntry {
   id: string;
   label: string;
   category: AdminCategory;
-  owned: string;
+  owned: boolean;
+  ownedText: string;
   chapter?: string;
 }
 
@@ -1196,7 +1197,10 @@ function stationLabel(stationId: string): string {
 }
 
 export function selectAdminCatalog(steam: SteamState, vein: VeinState): AdminCatalog {
-  const held = (resourceId: string): string => formatInt(steam.inventory[resourceId] ?? ZERO);
+  const held = (resourceId: string): { owned: boolean; ownedText: string } => {
+    const ownedText = formatInt(steam.inventory[resourceId] ?? ZERO);
+    return { owned: ownedText !== "0", ownedText };
+  };
   return [
     {
       id: "resources",
@@ -1205,7 +1209,7 @@ export function selectAdminCatalog(steam: SteamState, vein: VeinState): AdminCat
         id: resourceId,
         label: steamResourceName(resourceId),
         category: "resources" as const,
-        owned: held(resourceId),
+        ...held(resourceId),
       })),
     },
     {
@@ -1215,39 +1219,51 @@ export function selectAdminCatalog(steam: SteamState, vein: VeinState): AdminCat
         id: material.id,
         label: material.displayName,
         category: "materials" as const,
-        owned: held(material.id),
+        ...held(material.id),
       })),
     },
     {
       id: "stations",
       label: "Stations",
-      entries: steamContent.machines.map((def) => ({
-        id: def.id,
-        label: stationLabel(def.id),
-        category: "stations" as const,
-        owned: steam.machines[def.id]?.installed === true ? "Installed" : "Not installed",
-      })),
+      entries: steamContent.machines.map((def) => {
+        const installed = steam.machines[def.id]?.installed === true;
+        return {
+          id: def.id,
+          label: stationLabel(def.id),
+          category: "stations" as const,
+          owned: installed,
+          ownedText: installed ? "Installed" : "Not installed",
+        };
+      }),
     },
     {
       id: "pickaxes",
       label: "Pickaxes",
-      entries: veinContent.pickaxes.map((pickaxe) => ({
-        id: `pickaxe-${pickaxe.tier}`,
-        label: pickaxe.name,
-        category: "pickaxes" as const,
-        owned: vein.pickaxesOwned.includes(pickaxe.tier) ? "Owned" : "Not owned",
-      })),
+      entries: veinContent.pickaxes.map((pickaxe) => {
+        const owned = vein.pickaxesOwned.includes(pickaxe.tier);
+        return {
+          id: `pickaxe-${pickaxe.tier}`,
+          label: pickaxe.name,
+          category: "pickaxes" as const,
+          owned,
+          ownedText: owned ? "Owned" : "Not owned",
+        };
+      }),
     },
     {
       id: "quests",
       label: "Quests",
-      entries: QUESTS.map((quest) => ({
-        id: quest.id,
-        label: quest.title,
-        category: "quests" as const,
-        owned: steam.facts[quest.id] === true ? "Completed" : "Not completed",
-        chapter: quest.chapter,
-      })),
+      entries: QUESTS.map((quest) => {
+        const owned = steam.facts[quest.id] === true;
+        return {
+          id: quest.id,
+          label: quest.title,
+          category: "quests" as const,
+          owned,
+          ownedText: owned ? "Completed" : "Not completed",
+          chapter: quest.chapter,
+        };
+      }),
     },
   ];
 }
