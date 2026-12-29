@@ -162,27 +162,41 @@ export interface Store {
 }
 
 export function createStore(): Store {
-  let state: MiningState = loadGame(content, Date.now());
-  let steamRuntime = initSteamRuntime(Date.now());
+  let coalState: MiningState | null = null;
+  let steamRuntime: SteamRuntime | null = null;
+  let veinRuntime: VeinRuntime | null = null;
   const listeners = new Set<() => void>();
   const emit = () => {
     for (const listener of listeners) listener();
   };
+  const getState = (): MiningState => {
+    coalState ??= loadGame(content, Date.now());
+    return coalState;
+  };
+  const getSteam = (): SteamRuntime => {
+    steamRuntime ??= initSteamRuntime(Date.now());
+    return steamRuntime;
+  };
+  const getVein = (): VeinRuntime => {
+    veinRuntime ??= initVeinRuntime(Date.now());
+    return veinRuntime;
+  };
   const dispatch = (action: Action): void => {
     if (action.type === "reset") {
       resetGame();
-      state = createInitialMiningState(content, Date.now());
+      coalState = createInitialMiningState(content, Date.now());
       emit();
       return;
     }
-    const next = reduceAction(state, action);
-    if (next !== state) {
-      state = next;
+    const current = getState();
+    const next = reduceAction(current, action);
+    if (next !== current) {
+      coalState = next;
       emit();
     }
   };
   const dispatchSteam = (command: SteamCommandInput): SteamTransition | null => {
-    const previous = steamRuntime;
+    const previous = getSteam();
     if (previous.state === null) return null;
     const nowMs = Date.now();
     const transition = applySteamCommand(previous.state, { ...command, nowMs }, steamContent);
@@ -196,10 +210,11 @@ export function createStore(): Store {
     return { ...transition, gain: deltaFor(previous.state, transition.state, steamContent) };
   };
   const toggleSteamLegacy = (): void => {
-    const current = steamRuntime.state;
+    const runtime = getSteam();
+    const current = runtime.state;
     if (current?.legacy === undefined) return;
     const next: SteamState = { ...current, legacy: { ...current.legacy, enabled: !current.legacy.enabled } };
-    steamRuntime = { ...steamRuntime, state: next };
+    steamRuntime = { ...runtime, state: next };
     if (steamRuntime.storageProblem === null) {
       const saved = saveSteamGame(next, Date.now());
       if (!saved) steamRuntime = { ...steamRuntime, storageProblem: STORAGE_PROBLEM };
@@ -210,7 +225,7 @@ export function createStore(): Store {
     const result = importSteamSave(text, Date.now(), steamContent);
     if (!result.ok) return { ok: false, reason: result.reason };
     steamRuntime = {
-      ...steamRuntime,
+      ...getSteam(),
       state: result.state,
       recovery: null,
       storageProblem: null,
@@ -219,18 +234,18 @@ export function createStore(): Store {
     return { ok: true };
   };
   const startNewSteamProfile = (): void => {
-    const fresh = createInitialSteamState(Date.now(), steamContent);
     const now = Date.now();
+    const fresh = createInitialSteamState(now, steamContent);
     const result = importSteamSave(exportSteamSave(fresh, now), now, steamContent);
     steamRuntime = result.ok
       ? {
-          ...steamRuntime,
+          ...getSteam(),
           state: result.state,
           recovery: null,
           storageProblem: NEW_PROFILE_NOTE,
         }
       : {
-          ...steamRuntime,
+          ...getSteam(),
           state: fresh,
           recovery: null,
           storageProblem: STORAGE_PROBLEM,
@@ -241,12 +256,12 @@ export function createStore(): Store {
     steamRuntime = initSteamRuntime(nowMs);
     emit();
   };
-  let veinRuntime = initVeinRuntime(Date.now());
   const dispatchVein = (command: VeinCommand): VeinTransition => {
-    const inventory = steamRuntime.state?.inventory ?? {};
-    const transition = applyVeinCommand(veinRuntime.state, command, veinContent, inventory);
-    if (transition.state !== veinRuntime.state) {
-      veinRuntime = { ...veinRuntime, state: transition.state };
+    const runtime = getVein();
+    const inventory = getSteam().state?.inventory ?? {};
+    const transition = applyVeinCommand(runtime.state, command, veinContent, inventory);
+    if (transition.state !== runtime.state) {
+      veinRuntime = { ...runtime, state: transition.state };
       if (veinRuntime.storageProblem === null) {
         const saved = saveVeinGame(transition.state, Date.now());
         if (!saved) veinRuntime = { ...veinRuntime, storageProblem: STORAGE_PROBLEM };
@@ -255,7 +270,7 @@ export function createStore(): Store {
     const gain = transition.gain ?? {};
     const spend = transition.spend ?? {};
     if (
-      steamRuntime.state !== null &&
+      getSteam().state !== null &&
       (Object.keys(gain).length > 0 || Object.keys(spend).length > 0)
     ) {
       dispatchSteam({ kind: "adjust", gain, spend });
@@ -272,33 +287,39 @@ export function createStore(): Store {
     emit();
   };
   return {
-    getState: () => state,
+    getState,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     dispatch,
     reinitCoal: (nowMs: number = Date.now()) => {
-      state = loadGame(content, nowMs);
+      coalState = loadGame(content, nowMs);
       emit();
     },
     start: () => {
-      const stopAutosave = startAutosave(() => state, () => Date.now());
-      const stopVeinAutosave = startVeinAutosave(() => veinRuntime.state, () => Date.now());
+      getState();
+      getSteam();
+      getVein();
+      const stopAutosave = startAutosave(getState, () => Date.now());
+      const stopVeinAutosave = startVeinAutosave(() => getVein().state, () => Date.now());
       return () => {
         stopAutosave();
         stopVeinAutosave();
-        saveGame(state, Date.now());
+        saveGame(getState(), Date.now());
       };
     },
-    getSteam: () => steamRuntime,
+    getSteam,
     dispatchSteam,
     toggleSteamLegacy,
-    exportSteam: () => (steamRuntime.state !== null ? exportSteamSave(steamRuntime.state, Date.now()) : null),
+    exportSteam: () => {
+      const runtime = getSteam();
+      return runtime.state !== null ? exportSteamSave(runtime.state, Date.now()) : null;
+    },
     importSteam,
     startNewSteamProfile,
     reinitSteam,
-    getVein: () => veinRuntime,
+    getVein,
     dispatchVein,
     reinitVein,
   };
