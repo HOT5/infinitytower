@@ -98,6 +98,29 @@ const LEGACY_ACCESS_ORE_IDS: readonly ResourceId[] = ["coal", "iron", "copper", 
 
 const EMPTY: Requirement = { kind: "all", terms: [] };
 
+function toolRecipe(id: RecipeId, tool: ResourceId): RecipeDef {
+  return {
+    id,
+    stationId: "workbench",
+    inputs: { ironIngot: d(2), wood: d(2) },
+    outputs: { [tool]: d(1) },
+    durationTicks: 0,
+    requirement: EMPTY,
+  };
+}
+
+function buildRecipe(id: RecipeId, station: MachineId, inputs: AmountMap, requirement: Requirement): RecipeDef {
+  return {
+    id,
+    stationId: HAND_STATION_ID,
+    inputs,
+    outputs: {},
+    durationTicks: 0,
+    requirement,
+    installsStationId: station,
+  };
+}
+
 export const steamContent: SteamContent = {
   resources: [
     "wood",
@@ -221,24 +244,8 @@ export const steamContent: SteamContent = {
     { id: "spring-water", tab: "Power", gain: { water: d(1) }, requirement: { kind: "fact", id: "q-t0-bronze" } },
   ],
   recipes: [
-    {
-      id: "build-workbench",
-      stationId: HAND_STATION_ID,
-      inputs: { wood: d(2) },
-      outputs: {},
-      durationTicks: 0,
-      requirement: EMPTY,
-      installsStationId: "workbench",
-    },
-    {
-      id: "build-furnace",
-      stationId: HAND_STATION_ID,
-      inputs: { stone: d(8) },
-      outputs: {},
-      durationTicks: 0,
-      requirement: EMPTY,
-      installsStationId: "furnace",
-    },
+    buildRecipe("build-workbench", "workbench", { wood: d(2) }, EMPTY),
+    buildRecipe("build-furnace", "furnace", { stone: d(8) }, EMPTY),
     {
       id: "make-charcoal",
       stationId: "coke-oven",
@@ -263,24 +270,8 @@ export const steamContent: SteamContent = {
       durationTicks: 5,
       requirement: { kind: "installed", stationId: "furnace" },
     },
-    {
-      id: "build-boiler",
-      stationId: HAND_STATION_ID,
-      inputs: { "bronze-ingot": d(2), stone: d(2) },
-      outputs: {},
-      durationTicks: 0,
-      requirement: { kind: "fact", id: "q-t0-bronze" },
-      installsStationId: "steam-boiler",
-    },
-    {
-      id: "build-processor",
-      stationId: HAND_STATION_ID,
-      inputs: { "bronze-ingot": d(2), stone: d(2) },
-      outputs: {},
-      durationTicks: 0,
-      requirement: { kind: "fact", id: "q-t0-bronze" },
-      installsStationId: "steam-processor",
-    },
+    buildRecipe("build-boiler", "steam-boiler", { "bronze-ingot": d(2), stone: d(2) }, { kind: "fact", id: "q-t0-bronze" }),
+    buildRecipe("build-processor", "steam-processor", { "bronze-ingot": d(2), stone: d(2) }, { kind: "fact", id: "q-t0-bronze" }),
     {
       id: "steam-smelt-copper",
       stationId: "steam-processor",
@@ -295,15 +286,7 @@ export const steamContent: SteamContent = {
         ],
       },
     },
-    {
-      id: "build-coke-oven",
-      stationId: HAND_STATION_ID,
-      inputs: { brick: d(8), stone: d(4) },
-      outputs: {},
-      durationTicks: 0,
-      requirement: EMPTY,
-      installsStationId: "coke-oven",
-    },
+    buildRecipe("build-coke-oven", "coke-oven", { brick: d(8), stone: d(4) }, EMPTY),
     {
       id: "craft-coke-oven-brick",
       stationId: "workbench",
@@ -361,15 +344,7 @@ export const steamContent: SteamContent = {
       durationTicks: 2,
       requirement: { kind: "installed", stationId: "furnace" },
     },
-    {
-      id: "build-lathe",
-      stationId: HAND_STATION_ID,
-      inputs: { wood: d(4), stone: d(4) },
-      outputs: {},
-      durationTicks: 0,
-      requirement: { kind: "fact", id: "q-t0-barrel" },
-      installsStationId: "lathe",
-    },
+    buildRecipe("build-lathe", "lathe", { wood: d(4), stone: d(4) }, { kind: "fact", id: "q-t0-barrel" }),
     {
       id: "lathe-pulp",
       stationId: "lathe",
@@ -402,15 +377,7 @@ export const steamContent: SteamContent = {
       durationTicks: 3,
       requirement: { kind: "installed", stationId: "furnace" },
     },
-    {
-      id: "build-primitive-blast-furnace",
-      stationId: HAND_STATION_ID,
-      inputs: { brick: d(8), ironIngot: d(2) },
-      outputs: {},
-      durationTicks: 0,
-      requirement: EMPTY,
-      installsStationId: "primitive-blast-furnace",
-    },
+    buildRecipe("build-primitive-blast-furnace", "primitive-blast-furnace", { brick: d(8), ironIngot: d(2) }, EMPTY),
     {
       id: "pbf-smelt-iron",
       stationId: "primitive-blast-furnace",
@@ -419,54 +386,12 @@ export const steamContent: SteamContent = {
       durationTicks: 5,
       requirement: { kind: "installed", stationId: "primitive-blast-furnace" },
     },
-    {
-      id: "craft-hammer",
-      stationId: "workbench",
-      inputs: { ironIngot: d(2), wood: d(2) },
-      outputs: { hammer: d(1) },
-      durationTicks: 0,
-      requirement: EMPTY,
-    },
-    {
-      id: "craft-wrench",
-      stationId: "workbench",
-      inputs: { ironIngot: d(2), wood: d(2) },
-      outputs: { wrench: d(1) },
-      durationTicks: 0,
-      requirement: EMPTY,
-    },
-    {
-      id: "craft-file",
-      stationId: "workbench",
-      inputs: { ironIngot: d(2), wood: d(2) },
-      outputs: { file: d(1) },
-      durationTicks: 0,
-      requirement: EMPTY,
-    },
-    {
-      id: "craft-screwdriver",
-      stationId: "workbench",
-      inputs: { ironIngot: d(2), wood: d(2) },
-      outputs: { screwdriver: d(1) },
-      durationTicks: 0,
-      requirement: EMPTY,
-    },
-    {
-      id: "craft-saw",
-      stationId: "workbench",
-      inputs: { ironIngot: d(2), wood: d(2) },
-      outputs: { saw: d(1) },
-      durationTicks: 0,
-      requirement: EMPTY,
-    },
-    {
-      id: "craft-crowbar",
-      stationId: "workbench",
-      inputs: { ironIngot: d(2), wood: d(2) },
-      outputs: { crowbar: d(1) },
-      durationTicks: 0,
-      requirement: EMPTY,
-    },
+    toolRecipe("craft-hammer", "hammer"),
+    toolRecipe("craft-wrench", "wrench"),
+    toolRecipe("craft-file", "file"),
+    toolRecipe("craft-screwdriver", "screwdriver"),
+    toolRecipe("craft-saw", "saw"),
+    toolRecipe("craft-crowbar", "crowbar"),
     {
       id: "grind-redstone",
       stationId: "workbench",
