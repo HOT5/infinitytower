@@ -1,23 +1,31 @@
 import { d, type Decimal } from "../lib/decimal";
 import { QUESTS, questEvents } from "./quest-book";
+import type {
+  AmountMap,
+  GoalEvent,
+  GoalId,
+  RecipeId,
+  Requirement,
+  ResourceId,
+  SourceId,
+  StationId,
+} from "./types";
 
-export type ResourceId = string;
-export type SourceId = string;
-export type StationId = string;
-export type RecipeId = string;
 export type MachineId = string;
 export type UtilityId = string;
-export type GoalId = string;
 
-export type AmountMap = Readonly<Record<ResourceId, Decimal>>;
 export type UtilityRateMap = Readonly<Record<UtilityId, Decimal>>;
 
-export type Requirement =
-  | { kind: "fact"; id: GoalId }
-  | { kind: "installed"; stationId: StationId }
-  | { kind: "legacy-access"; oreId: ResourceId }
-  | { kind: "all"; terms: readonly Requirement[] }
-  | { kind: "any"; terms: readonly Requirement[] };
+export type {
+  AmountMap,
+  GoalEvent,
+  GoalId,
+  RecipeId,
+  Requirement,
+  ResourceId,
+  SourceId,
+  StationId,
+} from "./types";
 
 export interface SourceDef {
   id: SourceId;
@@ -66,14 +74,6 @@ export interface MachineDef {
   fuelAlternatives?: readonly FuelAlternative[];
   conversion?: UtilityConversion;
 }
-
-export type GoalEvent =
-  | { kind: "gather"; sourceId: SourceId; target: number }
-  | { kind: "install"; stationId: StationId; target: number }
-  | { kind: "recipe"; recipeId: RecipeId; target: number }
-  | { kind: "smelt"; ingotId: ResourceId; target: number }
-  | { kind: "pickaxe"; tier: number; target: number }
-  | { kind: "proof"; recipeId: RecipeId; batches: number; ticks: number; output: AmountMap };
 
 export interface GoalDef {
   id: GoalId;
