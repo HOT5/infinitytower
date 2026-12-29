@@ -23,7 +23,7 @@ export function furnaceFuels(content: SteamContent) {
 }
 
 export function furnaceLoad(state: SteamState, index: number): FurnaceLoad {
-  return state.furnaceWork[index] ?? { ores: {}, fuel: null, limit: ONE, fire: null, exhausted: false };
+  return state.furnaceWork[index] ?? { ores: {}, fuel: null, fire: null, exhausted: false };
 }
 
 export function furnaceOreCount(load: FurnaceLoad): Decimal {
@@ -35,7 +35,7 @@ export function furnaceFuelPlan(state: SteamState, content: SteamContent, load: 
   const fuel = fuels.find(candidate => candidate.resourceId === (load.fuel ?? state.machines.furnace?.selectedFuel)) ?? fuels[0];
   if (!fuel) return null;
   const exact = furnaceOreCount(load).div(fuel.orePerUnit);
-  const units = (fuel.fractional ? exact : exact.ceil()).min(load.limit);
+  const units = fuel.fractional ? exact : exact.ceil();
   return { fuel, units, capacity: units.mul(fuel.orePerUnit).floor() };
 }
 
@@ -85,9 +85,6 @@ export function applyFurnaceCommand(state: SteamState, command: FurnaceCommand, 
       if (!(state.inventory[command.resourceId] ?? ZERO).gt(ZERO)) return blocked("missing-input");
     }
     next = { ...load, fuel: command.resourceId };
-  } else if (command.kind === "setFurnaceFuelLimit") {
-    if (!isWholeAmount(command.limit) || !command.limit.gt(ZERO)) return blocked("invalid-command");
-    next = { ...load, limit: command.limit };
   } else {
     if (load.fire || state.furnaces[index]) return blocked("busy");
     const plan = furnaceFuelPlan(state, content, load);
