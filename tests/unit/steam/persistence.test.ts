@@ -485,3 +485,27 @@ it("defaults a v26 furnace fuel losslessly when the save lacks one", () => {
   if (!kept.ok) throw new Error(kept.reason);
   expect(kept.state.machines.furnace?.selectedFuel).toBe("coal");
 });
+
+it("drops the removed furnace fuel limit from old saves and stops writing it", () => {
+  const initial = createInitialSteamState(50000, steamContent);
+  const loaded: SteamState = {
+    ...initial,
+    machines: { ...initial.machines, furnace: { ...initial.machines.furnace!, installed: true } },
+    furnaces: [null],
+    inventory: { ...initial.inventory, copper: d(10), charcoal: d(2) },
+    furnaceWork: { 0: { ores: { copper: d(10) }, fuel: null, fire: null, exhausted: false } },
+  };
+  const envelope = toSteamEnvelope(loaded, 50000);
+  expect(envelope.state.furnaceWork[0]).not.toHaveProperty("limit");
+  const old = { ...envelope, state: { ...envelope.state,
+    furnaceWork: { 0: { ...envelope.state.furnaceWork[0], limit: "3" } } } };
+  const migrated = resumeSteamSave(old, 50000, steamContent);
+  if (!migrated.ok) throw new Error(migrated.reason);
+  expect(migrated.state.furnaceWork[0]).not.toHaveProperty("limit");
+  expect(migrated.state.furnaceWork[0].ores.copper.toString()).toBe("10");
+  expect(migrated.state.furnaceWork[0].fire).toBeNull();
+  const started = applySteamCommand(migrated.state, { kind: "startFurnace", index: 0, nowMs: 50000 }, steamContent);
+  expect(started.blockReason).toBeNull();
+  expect(started.state.furnaceWork[0].fire?.reserved.toString()).toBe("2");
+  expect(stock(started.state, "charcoal")).toBe("0");
+});
