@@ -28,7 +28,6 @@
 .furnace-workbench .fw-icon-text canvas,.furnace-workbench .fw-stock canvas { flex:none; width:17px; height:17px; vertical-align:middle; }
 .steam-screen #workshop .furnace-workbench :is(input, select) { min-width:0; padding:5px; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:3px; min-height:34px; }
 .furnace-workbench input { width:100%; }
-#furnace-fuel-limit { width:47px; text-align:center; }
 .steam-screen #workshop .furnace-workbench button.filter { min-height:34px; color:var(--ink); }
 .steam-screen #workshop .furnace-workbench button[aria-pressed=true] { border-color:var(--active); box-shadow:inset 0 -2px var(--active); }
 .steam-screen #workshop .furnace-workbench button:disabled { opacity:.53; cursor:default; }

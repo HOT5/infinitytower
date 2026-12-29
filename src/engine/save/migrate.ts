@@ -252,8 +252,6 @@ function deserializeSteamState(raw: unknown, content: SteamContent): SteamState 
       }
       const fuel = value.fuel;
       if (fuel !== null && (typeof fuel !== "string" || !fuelIds.has(fuel))) throw new Error("invalid furnace fuel");
-      const limit = parseDecimal(value.limit, "furnace limit");
-      if (!isWholeAmount(limit) || !limit.gt(ZERO)) throw new Error("invalid furnace limit");
       let fire: SteamState["furnaceWork"][number]["fire"] = null;
       if (value.fire !== null) {
         const source = value.fire;
@@ -267,7 +265,7 @@ function deserializeSteamState(raw: unknown, content: SteamContent): SteamState 
         }
         fire = { resourceId: source.resourceId, reserved, heat, smelted };
       }
-      furnaceWork[index] = { ores, fuel, limit, fire, exhausted: requireBoolean(value.exhausted, "furnace.exhausted") };
+      furnaceWork[index] = { ores, fuel, fire, exhausted: requireBoolean(value.exhausted, "furnace.exhausted") };
     }
   }
 

@@ -39,7 +39,6 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
   const [pendingFuel, setPendingFuel] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
-  const [limitDraft, setLimitDraft] = useState<string | null>(null);
 
   const installed = state.furnaces.length;
   const shared = state.machines.furnace?.selectedFuel ?? fuels[0]?.resourceId;
@@ -80,12 +79,6 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
   function toggleDrawer(scope: "one" | "all") {
     setDrawer(drawer === scope ? null : scope);
     setFuelQuery("");
-  }
-
-  function changeLimit(value: string) {
-    setLimitDraft(value);
-    const limit = quantity(value);
-    if (limit.gt(ZERO)) dispatch({ kind: "setFurnaceFuelLimit", index, limit, nowMs: Date.now() });
   }
 
   function chooseFuel(resourceId: string | null) {
@@ -172,7 +165,7 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
         <div className="fw-roster">{visible.map(i => {
           const slot = furnaceLoad(state, i);
           return <button className="fw-fuel-row filter" key={i} aria-pressed={i === index} onClick={() => {
-            setSelected(i); setLimitDraft(null); if (drawer === "one") setDrawer(null);
+            setSelected(i); if (drawer === "one") setDrawer(null);
           }}><span className="fw-icon-text"><PixelIcon name="furnace" /><span><b>Furnace #{i+1}</b>
             <small>{name(slot.fuel ?? shared)} · {furnaceOreCount(slot).toString()} loaded</small></span></span>
             {statusOf(state,i) !== "Idle" && <small className="fw-unit-status">{statusOf(state,i)}</small>}
@@ -201,13 +194,6 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
             <button className="filter" id="furnace-fuel-one" aria-expanded={drawer === "one"} onClick={() => toggleDrawer("one")}>{drawer === "one" ? "Done" : "Change fuel"}</button>
           </div>
           {drawer === "one" && catalog()}
-          <div className="fw-line"><div className="fw-actions">
-            <label className="meta" htmlFor="furnace-fuel-limit">Fuel unit limit</label>
-            <button className="filter" aria-label="Decrease fuel limit" disabled={unit.limit.lte(ONE)} onClick={() => changeLimit(unit.limit.sub(ONE).toString())}>−</button>
-            <input id="furnace-fuel-limit" type="text" inputMode="numeric" value={limitDraft ?? unit.limit.toString()}
-              onChange={event => changeLimit(event.target.value)} onBlur={() => setLimitDraft(null)} />
-            <button className="filter" aria-label="Increase fuel limit" onClick={() => changeLimit(unit.limit.add(ONE).toString())}>+</button>
-          </div>{plan && <span className="warn">{unit.limit.mul(plan.fuel.orePerUnit).toString()} ore capacity</span>}</div>
         </section>
         <div className="fw-well fw-flow">
           <div><div className="fw-line"><h3>Loaded ore</h3><span className="warn">{count.toString()} loaded</span></div>
@@ -242,7 +228,7 @@ export function FurnaceWorkbench({ state, dispatch, build }: Props) {
           {!oreRows.length && <p className="meta">No smeltable ore in inventory.</p>}
         </section>
         {!fire && !legacy && count.gt(ZERO) && plan && <div className="fw-line meta"><span>Fuel to load</span>
-          <span>{plan.units.toString()} × {name(plan.fuel.resourceId)} · up to {plan.capacity.toString()} ore</span></div>}
+          <span>{plan.units.toString()} × {name(plan.fuel.resourceId)}</span></div>}
         {shortage.gt(ZERO) && count.gt(ZERO) && !fire && <p className="warn">Need {shortage.toString()} more {name(fuelId).toLowerCase()}.</p>}
         <button className="craft fw-start" id="furnace-start" disabled={!canStart}
           onClick={() => dispatch({ kind: "startFurnace", index, nowMs: Date.now() })}>Start smelting in #{index+1}</button>

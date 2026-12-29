@@ -43,7 +43,8 @@ describe("Steam MVP smoke — one-sitting mining loop through ordinary UI action
     fireEvent.click(screen.getByText("Clear filters"));
     expect(search).toHaveValue("");
     fireEvent.click(screen.getByText("Coal Dust", { selector: ".book-list button" }));
-    expect(document.querySelector(".book-card")).toHaveTextContent("1 short");
+    expect(document.querySelector(".book-card")).toHaveTextContent("Have 0 / Need 1");
+    expect(document.querySelector(".book-card")).not.toHaveTextContent("short");
     expect(document.querySelector(".book-card")).toHaveTextContent("Tool required");
     expect(document.getElementById("recipe-crush-coal")).toHaveAttribute("aria-disabled", "true");
   });

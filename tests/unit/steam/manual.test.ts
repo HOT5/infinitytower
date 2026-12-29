@@ -319,23 +319,22 @@ describe("furnace fuel economy", () => {
 });
 
 describe("Furnace Workbench", () => {
-  it("smelts one ore per tick, then lets the player take the remainder", () => {
+  it("burns exactly the fuel the loaded ore needs and no more", () => {
     let state = toFurnace();
     const nowMs = state.cursorMs;
-    state = { ...state, inventory: { ...state.inventory, copper: d(10), charcoal: d(1) } };
-    state = applySteamCommand(state, { kind: "loadFurnaceOre", index: 0, oreId: "copper", amount: d(10), nowMs }, S).state;
+    state = { ...state, inventory: { ...state.inventory, copper: d(8), charcoal: d(2) } };
+    state = applySteamCommand(state, { kind: "loadFurnaceOre", index: 0, oreId: "copper", amount: d(8), nowMs }, S).state;
     expect(stock(state, "copper")).toBe("0");
     const start = applySteamCommand(state, { kind: "startFurnace", index: 0, nowMs }, S);
     expect(start.blockReason).toBeNull();
+    expect(stock(start.state, "charcoal")).toBe("1");
+    expect(start.state.furnaceWork[0].fire?.reserved.toString()).toBe("1");
     state = advanceSteam(start.state, nowMs + 1000, S).state;
     expect(stock(state, "copperIngot")).toBe("1");
     state = advanceSteam(state, nowMs + 8000, S).state;
     expect(stock(state, "copperIngot")).toBe("8");
-    expect(state.furnaceWork[0].ores.copper.toString()).toBe("2");
+    expect(stock(state, "charcoal")).toBe("1");
     expect(state.furnaceWork[0].fire).toBeNull();
-    expect(state.furnaceWork[0].exhausted).toBe(true);
-    state = applySteamCommand(state, { kind: "takeFurnaceOre", index: 0, oreId: "copper", nowMs: nowMs + 8000 }, S).state;
-    expect(stock(state, "copper")).toBe("2");
     expect(state.furnaceWork[0].ores).toEqual({});
   });
 
@@ -349,6 +348,20 @@ describe("Furnace Workbench", () => {
     expect(start.blockReason).toBeNull();
     const done = advanceSteam(start.state, nowMs + 1000, S).state;
     expect(stock(done, "goldIngot")).toBe("1");
+  });
+
+  it("rounds fuel up for whole units and blocks a start the held fuel cannot cover", () => {
+    let state = toFurnace();
+    const nowMs = state.cursorMs;
+    state = { ...state, inventory: { ...state.inventory, copper: d(10), charcoal: d(1) } };
+    state = applySteamCommand(state, { kind: "loadFurnaceOre", index: 0, oreId: "copper", amount: d(10), nowMs }, S).state;
+    const start = applySteamCommand(state, { kind: "startFurnace", index: 0, nowMs }, S);
+    expect(start.blockReason).toBe("missing-input");
+    state = applySteamCommand(state, { kind: "adjust", gain: { charcoal: d(1) }, spend: {}, nowMs }, S).state;
+    const second = applySteamCommand(state, { kind: "startFurnace", index: 0, nowMs }, S);
+    expect(second.blockReason).toBeNull();
+    expect(second.state.furnaceWork[0].fire?.reserved.toString()).toBe("2");
+    expect(stock(second.state, "charcoal")).toBe("0");
   });
 
   it("round-trips an active fuel reservation and preserves independent furnaces", () => {
