@@ -2,9 +2,10 @@ import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { steamContent } from "../../../src/content/steam";
+import { veinContent } from "../../../src/content/veins";
 import { advanceSteam } from "../../../src/engine/steam";
 import { migrateV21ToSteam } from "../../../src/engine/save/migrate";
-import { saveSteamGame } from "../../../src/engine/save/storage";
+import { loadVeinGame, saveSteamGame, saveVeinGame } from "../../../src/engine/save/storage";
 import type { SteamLegacyState, SteamState } from "../../../src/engine/model";
 import { d, ZERO } from "../../../src/lib/decimal";
 import { store } from "../../../src/state/store";
@@ -133,6 +134,8 @@ describe("steam UI re-render neutrality", () => {
     vi.setSystemTime(BASE_MS);
     saveSteamGame(runSteamWalkthrough(steamContent, BASE_MS), BASE_MS);
     store.reinitSteam(BASE_MS);
+    saveVeinGame({ ...loadVeinGame(BASE_MS, veinContent), pickaxesOwned: [1] }, BASE_MS);
+    store.reinitVein(BASE_MS);
   });
 
   afterEach(() => {
