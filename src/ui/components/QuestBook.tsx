@@ -11,7 +11,12 @@ import {
   questTitle,
   type QuestStatusWord,
 } from "../../content/quest-book";
-import type { QuestBookEntry } from "../../state/steam-selectors";
+import {
+  STEAM_TAB_LABELS,
+  controlTab,
+  eventControlId,
+  type QuestBookEntry,
+} from "../../state/steam-selectors";
 import { ProgressBar } from "./ProgressMeter";
 
 function statusWord(status: QuestBookEntry["status"]): QuestStatusWord {
@@ -69,7 +74,7 @@ function Stamp({ status }: { status: QuestBookEntry["status"] }) {
 
 export interface QuestBookProps {
   entries: readonly QuestBookEntry[];
-  onProduction?: (recipeId: string) => void;
+  onProduction?: (controlId: string) => void;
   onClose: () => void;
 }
 
@@ -234,12 +239,10 @@ export function QuestBook({ entries, onClose, onProduction }: QuestBookProps) {
               <p className="reward">{quest.reward}</p>
             </section>
             {quest.objectives.map(({event}, index) => {
-              const id = event.kind === "install" ? steamContent.recipes.find(r => r.installsStationId === event.stationId)?.id
-                : event.kind === "recipe" ? event.recipeId
-                : event.kind === "pickaxe" ? `craft-pickaxe-${event.tier}`
-                : undefined;
-              return id && onProduction ? <button className="button" key={index} onClick={() => onProduction(id)}>
-                Open {id === "build-boiler" ? "Power" : id === "build-processor" ? "Tower" : "Production"} · {quest.objectives[index].label}
+              if (event.kind !== "install" && event.kind !== "recipe" && event.kind !== "pickaxe") return null;
+              const controlId = eventControlId(steamContent, event);
+              return controlId && onProduction ? <button className="button" key={index} onClick={() => onProduction(controlId)}>
+                Open {STEAM_TAB_LABELS[controlTab(steamContent, controlId)]} · {quest.objectives[index].label}
               </button> : null;
             })}
             <button type="button" className="back" onClick={handleBack}>

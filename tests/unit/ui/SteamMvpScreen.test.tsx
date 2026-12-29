@@ -38,7 +38,7 @@ describe("Steam MVP shell — focus and tab routing", () => {
     const gather = document.getElementById("forest-water")!;
     expect(gather).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(gather);
-    expect(document.getElementById("feedback")?.textContent).toBe("Alloy bronze to unlock the bucket.");
+    expect(document.getElementById("feedback")?.textContent).toBe("Requires Making Bronze.");
     expect(document.getElementById("forest-water-reason")?.textContent).toBe("Requires a bucket.");
   });
 
@@ -313,7 +313,7 @@ describe("Steam MVP shell — forest scene", () => {
       "Riverbank",
     ]);
     const labels = within(actions!).getAllByRole("button").map((button) => button.textContent);
-    expect(labels).toEqual(["Cut wood", "Dig dirt", "Dig clay", "Dig gravel", "Fill bucket"]);
+    expect(labels).toEqual(["Cut wood", "Dig dirt", "Dig clay", "Collect gravel", "Draw water"]);
   });
 
   it("keeps the scene surface free of interactive controls", () => {
@@ -344,7 +344,7 @@ describe("Steam MVP shell — forest scene", () => {
     expect(water).toHaveAttribute("aria-disabled", "true");
     expect(document.getElementById("forest-water-reason")?.textContent).toBe("Requires a bucket.");
     fireEvent.click(water);
-    expect(document.getElementById("feedback")?.textContent).toContain("Alloy bronze to unlock the bucket.");
+    expect(document.getElementById("feedback")?.textContent).toContain("Requires Making Bronze.");
     expect(store.getSteam().state?.inventory["water"]?.toString()).toBe("0");
   });
 
@@ -497,8 +497,8 @@ describe("Steam MVP shell — mine dig stone row", () => {
       "Cut wood",
       "Dig dirt",
       "Dig clay",
-      "Dig gravel",
-      "Fill bucket",
+      "Collect gravel",
+      "Draw water",
     ]);
     fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
     expect(document.getElementById("inventory-gather")).toBeNull();

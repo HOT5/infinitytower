@@ -23,11 +23,16 @@ import { ZERO } from "../../lib/decimal";
 import { focusById } from "../../lib/focus";
 import { store } from "../../state/store";
 import {
+  STATION_ROW_NAMES,
+  controlTab,
   held,
   selectQuestBook,
   selectSteamView,
   steamInputJumpTarget,
+  steamJumpLabel,
   steamRecipeLabel,
+  steamRecipeNoun,
+  steamRecipeVerb,
   steamResourceName,
   steamSourceLabel,
   steamUnit,
@@ -57,64 +62,13 @@ const SCREEN_TABS: readonly { id: TopTab; label: string }[] = [
 
 const SOURCE_TABS: readonly SteamTabId[] = ["forest", "mine", "workshop", "power", "tower"];
 
-const RECIPE_NOUNS: Readonly<Record<string, string>> = {
-  "crush-coal": "Coal Dust",
-  "craft-flint": "Flint",
-  "build-workbench": "Crafting Table",
-  "build-furnace": "Furnace",
-  "make-charcoal": "Charcoal",
-  "smelt-batch": "Smelting",
-  "alloy-bronze": "Bronze ingot",
-  "build-boiler": "Steam boiler",
-  "build-processor": "Steam processor",
-  "build-coke-oven": "Coke oven",
-  "craft-coke-oven-brick": "Coke oven bricks",
-  "coke-oven-coke": "Coal Coke",
-  "craft-mortar": "Mortar",
-  "craft-clay-bucket": "Clay bucket",
-  "fire-clay-bucket": "Fired clay bucket",
-  "build-lathe": "Basic Lathe",
-  "lathe-pulp": "Wood pulp",
-  "craft-paper": "Paper",
-  "craft-oven-gloves": "Oven gloves",
-  "fire-brick": "Bricks",
-  "build-primitive-blast-furnace": "Primitive blast furnace",
-  "pbf-smelt-iron": "Iron ingots",
-  "craft-hammer": "Hammer",
-  "craft-wrench": "Wrench",
-  "craft-file": "File",
-  "craft-screwdriver": "Screwdriver",
-  "craft-saw": "Saw",
-  "craft-crowbar": "Crowbar",
-  "grind-redstone": "Redstone dust",
-};
-
-const STATION_ROW_NAMES: Readonly<Record<string, string>> = {
-  build: "Build Stations",
-  workbench: "Crafting Table",
-  furnace: "Furnace",
-  "coke-oven": "Coke Oven",
-  lathe: "Basic Lathe",
-  "primitive-blast-furnace": "Primitive Blast Furnace",
-};
-
-const LOCKED_TEXT: Readonly<Record<string, string>> = {
-  "recipe-build-workbench": "Needs a workbench.",
-  "recipe-alloy-bronze": "Alloy bronze to unlock the bucket.",
-  "recipe-build-boiler": "Needs a boiler.",
-  "recipe-build-processor": "Needs a Steam processor.",
-};
-
 function describeBlocker(
   blocker: SteamBlockerView,
   context?: { machineId?: string; view?: SteamViewModel },
 ): string {
   switch (blocker.reason) {
-    case "locked": {
-      const gateLabel = String(blocker.args.gateLabel ?? "");
-      const target = blocker.jump?.controlId ?? "";
-      return LOCKED_TEXT[target] ?? `Requires ${gateLabel}.`;
-    }
+    case "locked":
+      return `Requires ${String(blocker.args.gateLabel ?? "")}.`;
     case "missing-input":
       return `Missing ${steamUnit(Number(blocker.args.count ?? 0), String(blocker.args.resourceId ?? ""))}.`;
     case "busy":
@@ -151,19 +105,6 @@ function describeBlocker(
     default:
       return "Action unavailable.";
   }
-}
-
-function jumpLabel(target: SteamJumpTarget): string {
-  const id = target.controlId;
-  if (id === "manual-current") return "View active batch";
-  if (id.startsWith("reserve-")) return "Adjust fuel reserve";
-  if (id === "toggle-steam-boiler") return "Go to boiler control";
-  if (id === "toggle-steam-processor") return "Go to processor control";
-  if (id === "run-steam-processor") return "Go to Steam processor";
-  if (id === "repeat-steam-processor") return "Go to Repeat";
-  if (id.startsWith("gather-")) return steamSourceLabel(id.slice(7));
-  if (id.startsWith("recipe-")) return steamRecipeLabel(id.slice(7));
-  return "Go to control";
 }
 
 function downloadText(filename: string, text: string): void {
@@ -212,14 +153,6 @@ interface VeinRow {
   primary?: boolean;
   onClick: () => void;
 }
-
-const STOCK_LABELS: Readonly<Record<string, string>> = {
-  flint: "Flint",
-  wood: "Wood",
-  copperIngot: "Copper ingot",
-  tinIngot: "Tin ingot",
-  ironIngot: "Iron ingot",
-};
 
 interface CompactActionProps {
   id: string;
@@ -395,19 +328,9 @@ export function SteamMvpScreen() {
     return undefined;
   };
 
-  const rowHomePanel = (id: string): SteamTabId => {
-    if (id.startsWith("gather-")) {
-      const source = steamContent.sources.find((s) => `gather-${s.id}` === id);
-      return source !== undefined ? (source.tab.toLowerCase() as SteamTabId) : "forest";
-    }
-    if (id === "recipe-build-boiler") return "power";
-    if (id === "recipe-build-processor") return "tower";
-    return "workshop";
-  };
-
   const rowPanelNow = (id: string): { panel: string; hidden: boolean } => ({
-    panel: rowHomePanel(id),
-    hidden: rowHomePanel(id) !== tab,
+    panel: controlTab(steamContent, id),
+    hidden: controlTab(steamContent, id) !== tab,
   });
 
   const jumpNearby = (rowId: string, target: SteamJumpTarget): boolean => {
@@ -622,7 +545,7 @@ export function SteamMvpScreen() {
       const gain = source !== undefined ? Object.keys(source.gain)[0] : undefined;
       return gain !== undefined ? steamResourceName(gain) : action.label;
     }
-    return RECIPE_NOUNS[action.id.slice("recipe-".length)] ?? action.label;
+    return steamRecipeNoun(action.id.slice("recipe-".length));
   };
 
   const rowDetail = (action: SteamActionView): string => {
@@ -699,7 +622,7 @@ export function SteamMvpScreen() {
           if (showJump && target !== null) jumpTo(target);
         }}
       >
-        {showJump && target !== null ? jumpLabel(target) : null}
+        {showJump && target !== null ? steamJumpLabel(target) : null}
       </button>
     );
     return (
@@ -769,15 +692,15 @@ export function SteamMvpScreen() {
       id: "vein-gather-wood",
       noun: "Wood",
       outputsText: "1 Wood",
-      verb: "Cut wood",
+      verb: steamSourceLabel("forest-wood"),
       primary: true,
-      onClick: () => onVeinGather("forest-wood", "Cut wood", "vein-gather-wood"),
+      onClick: () => onVeinGather("forest-wood", steamSourceLabel("forest-wood"), "vein-gather-wood"),
     },
     {
       id: "forest-dirt",
       noun: "Dirt",
       outputsText: "1 Dirt",
-      verb: "Dig dirt",
+      verb: steamSourceLabel("forest-dirt"),
       primary: true,
       onClick: () => onRiverbankPress("dirt"),
     },
@@ -800,7 +723,7 @@ export function SteamMvpScreen() {
       id: "forest-clay",
       noun: "Clay",
       outputsText: "1 Clay",
-      verb: "Dig clay",
+      verb: steamSourceLabel("forest-clay"),
       primary: true,
       onClick: () => onRiverbankPress("clay"),
     },
@@ -808,7 +731,7 @@ export function SteamMvpScreen() {
       id: "forest-gravel",
       noun: "Gravel",
       outputsText: "1 Gravel",
-      verb: "Dig gravel",
+      verb: steamSourceLabel("forest-gravel"),
       primary: true,
       onClick: () => onRiverbankPress("gravel"),
     },
@@ -816,7 +739,7 @@ export function SteamMvpScreen() {
       id: "forest-water",
       noun: "Water",
       outputsText: "1 Water",
-      verb: "Fill bucket",
+      verb: steamSourceLabel("spring-water"),
       primary: true,
       reason: riverWater?.blocker == null ? "" : "Requires a bucket.",
       onClick: () => onRiverbankPress("water"),
@@ -847,7 +770,7 @@ export function SteamMvpScreen() {
     for (const [id, qty] of Object.entries(def.inputs)) {
       const shortfall = qty.sub(held(state, id));
       if (shortfall.gt(ZERO)) {
-        missing.push(`${shortfall.toString()} ${STOCK_LABELS[id] ?? id}`);
+        missing.push(`${shortfall.toString()} ${steamResourceName(id)}`);
       }
     }
     const missingText = `Need ${missing.join(" and ")}.`;
@@ -859,7 +782,7 @@ export function SteamMvpScreen() {
       inputs: def.inputs,
       tool: prereqDef && { name: prereqDef.name, owned: prereqOwned, icon: "pick" },
       inputsText: Object.entries(def.inputs)
-        .map(([id, qty]) => `${qty.toString()} ${STOCK_LABELS[id] ?? id}`)
+        .map(([id, qty]) => `${qty.toString()} ${steamResourceName(id)}`)
         .join(" + "),
       outputsText: `1 ${def.name}`,
       verb: "Craft",
@@ -901,7 +824,7 @@ export function SteamMvpScreen() {
       <StationScene kind={tab === "workshop" ? "crafting" : tab} />
     );
 
-  const product = (id: string) => (RECIPE_NOUNS[id] ?? steamRecipeLabel(id)).replace(/\b[a-z]/g, c => c.toUpperCase());
+  const product = (id: string) => steamRecipeNoun(id).replace(/\b[a-z]/g, c => c.toUpperCase());
   const productionRows: ProductionRow[] = [];
   if (station === "workbench") {
     productionRows.push(...craftingRows.map(row => ({ ...row, noun: row.noun.replace("pickaxe","Pickaxe") })));
@@ -922,7 +845,7 @@ export function SteamMvpScreen() {
         owned: !!state.machines[installed.stationId]?.installed,
       },
       inputsText: action.inputsText, outputsText: action.outputsText,
-      verb: station === "build" ? "Build" : station === "furnace" ? "Smelt" : recipe.id === "make-charcoal" ? "Make" : "Craft",
+      verb: steamRecipeVerb(recipe.id),
       complete: action.state === "complete", completeLabel: station === "build" ? "Built" : "Crafted",
       reason,
       note: action.state === "busy" || (action.blocker?.reason === "locked" && action.blocker.jump?.controlId !== "recipe-craft-mortar") ? reason : undefined,
@@ -1063,7 +986,7 @@ export function SteamMvpScreen() {
           if (boilerJumpTarget !== null) jumpTo(boilerJumpTarget);
         }}
       >
-        {boilerJumpTarget !== null ? jumpLabel(boilerJumpTarget) : null}
+        {boilerJumpTarget !== null ? steamJumpLabel(boilerJumpTarget) : null}
       </button>
       <button
         className="jump"
@@ -1074,7 +997,7 @@ export function SteamMvpScreen() {
           if (fuelReserveJump !== null) jumpTo(fuelReserveJump);
         }}
       >
-        {fuelReserveJump !== null ? jumpLabel(fuelReserveJump) : null}
+        {fuelReserveJump !== null ? steamJumpLabel(fuelReserveJump) : null}
       </button>
     </>
   );
@@ -1239,7 +1162,7 @@ export function SteamMvpScreen() {
           if (processorJump !== null) jumpTo(processorJump);
         }}
       >
-        {processorJump !== null ? jumpLabel(processorJump) : null}
+        {processorJump !== null ? steamJumpLabel(processorJump) : null}
       </button>
       <div className="progress">
         <small id="processor-progress">{processorProgress}</small>
@@ -1561,10 +1484,9 @@ export function SteamMvpScreen() {
       {bookOpen ? (
         <QuestBook
           entries={selectQuestBook(state)}
-          onProduction={targetId => {
+          onProduction={controlId => {
             setBookOpen(false);
-            const controlId = targetId.startsWith("craft-pickaxe-") ? targetId : "recipe-" + targetId;
-            jumpTo({tab: rowHomePanel(controlId), controlId});
+            jumpTo({tab: controlTab(steamContent, controlId), controlId});
           }}
           onClose={() => {
             setBookOpen(false);
