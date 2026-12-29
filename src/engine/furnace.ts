@@ -4,9 +4,28 @@ import { ONE, ZERO, d, type Decimal } from "../lib/decimal";
 import { addOutputs, subtractInputs } from "./inventory";
 import type { FurnaceCommand, FurnaceLoad, SteamState, Transition } from "./model";
 
-export const furnaceOres = Object.fromEntries(veinContent.smeltRecipes.flatMap(recipe =>
-  recipe.sources.map(source => [source, recipe.ingotId] as const)
-));
+export interface FurnaceSmeltable {
+  outputId: string;
+  perUnit: Decimal;
+  recipeId: string | null;
+}
+
+export function furnaceSmeltables(content: SteamContent): Record<string, FurnaceSmeltable> {
+  const table: Record<string, FurnaceSmeltable> = {};
+  for (const recipe of veinContent.smeltRecipes) {
+    for (const source of recipe.sources) {
+      table[source] = { outputId: recipe.ingotId, perUnit: ONE, recipeId: null };
+    }
+  }
+  for (const recipe of furnaceFiringRecipes(content)) {
+    const input = Object.entries(recipe.inputs)[0];
+    const output = Object.entries(recipe.outputs)[0];
+    if (input !== undefined && output !== undefined) {
+      table[input[0]] = { outputId: output[0], perUnit: output[1].div(input[1]), recipeId: recipe.id };
+    }
+  }
+  return table;
+}
 
 export function furnaceFiringRecipes(content: SteamContent): RecipeDef[] {
   const allowed = content.machines.find(machine => machine.id === "furnace")?.allowedRecipeIds ?? [];
@@ -70,7 +89,7 @@ export function applyFurnaceCommand(state: SteamState, command: FurnaceCommand, 
   let working = state;
   if (command.kind === "loadFurnaceOre") {
     const { oreId, amount } = command;
-    if (!Object.prototype.hasOwnProperty.call(furnaceOres, oreId) || !isWholeAmount(amount) || !amount.gt(ZERO)) return blocked("invalid-command");
+    if (!Object.prototype.hasOwnProperty.call(furnaceSmeltables(content), oreId) || !isWholeAmount(amount) || !amount.gt(ZERO)) return blocked("invalid-command");
     const held = working.inventory[oreId] ?? ZERO;
     if (held.lt(amount)) return blocked("missing-input");
     working = subtractInputs(working, { [oreId]: amount });
@@ -106,12 +125,14 @@ export function applyFurnaceCommand(state: SteamState, command: FurnaceCommand, 
   return { state: { ...working, furnaceWork: { ...working.furnaceWork, [index]: next } }, blockReason: null, facts: [] };
 }
 
-export function smeltFurnaceItem(load: FurnaceLoad, fuels: ReturnType<typeof furnaceFuels>) {
+export function smeltFurnaceItem(load: FurnaceLoad, fuels: ReturnType<typeof furnaceFuels>, smeltables: Record<string, FurnaceSmeltable>) {
   const fire = load.fire;
   const oreId = Object.keys(load.ores)[0];
   if (!fire || !oreId) return null;
   const fuel = fuels.find(candidate => candidate.resourceId === fire.resourceId);
   if (!fuel) return null;
+  const entry = smeltables[oreId];
+  if (!entry) return null;
   const consumed = fire.heat.lt(ONE) ? fire.reserved.min(ONE) : ZERO;
   const reserved = fire.reserved.sub(consumed);
   const heat = fire.heat.add(consumed.mul(fuel.orePerUnit)).sub(ONE);
@@ -125,5 +146,5 @@ export function smeltFurnaceItem(load: FurnaceLoad, fuels: ReturnType<typeof fur
     fire: continuing ? { ...fire, reserved, heat, smelted: fire.smelted.add(ONE) } : null,
     exhausted: waiting && !continuing,
   };
-  return { next, output: furnaceOres[oreId], refund: continuing ? ZERO : reserved, fuelId: fire.resourceId };
+  return { next, outputId: entry.outputId, amount: entry.perUnit, recipeId: entry.recipeId, refund: continuing ? ZERO : reserved, fuelId: fire.resourceId };
 }

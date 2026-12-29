@@ -10,7 +10,7 @@ import type {
   RecipeDef,
   SteamContent,
 } from "../content/steam";
-import { applyFurnaceCommand, furnaceFuels, smeltFurnaceItem } from "./furnace";
+import { applyFurnaceCommand, furnaceFuels, furnaceSmeltables, smeltFurnaceItem } from "./furnace";
 import { addOutputs, subtractInputs } from "./inventory";
 import { settleLegacyTick } from "./legacy";
 import { PRODUCER_OFFLINE_CAP_MS } from "./power";
@@ -294,6 +294,7 @@ export function advanceSteam(state: SteamState, nowMs: number, content: SteamCon
   const furnaceWork = { ...state.furnaceWork };
   const burningFurnaces = new Set(Object.keys(furnaceWork).map(Number).filter(index => furnaceWork[index].fire));
   const smeltingFuels = burningFurnaces.size ? furnaceFuels(content) : [];
+  const smeltables = burningFurnaces.size ? furnaceSmeltables(content) : {};
   const active = new Set(slots.flatMap((batch, index) => batch ? [index] : []));
   const completedRecipeCounts: Record<string, number> = {};
   const firstBlockers: Record<string, BlockReason> = {};
@@ -325,13 +326,15 @@ export function advanceSteam(state: SteamState, nowMs: number, content: SteamCon
       current = settleFacts(counted, content);
     }
     for (const index of burningFurnaces) {
-      const result = smeltFurnaceItem(furnaceWork[index], smeltingFuels);
+      const result = smeltFurnaceItem(furnaceWork[index], smeltingFuels, smeltables);
       if (!result) continue;
       furnaceWork[index] = result.next;
       if (!result.next.fire) burningFurnaces.delete(index);
       if (result.refund.gt(ZERO)) current = addOutputs(current, { [result.fuelId]: result.refund });
-      current = addOutputs(current, { [result.output]: d(1) });
-      current = settleFacts(bumpCounters(current, content, event => event.kind === "smelt" && event.ingotId === result.output), content);
+      current = addOutputs(current, { [result.outputId]: result.amount });
+      let counted = bumpCounters(current, content, event => event.kind === "smelt" && event.ingotId === result.outputId);
+      if (result.recipeId !== null) counted = bumpCounters(counted, content, event => event.kind === "recipe" && event.recipeId === result.recipeId);
+      current = settleFacts(counted, content);
     }
     const machineTick = settleMachineTick(current, content);
     current = machineTick.state;
