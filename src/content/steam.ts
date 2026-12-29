@@ -340,7 +340,7 @@ export const steamContent: SteamContent = {
       gain: { cotton: d(1), leather: d(1), string: d(1), wool: d(1) },
       requirement: EMPTY,
     },
-    { id: "mine-stone", tab: "Mine", gain: { stone: d(1) }, requirement: EMPTY },
+    { id: "mine-stone", tab: "Mine", gain: { stone: d(1) }, requirement: { kind: "pickaxe-tier", minTier: 1 } },
     {
       id: "mine-copper",
       tab: "Mine",

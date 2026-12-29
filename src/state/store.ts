@@ -15,7 +15,7 @@ import type { Decimal } from "../lib/decimal";
 import type { MiningState, SteamCommand, SteamState, Transition, VeinCommand, VeinState, VeinTransition } from "../engine/model";
 import { createInitialMiningState } from "../engine/state";
 import { createInitialSteamState, applySteamCommand, deltaFor } from "../engine/steam";
-import { applyVeinCommand } from "../engine/vein";
+import { applyVeinCommand, equippedLevel } from "../engine/vein";
 import {
   exportSteamSave,
   importSteamSave,
@@ -178,12 +178,20 @@ export function createStore(): Store {
     coalState ??= loadGame(content, Date.now());
     return coalState;
   };
+  const syncSteamPickaxeTier = (): void => {
+    const steam = steamRuntime;
+    if (steam === null || steam.state === null || veinRuntime === null) return;
+    const tier = equippedLevel(veinRuntime.state);
+    if (tier === steam.state.pickaxeTier) return;
+    steamRuntime = { ...steam, state: { ...steam.state, pickaxeTier: tier } };
+  };
   const getSteam = (): SteamRuntime => {
     steamRuntime ??= initSteamRuntime(Date.now());
     return steamRuntime;
   };
   const getVein = (): VeinRuntime => {
     veinRuntime ??= initVeinRuntime(Date.now());
+    syncSteamPickaxeTier();
     return veinRuntime;
   };
   const initialSteamState = (): SteamState => getSteam().state ?? createInitialSteamState(Date.now(), steamContent);
@@ -289,6 +297,7 @@ export function createStore(): Store {
   };
   const reinitVein = (nowMs: number = Date.now()): void => {
     veinRuntime = initVeinRuntime(nowMs);
+    syncSteamPickaxeTier();
     emit();
   };
   const resetSteamProfile = (): boolean => {

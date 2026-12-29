@@ -27,7 +27,7 @@ function start(state: SteamState, recipeId: string, nowMs: number) {
 }
 
 function toFurnace(): SteamState {
-  let state = fresh();
+  let state = { ...fresh(), pickaxeTier: 1 };
   let t = 0;
   for (let i = 0; i < 2; i++) {
     state = gather(state, "forest-wood", t);
@@ -90,11 +90,32 @@ describe("gather gating", () => {
     expect(stock(transition.state, "copper")).toBe("0");
     expect(transition.facts).toEqual([]);
   });
+
+  it("denies mine-stone without a pickaxe tier and allows it from tier one up", () => {
+    const state = fresh();
+    const denied = applySteamCommand(state, { kind: "gather", sourceId: "mine-stone", nowMs: 0 }, S);
+    expect(denied.blockReason).toBe("locked");
+    expect(stock(denied.state, "stone")).toBe("0");
+    expect(denied.facts).toEqual([]);
+    const tiered = applySteamCommand({ ...state, pickaxeTier: 1 }, { kind: "gather", sourceId: "mine-stone", nowMs: 0 }, S);
+    expect(tiered.blockReason).toBeNull();
+    expect(stock(tiered.state, "stone")).toBe("1");
+  });
+
+  it("tracks the crafted pickaxe tier with max semantics", () => {
+    const state = fresh();
+    const first = applySteamCommand(state, { kind: "pickaxeCrafted", tier: 2, nowMs: 0 }, S);
+    expect(first.blockReason).toBeNull();
+    expect(first.state.pickaxeTier).toBe(2);
+    const lower = applySteamCommand(first.state, { kind: "pickaxeCrafted", tier: 1, nowMs: 0 }, S);
+    expect(lower.blockReason).toBeNull();
+    expect(lower.state.pickaxeTier).toBe(2);
+  });
 });
 
 describe("fixture schedule to the coke-oven opening", () => {
   it("the compressed opening yields the catalog figures with gates open", () => {
-    let state = fresh();
+    let state = { ...fresh(), pickaxeTier: 1 };
     state = { ...state, facts: { ...state.facts, "q-tut-fire": true } };
     for (let i = 0; i < 82; i++) {
       state = gather(state, "forest-sand", i * 1000);

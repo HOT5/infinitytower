@@ -66,6 +66,11 @@ function checkRequirement(
         problems.push(`${where} legacy-access oreId "${req.oreId}" is not a supported legacy alias`);
       }
       break;
+    case "pickaxe-tier":
+      if (!Number.isInteger(req.minTier) || req.minTier < 1) {
+        problems.push(`${where} pickaxe-tier minTier must be an integer >= 1`);
+      }
+      break;
     case "all":
       for (const term of req.terms) checkRequirement(term, where, goalIds, machineIds, problems);
       break;
@@ -367,6 +372,8 @@ export function validateSteamContent(content: SteamContent): readonly string[] {
         return reachableStations.has(req.stationId);
       case "legacy-access":
         return false;
+      case "pickaxe-tier":
+        return true;
       case "all":
         return req.terms.every(requirementProvable);
       case "any":

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { d } from "../../../src/lib/decimal";
 import { steamContent } from "../../../src/content/steam";
+import { veinContent } from "../../../src/content/veins";
 import { QUESTS, REMOVED_GOAL_IDS } from "../../../src/content/quest-book";
 import { advanceSteam, applySteamCommand, createInitialSteamState } from "../../../src/engine/steam";
 import type { SteamState } from "../../../src/engine/model";
@@ -8,7 +9,9 @@ import {
   exportSteamSave,
   importSteamSave,
   loadSteamGame,
+  loadVeinGame,
   saveSteamGame,
+  saveVeinGame,
 } from "../../../src/engine/save/storage";
 import { resumeSteamSave } from "../../../src/engine/save/migrate";
 import { createStore } from "../../../src/state/store";
@@ -309,7 +312,7 @@ describe("v25 slot lifecycle", () => {
   });
 
   it("loads a pre-tutorial v23 save losslessly with tutorial facts defaulting false", () => {
-    expect(STEAM_SAVE_VERSION).toBe(28);
+    expect(STEAM_SAVE_VERSION).toBe(29);
     let seeded = createInitialSteamState(60000, steamContent);
     seeded = {
       ...seeded,
@@ -339,6 +342,59 @@ describe("v25 slot lifecycle", () => {
     expect(stock(loaded.state, "wood")).toBe("7");
     expect(stock(loaded.state, "sand")).toBe("20");
     expect(stock(loaded.state, "wool")).toBe("0");
+  });
+
+  it("loads a v28 save without the pickaxe tier field as tier 0 and round-trips the field losslessly", () => {
+    const fresh = createInitialSteamState(60000, steamContent);
+    const envelope = toSteamEnvelope(fresh, 60000);
+    const legacy = JSON.parse(JSON.stringify(envelope)) as Record<string, unknown>;
+    const legacyState = legacy.state as Record<string, unknown>;
+    delete legacyState.pickaxeTier;
+    legacy.version = 28;
+    localStorage.setItem(STEAM_SAVE_KEY, JSON.stringify(legacy));
+    const loaded = loadSteamGame(60000, steamContent);
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(loaded.state.pickaxeTier).toBe(0);
+
+    const kept = JSON.parse(JSON.stringify(envelope)) as Record<string, unknown>;
+    (kept.state as Record<string, unknown>).pickaxeTier = 2;
+    kept.version = 28;
+    localStorage.setItem(STEAM_SAVE_KEY, JSON.stringify(kept));
+    const withField = loadSteamGame(60000, steamContent);
+    expect(withField.ok).toBe(true);
+    if (!withField.ok) return;
+    expect(withField.state.pickaxeTier).toBe(2);
+
+    const tiered: SteamState = { ...fresh, pickaxeTier: 2 };
+    expect(saveSteamGame(tiered, 60000)).toBe(true);
+    const reloaded = loadSteamGame(60000, steamContent);
+    expect(reloaded.ok).toBe(true);
+    if (!reloaded.ok) return;
+    expect(reloaded.state.pickaxeTier).toBe(2);
+  });
+
+  it("backfills the steam pickaxe tier from the vein save without double-counting quest counters", () => {
+    const now = Date.now();
+    saveVeinGame({ ...loadVeinGame(0, veinContent), pickaxesOwned: [1] }, 0);
+    const envelope = toSteamEnvelope(createInitialSteamState(now, steamContent), now);
+    const legacy = JSON.parse(JSON.stringify(envelope)) as Record<string, unknown>;
+    delete (legacy.state as Record<string, unknown>).pickaxeTier;
+    legacy.version = 28;
+    localStorage.setItem(STEAM_SAVE_KEY, JSON.stringify(legacy));
+
+    const testStore = createStore();
+    testStore.getSteam();
+    testStore.getVein();
+    const steam = testStore.getSteam().state;
+    expect(steam?.pickaxeTier).toBe(1);
+    expect(steam?.counters["q-tut-tools#0"]).toBeUndefined();
+    expect(steam?.facts["q-tut-tools"]).toBe(false);
+
+    const gathered = testStore.dispatchSteam({ kind: "gather", sourceId: "mine-stone" });
+    if (gathered === null) throw new Error("expected a gather transition");
+    expect(gathered.blockReason).toBeNull();
+    expect(stock(gathered.state, "stone")).toBe("1");
   });
 });
 

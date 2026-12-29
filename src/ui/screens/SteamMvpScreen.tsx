@@ -737,14 +737,11 @@ export function SteamMvpScreen() {
     },
   ];
 
+  const stoneAction = allTabAction("gather-mine-stone");
+  const stoneReason = stoneAction === undefined ? "" : rowBlocker(stoneAction);
   const onMineStonePress = (): void => {
-    if (equippedLevel(veinRuntime.state) < 1) {
-      announce("mine-stone", "Requires Flint pickaxe.");
-      return;
-    }
-    const action = allTabAction("gather-mine-stone");
-    if (action === undefined) return;
-    const transition = onActionClick(action, "mine-stone");
+    if (stoneAction === undefined) return;
+    const transition = onActionClick(stoneAction, "mine-stone");
     const gain = transition?.gain["stone"] ?? ZERO;
     if (!gain.gt(ZERO)) return;
     announce("mine-stone", `Dug ${gain.toString()} stone.`);
@@ -1285,14 +1282,14 @@ export function SteamMvpScreen() {
                 <div className="compact-row">
                   <div>
                     <div className="pixel-row-name"><PixelIcon name="stone" /><b>Stone</b></div>
-                    {result("mine-stone", equippedTier < 1 ? "Requires Flint pickaxe." : "")}
+                    {result("mine-stone", stoneReason)}
                     <small id="mine-stone-reason" className="compact-reason">
-                      {equippedTier < 1 ? "Requires Flint pickaxe." : message.owner !== "mine-stone" ? "+1 Stone per dig" : ""}
+                      {stoneReason !== "" ? stoneReason : message.owner !== "mine-stone" ? "+1 Stone per dig" : ""}
                     </small>
                   </div>
                   <button className="button" id="mine-stone" aria-label={steamSourceLabel("mine-stone")}
-                    aria-disabled={equippedTier < 1}
-                    aria-describedby={equippedTier < 1 ? "mine-stone-reason" : undefined}
+                    aria-disabled={stoneReason !== ""}
+                    aria-describedby={stoneReason !== "" ? "mine-stone-reason" : undefined}
                     onClick={onMineStonePress}>{steamSourceLabel("mine-stone")}</button>
                 </div>
               </section>

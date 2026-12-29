@@ -546,6 +546,10 @@ function describeGate(ctx: SelectorContext, req: Requirement): { gateLabel: stri
     };
   }
   if (req.kind === "legacy-access") return { gateLabel: "compatible v21 ore access", gateJump: null };
+  if (req.kind === "pickaxe-tier") {
+    const pick = veinContent.pickaxes.find((entry) => entry.tier === req.minTier);
+    return { gateLabel: pick?.name ?? "pickaxe", gateJump: null };
+  }
   const terms = req.kind === "all" || req.kind === "any" ? req.terms : [];
   for (const term of terms) {
     if (!requirementMet(ctx.state, term)) return describeGate(ctx, term);

@@ -62,6 +62,7 @@ export function createInitialSteamState(nowMs: number, content: SteamContent): S
     counters: {},
     cursorMs: nowMs,
     remainderMs: 0,
+    pickaxeTier: 0,
   };
 }
 
@@ -687,16 +688,18 @@ export function applySteamCommand(state: SteamState, command: SteamCommand, cont
     case "setFuel":
       applied = applySetFuel(settled, command, content);
       break;
-    case "pickaxeCrafted":
+    case "pickaxeCrafted": {
+      const tiered: SteamState = { ...settled, pickaxeTier: Math.max(settled.pickaxeTier, command.tier) };
       applied = {
         state: settleFacts(
-          bumpCounters(settled, content, (event) => event.kind === "pickaxe" && event.tier === command.tier),
+          bumpCounters(tiered, content, (event) => event.kind === "pickaxe" && event.tier === command.tier),
           content,
         ),
         blockReason: null,
         facts: [],
       };
       break;
+    }
     case "setReserve":
       applied = applySetReserve(settled, command, content);
       break;

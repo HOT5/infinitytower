@@ -26,6 +26,8 @@ function reachableFromEmpty(content: SteamContent) {
         return stations.has(req.stationId);
       case "legacy-access":
         return false;
+      case "pickaxe-tier":
+        return true;
       case "all":
         return req.terms.every(provable);
       case "any":

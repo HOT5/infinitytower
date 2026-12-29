@@ -122,6 +122,7 @@ export interface SteamState {
   counters: Record<string, number>;
   cursorMs: number;
   remainderMs: number;
+  pickaxeTier: number;
   legacy?: SteamLegacyState;
 }
 

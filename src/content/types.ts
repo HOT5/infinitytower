@@ -12,6 +12,7 @@ export type Requirement =
   | { kind: "fact"; id: GoalId }
   | { kind: "installed"; stationId: StationId }
   | { kind: "legacy-access"; oreId: ResourceId }
+  | { kind: "pickaxe-tier"; minTier: number }
   | { kind: "all"; terms: readonly Requirement[] }
   | { kind: "any"; terms: readonly Requirement[] };
 
