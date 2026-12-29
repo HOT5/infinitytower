@@ -29,6 +29,10 @@ import {
   selectSteamView,
   steamInputJumpTarget,
   steamJumpLabel,
+  steamProcessorDurationTicks,
+  steamProcessorExplainer,
+  steamProcessorItemName,
+  steamProofSummary,
   steamRecipeLabel,
   steamRecipeNoun,
   steamRecipeVerb,
@@ -399,10 +403,11 @@ export function SteamMvpScreen() {
         })}`
       : processorBlock !== null
         ? describeBlocker(processorBlock, { machineId: "steam-processor", view })
-        : "Processing copper.";
+        : `Processing ${steamProcessorItemName()}.`;
   const processorShortage = processor.runMode !== "off" && processorBlock !== null;
   const processorJump = processorBlock?.jump ?? null;
-  const processorProgress = `${processorElapsed}/${batch?.durationTicks ?? 5} s${batch !== null ? " · Copper reserved" : ""}`;
+  const processorDuration = batch?.durationTicks ?? steamProcessorDurationTicks();
+  const processorProgress = `${processorElapsed}/${processorDuration} s${batch !== null ? " · Copper reserved" : ""}`;
   const runReasonText = !boilerInstalled || !processor.installed
     ? "Requires both Steam machines."
     : processor.runMode !== "off"
@@ -1156,7 +1161,7 @@ export function SteamMvpScreen() {
         <progress
           aria-label="Steam batch progress"
           id="processor-meter"
-          max={batch?.durationTicks ?? 5}
+          max={processorDuration}
           value={processorElapsed}
         />
       </div>
@@ -1177,7 +1182,7 @@ export function SteamMvpScreen() {
       <div className="notice" id="victory" hidden={!view.proof.won}>
         <h3>Steam Age complete</h3>
         <p>
-          Six consecutive repeat batches deposited 12 copper ingots in 30 productive seconds. Future LV machines will
+          {steamProofSummary()} Future LV machines will
           turn Steam into electrical power.
         </p>
       </div>
@@ -1357,10 +1362,7 @@ export function SteamMvpScreen() {
           <div id="tower-actions">
             {tab === "tower" ? rows.map((action) => renderRow(action)) : null}
           </div>
-          <p className="muted">
-            Steam-smelt copper uses 1 copper ore and 4 Steam per second for 5 productive seconds. Output is 2 copper
-            ingots.
-          </p>
+          <p className="muted">{steamProcessorExplainer()}</p>
           {processorBody}
         </div>
       </section>

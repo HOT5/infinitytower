@@ -294,6 +294,72 @@ export function steamRecipeNoun(recipeId: string): string {
   return steamRecipeLabel(recipeId);
 }
 
+const STEAM_PROCESSOR_ID = "steam-processor";
+
+const NUMBER_WORDS: Readonly<Record<number, string>> = {
+  1: "One",
+  2: "Two",
+  3: "Three",
+  4: "Four",
+  5: "Five",
+  6: "Six",
+  7: "Seven",
+  8: "Eight",
+  9: "Nine",
+  10: "Ten",
+};
+
+function processorMachineDef(): MachineDef | null {
+  return steamContent.machines.find((machine) => machine.id === STEAM_PROCESSOR_ID) ?? null;
+}
+
+function processorBatchRecipe(): RecipeDef | null {
+  const machine = processorMachineDef();
+  return machine === null ? null : batchRecipeOf(steamContent, machine);
+}
+
+function numberWord(value: number): string {
+  return NUMBER_WORDS[value] ?? String(value);
+}
+
+function utilityDisplayName(utilityId: string): string {
+  return utilityId.charAt(0).toUpperCase() + utilityId.slice(1);
+}
+
+export function steamProcessorExplainer(): string {
+  const recipe = processorBatchRecipe();
+  const machine = processorMachineDef();
+  const input = recipe !== null ? firstEntry(recipe.inputs) : null;
+  const output = recipe !== null ? firstEntry(recipe.outputs) : null;
+  const demand = machine !== null && machine.utilityDemand !== undefined ? firstEntry(machine.utilityDemand) : null;
+  if (recipe === null || input === null || output === null || demand === null) return "";
+  return `${steamRecipeLabel(recipe.id)} uses ${steamUnit(input[1].toNumber(), input[0])} and ${demand[1].toString()} ${utilityDisplayName(demand[0])} per second for ${recipe.durationTicks} productive seconds. Output is ${steamUnit(output[1].toNumber(), output[0])}.`;
+}
+
+export function steamProofSummary(): string {
+  for (const goal of steamContent.goals) {
+    const event = goal.events.find(
+      (candidate): candidate is Extract<GoalEvent, { kind: "proof" }> => candidate.kind === "proof",
+    );
+    if (event === undefined) continue;
+    const ingot = firstEntry(event.output);
+    if (ingot === null) return "";
+    return `${numberWord(event.batches)} consecutive repeat batches deposited ${steamUnit(ingot[1].toNumber(), ingot[0])} in ${event.ticks} productive seconds.`;
+  }
+  return "";
+}
+
+export function steamProcessorItemName(): string {
+  const recipe = processorBatchRecipe();
+  const input = recipe !== null ? firstEntry(recipe.inputs) : null;
+  if (input === null) return "";
+  return (VEIN_MATERIAL_NAMES.get(input[0]) ?? steamResourceName(input[0])).toLowerCase();
+}
+
+export function steamProcessorDurationTicks(): number {
+  return processorBatchRecipe()?.durationTicks ?? 0;
+}
+
 export function steamJumpLabel(target: SteamJumpTarget): string {
   const id = target.controlId;
   if (id === "manual-current") return "View active batch";
