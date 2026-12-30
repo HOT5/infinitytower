@@ -53,6 +53,7 @@ export interface RecipeDef {
   installsStationId?: MachineId;
   emitsFactIds?: readonly GoalId[];
   oneTime?: boolean;
+  tools?: readonly ResourceId[];
 }
 
 export type MachineBehavior = "manual" | "batch" | "supply" | "convert" | "continuous";

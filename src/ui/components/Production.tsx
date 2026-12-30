@@ -14,6 +14,7 @@ export interface ProductionRow {
   inputs?: Readonly<Record<string, Decimal>>;
   yieldCount?: string;
   tool?: { name: string; owned: boolean; icon: string };
+  tools?: readonly { name: string; owned: boolean; icon: string }[];
   inputsText?: string;
   outputsText: string;
   verb: string;
@@ -188,11 +189,12 @@ function RecipeCard({row,state}: {row: ProductionRow; state: SteamState}) {
         </div>;
       })}
     </section>
-    {tool && <section>
+    {(tool !== undefined || (row.tools !== undefined && row.tools.length > 0)) && <section>
       <h3>Tool required</h3>
-      <div className="book-cost"><PixelIcon name={tool.icon} />{tool.name} <small>(reusable)</small>
-        <span className={tool.owned ? "good" : "warn"}>{tool.owned ? "Owned" : "Missing"}</span>
-      </div>
+      {[...(tool !== undefined ? [tool] : []), ...(row.tools ?? [])].map(entry =>
+        <div key={entry.name} className="book-cost"><PixelIcon name={entry.icon} />{entry.name} <small>(reusable)</small>
+          <span className={entry.owned ? "good" : "warn"}>{entry.owned ? "Owned" : "Missing"}</span>
+        </div>)}
     </section>}
     {row.note && <div className="meta warn">{row.note}</div>}
     <button className="craft" id={row.id} aria-disabled={blocked} onClick={() => { if (!blocked) row.onClick(); }}>

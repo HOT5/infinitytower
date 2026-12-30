@@ -211,6 +211,12 @@ export function validateSteamContent(content: SteamContent): readonly string[] {
     } else if (recipe.installsStationId === undefined && recipe.emitsFactIds === undefined && recipe.durationTicks < 1) {
       problems.push(`${where} durationTicks must be > 0`);
     }
+    for (const toolId of recipe.tools ?? []) {
+      if (!resourceIds.has(toolId)) problems.push(`${where} tools references unknown resource "${toolId}"`);
+      else if (Object.prototype.hasOwnProperty.call(recipe.inputs, toolId)) {
+        problems.push(`${where} tool "${toolId}" cannot also be an input`);
+      }
+    }
     checkRequirement(recipe.requirement, where, goalIds, machineIds, problems);
     if (recipe.installsStationId !== undefined) {
       if (recipe.installsStationId === HAND_STATION_ID) {

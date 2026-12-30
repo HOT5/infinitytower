@@ -459,6 +459,9 @@ function applyStartRecipe(state: SteamState, recipeId: string, content: SteamCon
   for (const [resourceId, qty] of Object.entries(recipe.inputs)) {
     if ((state.inventory[resourceId] ?? ZERO).lt(qty)) return { state, blockReason: "missing-input", facts: [] };
   }
+  for (const toolId of recipe.tools ?? []) {
+    if ((state.inventory[toolId] ?? ZERO).lt(1)) return { state, blockReason: "missing-input", facts: [] };
+  }
   const fuel = stationId === "furnace" && recipe.durationTicks > 0 ? furnaceFuelSpend(state, content) : null;
   if (fuel !== null && (state.inventory[fuel.resourceId] ?? ZERO).lt(fuel.amount)) {
     return { state, blockReason: "missing-input", facts: [] };

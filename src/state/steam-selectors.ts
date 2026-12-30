@@ -670,6 +670,19 @@ function recipeAction(ctx: SelectorContext, recipe: RecipeDef): SteamActionView 
       };
     }
   }
+  for (const toolId of recipe.tools ?? []) {
+    if (held(ctx.state, toolId).lt(1)) {
+      return {
+        ...base,
+        state: "locked",
+        blocker: {
+          reason: "missing-input",
+          args: { resourceId: toolId, count: 1 },
+          jump: inputJump(ctx, toolId),
+        },
+      };
+    }
+  }
   if (recipe.stationId === "furnace" && recipe.durationTicks > 0) {
     const fuel = furnaceFuelSpend(ctx.state, ctx.content);
     if (fuel !== null && held(ctx.state, fuel.resourceId).lt(fuel.amount)) {

@@ -109,6 +109,9 @@ export function WorkshopPanel({
         name: product("craft-" + installed.stationId), icon: installed.stationId,
         owned: !!state.machines[installed.stationId]?.installed,
       },
+      tools: recipe.tools?.map(toolId => ({
+        name: steamResourceName(toolId), owned: held(state, toolId).gte(1), icon: toolId,
+      })),
       inputsText: action.inputsText, outputsText: action.outputsText,
       verb: steamRecipeVerb(recipe.id),
       complete: action.state === "complete", completeLabel: station === "build" ? "Built" : "Crafted",
