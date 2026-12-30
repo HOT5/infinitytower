@@ -394,7 +394,8 @@ describe("v25 slot lifecycle", () => {
     const gathered = testStore.dispatchSteam({ kind: "gather", sourceId: "mine-stone" });
     if (gathered === null) throw new Error("expected a gather transition");
     expect(gathered.blockReason).toBeNull();
-    expect(stock(gathered.state, "stone")).toBe("1");
+    expect(stock(gathered.state, "cobblestone")).toBe("1");
+    expect(stock(gathered.state, "stone")).toBe("0");
 
     let notifications = 0;
     const unsubscribe = testStore.subscribe(() => {
@@ -519,7 +520,7 @@ it("completes an in-flight v23 charcoal batch and replays the coke oven slot exa
   const state = runSteamWalkthrough(steamContent, 140000);
   const old = toSteamEnvelope(state, 140000);
   const legacy = { ...old, version: 23, state: { ...old.state, furnaces: undefined,
-    inventory: { ...old.state.inventory, wood: "2", stone: "8", charcoal: "0" },
+    inventory: { ...old.state.inventory, wood: "2", flint: "3", cobblestone: "6", charcoal: "0" },
     manualBatch: { recipeId: "make-charcoal", ticksRemaining: 3 } } };
   const migrated = resumeSteamSave(legacy, 140000, steamContent);
   if (!migrated.ok) throw new Error(migrated.reason);
@@ -528,7 +529,8 @@ it("completes an in-flight v23 charcoal batch and replays the coke oven slot exa
   expect(stock(migrated.state, "charcoal")).toBe("2");
   const start = (s: SteamState, recipeId: string) => applySteamCommand(s, { kind: "startRecipe", recipeId, nowMs: 140000 }, steamContent);
   const built = start(migrated.state, "build-furnace").state;
-  expect(stock(built, "stone")).toBe("0");
+  expect(stock(built, "flint")).toBe("0");
+  expect(stock(built, "cobblestone")).toBe("0");
   const started = start(built, "make-charcoal");
   expect(started.blockReason).toBeNull();
   const busy = start(started.state, "make-charcoal");
@@ -545,6 +547,18 @@ it("completes an in-flight v23 charcoal batch and replays the coke oven slot exa
   const invalid = toSteamEnvelope(busy.state, 140000);
   invalid.state.furnaces[0] = { recipeId: "craft-paper", ticksRemaining: 1 };
   expect(resumeSteamSave(invalid, 140000, steamContent).ok).toBe(false);
+});
+
+it("loads a v29 save written before cobblestone existed without data loss", () => {
+  const envelope = toSteamEnvelope(runSteamWalkthrough(steamContent, 140000), 140000);
+  const inventory = { ...envelope.state.inventory };
+  delete inventory.cobblestone;
+  const migrated = resumeSteamSave({ ...envelope, state: { ...envelope.state, inventory } }, 140000, steamContent);
+  if (!migrated.ok) throw new Error(migrated.reason);
+  expect(stock(migrated.state, "cobblestone")).toBe("0");
+  expect(stock(migrated.state, "stone")).toBe("16");
+  expect(migrated.state.machines["furnace"]?.installed).toBe(true);
+  expect(migrated.state.facts["q-t0-coke-oven"]).toBe(true);
 });
 
 it("completes in-flight furnace charcoal batches when a v25 save migrates to v26", () => {

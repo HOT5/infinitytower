@@ -9,6 +9,7 @@ export const stockPixels: Record<string, string> = {
   goldIngot: "........../.....yy.../...yyoot../.yyooott../.yooootrt./.rorrtttw./.rtttww.../.wwww.....",
   flint: ".......l../.....hls../...hllssb./..hlsssb../..lssbbb../.lssbbb.../.ssbba..../.bbaa.....",
   gravel: "........../....lls.../..sslsb.../.lhsbb.ll./.ssb..lsb./...lhssbb./.lslsbb.../.sbbbaass.",
+  cobblestone: "........../.hllbll./lslbssl./lsbaabsb/lslabssl/.lslaal./..bb.bb./........",
   dirt: "........../........../....otw.../...ttttw../..twwtwtw./.wtottwww./.ttwwwww../..wwwaaa..",
   sand: "........../........../....yy..../...yoyy.../..hyyoyo../.yyoyyoyo./.yoooooot./..ottttt..",
   charcoal: "........../..sbb..s../.sbbbssbb./.bbabsbba./.babsbbba./..asbbba../..bbbba.../...aaa....",

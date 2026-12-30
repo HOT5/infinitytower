@@ -1,4 +1,4 @@
-import { d, ZERO } from "../../../src/lib/decimal";
+import { d, ZERO, type Decimal } from "../../../src/lib/decimal";
 import { steamContent, type SteamContent } from "../../../src/content/steam";
 import { QUESTS } from "../../../src/content/quest-book";
 import { advanceSteam, applySteamCommand, createInitialSteamState } from "../../../src/engine/steam";
@@ -9,7 +9,8 @@ export type WalkthroughAction =
   | { kind: "startRecipe"; recipeId: string }
   | { kind: "startSmeltBatch"; ores: Record<string, number> }
   | { kind: "runMachine"; machineId: string; mode: "once" | "repeat" }
-  | { kind: "toggleMachine"; machineId: string };
+  | { kind: "toggleMachine"; machineId: string }
+  | { kind: "adjust"; gain: Record<string, Decimal>; spend: Record<string, Decimal> };
 
 export interface WalkthroughStep {
   nowMs: number;
@@ -41,11 +42,13 @@ export const steamWalkthrough: readonly WalkthroughStep[] = [
   ...gathers("forest-wood", 0, 74, 0),
   ...gathers("forest-sand", 0, 64, 0),
   ...gathers("forest-clay", 0, 64, 0),
-  ...gathers("forest-gravel", 0, 3, 0),
+  ...gathers("forest-gravel", 0, 12, 0),
   ...gathers("mine-stone", 0, 128, 0),
   ...gathers("field-scavenge", 0, 3, 0),
   { nowMs: 128000, action: { kind: "startRecipe", recipeId: "build-workbench" } },
   ...recipeBatches("craft-coke-oven-brick", 129000, 9, 1000),
+  ...recipeBatches("craft-flint", 135000, 3, 1000),
+  { nowMs: 138000, action: { kind: "adjust", gain: { stone: d(20) }, spend: {} } },
   { nowMs: 139000, action: { kind: "startRecipe", recipeId: "build-coke-oven" } },
   { nowMs: 140000, action: { kind: "startRecipe", recipeId: "build-furnace" } },
   ...recipeBatches("make-charcoal", 141000, 36, 3000),
