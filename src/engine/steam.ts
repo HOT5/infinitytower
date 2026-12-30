@@ -671,14 +671,14 @@ export function applySteamCommand(state: SteamState, command: SteamCommand, cont
   if (!Number.isInteger(command.nowMs)) {
     return { state, blockReason: "invalid-command", facts: [] };
   }
-  const settled = advanceSteam(state, command.nowMs, content).state;
+  const settled = command.kind === "gather" ? state : advanceSteam(state, command.nowMs, content).state;
   let applied: Transition;
   switch (command.kind) {
     case "tick":
       applied = { state: settled, blockReason: null, facts: [] };
       break;
     case "gather":
-      applied = applyGather(settled, command.sourceId, content);
+      applied = applyGather(state, command.sourceId, content);
       break;
     case "adjust":
       applied = applyAdjust(settled, command.gain, command.spend);
