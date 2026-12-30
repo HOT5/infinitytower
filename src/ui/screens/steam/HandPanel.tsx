@@ -27,17 +27,18 @@ export function HandPanel({ tab, announce, result }: HandPanelProps) {
   const sources = steamContent.sources.filter((source) => source.tab === "Hand");
   const onHit = (sourceId: string): void => {
     const rowId = `gather-${sourceId}`;
+    const source = sources.find((entry) => entry.id === sourceId);
     const transition = store.dispatchSteam({ kind: "gather", sourceId });
     if (transition === null) return;
-    const gains = Object.entries(transition.gain).filter(([, amount]) => amount.gt(ZERO));
-    announce(
-      rowId,
-      gains.length > 0
-        ? gains
-            .map(([resourceId, amount]) => `+${amount.toNumber()} ${steamResourceName(resourceId).toLowerCase()}`)
-            .join(" · ")
-        : NOTHING_LINES[sourceId] ?? "Nothing dropped.",
-    );
+    const parts = (source?.drops ?? [])
+      .map((drop) => {
+        const amount = transition.gain[drop.resource];
+        return amount !== undefined && amount.gt(ZERO)
+          ? `+${amount.toNumber()} ${steamResourceName(drop.resource).toLowerCase()}`
+          : null;
+      })
+      .filter((part): part is string => part !== null);
+    announce(rowId, parts.length > 0 ? parts.join(" · ") : NOTHING_LINES[sourceId] ?? "Nothing dropped.");
   };
   return (
     <section
