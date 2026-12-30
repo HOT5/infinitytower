@@ -3,6 +3,7 @@ import { ADMIN_GRANT_AMOUNT, HAND_STATION_ID, SMELT_BATCH_SIZE } from "../conten
 import { veinContent } from "../content/veins";
 import type {
   AmountMap,
+  DropEntry,
   GoalDef,
   GoalEvent,
   GoalId,
@@ -14,12 +15,14 @@ import { applyFurnaceCommand, furnaceFuels, furnaceSmeltables, smeltFurnaceItem 
 import { addOutputs, subtractInputs } from "./inventory";
 import { settleLegacyTick } from "./legacy";
 import { PRODUCER_OFFLINE_CAP_MS } from "./power";
+import { createRng, nextRng, rollDecimal } from "./rng";
 import { allocateUtilities, batchRecipeOf, requirementMet } from "./utility";
 import type {
   AdminGrantScope,
   BlockReason,
   ReplayResult,
   ReplaySummary,
+  RngState,
   SteamCommand,
   SteamMachineState,
   SteamState,
@@ -60,6 +63,7 @@ export function createInitialSteamState(nowMs: number, content: SteamContent): S
     proof: { batches: 0, ticks: 0, output: {} },
     facts,
     counters: {},
+    rng: createRng(`steam-${nowMs}`),
     cursorMs: nowMs,
     remainderMs: 0,
     pickaxeTier: 0,
@@ -374,12 +378,28 @@ export function advanceSteam(state: SteamState, nowMs: number, content: SteamCon
   };
 }
 
+function rollDrops(state: SteamState, drops: readonly DropEntry[]): { gains: AmountMap; rng: RngState } {
+  let rng = state.rng;
+  const gains: Record<string, Decimal> = {};
+  for (const drop of drops) {
+    const chance = nextRng(rng);
+    rng = chance.rng;
+    if (chance.value >= drop.chance) continue;
+    const amount = rollDecimal(rng, drop.min, drop.max);
+    rng = amount.rng;
+    gains[drop.resource] = (gains[drop.resource] ?? ZERO).add(amount.value);
+  }
+  return { gains, rng };
+}
+
 function applyGather(state: SteamState, sourceId: string, content: SteamContent): Transition {
   const source = content.sources.find((s) => s.id === sourceId);
   if (!source) return { state, blockReason: "invalid-command", facts: [] };
   if (!requirementMet(state, source.requirement)) return { state, blockReason: "locked", facts: [] };
+  const rolled = source.drops === undefined ? null : rollDrops(state, source.drops);
+  const withRng = rolled === null ? state : { ...state, rng: rolled.rng };
   const gathered = bumpCounters(
-    addOutputs(state, source.gain),
+    addOutputs(withRng, rolled === null ? source.gain : rolled.gains),
     content,
     (event) => event.kind === "gather" && event.sourceId === source.id,
   );

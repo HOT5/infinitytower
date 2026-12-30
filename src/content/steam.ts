@@ -27,11 +27,20 @@ export type {
   StationId,
 } from "./types";
 
+export interface DropEntry {
+  resource: ResourceId;
+  min: Decimal;
+  max: Decimal;
+  chance: number;
+}
+
 export interface SourceDef {
   id: SourceId;
   tab: string;
   gain: AmountMap;
   requirement: Requirement;
+  drops?: readonly DropEntry[];
+  toughness?: number;
 }
 
 export interface RecipeDef {
@@ -336,6 +345,13 @@ export const steamContent: SteamContent = {
     "leather",
     "string",
     "wool",
+    "rawBeef",
+    "rawPorkchop",
+    "rawMutton",
+    "rawChicken",
+    "feathers",
+    "egg",
+    "slimeball",
   ],
   sources: [
     { id: "forest-wood", tab: "Forest", gain: { wood: d(1) }, requirement: EMPTY },
@@ -412,6 +428,64 @@ export const steamContent: SteamContent = {
       requirement: { kind: "fact", id: "q-t0-upgrade" },
     },
     { id: "spring-water", tab: "Power", gain: { water: d(1) }, requirement: { kind: "fact", id: "q-t0-bronze" } },
+    {
+      id: "hand-cow",
+      tab: "Hand",
+      gain: {},
+      requirement: EMPTY,
+      toughness: 10,
+      drops: [
+        { resource: "rawBeef", min: d(0), max: d(2), chance: 0.5 },
+        { resource: "leather", min: d(0), max: d(2), chance: 0.5 },
+      ],
+    },
+    {
+      id: "hand-pig",
+      tab: "Hand",
+      gain: {},
+      requirement: EMPTY,
+      toughness: 10,
+      drops: [{ resource: "rawPorkchop", min: d(1), max: d(3), chance: 1 }],
+    },
+    {
+      id: "hand-sheep",
+      tab: "Hand",
+      gain: {},
+      requirement: EMPTY,
+      toughness: 8,
+      drops: [
+        { resource: "wool", min: d(1), max: d(1), chance: 1 },
+        { resource: "rawMutton", min: d(1), max: d(2), chance: 1 },
+      ],
+    },
+    {
+      id: "hand-chicken",
+      tab: "Hand",
+      gain: {},
+      requirement: EMPTY,
+      toughness: 4,
+      drops: [
+        { resource: "rawChicken", min: d(0), max: d(1), chance: 0.75 },
+        { resource: "feathers", min: d(0), max: d(2), chance: 0.75 },
+        { resource: "egg", min: d(1), max: d(1), chance: 0.015625 },
+      ],
+    },
+    {
+      id: "hand-slime",
+      tab: "Hand",
+      gain: {},
+      requirement: EMPTY,
+      toughness: 4,
+      drops: [{ resource: "slimeball", min: d(0), max: d(2), chance: 0.5 }],
+    },
+    {
+      id: "hand-bat",
+      tab: "Hand",
+      gain: {},
+      requirement: EMPTY,
+      toughness: 6,
+      drops: [],
+    },
   ],
   recipes: RECIPES,
   machines: [

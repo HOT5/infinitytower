@@ -138,6 +138,12 @@ describe("steamContent", () => {
       "mine-cinnabar",
       "mine-ruby",
       "spring-water",
+      "hand-cow",
+      "hand-pig",
+      "hand-sheep",
+      "hand-chicken",
+      "hand-slime",
+      "hand-bat",
     ]);
     expect(steamContent.recipes.map((r) => r.id)).toEqual([
       "build-workbench",
@@ -216,6 +222,17 @@ describe("steamContent", () => {
     expect(cobble?.outputs).toEqual({ stone: d(1) });
     expect(cobble?.durationTicks).toBe(1);
     expect(cobble?.requirement).toEqual({ kind: "installed", stationId: "furnace" });
+    const cow = steamContent.sources.find((s) => s.id === "hand-cow");
+    expect(cow?.tab).toBe("Hand");
+    expect(cow?.gain).toEqual({});
+    expect(cow?.toughness).toBe(10);
+    expect(cow?.drops).toEqual([
+      { resource: "rawBeef", min: d(0), max: d(2), chance: 0.5 },
+      { resource: "leather", min: d(0), max: d(2), chance: 0.5 },
+    ]);
+    const bat = steamContent.sources.find((s) => s.id === "hand-bat");
+    expect(bat?.gain).toEqual({});
+    expect(bat?.drops).toEqual([]);
   });
 
   it("validates with zero problems", () => {

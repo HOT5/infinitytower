@@ -312,7 +312,7 @@ describe("v25 slot lifecycle", () => {
   });
 
   it("loads a pre-tutorial v23 save losslessly with tutorial facts defaulting false", () => {
-    expect(STEAM_SAVE_VERSION).toBe(29);
+    expect(STEAM_SAVE_VERSION).toBe(30);
     let seeded = createInitialSteamState(60000, steamContent);
     seeded = {
       ...seeded,
@@ -549,16 +549,44 @@ it("completes an in-flight v23 charcoal batch and replays the coke oven slot exa
   expect(resumeSteamSave(invalid, 140000, steamContent).ok).toBe(false);
 });
 
-it("loads a v29 save written before cobblestone existed without data loss", () => {
-  const envelope = toSteamEnvelope(runSteamWalkthrough(steamContent, 140000), 140000);
-  const inventory = { ...envelope.state.inventory };
-  delete inventory.cobblestone;
-  const migrated = resumeSteamSave({ ...envelope, state: { ...envelope.state, inventory } }, 140000, steamContent);
+it("loads a v29 save without an rng field, defaulting the seed and preserving progress", () => {
+  const walked = runSteamWalkthrough(steamContent, 140000);
+  const envelope = JSON.parse(JSON.stringify(toSteamEnvelope(walked, 140000))) as Record<string, unknown>;
+  const state = envelope.state as Record<string, unknown>;
+  delete state.rng;
+  envelope.version = 29;
+  const migrated = resumeSteamSave(envelope, 140000, steamContent);
   if (!migrated.ok) throw new Error(migrated.reason);
-  expect(stock(migrated.state, "cobblestone")).toBe("0");
-  expect(stock(migrated.state, "stone")).toBe("16");
+  expect(migrated.state.rng).toEqual({ seed: "steam-0", counter: 0 });
+  expect(snapshotState(migrated.state)).toBe(snapshotState(walked));
   expect(migrated.state.machines["furnace"]?.installed).toBe(true);
   expect(migrated.state.facts["q-t0-coke-oven"]).toBe(true);
+});
+
+it("round-trips the v30 rng field through serialize and deserialize", () => {
+  const seeded: SteamState = {
+    ...createInitialSteamState(61000, steamContent),
+    rng: { seed: "hand-round-trip", counter: 42 },
+  };
+  const resumed = resumeSteamSave(toSteamEnvelope(seeded, 61000), 61000, steamContent);
+  if (!resumed.ok) throw new Error(resumed.reason);
+  expect(resumed.state.rng).toEqual({ seed: "hand-round-trip", counter: 42 });
+  const gathered = applySteamCommand(resumed.state, { kind: "gather", sourceId: "hand-cow", nowMs: 61000 }, steamContent);
+  expect(gathered.blockReason).toBeNull();
+  expect(gathered.state.rng.seed).toBe("hand-round-trip");
+  expect(gathered.state.rng.counter).toBeGreaterThan(42);
+});
+
+it("round-trips the rng field through export and import", () => {
+  const seeded: SteamState = {
+    ...createInitialSteamState(61000, steamContent),
+    rng: { seed: "hand-export", counter: 7 },
+  };
+  const text = btoa(unescape(encodeURIComponent(JSON.stringify(toSteamEnvelope(seeded, 61000)))));
+  const imported = importSteamSave(text, 61000, steamContent);
+  expect(imported.ok).toBe(true);
+  if (!imported.ok) return;
+  expect(imported.state.rng).toEqual({ seed: "hand-export", counter: 7 });
 });
 
 it("completes in-flight furnace charcoal batches when a v25 save migrates to v26", () => {

@@ -17,7 +17,7 @@ export const SAVE_KEY = "infinity-tower/070-save";
 export const CURRENT_SAVE_VERSION = 21;
 export const STEAM_SAVE_KEY = "infinity-tower/steam-save";
 export const STEAM_BACKUP_KEY = "infinity-tower/steam-save-backup";
-export const STEAM_SAVE_VERSION = 29;
+export const STEAM_SAVE_VERSION = 30;
 export const VEIN_SAVE_KEY = "infinity-tower/vein-save";
 export const VEIN_SAVE_VERSION = 4;
 
@@ -286,6 +286,7 @@ export interface SerializedSteamState {
   proof: { batches: number; ticks: number; output: Record<string, string> };
   facts: Record<string, boolean>;
   counters: Record<string, number>;
+  rng: SerializedRngState;
   cursorMs: number;
   remainderMs: number;
   pickaxeTier: number;
@@ -323,6 +324,7 @@ export function serializeSteam(state: SteamState): SerializedSteamState {
     },
     facts: { ...state.facts },
     counters: { ...state.counters },
+    rng: { ...state.rng },
     cursorMs: state.cursorMs,
     remainderMs: state.remainderMs,
     pickaxeTier: state.pickaxeTier,

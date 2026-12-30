@@ -33,11 +33,12 @@ import type {
   VeinState,
 } from "../engine/model";
 
-export type SteamTabId = "forest" | "mine" | "workshop" | "power" | "tower";
+export type SteamTabId = "forest" | "mine" | "hand" | "workshop" | "power" | "tower";
 
 export const STEAM_TAB_LABELS: Readonly<Record<SteamTabId, string>> = {
   forest: "Forest",
   mine: "Mine",
+  hand: "Hand",
   workshop: "Production",
   power: "Power",
   tower: "Tower",
@@ -207,6 +208,13 @@ const RESOURCE_NAMES: Readonly<Record<string, string>> = {
   leather: "Leather",
   string: "String",
   wool: "Wool",
+  rawBeef: "Raw beef",
+  rawPorkchop: "Raw porkchop",
+  rawMutton: "Raw mutton",
+  rawChicken: "Raw chicken",
+  feathers: "Feathers",
+  egg: "Egg",
+  slimeball: "Slimeball",
 };
 
 const SOURCE_LABELS: Readonly<Record<string, string>> = {
@@ -226,6 +234,12 @@ const SOURCE_LABELS: Readonly<Record<string, string>> = {
   "mine-cinnabar": "Mine cinnabar",
   "mine-ruby": "Mine ruby",
   "spring-water": "Draw water",
+  "hand-cow": "Hit the cow",
+  "hand-pig": "Hit the pig",
+  "hand-sheep": "Hit the sheep",
+  "hand-chicken": "Hit the chicken",
+  "hand-slime": "Hit the slime",
+  "hand-bat": "Hit the bat",
 };
 
 const RECIPE_LABELS: Readonly<Record<string, string>> = {

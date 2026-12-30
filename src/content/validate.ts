@@ -1,5 +1,5 @@
 import type { Decimal } from "../lib/decimal";
-import { HAND_STATION_ID, type SteamContent, type UtilityRateMap } from "./steam";
+import { HAND_STATION_ID, type DropEntry, type SteamContent, type UtilityRateMap } from "./steam";
 import type { AmountMap, GoalEvent, GoalId, RecipeId, Requirement } from "./types";
 
 const LEGACY_ACCESS_ORE_IDS: readonly string[] = ["coal", "iron", "copper", "gold"];
@@ -22,6 +22,27 @@ function checkAmountMap(
     if (!isPositiveAmount(qty)) {
       problems.push(`${where} amount for "${resourceId}" must be finite and > 0`);
     }
+  }
+}
+
+function checkDrop(drop: DropEntry, where: string, resourceIds: ReadonlySet<string>, problems: string[]): void {
+  const entry = `${where} drop "${drop.resource}"`;
+  if (!resourceIds.has(drop.resource)) {
+    problems.push(`${entry} references unknown resource`);
+  }
+  const min = drop.min.toNumber();
+  const max = drop.max.toNumber();
+  if (!Number.isFinite(min) || min < 0) {
+    problems.push(`${entry} min must be finite and >= 0`);
+  }
+  if (!Number.isFinite(max) || max < 0) {
+    problems.push(`${entry} max must be finite and >= 0`);
+  }
+  if (drop.min.gt(drop.max)) {
+    problems.push(`${entry} min must be <= max`);
+  }
+  if (!Number.isFinite(drop.chance) || drop.chance <= 0 || drop.chance > 1) {
+    problems.push(`${entry} chance must be a finite number in (0, 1]`);
   }
 }
 
@@ -161,6 +182,15 @@ export function validateSteamContent(content: SteamContent): readonly string[] {
   for (const source of content.sources) {
     checkAmountMap(source.gain, `source "${source.id}" gain`, resourceIds, problems);
     checkRequirement(source.requirement, `source "${source.id}"`, goalIds, machineIds, problems);
+    if (source.drops !== undefined) {
+      if (Object.keys(source.gain).length > 0) {
+        problems.push(`source "${source.id}" cannot have both gain and drops`);
+      }
+      for (const drop of source.drops) checkDrop(drop, `source "${source.id}"`, resourceIds, problems);
+    }
+    if (source.toughness !== undefined && (!Number.isInteger(source.toughness) || source.toughness < 1)) {
+      problems.push(`source "${source.id}" toughness must be an integer >= 1`);
+    }
   }
 
   for (const recipe of content.recipes) {

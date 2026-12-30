@@ -24,12 +24,14 @@ import {
   type SteamTabId,
 } from "../../state/steam-selectors";
 import { ForestPanel } from "./steam/ForestPanel";
+import { HandPanel } from "./steam/HandPanel";
 import { MinePanel } from "./steam/MinePanel";
 import { WorkshopPanel } from "./steam/WorkshopPanel";
 import { PowerPanel } from "./steam/PowerPanel";
 import { TowerPanel } from "./steam/TowerPanel";
 import { CompactAction } from "./steam/CompactAction";
 import {
+  LOCATIONS,
   type LocationId,
   type ScreenTab,
   type TopTab,
@@ -47,7 +49,10 @@ const SCREEN_TABS: readonly { id: TopTab; label: string }[] = [
   { id: "inventory", label: "Inventory" },
 ];
 
-const SOURCE_TABS: readonly SteamTabId[] = ["forest", "mine", "workshop", "power", "tower"];
+const SOURCE_TABS: readonly SteamTabId[] = ["forest", "mine", "hand", "workshop", "power", "tower"];
+
+const isLocation = (id: ScreenTab): id is LocationId =>
+  LOCATIONS.some((location) => location.id === id);
 
 function downloadText(filename: string, text: string): void {
   try {
@@ -106,7 +111,7 @@ export function SteamMvpScreen() {
   const [location, setLocation] = useState<LocationId>("forest");
   const tab = topTab === "gathering" ? location : topTab;
   const setTab = (id: ScreenTab) => {
-    if (id === "forest" || id === "mine") {
+    if (isLocation(id)) {
       setLocation(id);
       setTopTab("gathering");
     } else setTopTab(id);
@@ -502,6 +507,7 @@ export function SteamMvpScreen() {
           allTabAction={allTabAction}
           onActionClick={onActionClick}
         />
+        <HandPanel tab={tab} announce={announce} result={result} />
       </ForestPanel>
       <WorkshopPanel
         tab={tab}
