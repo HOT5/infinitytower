@@ -982,31 +982,21 @@ describe("Steam MVP shell — hand tab", () => {
 
   const feedbackText = (): string => document.getElementById("feedback")?.textContent ?? "";
 
-  it("lists six friendly animals, each with one Hit button", () => {
+  it("pins a selection without gathering and keeps one Hit control", () => {
     openHand();
-    const actions = document.getElementById("hand-actions");
-    expect(actions).not.toBeNull();
-    expect(within(actions!).getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
-      "Friendly animals",
-    ]);
-    expect(
-      [...(actions as HTMLElement).querySelectorAll("button[id^='gather-hand-']")].map((button) => button.id),
-    ).toEqual([
-      "gather-hand-cow",
-      "gather-hand-pig",
-      "gather-hand-sheep",
-      "gather-hand-chicken",
-      "gather-hand-slime",
-      "gather-hand-bat",
-    ]);
-    expect(within(actions!).getAllByRole("button").map((button) => button.textContent)).toEqual([
-      "Hit",
-      "Hit",
-      "Hit",
-      "Hit",
-      "Hit",
-      "Hit",
-    ]);
+    const list = within(document.getElementById("hand-actions")!);
+    expect(list.getAllByRole("button")).toHaveLength(6);
+    expect(list.getByRole("button", { pressed: true })).toHaveTextContent("Cow");
+    const hit = screen.getByRole("button", { name: "Hit the cow" });
+    fireEvent.click(list.getByRole("button", { name: /Pig/ }));
+    expect(list.getByRole("button", { pressed: true })).toHaveTextContent("Pig");
+    expect(document.getElementById("hand-drops")).toHaveTextContent("1-3 raw porkchop");
+    expect(held("rawPorkchop")).toBe(0);
+    expect(screen.getByText("Hit")).toBe(hit);
+    hit.focus();
+    fireEvent.click(hit);
+    expect(hit).toHaveFocus();
+    expect(held("rawPorkchop")).toBeGreaterThan(0);
   });
 
   it("keeps every cow hit inside the researched drop ranges and announces the result", () => {
@@ -1029,17 +1019,16 @@ describe("Steam MVP shell — hand tab", () => {
       if (leather > 0) parts.push(`+${leather} leather`);
       const expected = parts.length > 0 ? parts.join(" · ") : "The cow wanders off — nothing dropped.";
       expect(feedbackText()).toBe(expected);
-      expect(document.querySelector("#hand-actions .action-result")?.textContent).toBe(expected);
+      expect(document.querySelector(".hand-portrait .action-result")?.textContent).toBe(expected);
     }
     expect(gained).toBeGreaterThan(0);
   });
 
   it("announces the bat's nothing-drop and keeps the row intact", () => {
     openHand();
+    fireEvent.click(screen.getByRole("button", { name: /Bat.*No drops/ }));
+    expect(document.getElementById("hand-drops")).toHaveTextContent("No drops");
     const bat = document.getElementById("gather-hand-bat")!;
-    const row = bat.closest(".compact-row") as HTMLElement;
-    expect(within(row).getByText("Bat")).toBeInTheDocument();
-    expect(row.querySelector(".compact-measure")?.textContent).toBe("No drops");
     fireEvent.click(bat);
     expect(feedbackText()).toBe("The bat flutters by — nothing dropped.");
     expect(held("slimeball")).toBe(0);

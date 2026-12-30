@@ -155,3 +155,6 @@ Existing steam saves (v29) load unchanged: the new animals and resources are pur
 - **Meat cooking** (furnace recipes for raw meat → cooked variants) and **shears/wool-regrow mechanics**.
 - **Breeding, taming, riding, or animal husbandry** of any kind.
 - **New quests** tied to the Hand tab (the machinery supports it; a future item can add one).
+## Approved close-up revision to T010
+
+Replace the strip and per-row actions with one pinned portrait and six selection buttons. Start on Cow. Selection alone changes the portrait and drop preview. Repeated Hit keeps focus and reports actual gains or the empty outcome. Stack the portrait above the list on narrow screens.

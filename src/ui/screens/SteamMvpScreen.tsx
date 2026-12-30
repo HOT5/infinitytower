@@ -141,6 +141,7 @@ export function SteamMvpScreen() {
   const settingsChipRef = useRef<HTMLButtonElement | null>(null);
   const settingsWrapperRef = useFocusTrap(
     () => {
+      if (!settingsOpen) return;
       setSettingsOpen(false);
       settingsChipRef.current?.focus();
     },
