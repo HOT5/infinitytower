@@ -33,6 +33,7 @@ const pixelMasks: Readonly<Record<string, readonly string[]>> = {
   water: ["............", ".....a......", ".....da.....", "....adca....", "...addcca...", "...adccca...", "...adccba...", "....accaa...", ".....aaa....", "............", "............", "............"],
   clay: ["............", "............", "....aaaa....", "...aorrta...", "..aorrtrta..", ".arrtrrttta.", ".arttrttwwa.", "..awwwwwaa..", "...aaaaa....", "............", "............", "............"],
   furnace: ["............", ".....aaa....", ".....asa....", "..aaaaaa....", "..alslbaa...", "..asbaaba...", "..asoyaba...", "..asroyaaa..", "..aaaaaaa...", "............", "............", "............"],
+  hand: ["............", "..aa.aa.aa..", "..aa.aa.aa..", "............", "...aaaaaa...", "..aaaaaaaa..", "..aaaaaaaa..", "...aaaaaa...", "....aaaa....", "............", "............", "............"],
 };
 
 const pixelAliases: Readonly<Record<string, string>> = {

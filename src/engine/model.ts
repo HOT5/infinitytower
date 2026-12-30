@@ -120,6 +120,7 @@ export interface SteamState {
   proof: SteamProofState;
   facts: Record<string, boolean>;
   counters: Record<string, number>;
+  rng: RngState;
   cursorMs: number;
   remainderMs: number;
   pickaxeTier: number;

@@ -9,7 +9,7 @@ import { createInitialSteamState } from "../../src/engine/steam";
 import { SAVE_KEY, STEAM_SAVE_KEY, toEnvelope, toSteamEnvelope } from "../../src/engine/save/schema";
 
 const COMBAT_FORBIDDEN = /\b(HP|attack|defen[cs]e|enemy|enemies|skill|dao|spirit\s*stones?|tower|floor|zone)\b/i;
-const VEIN_PANEL_IDS = ["forest", "mine", "workshop"] as const;
+const VEIN_PANEL_IDS = ["forest", "mine", "hand", "workshop"] as const;
 
 beforeEach(() => {
   localStorage.clear();
@@ -46,7 +46,7 @@ describe("App routing — every profile lands on the Steam shell", () => {
 });
 
 describe("App smoke — vein surfaces keep the combat-regex gate", () => {
-  it("renders no forbidden combat word on the forest, mine, and workshop panels", () => {
+  it("renders no forbidden combat word on the forest, mine, hand, and workshop panels", () => {
     render(<App />);
     for (const id of VEIN_PANEL_IDS) {
       const panel = document.getElementById(id);

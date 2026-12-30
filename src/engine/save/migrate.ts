@@ -314,6 +314,8 @@ function deserializeSteamState(raw: unknown, content: SteamContent): SteamState 
       ? raw.pickaxeTier
       : 0;
 
+  const rng = raw.rng !== undefined ? parseRng(raw.rng, "state") : base.rng;
+
   return {
     ...base,
     inventory,
@@ -324,6 +326,7 @@ function deserializeSteamState(raw: unknown, content: SteamContent): SteamState 
     proof: { batches, ticks: proofTicks, output: proofOutput },
     facts: { ...base.facts, ...facts },
     counters,
+    rng,
     cursorMs,
     remainderMs,
     pickaxeTier,
@@ -448,7 +451,7 @@ export function resumeSteamSave(raw: unknown, nowMs: number, content: SteamConte
     return { ok: false, raw, reason: "Missing/invalid savedAt" };
   }
   if (!isPlainObject(raw.state)) return { ok: false, raw, reason: "Missing/invalid state" };
-  if (raw.version === STEAM_SAVE_VERSION || raw.version === 28 || raw.version === 27) {
+  if (raw.version === STEAM_SAVE_VERSION || raw.version === 29 || raw.version === 28 || raw.version === 27) {
     try {
       const state = deserializeSteamState(raw.state, content);
       const replay = advanceSteam(state, nowMs, content);

@@ -11,6 +11,15 @@
   & .compact-worksite .screen-title, & .heading small { margin:0; padding:0; }
   & .scene-surface { height:clamp(150px,34vw,345px); }
 }
+.steam-screen #gathering #hand .scene-surface {
+  height:clamp(96px,20vw,176px); background:#202529;
+  display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:28px;
+}
+.steam-screen #gathering #hand .scene-surface canvas.pixel-icon { width:72px; height:72px; image-rendering:pixelated; }
+@media(max-width:699px) {
+  .steam-screen #gathering #hand .scene-surface { gap:8px; }
+  .steam-screen #gathering #hand .scene-surface canvas.pixel-icon { width:40px; height:40px; }
+}
 .steam-screen :is(#workshop,#gathering):not([hidden]) {
   display:grid; grid-template-columns:151px minmax(0,1fr); align-items:start; gap:8px;
   font:14px/1.4 var(--excali);

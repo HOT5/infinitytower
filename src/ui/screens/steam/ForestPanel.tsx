@@ -162,15 +162,17 @@ export function ForestPanel({
     <section id="gathering" role="tabpanel" aria-labelledby="tab-gathering" hidden={topTab !== "gathering"}>
       <nav className="rail" role="tablist" aria-label="Gathering locations" aria-orientation="vertical"
         onKeyDown={(event) => {
-          let next: LocationId;
-          if (event.key === "Home") next = "forest";
-          else if (event.key === "End") next = "mine";
-          else if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
-            next = location === "forest" ? "mine" : "forest";
-          } else return;
+          const index = LOCATIONS.findIndex((entry) => entry.id === location);
+          let next: number;
+          if (event.key === "Home") next = 0;
+          else if (event.key === "End") next = LOCATIONS.length - 1;
+          else if (["ArrowUp", "ArrowLeft"].includes(event.key)) next = (index - 1 + LOCATIONS.length) % LOCATIONS.length;
+          else if (["ArrowDown", "ArrowRight"].includes(event.key)) next = (index + 1) % LOCATIONS.length;
+          else return;
           event.preventDefault();
-          setLocation(next);
-          focusById(`tab-${next}`);
+          const id = LOCATIONS[next].id;
+          setLocation(id);
+          focusById(`tab-${id}`);
         }}
       >
         {LOCATIONS.map(({ id, label }) => (

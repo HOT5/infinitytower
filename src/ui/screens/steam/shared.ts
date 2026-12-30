@@ -14,6 +14,7 @@ export type ScreenTab = SteamTabId | "inventory";
 export const LOCATIONS = [
   { id: "forest", label: "Forest" },
   { id: "mine", label: "Mine" },
+  { id: "hand", label: "Hand" },
 ] as const;
 export type LocationId = typeof LOCATIONS[number]["id"];
 export type TopTab = Exclude<ScreenTab, LocationId> | "gathering";

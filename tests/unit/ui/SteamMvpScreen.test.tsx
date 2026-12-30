@@ -51,14 +51,25 @@ describe("Steam MVP shell — focus and tab routing", () => {
     fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
     expect(screen.getByRole("tab", { name: "Gathering" })).toHaveFocus();
     expect(mineTab).toHaveAttribute("aria-selected", "true");
-    fireEvent.keyDown(mineTab, { key: "Home" });
-    fireEvent.keyDown(screen.getByRole("tab", { name: "Forest" }), { key: "End" });
-    expect(mineTab).toHaveAttribute("aria-selected", "true");
-    expect(document.activeElement?.id).toBe("tab-mine");
     const mine = within(screen.getByRole("tabpanel", { name: "Mine" }));
     expect(mine.getByRole("heading", { name: "Prospecting" })).toBeInTheDocument();
     expect(mine.getByRole("heading", { name: "Loose stone" })).toBeInTheDocument();
     expect(mine.getByRole("button", { name: "Search for a vein" })).toHaveAttribute("aria-disabled", "true");
+    const handTab = screen.getByRole("tab", { name: "Hand" });
+    fireEvent.keyDown(mineTab, { key: "ArrowRight" });
+    expect(handTab).toHaveAttribute("aria-selected", "true");
+    expect(document.activeElement?.id).toBe("tab-hand");
+    const hand = within(screen.getByRole("tabpanel", { name: "Hand" }));
+    expect(hand.getByRole("heading", { name: "Friendly animals" })).toBeInTheDocument();
+    fireEvent.keyDown(handTab, { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: "Forest" })).toHaveAttribute("aria-selected", "true");
+    expect(document.activeElement?.id).toBe("tab-forest");
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Forest" }), { key: "End" });
+    expect(handTab).toHaveAttribute("aria-selected", "true");
+    expect(document.activeElement?.id).toBe("tab-hand");
+    fireEvent.keyDown(handTab, { key: "Home" });
+    expect(screen.getByRole("tab", { name: "Forest" })).toHaveAttribute("aria-selected", "true");
+    expect(document.activeElement?.id).toBe("tab-forest");
   });
 });
 
@@ -957,5 +968,97 @@ describe("Steam MVP shell — settings popover and reset progress", () => {
       else fireEvent.pointerDown(document.body);
     }
     expect(document.getElementById("settings-popover")).toHaveAttribute("hidden");
+  });
+});
+
+describe("Steam MVP shell — hand tab", () => {
+  const openHand = (): void => {
+    render(<SteamMvpScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Hand" }));
+  };
+
+  const held = (resourceId: string): number =>
+    Number(store.getSteam().state?.inventory[resourceId]?.toString() ?? "0");
+
+  const feedbackText = (): string => document.getElementById("feedback")?.textContent ?? "";
+
+  it("lists six friendly animals, each with one Hit button", () => {
+    openHand();
+    const actions = document.getElementById("hand-actions");
+    expect(actions).not.toBeNull();
+    expect(within(actions!).getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
+      "Friendly animals",
+    ]);
+    expect(
+      [...(actions as HTMLElement).querySelectorAll("button[id^='gather-hand-']")].map((button) => button.id),
+    ).toEqual([
+      "gather-hand-cow",
+      "gather-hand-pig",
+      "gather-hand-sheep",
+      "gather-hand-chicken",
+      "gather-hand-slime",
+      "gather-hand-bat",
+    ]);
+    expect(within(actions!).getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Hit",
+      "Hit",
+      "Hit",
+      "Hit",
+      "Hit",
+      "Hit",
+    ]);
+  });
+
+  it("keeps every cow hit inside the researched drop ranges and announces the result", () => {
+    openHand();
+    const cow = document.getElementById("gather-hand-cow")!;
+    let gained = 0;
+    for (let index = 0; index < 12; index += 1) {
+      const beforeBeef = held("rawBeef");
+      const beforeLeather = held("leather");
+      fireEvent.click(cow);
+      const beef = held("rawBeef") - beforeBeef;
+      const leather = held("leather") - beforeLeather;
+      expect(beef).toBeGreaterThanOrEqual(0);
+      expect(beef).toBeLessThanOrEqual(2);
+      expect(leather).toBeGreaterThanOrEqual(0);
+      expect(leather).toBeLessThanOrEqual(2);
+      gained += beef + leather;
+      const parts: string[] = [];
+      if (beef > 0) parts.push(`+${beef} raw beef`);
+      if (leather > 0) parts.push(`+${leather} leather`);
+      const expected = parts.length > 0 ? parts.join(" · ") : "The cow wanders off — nothing dropped.";
+      expect(feedbackText()).toBe(expected);
+      expect(document.querySelector("#hand-actions .action-result")?.textContent).toBe(expected);
+    }
+    expect(gained).toBeGreaterThan(0);
+  });
+
+  it("announces the bat's nothing-drop and keeps the row intact", () => {
+    openHand();
+    const bat = document.getElementById("gather-hand-bat")!;
+    const row = bat.closest(".compact-row") as HTMLElement;
+    expect(within(row).getByText("Bat")).toBeInTheDocument();
+    expect(row.querySelector(".compact-measure")?.textContent).toBe("No drops");
+    fireEvent.click(bat);
+    expect(feedbackText()).toBe("The bat flutters by — nothing dropped.");
+    expect(held("slimeball")).toBe(0);
+    fireEvent.click(bat);
+    expect(feedbackText()).toBe("The bat flutters by — nothing dropped.");
+    expect(bat.textContent).toBe("Hit");
+  });
+
+  it("finds Raw beef through the inventory name filter", () => {
+    const state = createInitialSteamState(0, steamContent);
+    state.inventory["rawBeef"] = d(3);
+    seedSteam(state, 0);
+    render(<SteamMvpScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search inventory by name" }), {
+      target: { value: "beef" },
+    });
+    expect(
+      [...document.querySelectorAll("#ledger button")].map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Raw beef, 3"]);
   });
 });
