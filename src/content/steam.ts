@@ -121,7 +121,7 @@ function buildRecipe(id: RecipeId, station: MachineId, inputs: AmountMap, requir
 
 const RECIPES: readonly RecipeDef[] = [
   buildRecipe("build-workbench", "workbench", { wood: d(2) }, EMPTY),
-  buildRecipe("build-furnace", "furnace", { stone: d(8) }, EMPTY),
+  buildRecipe("build-furnace", "furnace", { flint: d(3), cobblestone: d(6) }, EMPTY),
   {
     id: "make-charcoal",
     stationId: "coke-oven",
@@ -220,6 +220,14 @@ const RECIPES: readonly RecipeDef[] = [
     durationTicks: 2,
     requirement: { kind: "installed", stationId: "furnace" },
   },
+  {
+    id: "smelt-cobblestone",
+    stationId: "furnace",
+    inputs: { cobblestone: d(1) },
+    outputs: { stone: d(1) },
+    durationTicks: 1,
+    requirement: { kind: "installed", stationId: "furnace" },
+  },
   buildRecipe("build-lathe", "lathe", { wood: d(4), stone: d(4) }, { kind: "fact", id: "q-t0-barrel" }),
   {
     id: "lathe-pulp",
@@ -286,6 +294,7 @@ export const steamContent: SteamContent = {
   resources: [
     "wood",
     "stone",
+    "cobblestone",
     "copper",
     "tin",
     "iron",
@@ -340,7 +349,7 @@ export const steamContent: SteamContent = {
       gain: { cotton: d(1), leather: d(1), string: d(1), wool: d(1) },
       requirement: EMPTY,
     },
-    { id: "mine-stone", tab: "Mine", gain: { stone: d(1) }, requirement: { kind: "pickaxe-tier", minTier: 1 } },
+    { id: "mine-stone", tab: "Mine", gain: { cobblestone: d(1) }, requirement: { kind: "pickaxe-tier", minTier: 1 } },
     {
       id: "mine-copper",
       tab: "Mine",

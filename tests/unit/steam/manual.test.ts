@@ -4,6 +4,7 @@ import { toSteamEnvelope } from "../../../src/engine/save/schema";
 import { resumeSteamSave } from "../../../src/engine/save/migrate";
 import { steamContent } from "../../../src/content/steam";
 import { applySteamCommand, advanceSteam, createInitialSteamState } from "../../../src/engine/steam";
+import { furnaceSmeltables } from "../../../src/engine/furnace";
 import type { SteamState } from "../../../src/engine/model";
 
 const S = steamContent;
@@ -37,12 +38,21 @@ function toFurnace(): SteamState {
     state = gather(state, "mine-stone", t);
     t += 1000;
   }
+  for (let i = 0; i < 9; i++) {
+    state = gather(state, "forest-gravel", t);
+    t += 1000;
+  }
   const bench = start(state, "build-workbench", t);
   expect(bench.blockReason).toBeNull();
   state = {
     ...bench.state,
     facts: { ...bench.state.facts, "q-t0-coke-oven": true, "q-t0-copper-sky": true },
   };
+  for (let i = 0; i < 3; i++) {
+    const flint = start(state, "craft-flint", t);
+    expect(flint.blockReason).toBeNull();
+    state = flint.state;
+  }
   const furnace = start(state, "build-furnace", t);
   expect(furnace.blockReason).toBeNull();
   return {
@@ -95,11 +105,12 @@ describe("gather gating", () => {
     const state = fresh();
     const denied = applySteamCommand(state, { kind: "gather", sourceId: "mine-stone", nowMs: 0 }, S);
     expect(denied.blockReason).toBe("locked");
-    expect(stock(denied.state, "stone")).toBe("0");
+    expect(stock(denied.state, "cobblestone")).toBe("0");
     expect(denied.facts).toEqual([]);
     const tiered = applySteamCommand({ ...state, pickaxeTier: 1 }, { kind: "gather", sourceId: "mine-stone", nowMs: 0 }, S);
     expect(tiered.blockReason).toBeNull();
-    expect(stock(tiered.state, "stone")).toBe("1");
+    expect(stock(tiered.state, "cobblestone")).toBe("1");
+    expect(stock(tiered.state, "stone")).toBe("0");
   });
 
   it("tracks the crafted pickaxe tier with max semantics", () => {
@@ -126,52 +137,71 @@ describe("fixture schedule to the coke-oven opening", () => {
       state = gather(state, "forest-clay", 82000 + i * 1000);
     }
     expect(stock(state, "clay")).toBe("18");
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 7; i++) {
       state = gather(state, "forest-wood", 100000 + i * 1000);
     }
     for (let i = 0; i < 12; i++) {
-      state = gather(state, "mine-stone", 105000 + i * 1000);
+      state = gather(state, "mine-stone", 107000 + i * 1000);
     }
-    for (let i = 0; i < 3; i++) {
-      state = gather(state, "forest-gravel", 117000 + i * 1000);
+    for (let i = 0; i < 12; i++) {
+      state = gather(state, "forest-gravel", 119000 + i * 1000);
     }
-    expect(stock(state, "wood")).toBe("5");
-    expect(stock(state, "stone")).toBe("12");
-    expect(stock(state, "gravel")).toBe("3");
+    expect(stock(state, "wood")).toBe("7");
+    expect(stock(state, "cobblestone")).toBe("12");
+    expect(stock(state, "gravel")).toBe("12");
 
-    const bench = start(state, "build-workbench", 120000);
+    const bench = start(state, "build-workbench", 131000);
     expect(bench.blockReason).toBeNull();
     expect(bench.facts.filter((factId) => !factId.startsWith("q-tut-"))).toEqual([]);
     state = bench.state;
-    expect(stock(state, "wood")).toBe("3");
+    expect(stock(state, "wood")).toBe("5");
+
+    for (let i = 0; i < 3; i++) {
+      const flint = start(state, "craft-flint", 132000 + i * 1000);
+      expect(flint.blockReason).toBeNull();
+      state = flint.state;
+    }
+    expect(stock(state, "flint")).toBe("3");
+    expect(stock(state, "gravel")).toBe("3");
+
+    const furnace = start(state, "build-furnace", 135000);
+    expect(furnace.blockReason).toBeNull();
+    expect(furnace.facts.filter((factId) => !factId.startsWith("q-tut-"))).toEqual([]);
+    state = furnace.state;
+    expect(stock(state, "flint")).toBe("0");
+    expect(stock(state, "cobblestone")).toBe("6");
+    expect(state.machines["furnace"]?.installed).toBe(true);
+
+    state = applySteamCommand(state, { kind: "setAllFurnaceFuel", resourceId: "wood", nowMs: 136000 }, S).state;
+    state = applySteamCommand(state, { kind: "loadFurnaceOre", index: 0, oreId: "cobblestone", amount: d(4), nowMs: 136000 }, S).state;
+    expect(stock(state, "cobblestone")).toBe("2");
+
+    const lit = applySteamCommand(state, { kind: "startFurnace", index: 0, nowMs: 137000 }, S);
+    expect(lit.blockReason).toBeNull();
+    expect(stock(lit.state, "wood")).toBe("3");
+    state = advanceSteam(lit.state, 141000, S).state;
+    expect(stock(state, "stone")).toBe("4");
 
     for (let i = 0; i < 9; i++) {
-      const brick = start(state, "craft-coke-oven-brick", 121000 + i * 1000);
+      const brick = start(state, "craft-coke-oven-brick", 142000 + i * 1000);
       expect(brick.blockReason).toBeNull();
-      state = advanceSteam(brick.state, 121000 + i * 1000 + 1000, S).state;
+      state = brick.state;
     }
     expect(stock(state, "brick")).toBe("54");
     expect(stock(state, "sand")).toBe("64");
     expect(stock(state, "clay")).toBe("0");
 
-    const oven = start(state, "build-coke-oven", 130000);
+    const oven = start(state, "build-coke-oven", 151000);
     expect(oven.blockReason).toBeNull();
     expect(oven.facts.filter((factId) => !factId.startsWith("q-tut-"))).toEqual(["q-t0-coke-oven"]);
     state = oven.state;
     expect(stock(state, "brick")).toBe("46");
-    expect(stock(state, "stone")).toBe("8");
+    expect(stock(state, "stone")).toBe("0");
     expect(state.machines["coke-oven"]?.installed).toBe(true);
 
-    const furnace = start(state, "build-furnace", 131000);
-    expect(furnace.blockReason).toBeNull();
-    expect(furnace.facts.filter((factId) => !factId.startsWith("q-tut-"))).toEqual([]);
-    state = furnace.state;
-    expect(stock(state, "stone")).toBe("0");
-    expect(state.machines["furnace"]?.installed).toBe(true);
-
-    const charcoalStart = start(state, "make-charcoal", 133000);
+    const charcoalStart = start(state, "make-charcoal", 152000);
     expect(charcoalStart.blockReason).toBeNull();
-    state = advanceSteam(charcoalStart.state, 136000, S).state;
+    state = advanceSteam(charcoalStart.state, 155000, S).state;
     expect(stock(state, "charcoal")).toBe("2");
     expect(stock(state, "wood")).toBe("2");
     expect(state.facts["q-t0-coke-fuel"]).toBe(true);
@@ -180,9 +210,9 @@ describe("fixture schedule to the coke-oven opening", () => {
     expect(state.facts["q-t0-upgrade"]).toBe(false);
     expect(state.facts["q-t0-basic-processing"]).toBe(true);
 
-    state = gather(state, "mine-copper", 138000);
-    state = gather(state, "mine-tin", 138000);
-    state = gather(state, "mine-coal", 138000);
+    state = gather(state, "mine-copper", 156000);
+    state = gather(state, "mine-tin", 156000);
+    state = gather(state, "mine-coal", 156000);
     expect(stock(state, "copper")).toBe("1");
     expect(stock(state, "tin")).toBe("1");
     expect(stock(state, "coal")).toBe("1");
@@ -206,6 +236,25 @@ describe("installs and manual slots", () => {
     expect(again.blockReason).toBe("already-installed");
     expect(stock(again.state, "wood")).toBe("2");
     expect(again.state.machines["workbench"]?.installed).toBe(true);
+  });
+
+  it("builds the furnace for exactly three flint and six cobblestone", () => {
+    const shortFlint = applySteamCommand(fresh(), { kind: "adjust", gain: { flint: d(2), cobblestone: d(6) }, spend: {}, nowMs: 0 }, S);
+    const blockedFlint = start(shortFlint.state, "build-furnace", 0);
+    expect(blockedFlint.blockReason).toBe("missing-input");
+    expect(stock(blockedFlint.state, "flint")).toBe("2");
+    expect(stock(blockedFlint.state, "cobblestone")).toBe("6");
+    const shortCobble = applySteamCommand(fresh(), { kind: "adjust", gain: { flint: d(3), cobblestone: d(5) }, spend: {}, nowMs: 0 }, S).state;
+    const blockedCobble = start(shortCobble, "build-furnace", 0);
+    expect(blockedCobble.blockReason).toBe("missing-input");
+    const stoneOnly = applySteamCommand(fresh(), { kind: "adjust", gain: { stone: d(7) }, spend: {}, nowMs: 0 }, S).state;
+    expect(start(stoneOnly, "build-furnace", 0).blockReason).toBe("missing-input");
+    const ready = applySteamCommand(fresh(), { kind: "adjust", gain: { flint: d(3), cobblestone: d(6) }, spend: {}, nowMs: 0 }, S).state;
+    const built = start(ready, "build-furnace", 0);
+    expect(built.blockReason).toBeNull();
+    expect(stock(built.state, "flint")).toBe("0");
+    expect(stock(built.state, "cobblestone")).toBe("0");
+    expect(built.state.machines["furnace"]?.installed).toBe(true);
   });
 
   it("smelting twice while a batch is pending returns busy with unchanged stock", () => {
@@ -369,6 +418,30 @@ describe("Furnace Workbench", () => {
     expect(start.blockReason).toBeNull();
     const done = advanceSteam(start.state, nowMs + 1000, S).state;
     expect(stock(done, "goldIngot")).toBe("1");
+  });
+
+  it("smelts cobblestone one for one into stone on the default fuel", () => {
+    let state = toFurnace();
+    const nowMs = state.cursorMs;
+    state = { ...state, inventory: { ...state.inventory, cobblestone: d(4), charcoal: d(1) } };
+    state = applySteamCommand(state, { kind: "loadFurnaceOre", index: 0, oreId: "cobblestone", amount: d(4), nowMs }, S).state;
+    expect(stock(state, "cobblestone")).toBe("0");
+    const lit = applySteamCommand(state, { kind: "startFurnace", index: 0, nowMs }, S);
+    expect(lit.blockReason).toBeNull();
+    expect(stock(lit.state, "charcoal")).toBe("0");
+    const one = advanceSteam(lit.state, nowMs + 1000, S).state;
+    expect(stock(one, "stone")).toBe("1");
+    const four = advanceSteam(one, nowMs + 4000, S).state;
+    expect(stock(four, "stone")).toBe("4");
+    expect(four.furnaceWork[0].ores).toEqual({});
+  });
+
+  it("lists cobblestone as a smeltable with the one-for-one stone recipe", () => {
+    const entry = furnaceSmeltables(S)["cobblestone"];
+    expect(entry).toBeDefined();
+    expect(entry.outputId).toBe("stone");
+    expect(entry.perUnit.toString()).toBe("1");
+    expect(entry.recipeId).toBe("smelt-cobblestone");
   });
 
   it("rounds fuel up for whole units and blocks a start the held fuel cannot cover", () => {

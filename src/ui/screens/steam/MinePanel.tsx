@@ -1,6 +1,6 @@
 import { type RefObject, type ReactNode } from "react";
 import { MachineProgress } from "../../components/ProgressMeter";
-import { PixelIcon } from "../../components/PixelIcon";
+import { ResourceIcon } from "../../components/ResourceIcon";
 import { VeinDepthRow } from "../../components/VeinDepthRow";
 import { VeinField } from "../../components/VeinField";
 import { equippedLevel } from "../../../engine/vein";
@@ -47,9 +47,9 @@ export function MinePanel({
   const onMineStonePress = (): void => {
     if (stoneAction === undefined) return;
     const transition = onActionClick(stoneAction, "mine-stone");
-    const gain = transition?.gain["stone"] ?? ZERO;
+    const gain = transition?.gain["cobblestone"] ?? ZERO;
     if (!gain.gt(ZERO)) return;
-    announce("mine-stone", `Dug ${gain.toString()} stone.`);
+    announce("mine-stone", `Dug ${gain.toString()} cobblestone.`);
   };
 
   const equippedTier = equippedLevel(veinState);
@@ -150,10 +150,10 @@ export function MinePanel({
             <h3>Loose stone</h3>
             <div className="compact-row">
               <div>
-                <div className="pixel-row-name"><PixelIcon name="stone" /><b>Stone</b></div>
+                <div className="pixel-row-name"><ResourceIcon id="cobblestone" /><b>Cobblestone</b></div>
                 {result("mine-stone", stoneReason)}
                 <small id="mine-stone-reason" className="compact-reason">
-                  {stoneReason !== "" ? stoneReason : message.owner !== "mine-stone" ? "+1 Stone per dig" : ""}
+                  {stoneReason !== "" ? stoneReason : message.owner !== "mine-stone" ? "+1 Cobblestone per dig" : ""}
                 </small>
               </div>
               <button className="button" id="mine-stone" aria-label={steamSourceLabel("mine-stone")}

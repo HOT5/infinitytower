@@ -35,7 +35,7 @@ describe("full clean-profile walkthrough", () => {
   it("yields the catalog figures at every milestone", () => {
     const at140 = runSteamWalkthrough(S, 140000);
     expect(stock(at140, "wood")).toBe("72");
-    expect(stock(at140, "stone")).toBe("116");
+    expect(stock(at140, "stone")).toBe("16");
     expect(at140.facts["q-t0-coke-oven"]).toBe(true);
     expect(at140.machines["workbench"]?.installed).toBe(true);
     expect(at140.machines["coke-oven"]?.installed).toBe(true);
@@ -77,7 +77,7 @@ describe("full clean-profile walkthrough", () => {
 
     const at625 = runSteamWalkthrough(S, 625000);
     expect(stock(at625, "bronze-ingot")).toBe("12");
-    expect(stock(at625, "stone")).toBe("100");
+    expect(stock(at625, "stone")).toBe("0");
     expect(at625.machines["steam-boiler"]?.installed).toBe(true);
     expect(at625.machines["steam-processor"]?.installed).toBe(true);
 

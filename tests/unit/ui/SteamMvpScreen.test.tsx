@@ -553,7 +553,7 @@ describe("Steam MVP shell — mine prospect lock and identification readout", ()
     expect(document.getElementById("identifying-progress")?.textContent).toBe("0 / 10 samples");
     fireEvent.click(prospect);
     fireEvent.click(document.getElementById("mine-stone")!);
-    expect(document.querySelector("#mine-actions .action-result")?.textContent).toBe("Dug 1 stone.");
+    expect(document.querySelector("#mine-actions .action-result")?.textContent).toBe("Dug 1 cobblestone.");
     expect(document.getElementById("identifying-progress")?.textContent).toBe("1 / 10 samples");
     for (let i = 1; i < 10; i++) fireEvent.click(prospect);
     expect(prospect.textContent).toBe("Search for a vein");
@@ -563,7 +563,7 @@ describe("Steam MVP shell — mine prospect lock and identification readout", ()
   });
 });
 
-describe("Steam MVP shell — mine dig stone row", () => {
+describe("Steam MVP shell — mine dig cobblestone row", () => {
   const openMine = (): void => {
     render(<SteamMvpScreen />);
     fireEvent.click(screen.getByRole("tab", { name: "Mine" }));
@@ -599,31 +599,31 @@ describe("Steam MVP shell — mine dig stone row", () => {
     return (scene as Element).querySelectorAll("button, a, input, select, textarea, [tabindex]").length;
   };
 
-  it("gates the Dig stone row behind the Flint pickaxe on a fresh profile", () => {
+  it("gates the Dig cobblestone row behind the Flint pickaxe on a fresh profile", () => {
     openMine();
     const actions = document.getElementById("mine-actions");
     expect(actions).not.toBeNull();
     expect(within(actions!).getAllByRole("button")).toHaveLength(1);
     expect(digButton()).toHaveAttribute("aria-disabled", "true");
-    expect(digButton()).toHaveAttribute("aria-label", "Dig stone");
-    expect(digButton().textContent).toBe("Dig stone");
+    expect(digButton()).toHaveAttribute("aria-label", "Dig cobblestone");
+    expect(digButton().textContent).toBe("Dig cobblestone");
     expect(document.getElementById("mine-stone-reason")?.textContent).toBe("Requires Flint pickaxe.");
     fireEvent.click(digButton());
-    expect(store.getSteam().state?.inventory["stone"]?.toString()).toBe("0");
+    expect(store.getSteam().state?.inventory["cobblestone"]?.toString()).toBe("0");
     expect(document.getElementById("feedback")?.textContent).toBe("Requires Flint pickaxe.");
   });
 
-  it("grants one stone per press with the dug announcement and settles no quest at two digs", () => {
+  it("grants one cobblestone per press with the dug announcement and settles no quest at two digs", () => {
     seedPickaxe();
     openMine();
     expect(digButton()).not.toHaveAttribute("aria-disabled", "true");
-    expect(document.getElementById("mine-stone-reason")?.textContent).toBe("+1 Stone per dig");
-    expect(store.getSteam().state?.inventory["stone"]?.toString()).toBe("0");
+    expect(document.getElementById("mine-stone-reason")?.textContent).toBe("+1 Cobblestone per dig");
+    expect(store.getSteam().state?.inventory["cobblestone"]?.toString()).toBe("0");
     fireEvent.click(digButton());
-    expect(store.getSteam().state?.inventory["stone"]?.toString()).toBe("1");
-    expect(document.getElementById("feedback")?.textContent).toContain("Dug 1 stone.");
+    expect(store.getSteam().state?.inventory["cobblestone"]?.toString()).toBe("1");
+    expect(document.getElementById("feedback")?.textContent).toContain("Dug 1 cobblestone.");
     fireEvent.click(digButton());
-    expect(store.getSteam().state?.inventory["stone"]?.toString()).toBe("2");
+    expect(store.getSteam().state?.inventory["cobblestone"]?.toString()).toBe("2");
     expect(store.getSteam().state?.facts["q-t0-basic-processing"]).toBe(false);
   });
 
@@ -711,7 +711,7 @@ describe("Steam MVP shell — mine ore list growth invariance", () => {
     expect(document.getElementById("vein-list")).toHaveAttribute("tabindex", "0");
   });
 
-  it("keeps ten rows reachable in order while the dig stone row and controls stay outside the list", () => {
+  it("keeps ten rows reachable in order while the dig cobblestone row and controls stay outside the list", () => {
     seedIdentifiedVeins(10);
     openMine();
     const expected: string[] = [];

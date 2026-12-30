@@ -156,6 +156,7 @@ describe("steamContent", () => {
       "craft-mortar",
       "craft-clay-bucket",
       "fire-clay-bucket",
+      "smelt-cobblestone",
       "build-lathe",
       "lathe-pulp",
       "craft-paper",
@@ -209,6 +210,12 @@ describe("steamContent", () => {
     }
     const water = steamContent.sources.find((s) => s.id === "spring-water");
     expect(water?.gain).toEqual({ water: d(1) });
+    const cobble = recipe("smelt-cobblestone");
+    expect(cobble?.stationId).toBe("furnace");
+    expect(cobble?.inputs).toEqual({ cobblestone: d(1) });
+    expect(cobble?.outputs).toEqual({ stone: d(1) });
+    expect(cobble?.durationTicks).toBe(1);
+    expect(cobble?.requirement).toEqual({ kind: "installed", stationId: "furnace" });
   });
 
   it("validates with zero problems", () => {

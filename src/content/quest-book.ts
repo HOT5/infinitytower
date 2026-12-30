@@ -81,12 +81,12 @@ export const QUESTS: readonly QuestDef[] = [
   {
     id: "q-tut-stone",
     title: "Get That Stone",
-    description: "With a Flint pickaxe in hand, the pit face gives up loose stone for the building works.",
-    reward: "32 stone banked for the furnace works.",
+    description: "With a Flint pickaxe in hand, the pit face gives up loose cobblestone for the building works.",
+    reward: "32 cobblestone banked for the furnace works.",
     glyph: "ore",
     chapter: "Tutorial",
     prerequisite: { kind: "fact", id: "q-tut-tools" },
-    objectives: [{ label: "Gather stone ×32 in the Mine", event: { kind: "gather", sourceId: "mine-stone", target: 32 } }],
+    objectives: [{ label: "Gather cobblestone ×32 in the Mine", event: { kind: "gather", sourceId: "mine-stone", target: 32 } }],
   },
   {
     id: "q-tut-leather",
@@ -111,7 +111,7 @@ export const QUESTS: readonly QuestDef[] = [
   {
     id: "q-tut-fire",
     title: "Fire, Fire, Grandpa!",
-    description: "Stack the stones and light the furnace — the first fire of the valley.",
+    description: "Raise the flint-and-cobblestone hearth and light it — the first fire of the valley.",
     reward: "Furnace installed — fire, fire, grandpa!",
     glyph: "furnace",
     chapter: "Tutorial",
@@ -174,12 +174,12 @@ export const QUESTS: readonly QuestDef[] = [
   {
     id: "q-t0-basic-processing",
     title: "Basic Processing",
-    description: "Bank loose stone from the pit face — every Stone Age machine starts as rubble.",
-    reward: "12 stone banked for the processing works.",
+    description: "Bank loose cobblestone from the pit face — every Stone Age machine starts as rubble.",
+    reward: "12 cobblestone banked for the processing works.",
     glyph: "ore",
     chapter: "Stone Age",
     prerequisite: { kind: "fact", id: "q-t0-copper-sky" },
-    objectives: [{ label: "Gather stone ×12 in the Mine", event: { kind: "gather", sourceId: "mine-stone", target: 12 } }],
+    objectives: [{ label: "Gather cobblestone ×12 in the Mine", event: { kind: "gather", sourceId: "mine-stone", target: 12 } }],
   },
   {
     id: "q-t0-mortar",
@@ -220,12 +220,12 @@ export const QUESTS: readonly QuestDef[] = [
   {
     id: "q-t0-upgrade",
     title: "Upgrade 2.0",
-    description: "Haul bulk stone for the upgrade works. The crafting table wants a wider bench.",
-    reward: "128 stone banked for the upgrade works.",
+    description: "Haul bulk cobblestone for the upgrade works. The crafting table wants a wider bench.",
+    reward: "128 cobblestone banked for the upgrade works.",
     glyph: "ore",
     chapter: "Stone Age",
     prerequisite: { kind: "fact", id: "q-t0-copper-sky" },
-    objectives: [{ label: "Gather stone ×128 in the Mine", event: { kind: "gather", sourceId: "mine-stone", target: 128 } }],
+    objectives: [{ label: "Gather cobblestone ×128 in the Mine", event: { kind: "gather", sourceId: "mine-stone", target: 128 } }],
   },
   {
     id: "q-t0-cotton",
