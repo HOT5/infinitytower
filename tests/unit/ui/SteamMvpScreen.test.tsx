@@ -325,7 +325,7 @@ describe("Steam MVP shell — selector stages", () => {
     const row = (resourceId: string) => view.stockRows.find((r) => r.resourceId === resourceId);
     expect(row("copper")?.available).toBe("6");
     expect(row("water")?.available).toBe("30");
-    expect(row("charcoal")?.available).toBe("57");
+    expect(row("charcoal")?.available).toBe("21");
     expect(row("copperIngot")?.available).toBe("14");
     expect(view.utilityRows).toHaveLength(1);
     const utility = view.utilityRows[0];

@@ -155,7 +155,19 @@ describe("steamContent", () => {
       "build-processor",
       "steam-smelt-copper",
       "build-coke-oven",
-      "craft-coke-oven-brick",
+      "craft-blank-pattern",
+      "craft-wooden-brick-form",
+      "craft-unfired-coke-oven-brick",
+      "fire-coke-oven-brick",
+      "craft-chest",
+      "craft-hopper",
+      "craft-iron-plate",
+      "craft-bronze-plate",
+      "alloy-iron-gear",
+      "craft-bronze-fluid-pipe",
+      "craft-coke-oven-controller",
+      "craft-coke-oven-casing",
+      "craft-coke-oven-hatch",
       "coke-oven-coke",
       "crush-coal",
       "craft-flint",
@@ -176,6 +188,7 @@ describe("steamContent", () => {
       "craft-screwdriver",
       "craft-saw",
       "craft-crowbar",
+      "craft-knife",
       "grind-redstone",
     ]);
     expect(steamContent.machines.map((m) => m.id)).toEqual([
@@ -233,6 +246,75 @@ describe("steamContent", () => {
     const bat = steamContent.sources.find((s) => s.id === "hand-bat");
     expect(bat?.gain).toEqual({});
     expect(bat?.drops).toEqual([]);
+  });
+
+  it("matches the GT Coke Oven chain contract", () => {
+    const expected = [
+      { id: "craft-knife", inputs: { ironIngot: d(2), wood: d(2) }, tools: [], outputs: { knife: d(1) }, ticks: 0 },
+      { id: "craft-blank-pattern", inputs: { paper: d(4) }, tools: [], outputs: { "blank-pattern": d(1) }, ticks: 0 },
+      { id: "craft-wooden-brick-form", inputs: { "blank-pattern": d(1) }, tools: ["knife"], outputs: { "wooden-brick-form": d(1) }, ticks: 0 },
+      { id: "craft-unfired-coke-oven-brick", inputs: { clay: d(3), sand: d(5) }, tools: ["wooden-brick-form"], outputs: { "unfired-coke-oven-brick": d(3) }, ticks: 0 },
+      { id: "fire-coke-oven-brick", inputs: { "unfired-coke-oven-brick": d(1) }, tools: [], outputs: { "coke-oven-brick": d(1) }, ticks: 2 },
+      { id: "craft-chest", inputs: { flint: d(1), wood: d(8) }, tools: [], outputs: { chest: d(1) }, ticks: 0 },
+      { id: "craft-hopper", inputs: { chest: d(1), "iron-plate": d(5), "iron-gear": d(1) }, tools: ["hammer", "file"], outputs: { hopper: d(1) }, ticks: 0 },
+      { id: "craft-iron-plate", inputs: { ironIngot: d(2) }, tools: ["hammer"], outputs: { "iron-plate": d(1) }, ticks: 0 },
+      { id: "craft-bronze-plate", inputs: { "bronze-ingot": d(2) }, tools: ["hammer"], outputs: { "bronze-plate": d(1) }, ticks: 0 },
+      { id: "alloy-iron-gear", inputs: { ironIngot: d(8) }, tools: [], outputs: { "iron-gear": d(1) }, ticks: 5 },
+      { id: "craft-bronze-fluid-pipe", inputs: { "bronze-plate": d(6) }, tools: ["wrench", "hammer"], outputs: { "bronze-fluid-pipe": d(2) }, ticks: 0 },
+      { id: "craft-coke-oven-controller", inputs: { "coke-oven-brick": d(8) }, tools: [], outputs: { "coke-oven-controller": d(1) }, ticks: 0 },
+      { id: "craft-coke-oven-casing", inputs: { "coke-oven-brick": d(4) }, tools: [], outputs: { "coke-oven-casing": d(1) }, ticks: 0 },
+      { id: "craft-coke-oven-hatch", inputs: { "coke-oven-brick": d(6), hopper: d(1), chest: d(1), "bronze-fluid-pipe": d(1) }, tools: [], outputs: { "coke-oven-hatch": d(1) }, ticks: 0 },
+      { id: "make-charcoal", inputs: { wood: d(1) }, tools: [], outputs: { charcoal: d(1), creosote: d(1) }, ticks: 3 },
+      { id: "coke-oven-coke", inputs: { coal: d(1) }, tools: [], outputs: { coke: d(1), creosote: d(1) }, ticks: 2 },
+    ] as const;
+    for (const row of expected) {
+      const recipe = steamContent.recipes.find(entry => entry.id === row.id);
+      expect(recipe, row.id).toBeDefined();
+      expect(recipe?.inputs).toEqual(row.inputs);
+      expect(recipe?.tools ?? []).toEqual(row.tools);
+      expect(recipe?.outputs).toEqual(row.outputs);
+      expect(recipe?.durationTicks).toBe(row.ticks);
+    }
+    const chainResources = [
+      "knife",
+      "blank-pattern",
+      "wooden-brick-form",
+      "unfired-coke-oven-brick",
+      "coke-oven-brick",
+      "chest",
+      "hopper",
+      "iron-plate",
+      "iron-gear",
+      "bronze-plate",
+      "bronze-fluid-pipe",
+      "coke-oven-controller",
+      "coke-oven-casing",
+      "coke-oven-hatch",
+    ] as const;
+    for (const resourceId of chainResources) {
+      expect(steamContent.resources).toContain(resourceId);
+      expect(steamContent.recipes.some(recipe => Object.prototype.hasOwnProperty.call(recipe.outputs, resourceId))).toBe(true);
+    }
+    const assembly = steamContent.recipes.find(recipe => recipe.id === "build-coke-oven");
+    expect(assembly?.inputs).toEqual({
+      "coke-oven-controller": d(1),
+      "coke-oven-casing": d(24),
+      "coke-oven-hatch": d(1),
+    });
+    expect(assembly?.installsStationId).toBe("coke-oven");
+    expect(steamContent.recipes.some(recipe => recipe.id === "craft-coke-oven-brick")).toBe(false);
+    expect(QUESTS.flatMap(quest => quest.objectives).some(objective =>
+      objective.event.kind === "recipe" && objective.event.recipeId === "craft-coke-oven-brick",
+    )).toBe(false);
+    expect(steamContent.recipes.some(recipe =>
+      recipe.inputs.brick?.eq(d(8)) === true && recipe.inputs.stone?.eq(d(4)) === true,
+    )).toBe(false);
+    for (const recipeId of ["fire-coke-oven-brick", "alloy-iron-gear", "craft-coke-oven-controller"]) {
+      expect(steamContent.recipes.find(recipe => recipe.id === recipeId)?.requirement).toEqual({
+        kind: "installed",
+        stationId: "furnace",
+      });
+    }
   });
 
   it("validates with zero problems", () => {
@@ -387,8 +469,8 @@ describe("milestone and derivation rules", () => {
 
   it("derives every batch target from the half-scale unit counts", () => {
     const derivations: readonly (readonly [string, string, number, number, number])[] = [
-      ["q-t0-coke-oven", "craft-coke-oven-brick", 9, 6, 54],
-      ["q-t0-coke-fuel", "make-charcoal", 1, 3, 3],
+      ["q-t0-coke-oven", "craft-unfired-coke-oven-brick", 37, 3, 111],
+      ["q-t0-coke-fuel", "make-charcoal", 1, 2, 2],
       ["q-t0-paper", "lathe-pulp", 16, 2, 32],
       ["q-t0-bronze", "alloy-bronze", 4, 4, 16],
       ["q-t0-redstone-grind", "grind-redstone", 16, 2, 32],
@@ -495,15 +577,19 @@ describe("gate map", () => {
     });
   });
 
-  it("settles the copper-sky gate once the fuel prerequisite holds and three gravel are gathered", () => {
+  it("settles the copper-sky gate from sand and clay without charcoal", () => {
     let gravelState = createInitialSteamState(0, steamContent);
-    gravelState = withFact(gravelState, "q-t0-coke-fuel");
+    gravelState = withFact(gravelState, "q-t0-sand");
+    gravelState = withFact(gravelState, "q-t0-clay");
     for (let i = 0; i < 3; i++) {
       gravelState = applySteamCommand(gravelState, { kind: "gather", sourceId: "forest-gravel", nowMs: 0 }, steamContent).state;
     }
+    expect(gravelState.facts["q-t0-coke-fuel"]).toBe(false);
     expect(gravelState.facts["q-t0-copper-sky"]).toBe(true);
 
     let pendingState = createInitialSteamState(0, steamContent);
+    pendingState = withFact(pendingState, "q-t0-sand");
+    pendingState = withFact(pendingState, "q-t0-clay");
     for (let i = 0; i < 2; i++) {
       pendingState = applySteamCommand(pendingState, { kind: "gather", sourceId: "forest-gravel", nowMs: 0 }, steamContent).state;
     }

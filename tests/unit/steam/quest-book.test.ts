@@ -80,7 +80,7 @@ describe("selectQuestBook", () => {
     expect(entryOf(entries, "q-t0-clay").requiredTitles).toEqual(["Fire, Fire, Grandpa!"]);
     expect(entryOf(entries, "q-t0-coke-oven").requiredTitles).toEqual(["Sand: The Gathering"]);
     expect(entryOf(entries, "q-t0-coke-fuel").requiredTitles).toEqual(["Getting (Char)coal"]);
-    expect(entryOf(entries, "q-t0-copper-sky").requiredTitles).toEqual(["Finally, Some Powerful Fuel"]);
+    expect(entryOf(entries, "q-t0-copper-sky").requiredTitles).toEqual(["Sand: The Gathering", "Clay: The Gathering"]);
     expect(entryOf(entries, "q-t0-barrel").requiredTitles).toEqual(["Macerator v0.1 Alpha", "Clay: The Gathering"]);
     for (const goalId of ["q-boiler", "q-processor"]) {
       expect(entryOf(entries, goalId).requiredTitles).toEqual(["Making Bronze"]);
@@ -119,7 +119,7 @@ describe("selectQuestBook", () => {
     const entries = selectQuestBook(fresh());
     const cokeOven = entryOf(entries, "q-t0-coke-oven");
     expect(cokeOven.objectives.map((o) => o.label)).toEqual([
-      "Craft coke oven bricks ×54",
+      "Shape Unfired Coke Oven Bricks ×37",
       "Install the Coke Oven",
     ]);
     const gloves = entryOf(entries, "q-t0-gloves");
@@ -133,6 +133,17 @@ describe("selectQuestBook", () => {
     expect(questEvents(QUESTS.find((q) => q.id === "q-tut-tools") as QuestDef)).toEqual([
       { kind: "pickaxe", tier: 1, target: 1 },
     ]);
+  });
+
+  it("uses the 1:1 charcoal text and unlocks copper sky from sand and clay", () => {
+    const fuel = QUESTS.find(quest => quest.id === "q-t0-coke-fuel");
+    expect(fuel?.reward).toBe("1 charcoal — the Stone Age's first true fuel.");
+    expect(fuel?.objectives[0]?.label).toBe("Complete a charcoal batch (charcoal ×1)");
+    let state = withFact(fresh(), "q-t0-sand");
+    state = withFact(state, "q-t0-clay");
+    expect(state.facts["q-t0-coke-fuel"]).toBe(false);
+    expect(entryOf(selectQuestBook(state), "q-t0-copper-sky").status).toBe("available");
+    expect(QUESTS).toHaveLength(35);
   });
 
   it("expands the proof event into labelled batches, ticks and ingots", () => {
@@ -227,7 +238,7 @@ describe("Stone Age registry", () => {
       "q-t0-sand": [["gather", "forest-sand", 64]],
       "q-t0-clay": [["gather", "forest-clay", 64]],
       "q-t0-coke-oven": [
-        ["recipe", "craft-coke-oven-brick", 9],
+        ["recipe", "craft-unfired-coke-oven-brick", 37],
         ["install", "coke-oven", 1],
       ],
       "q-t0-coke-fuel": [["recipe", "make-charcoal", 1]],

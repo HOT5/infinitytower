@@ -215,6 +215,20 @@ const RESOURCE_NAMES: Readonly<Record<string, string>> = {
   feathers: "Feathers",
   egg: "Egg",
   slimeball: "Slimeball",
+  knife: "Knife",
+  "blank-pattern": "Blank pattern",
+  "wooden-brick-form": "Wooden brick form",
+  "unfired-coke-oven-brick": "Unfired coke oven brick",
+  "coke-oven-brick": "Coke oven brick",
+  chest: "Chest",
+  hopper: "Hopper",
+  "iron-plate": "Iron plate",
+  "iron-gear": "Iron gear",
+  "bronze-plate": "Bronze plate",
+  "bronze-fluid-pipe": "Bronze fluid pipe",
+  "coke-oven-controller": "Coke Oven controller",
+  "coke-oven-casing": "Coke Oven casing",
+  "coke-oven-hatch": "Coke Oven hatch",
 };
 
 const SOURCE_LABELS: Readonly<Record<string, string>> = {
@@ -253,8 +267,7 @@ const RECIPE_LABELS: Readonly<Record<string, string>> = {
   "build-boiler": "Build boiler",
   "build-processor": "Build steam processor",
   "steam-smelt-copper": "Steam-smelt copper",
-  "build-coke-oven": "Build coke oven",
-  "craft-coke-oven-brick": "Craft coke oven bricks",
+  "build-coke-oven": "Assemble coke oven",
   "coke-oven-coke": "Bake coke",
   "craft-mortar": "Craft mortar",
   "craft-clay-bucket": "Craft clay bucket",
@@ -273,6 +286,20 @@ const RECIPE_LABELS: Readonly<Record<string, string>> = {
   "craft-screwdriver": "Craft screwdriver",
   "craft-saw": "Craft saw",
   "craft-crowbar": "Craft crowbar",
+  "craft-knife": "Craft knife",
+  "craft-blank-pattern": "Craft blank pattern",
+  "craft-wooden-brick-form": "Craft wooden brick form",
+  "craft-unfired-coke-oven-brick": "Shape unfired coke oven bricks",
+  "fire-coke-oven-brick": "Fire coke oven bricks",
+  "craft-chest": "Craft chest",
+  "craft-hopper": "Craft hopper",
+  "craft-iron-plate": "Craft iron plate",
+  "craft-bronze-plate": "Craft bronze plate",
+  "alloy-iron-gear": "Alloy iron gear",
+  "craft-bronze-fluid-pipe": "Craft bronze fluid pipe",
+  "craft-coke-oven-controller": "Craft coke oven controller",
+  "craft-coke-oven-casing": "Craft coke oven casing",
+  "craft-coke-oven-hatch": "Craft coke oven hatch",
   "grind-redstone": "Grind redstone",
 };
 
@@ -429,7 +456,7 @@ function sourceVerb(sourceId: string): string {
 export function steamRecipeVerb(recipeId: string): string {
   if (recipeId.startsWith("build-")) return "Build";
   if (recipeId.startsWith("smelt-")) return "Smelt";
-  if (recipeId === "alloy-bronze") return "Alloy";
+  if (recipeId.startsWith("alloy-")) return "Alloy";
   if (recipeId === "make-charcoal") return "Make";
   if (recipeId.startsWith("fire-")) return "Fire";
   if (recipeId.startsWith("grind-")) return "Grind";

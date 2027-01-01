@@ -10,7 +10,7 @@ import { d, type Decimal } from "../../../src/lib/decimal";
 import type { SteamCommand, SteamState } from "../../../src/engine/model";
 import type { SteamCommandInput } from "../../../src/state/store";
 
-const FIRING_EXCLUSIONS = ["smelt-batch", "alloy-bronze"];
+const isFiringExcluded = (recipeId: string) => recipeId === "smelt-batch" || recipeId.startsWith("alloy-");
 
 function oreSources(): string[] {
   return veinContent.smeltRecipes.flatMap(recipe => recipe.sources);
@@ -18,7 +18,7 @@ function oreSources(): string[] {
 
 function firingInputs(): string[] {
   return steamContent.recipes
-    .filter(recipe => recipe.stationId === "furnace" && !FIRING_EXCLUSIONS.includes(recipe.id))
+    .filter(recipe => recipe.stationId === "furnace" && !isFiringExcluded(recipe.id))
     .map(recipe => Object.keys(recipe.inputs)[0]);
 }
 
@@ -32,7 +32,7 @@ function expectedSmelt(): Map<string, { outputId: string; perUnit: string }> {
     for (const source of recipe.sources) expected.set(source, { outputId: recipe.ingotId, perUnit: "1" });
   }
   for (const recipe of steamContent.recipes) {
-    if (recipe.stationId !== "furnace" || FIRING_EXCLUSIONS.includes(recipe.id)) continue;
+    if (recipe.stationId !== "furnace" || isFiringExcluded(recipe.id)) continue;
     const input = Object.entries(recipe.inputs)[0];
     const output = Object.entries(recipe.outputs)[0];
     if (input === undefined || output === undefined) continue;

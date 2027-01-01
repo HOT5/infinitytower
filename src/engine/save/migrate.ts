@@ -357,7 +357,7 @@ function rewriteSmeltBatch(value: unknown): unknown {
 
 function grantCharcoal(inventory: Record<string, unknown>, batches: number): Record<string, unknown> {
   const current = inventory["charcoal"] === undefined ? "0" : inventory["charcoal"];
-  return { ...inventory, charcoal: parseDecimal(String(current), "inventory.charcoal").add(d(batches * 2)).toString() };
+  return { ...inventory, charcoal: parseDecimal(String(current), "inventory.charcoal").add(d(batches)).toString() };
 }
 
 function resolveCharcoalFurnaceSlots(raw: Record<string, unknown>): Record<string, unknown> {

@@ -122,7 +122,7 @@ describe("steam replay notification", () => {
     if (state2 === null) throw new Error("resumed state missing");
     expect(stock(state2, "copperIngot")).toBe("26");
     expect(stock(state2, "water")).toBe("0");
-    expect(stock(state2, "charcoal")).toBe("54");
+    expect(stock(state2, "charcoal")).toBe("18");
     expect(stock(state2, "coal")).toBe(String(9 + 2 * REPLAY_TICKS));
   });
 });

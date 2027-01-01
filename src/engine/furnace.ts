@@ -30,7 +30,7 @@ export function furnaceSmeltables(content: SteamContent): Record<string, Furnace
 export function furnaceFiringRecipes(content: SteamContent): RecipeDef[] {
   const allowed = content.machines.find(machine => machine.id === "furnace")?.allowedRecipeIds ?? [];
   return allowed
-    .filter(id => id !== "smelt-batch" && id !== "alloy-bronze")
+    .filter(id => id !== "smelt-batch" && !id.startsWith("alloy-"))
     .map(id => content.recipes.find(recipe => recipe.id === id))
     .filter((recipe): recipe is RecipeDef => recipe !== undefined);
 }

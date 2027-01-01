@@ -31,6 +31,10 @@ function recipeBatches(recipeId: string, fromMs: number, count: number, spacingM
   }));
 }
 
+function at(nowMs: number, ...actions: WalkthroughAction[]): WalkthroughStep[] {
+  return actions.map(action => ({ nowMs, action }));
+}
+
 function smeltBatches(ores: readonly Record<string, number>[], fromMs: number, spacingMs: number): WalkthroughStep[] {
   return ores.map((batch, i) => ({
     nowMs: fromMs + i * spacingMs,
@@ -46,11 +50,48 @@ export const steamWalkthrough: readonly WalkthroughStep[] = [
   ...gathers("mine-stone", 0, 128, 0),
   ...gathers("field-scavenge", 0, 3, 0),
   { nowMs: 128000, action: { kind: "startRecipe", recipeId: "build-workbench" } },
-  ...recipeBatches("craft-coke-oven-brick", 129000, 9, 1000),
+  {
+    nowMs: 129000,
+    action: {
+      kind: "adjust",
+      gain: {
+        wood: d(24),
+        ironIngot: d(18),
+        paper: d(4),
+        clay: d(51),
+        sand: d(121),
+        flint: d(2),
+        "bronze-ingot": d(12),
+        "iron-gear": d(1),
+        "coke-oven-brick": d(110),
+        brick: d(46),
+      },
+      spend: {},
+    },
+  },
+  ...at(129000,
+    { kind: "startRecipe", recipeId: "craft-hammer" },
+    { kind: "startRecipe", recipeId: "craft-wrench" },
+    { kind: "startRecipe", recipeId: "craft-file" },
+    { kind: "startRecipe", recipeId: "craft-knife" },
+    { kind: "startRecipe", recipeId: "craft-blank-pattern" },
+    { kind: "startRecipe", recipeId: "craft-wooden-brick-form" },
+  ),
+  ...recipeBatches("craft-unfired-coke-oven-brick", 129000, 37, 0),
+  ...recipeBatches("craft-chest", 129000, 2, 0),
+  ...recipeBatches("craft-iron-plate", 129000, 5, 0),
+  ...recipeBatches("craft-bronze-plate", 129000, 6, 0),
+  { nowMs: 129000, action: { kind: "startRecipe", recipeId: "craft-bronze-fluid-pipe" } },
+  { nowMs: 129000, action: { kind: "startRecipe", recipeId: "craft-hopper" } },
+  ...recipeBatches("craft-coke-oven-casing", 129000, 24, 0),
+  { nowMs: 129000, action: { kind: "startRecipe", recipeId: "craft-coke-oven-hatch" } },
   ...recipeBatches("craft-flint", 135000, 3, 1000),
-  { nowMs: 138000, action: { kind: "adjust", gain: { stone: d(20) }, spend: {} } },
-  { nowMs: 139000, action: { kind: "startRecipe", recipeId: "build-coke-oven" } },
-  { nowMs: 140000, action: { kind: "startRecipe", recipeId: "build-furnace" } },
+  { nowMs: 138000, action: { kind: "adjust", gain: { stone: d(16) }, spend: {} } },
+  ...at(140000,
+    { kind: "startRecipe", recipeId: "build-furnace" },
+    { kind: "startRecipe", recipeId: "craft-coke-oven-controller" },
+    { kind: "startRecipe", recipeId: "build-coke-oven" },
+  ),
   ...recipeBatches("make-charcoal", 141000, 36, 3000),
   ...recipeBatches("craft-flint", 251000, 1, 1000),
   { nowMs: 252000, action: { kind: "startRecipe", recipeId: "craft-mortar" } },

@@ -42,7 +42,7 @@ describe("full clean-profile walkthrough", () => {
     expect(at140.machines["furnace"]?.installed).toBe(true);
 
     const at145 = runSteamWalkthrough(S, 145000);
-    expect(stock(at145, "charcoal")).toBe("2");
+    expect(stock(at145, "charcoal")).toBe("1");
     expect(stock(at145, "wood")).toBe("70");
     expect(at145.facts["q-t0-coke-fuel"]).toBe(true);
 
@@ -58,7 +58,7 @@ describe("full clean-profile walkthrough", () => {
     expect(stock(at401, "tin")).toBe("0");
     expect(stock(at401, "copperIngot")).toBe("12");
     expect(stock(at401, "tinIngot")).toBe("4");
-    expect(stock(at401, "charcoal")).toBe("58");
+    expect(stock(at401, "charcoal")).toBe("22");
     expect(at401.facts["q-t0-copper"]).toBe(true);
 
     const at455 = runSteamWalkthrough(S, 455000);
@@ -89,7 +89,7 @@ describe("full clean-profile walkthrough", () => {
     const at637 = runSteamWalkthrough(S, 637000);
     expect(stock(at637, "copper")).toBe("6");
     expect(stock(at637, "water")).toBe("30");
-    expect(stock(at637, "charcoal")).toBe("57");
+    expect(stock(at637, "charcoal")).toBe("21");
     expect(stock(at637, "copperIngot")).toBe("14");
     expect(at637.machines["steam-boiler"]?.paidBurnTicks).toBe(5);
     expect(at637.facts["q-first-steam"]).toBe(true);
@@ -112,7 +112,7 @@ describe("full clean-profile walkthrough", () => {
     expect(stock(at667.state, "copper")).toBe("0");
     expect(stock(at667.state, "copperIngot")).toBe("26");
     expect(stock(at667.state, "water")).toBe("0");
-    expect(stock(at667.state, "charcoal")).toBe("54");
+    expect(stock(at667.state, "charcoal")).toBe("18");
     expect(at667.state.machines["steam-boiler"]?.paidBurnTicks).toBe(5);
     expect(at667.state.facts["q-steam-proven"]).toBe(true);
     expect(at667.state.proof.batches).toBe(6);
@@ -130,7 +130,7 @@ describe("full clean-profile walkthrough", () => {
     const won = runSteamWalkthrough(S, 667000);
     const at668 = advanceSteam(won, 668000, S);
     expect(stock(at668.state, "water")).toBe("0");
-    expect(stock(at668.state, "charcoal")).toBe("54");
+    expect(stock(at668.state, "charcoal")).toBe("18");
     expect(stock(at668.state, "copper")).toBe("0");
     expect(at668.state.machines["steam-boiler"]?.paidBurnTicks).toBe(5);
     expect(at668.state.facts["q-steam-proven"]).toBe(true);
@@ -203,7 +203,7 @@ describe("clock and gap rules", () => {
     expect(replay.state.remainderMs).toBe(0);
     expect(stock(replay.state, "copperIngot")).toBe("26");
     expect(stock(replay.state, "water")).toBe("0");
-    expect(stock(replay.state, "charcoal")).toBe("54");
+    expect(stock(replay.state, "charcoal")).toBe("18");
     expect(stock(replay.state, "copper")).toBe("0");
     expect(replay.state.facts["q-steam-proven"]).toBe(true);
     expect(replay.summary.wonDuringReplay).toBe(true);
@@ -218,7 +218,7 @@ describe("clock and gap rules", () => {
     expect(state.machines["steam-processor"]?.batchRecipeId).toBeNull();
     expect(stock(state, "copper")).toBe("7");
     expect(stock(state, "water")).toBe("35");
-    expect(stock(state, "charcoal")).toBe("58");
+    expect(stock(state, "charcoal")).toBe("22");
 
     const afterFirstTick = advanceSteam(state, 633000, S).state;
     expect(afterFirstTick.machines["steam-processor"]?.batchTicksRemaining).toBe(4);
@@ -285,14 +285,14 @@ describe("recovery fixtures", () => {
     expect(state.proof.batches).toBe(0);
     expect(state.proof.ticks).toBe(0);
     expect(stock(state, "water")).toBe("15");
-    expect(stock(state, "charcoal")).toBe("56");
+    expect(stock(state, "charcoal")).toBe("20");
 
     state = applySteamCommand(state, { kind: "gather", sourceId: "mine-copper", nowMs: 653000 }, S).state;
     state = advanceSteam(state, 654000, S).state;
     expect(state.proof.ticks).toBe(1);
     expect(state.proof.batches).toBe(0);
     expect(state.machines["steam-processor"]?.batchTicksRemaining).toBe(4);
-    expect(stock(state, "charcoal")).toBe("55");
+    expect(stock(state, "charcoal")).toBe("19");
     expect(stock(state, "water")).toBe("14");
   });
 
@@ -405,7 +405,7 @@ describe("recovery fixtures", () => {
     state = advanceSteam(state, 643000, S).state;
     expect(state.machines["steam-boiler"]?.paidBurnTicks).toBe(9);
     expect(stock(state, "coal")).toBe("1");
-    expect(stock(state, "charcoal")).toBe("57");
+    expect(stock(state, "charcoal")).toBe("21");
   });
 });
 

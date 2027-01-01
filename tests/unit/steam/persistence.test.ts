@@ -526,7 +526,7 @@ it("completes an in-flight v23 charcoal batch and replays the coke oven slot exa
   if (!migrated.ok) throw new Error(migrated.reason);
   expect(migrated.state.furnaces).toEqual([null]);
   expect(migrated.state.manualBatch).toBeNull();
-  expect(stock(migrated.state, "charcoal")).toBe("2");
+  expect(stock(migrated.state, "charcoal")).toBe("1");
   const start = (s: SteamState, recipeId: string) => applySteamCommand(s, { kind: "startRecipe", recipeId, nowMs: 140000 }, steamContent);
   const built = start(migrated.state, "build-furnace").state;
   expect(stock(built, "flint")).toBe("0");
@@ -540,13 +540,48 @@ it("completes an in-flight v23 charcoal batch and replays the coke oven slot exa
   if (!loaded.ok) throw new Error(loaded.reason);
   expect(loaded.state.furnaces).toEqual([null, null]);
   expect(loaded.state.manualBatch).toBeNull();
-  expect(stock(loaded.state, "charcoal")).toBe("4");
+  expect(stock(loaded.state, "charcoal")).toBe("2");
   const again = resumeSteamSave(toSteamEnvelope(loaded.state, 143000), 145000, steamContent);
   if (!again.ok) throw new Error(again.reason);
-  expect(stock(again.state, "charcoal")).toBe("4");
+  expect(stock(again.state, "charcoal")).toBe("2");
   const invalid = toSteamEnvelope(busy.state, 140000);
   invalid.state.furnaces[0] = { recipeId: "craft-paper", ticksRemaining: 1 };
   expect(resumeSteamSave(invalid, 140000, steamContent).ok).toBe(false);
+});
+
+it("loads pre-feature v27-v30 envelopes with zero-seeded parts and current charcoal output", () => {
+  const partIds = [
+    "knife",
+    "blank-pattern",
+    "wooden-brick-form",
+    "unfired-coke-oven-brick",
+    "coke-oven-brick",
+    "chest",
+    "hopper",
+    "iron-plate",
+    "iron-gear",
+    "bronze-plate",
+    "bronze-fluid-pipe",
+    "coke-oven-controller",
+    "coke-oven-casing",
+    "coke-oven-hatch",
+  ];
+  for (const version of [27, 28, 29, 30]) {
+    const initial = createInitialSteamState(50000, steamContent);
+    initial.machines["coke-oven"] = { ...initial.machines["coke-oven"], installed: true };
+    initial.inventory = { ...initial.inventory, wood: d(1) };
+    const envelope = toSteamEnvelope(initial, 50000);
+    for (const resourceId of partIds) delete envelope.state.inventory[resourceId];
+    envelope.state.manualBatch = { recipeId: "make-charcoal", ticksRemaining: 1 };
+    const resumed = resumeSteamSave({ ...envelope, version }, 50001, steamContent);
+    expect(resumed.ok).toBe(true);
+    if (!resumed.ok) continue;
+    for (const resourceId of partIds) expect(stock(resumed.state, resourceId)).toBe("0");
+    expect(resumed.state.manualBatch).toBeNull();
+    expect(stock(resumed.state, "charcoal")).toBe("1");
+    expect(stock(resumed.state, "creosote")).toBe("1");
+    expect(resumed.state.machines["coke-oven"]?.installed).toBe(true);
+  }
 });
 
 it("loads a v29 save without an rng field, defaulting the seed and preserving progress", () => {
@@ -598,12 +633,12 @@ it("completes in-flight furnace charcoal batches when a v25 save migrates to v26
   const migrated = resumeSteamSave(v25, 50000, steamContent);
   if (!migrated.ok) throw new Error(migrated.reason);
   expect(migrated.state.furnaces).toEqual([null, null]);
-  expect(stock(migrated.state, "charcoal")).toBe("2");
+  expect(stock(migrated.state, "charcoal")).toBe("1");
   const doubled = resumeSteamSave({ ...v25, state: { ...base,
     inventory: { ...base.inventory, charcoal: "1" },
     furnaces: [{ recipeId: "make-charcoal", ticksRemaining: 2 }, { recipeId: "make-charcoal", ticksRemaining: 1 }] } }, 50000, steamContent);
   if (!doubled.ok) throw new Error(doubled.reason);
-  expect(stock(doubled.state, "charcoal")).toBe("5");
+  expect(stock(doubled.state, "charcoal")).toBe("3");
 });
 
 it("defaults a v26 furnace fuel losslessly when the save lacks one", () => {

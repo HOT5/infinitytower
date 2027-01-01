@@ -125,94 +125,80 @@ describe("gather gating", () => {
 });
 
 describe("fixture schedule to the coke-oven opening", () => {
-  it("the compressed opening yields the catalog figures with gates open", () => {
+  it("crafts the dreamcraft chain and opens the oven gates", () => {
     let state = { ...fresh(), pickaxeTier: 1 };
     state = { ...state, facts: { ...state.facts, "q-tut-fire": true } };
-    for (let i = 0; i < 82; i++) {
-      state = gather(state, "forest-sand", i * 1000);
-    }
-    expect(stock(state, "sand")).toBe("82");
-    expect(state.facts["q-t0-sand"]).toBe(true);
-    for (let i = 0; i < 18; i++) {
-      state = gather(state, "forest-clay", 82000 + i * 1000);
-    }
-    expect(stock(state, "clay")).toBe("18");
-    for (let i = 0; i < 7; i++) {
-      state = gather(state, "forest-wood", 100000 + i * 1000);
-    }
-    for (let i = 0; i < 12; i++) {
-      state = gather(state, "mine-stone", 107000 + i * 1000);
-    }
-    for (let i = 0; i < 12; i++) {
-      state = gather(state, "forest-gravel", 119000 + i * 1000);
-    }
-    expect(stock(state, "wood")).toBe("7");
-    expect(stock(state, "cobblestone")).toBe("12");
-    expect(stock(state, "gravel")).toBe("12");
+    for (let i = 0; i < 64; i++) state = gather(state, "forest-sand", i * 1000);
+    for (let i = 0; i < 64; i++) state = gather(state, "forest-clay", 64000 + i * 1000);
+    for (let i = 0; i < 3; i++) state = gather(state, "forest-gravel", 128000 + i * 1000);
+    for (let i = 0; i < 2; i++) state = gather(state, "forest-wood", 131000 + i * 1000);
+    for (let i = 0; i < 12; i++) state = gather(state, "mine-stone", 133000 + i * 1000);
 
-    const bench = start(state, "build-workbench", 131000);
+    const bench = start(state, "build-workbench", 145000);
     expect(bench.blockReason).toBeNull();
-    expect(bench.facts.filter((factId) => !factId.startsWith("q-tut-"))).toEqual([]);
     state = bench.state;
-    expect(stock(state, "wood")).toBe("5");
+    const granted = applySteamCommand(state, {
+      kind: "adjust",
+      gain: {
+        wood: d(24),
+        ironIngot: d(18),
+        paper: d(4),
+        clay: d(47),
+        sand: d(121),
+        flint: d(5),
+        cobblestone: d(6),
+        "bronze-ingot": d(12),
+        "iron-gear": d(1),
+        "coke-oven-brick": d(110),
+      },
+      spend: {},
+      nowMs: 146000,
+    }, S);
+    expect(granted.blockReason).toBeNull();
+    state = granted.state;
 
-    for (let i = 0; i < 3; i++) {
-      const flint = start(state, "craft-flint", 132000 + i * 1000);
-      expect(flint.blockReason).toBeNull();
-      state = flint.state;
-    }
-    expect(stock(state, "flint")).toBe("3");
-    expect(stock(state, "gravel")).toBe("3");
+    const craft = (recipeId: string) => {
+      const transition = start(state, recipeId, 147000);
+      expect(transition.blockReason).toBeNull();
+      state = transition.state;
+    };
+    for (const recipeId of ["craft-hammer", "craft-wrench", "craft-file", "craft-knife"]) craft(recipeId);
+    craft("craft-blank-pattern");
+    craft("craft-wooden-brick-form");
+    for (let i = 0; i < 37; i++) craft("craft-unfired-coke-oven-brick");
+    for (let i = 0; i < 2; i++) craft("craft-chest");
+    for (let i = 0; i < 5; i++) craft("craft-iron-plate");
+    for (let i = 0; i < 6; i++) craft("craft-bronze-plate");
+    craft("craft-bronze-fluid-pipe");
+    craft("craft-hopper");
+    for (let i = 0; i < 24; i++) craft("craft-coke-oven-casing");
+    craft("craft-coke-oven-hatch");
+    craft("build-furnace");
+    craft("craft-coke-oven-controller");
+    craft("build-coke-oven");
 
-    const furnace = start(state, "build-furnace", 135000);
-    expect(furnace.blockReason).toBeNull();
-    expect(furnace.facts.filter((factId) => !factId.startsWith("q-tut-"))).toEqual([]);
-    state = furnace.state;
-    expect(stock(state, "flint")).toBe("0");
-    expect(stock(state, "cobblestone")).toBe("6");
+    expect(stock(state, "unfired-coke-oven-brick")).toBe("111");
+    expect(stock(state, "coke-oven-brick")).toBe("0");
+    expect(stock(state, "wooden-brick-form")).toBe("1");
+    expect(stock(state, "knife")).toBe("1");
     expect(state.machines["furnace"]?.installed).toBe(true);
-
-    state = applySteamCommand(state, { kind: "setAllFurnaceFuel", resourceId: "wood", nowMs: 136000 }, S).state;
-    state = applySteamCommand(state, { kind: "loadFurnaceOre", index: 0, oreId: "cobblestone", amount: d(4), nowMs: 136000 }, S).state;
-    expect(stock(state, "cobblestone")).toBe("2");
-
-    const lit = applySteamCommand(state, { kind: "startFurnace", index: 0, nowMs: 137000 }, S);
-    expect(lit.blockReason).toBeNull();
-    expect(stock(lit.state, "wood")).toBe("3");
-    state = advanceSteam(lit.state, 141000, S).state;
-    expect(stock(state, "stone")).toBe("4");
-
-    for (let i = 0; i < 9; i++) {
-      const brick = start(state, "craft-coke-oven-brick", 142000 + i * 1000);
-      expect(brick.blockReason).toBeNull();
-      state = brick.state;
-    }
-    expect(stock(state, "brick")).toBe("54");
-    expect(stock(state, "sand")).toBe("64");
-    expect(stock(state, "clay")).toBe("0");
-
-    const oven = start(state, "build-coke-oven", 151000);
-    expect(oven.blockReason).toBeNull();
-    expect(oven.facts.filter((factId) => !factId.startsWith("q-tut-"))).toEqual(["q-t0-coke-oven"]);
-    state = oven.state;
-    expect(stock(state, "brick")).toBe("46");
-    expect(stock(state, "stone")).toBe("0");
     expect(state.machines["coke-oven"]?.installed).toBe(true);
+    expect(state.facts["q-t0-coke-oven"]).toBe(true);
 
-    const charcoalStart = start(state, "make-charcoal", 152000);
+    state = gather(state, "forest-wood", 148000);
+    const charcoalStart = start(state, "make-charcoal", 149000);
     expect(charcoalStart.blockReason).toBeNull();
-    state = advanceSteam(charcoalStart.state, 155000, S).state;
-    expect(stock(state, "charcoal")).toBe("2");
-    expect(stock(state, "wood")).toBe("2");
+    state = advanceSteam(charcoalStart.state, 152000, S).state;
+    expect(stock(state, "charcoal")).toBe("1");
+    expect(stock(state, "creosote")).toBe("1");
+    expect(stock(state, "wood")).toBe("0");
     expect(state.facts["q-t0-coke-fuel"]).toBe(true);
     expect(state.facts["q-t0-copper-sky"]).toBe(true);
-    expect(state.facts["q-t0-clay"]).toBe(false);
-    expect(state.facts["q-t0-upgrade"]).toBe(false);
-    expect(state.facts["q-t0-basic-processing"]).toBe(true);
+    expect(state.facts["q-t0-clay"]).toBe(true);
 
-    state = gather(state, "mine-copper", 156000);
-    state = gather(state, "mine-tin", 156000);
-    state = gather(state, "mine-coal", 156000);
+    state = gather(state, "mine-copper", 153000);
+    state = gather(state, "mine-tin", 153000);
+    state = gather(state, "mine-coal", 153000);
     expect(stock(state, "copper")).toBe("1");
     expect(stock(state, "tin")).toBe("1");
     expect(stock(state, "coal")).toBe("1");
@@ -265,7 +251,7 @@ describe("installs and manual slots", () => {
     const charcoalStart = start(state, "make-charcoal", t + 1000);
     expect(charcoalStart.blockReason).toBeNull();
     state = advanceSteam(charcoalStart.state, t + 4000, S).state;
-    expect(stock(state, "charcoal")).toBe("2");
+    expect(stock(state, "charcoal")).toBe("1");
 
     state = gather(state, "mine-copper", t + 4000);
     expect(stock(state, "copper")).toBe("1");
@@ -284,7 +270,7 @@ describe("installs and manual slots", () => {
     expect(stock(second.state, "copperIngot")).toBe("0");
   });
 
-  it("charcoal from an empty fuel stack yields two after exactly three ticks", () => {
+  it("charcoal from an empty fuel stack yields one after exactly three ticks", () => {
     let state = toFurnace();
     expect(stock(state, "charcoal")).toBe("0");
     const t = state.cursorMs + 1000;
@@ -304,9 +290,9 @@ describe("installs and manual slots", () => {
     const done = advanceSteam(mid.state, t + 4000, S);
     expect(done.summary.simulatedTicks).toBe(1);
     expect(done.summary.completedRecipeCounts["make-charcoal"]).toBe(1);
-    expect(done.summary.inventoryDelta["charcoal"]?.toString()).toBe("2");
+    expect(done.summary.inventoryDelta["charcoal"]?.toString()).toBe("1");
     expect(done.state.manualBatch).toBeNull();
-    expect(stock(done.state, "charcoal")).toBe("2");
+    expect(stock(done.state, "charcoal")).toBe("1");
     expect(stock(done.state, "creosote")).toBe("1");
     expect(done.state.facts["q-t0-coke-fuel"]).toBe(true);
     expect(done.summary.wonDuringReplay).toBe(false);
@@ -325,10 +311,10 @@ it("runs charcoal batches serially through the coke oven's shared slot without r
   expect(third.blockReason).toBeNull();
   state = third.state;
   expect(state.manualBatch).toEqual({ recipeId: "make-charcoal", ticksRemaining: 3 });
-  expect(stock(state, "charcoal")).toBe("2");
+  expect(stock(state, "charcoal")).toBe("1");
   const done = advanceSteam(state, t + 6000, S);
   expect(done.state.manualBatch).toBeNull();
-  expect(stock(done.state, "charcoal")).toBe("4");
+  expect(stock(done.state, "charcoal")).toBe("2");
 });
 
 describe("furnace fuel economy", () => {
