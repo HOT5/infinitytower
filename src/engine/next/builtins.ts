@@ -1,8 +1,7 @@
-import { steamContent } from "../../content/steam";
-import { migrateV21ToSteam } from "../../engine/save/migrate";
-import { applySteamCommand, createInitialSteamState } from "../../engine/steam";
-import type { SteamCommand, SteamState } from "../../engine/model";
+import { steamCatalog } from "../../content/steam/catalog";
 import { Decimal, ZERO, d } from "./decimal";
+import { createStockModule } from "./modules/stock/stock";
+import { steamModule } from "./modules/steam/steam";
 import type { ModuleContext, ModuleDescriptor, ModuleTransition } from "./registry";
 
 interface PressSlice {
@@ -21,55 +20,8 @@ interface OrderSlice {
   completions: number;
 }
 
-function steamErrors(state: unknown): string[] {
-  if (typeof state !== "object" || state === null) return ["state"];
-  const slice = state as SteamState;
-  const errors: string[] = [];
-  if (!Number.isInteger(slice.cursorMs) || !Number.isInteger(slice.remainderMs)) errors.push("time");
-  if (typeof slice.rng?.seed !== "string" || !Number.isInteger(slice.rng?.counter)) errors.push("rng");
-  return errors;
-}
-
-export const steamModule: ModuleDescriptor = {
-  id: "steam",
-  release: "1.0.0",
-  hostApi: "^1.0.0",
-  stateVersion: 1,
-  requires: {},
-  optional: {},
-  packs: [],
-  commandSchemas: {
-    gather: (command) => {
-      const cmd = command as { kind?: unknown; sourceId?: unknown; nowMs?: unknown };
-      return cmd.kind === "gather" && typeof cmd.sourceId === "string" && Number.isInteger(cmd.nowMs);
-    },
-    tick: (command) => {
-      const cmd = command as { kind?: unknown; nowMs?: unknown };
-      return cmd.kind === "tick" && Number.isInteger(cmd.nowMs);
-    },
-  },
-  phases: [],
-  init(nowMs) {
-    return createInitialSteamState(nowMs, steamContent);
-  },
-  migrateOne(raw, fromVersion, nowMs) {
-    if (fromVersion !== 21) throw new Error(`unsupported steam save ${fromVersion}`);
-    return migrateV21ToSteam(raw as Parameters<typeof migrateV21ToSteam>[0], nowMs, steamContent);
-  },
-  validate: steamErrors,
-  project(state) {
-    return state;
-  },
-  handleCommand(state, command) {
-    const slice = state as SteamState;
-    const cmd = command as SteamCommand;
-    if (cmd.kind !== "gather" && cmd.kind !== "tick") {
-      return { state: slice, blockReason: "invalid-command", facts: [] };
-    }
-    const transition = applySteamCommand(slice, cmd, steamContent);
-    return { state: transition.state, blockReason: transition.blockReason, facts: transition.facts };
-  },
-};
+export const stockModule = createStockModule(steamCatalog.resources);
+export { steamModule };
 
 function pressErrors(state: unknown): string[] {
   if (typeof state !== "object" || state === null) return ["state"];
@@ -211,5 +163,5 @@ export const orderModule: ModuleDescriptor = {
 };
 
 export function testBuiltins(): ModuleDescriptor[] {
-  return [steamModule, pressModule, orderModule];
+  return [stockModule, steamModule, pressModule, orderModule];
 }

@@ -88,7 +88,7 @@ describe("smallest reversible proof gather parity", () => {
     const state = createHost(registry, 0);
     const unrelated = dispatch(state, registry, {
       module: "steam",
-      command: { kind: "startRecipe", recipeId: "build-workbench", nowMs: 0 },
+      command: { kind: "unknown", nowMs: 0 },
       nowMs: 0,
       sequence: 1,
     });
