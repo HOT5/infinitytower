@@ -17,10 +17,10 @@ import {
   loadSteamGame,
   loadVeinGame,
   saveSteamGame,
-  saveVeinGame,
 } from "../../../src/engine/save/storage";
 import { resumeSteamSave } from "../../../src/engine/save/migrate";
 import { createStore } from "../../../src/state/store";
+import { NEXT_SAVE_KEY, seedSteamSave, seedVeinSave } from "../../../src/state/compat";
 import {
   SAVE_KEY,
   STEAM_BACKUP_KEY,
@@ -139,12 +139,12 @@ describe("v25 slot lifecycle", () => {
   });
 
   it("carries the protected flag into the steam runtime and blocks store writes", () => {
-    localStorage.setItem(STEAM_SAVE_KEY, "{not json");
+    localStorage.setItem(NEXT_SAVE_KEY, "{not json");
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const testStore = createStore();
     testStore.reinitSteam(61000);
     expect(testStore.getSteam().slotProtected).toBe(true);
-    expect(localStorage.getItem(STEAM_SAVE_KEY)).toBe("{not json");
+    expect(localStorage.getItem(NEXT_SAVE_KEY)).toBe("{not json");
   });
 
   it("rejects a malformed v21 slot without falling back or overwriting", () => {
@@ -382,12 +382,8 @@ describe("v25 slot lifecycle", () => {
 
   it("backfills the steam pickaxe tier from the vein save without double-counting quest counters", () => {
     const now = Date.now();
-    saveVeinGame({ ...loadVeinGame(0, veinContent), pickaxesOwned: [1] }, 0);
-    const envelope = toSteamEnvelope(createInitialSteamState(now, steamContent), now);
-    const legacy = JSON.parse(JSON.stringify(envelope)) as Record<string, unknown>;
-    delete (legacy.state as Record<string, unknown>).pickaxeTier;
-    legacy.version = 28;
-    localStorage.setItem(STEAM_SAVE_KEY, JSON.stringify(legacy));
+    seedVeinSave({ ...loadVeinGame(0, veinContent), pickaxesOwned: [1] }, 0);
+    seedSteamSave(createInitialSteamState(now, steamContent), now);
 
     const testStore = createStore();
     testStore.getSteam();

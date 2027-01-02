@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import { steamContent } from "../../../src/content/steam";
-import { STEAM_SAVE_KEY, STEAM_SAVE_VERSION } from "../../../src/engine/save/schema";
-import { saveSteamGame } from "../../../src/engine/save/storage";
+import { OUTER_SAVE_VERSION } from "../../../src/engine/next/codecs/envelope";
 import { store } from "../../../src/state/store";
+import { NEXT_SAVE_KEY, seedSteamSave } from "../../../src/state/compat";
 import { SteamMvpScreen } from "../../../src/ui/screens/SteamMvpScreen";
 import { runSteamWalkthrough, snapshotState } from "../steam/fixtures";
 
@@ -27,7 +27,7 @@ afterEach(() => {
 
 function seedProgressedSave(): void {
   const state = runSteamWalkthrough(steamContent, 637000);
-  saveSteamGame(state, 637000);
+  seedSteamSave(state, 637000);
   store.reinitSteam(637000);
   vi.setSystemTime(637000);
 }
@@ -84,7 +84,7 @@ describe("export/import round-trip", () => {
     expect(captured).toBeDefined();
     expect(captured!.startsWith("{")).toBe(false);
     const envelope: unknown = JSON.parse(decodeURIComponent(escape(atob(captured!))));
-    expect((envelope as { version: number }).version).toBe(STEAM_SAVE_VERSION);
+    expect((envelope as { version: number }).version).toBe(OUTER_SAVE_VERSION);
     feedImportFile(captured!);
     await waitFor(() => expect(feedbackText()).toBe("Save imported."));
     expect(snapshotState(store.getSteam().state!)).toBe(before);
@@ -113,11 +113,11 @@ describe("export/import round-trip", () => {
     render(<SteamMvpScreen />);
     openSettings();
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const before = localStorage.getItem(STEAM_SAVE_KEY);
+    const before = localStorage.getItem(NEXT_SAVE_KEY);
     const beforeState = snapshotState(store.getSteam().state!);
     feedImportFile("### not a save file ###");
     await waitFor(() => expect(feedbackText()).toBe("invalid save text"));
-    expect(localStorage.getItem(STEAM_SAVE_KEY)).toBe(before);
+    expect(localStorage.getItem(NEXT_SAVE_KEY)).toBe(before);
     expect(snapshotState(store.getSteam().state!)).toBe(beforeState);
   });
 
@@ -125,7 +125,7 @@ describe("export/import round-trip", () => {
     seedProgressedSave();
     render(<SteamMvpScreen />);
     openSettings();
-    const before = localStorage.getItem(STEAM_SAVE_KEY);
+    const before = localStorage.getItem(NEXT_SAVE_KEY);
     const beforeState = snapshotState(store.getSteam().state!);
     feedImportFile(btoa(JSON.stringify({ hello: "world" })));
     await waitFor(() => {
@@ -133,7 +133,7 @@ describe("export/import round-trip", () => {
       expect(text).not.toBe("");
       expect(text).not.toBe("Save imported.");
     });
-    expect(localStorage.getItem(STEAM_SAVE_KEY)).toBe(before);
+    expect(localStorage.getItem(NEXT_SAVE_KEY)).toBe(before);
     expect(snapshotState(store.getSteam().state!)).toBe(beforeState);
   });
 });

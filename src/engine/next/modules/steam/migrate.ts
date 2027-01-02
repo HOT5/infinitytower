@@ -4,36 +4,46 @@ import type { SteamCatalog } from "../../../../content/steam/catalog";
 import { createInitialSteamState } from "./state";
 import type { RngState, SteamLegacyState, SteamState } from "./model";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function safeKey(key: string): boolean {
+export function safeKey(key: string): boolean {
   return key !== "__proto__" && key !== "constructor" && key !== "prototype";
 }
 
-function requireFiniteNumber(value: unknown, field: string): number {
+export function requireFiniteNumber(value: unknown, field: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`invalid ${field}`);
   return value;
 }
 
-function requireCount(value: unknown, field: string): number {
+export function requireCount(value: unknown, field: string): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
     throw new Error(`invalid ${field}`);
   }
   return value;
 }
 
-function parseDecimal(value: unknown, field: string): Decimal {
+export function requireBoolean(value: unknown, field: string): boolean {
+  if (typeof value !== "boolean") throw new Error(`invalid ${field}`);
+  return value;
+}
+
+export function parseDecimal(value: unknown, field: string): Decimal {
   if (typeof value !== "string") throw new Error(`invalid ${field}`);
-  const result = d(value);
+  let result: Decimal;
+  try {
+    result = d(value);
+  } catch {
+    throw new Error(`invalid ${field}`);
+  }
   if (!Number.isFinite(result.mantissa) || !Number.isFinite(result.exponent)) {
     throw new Error(`invalid ${field}`);
   }
   return result;
 }
 
-function parseDecimalMap(raw: unknown, field: string): Record<string, Decimal> {
+export function parseDecimalMap(raw: unknown, field: string): Record<string, Decimal> {
   if (!isRecord(raw)) throw new Error(`invalid ${field}`);
   const out: Record<string, Decimal> = {};
   for (const [key, value] of Object.entries(raw)) {
@@ -45,12 +55,12 @@ function parseDecimalMap(raw: unknown, field: string): Record<string, Decimal> {
   return out;
 }
 
-function parseRng(raw: unknown): RngState {
+export function parseRng(raw: unknown): RngState {
   if (!isRecord(raw) || typeof raw.seed !== "string") throw new Error("invalid rng");
   return { seed: raw.seed, counter: requireCount(raw.counter, "rng.counter") };
 }
 
-function parseDrillCounts(raw: Record<string, unknown>): Record<string, number> {
+export function parseDrillCounts(raw: Record<string, unknown>): Record<string, number> {
   const known = new Set(miningContent.drills.map((fleet) => fleet.digsOreId));
   const coal = miningContent.drills[0]?.digsOreId ?? "coal";
   if (raw.drillCounts !== undefined) {
@@ -67,7 +77,7 @@ function parseDrillCounts(raw: Record<string, unknown>): Record<string, number> 
   return { [coal]: miningContent.tuning.starterDrills };
 }
 
-function parseResearchIds(raw: unknown): string[] {
+export function parseResearchIds(raw: unknown): string[] {
   if (raw === undefined) return [];
   if (!Array.isArray(raw) || raw.some((entry) => typeof entry !== "string")) {
     throw new Error("invalid researchedIds");
