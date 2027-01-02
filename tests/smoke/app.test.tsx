@@ -9,7 +9,7 @@ import { createInitialSteamState } from "../../src/engine/steam";
 import { SAVE_KEY, STEAM_SAVE_KEY, toEnvelope, toSteamEnvelope } from "../../src/engine/save/schema";
 
 const COMBAT_FORBIDDEN = /\b(HP|attack|defen[cs]e|enemy|enemies|skill|dao|spirit\s*stones?|tower|floor|zone)\b/i;
-const VEIN_PANEL_IDS = ["forest", "mine", "hand", "workshop"] as const;
+const GATHER_PANEL_IDS = ["forest", "mine", "hand", "workshop"] as const;
 
 beforeEach(() => {
   localStorage.clear();
@@ -45,10 +45,10 @@ describe("App routing — every profile lands on the Steam shell", () => {
   });
 });
 
-describe("App smoke — vein surfaces keep the combat-regex gate", () => {
+describe("App smoke — gathering surfaces keep the combat-regex gate; combat screens are exempt by design (Constitution VII v5.0.0, ADR 0002)", () => {
   it("renders no forbidden combat word on the forest, mine, hand, and workshop panels", () => {
     render(<App />);
-    for (const id of VEIN_PANEL_IDS) {
+    for (const id of GATHER_PANEL_IDS) {
       const panel = document.getElementById(id);
       expect(panel, `panel ${id}`).not.toBeNull();
       const match = (panel?.textContent ?? "").match(COMBAT_FORBIDDEN);

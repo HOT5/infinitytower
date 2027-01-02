@@ -35,16 +35,22 @@ UI shell (six-tab rail, Forest first, code-drawn scenes, Excalifont).
   `C:/Users/danii/orca/questbook-vault` (~3.8k quests / 50 chapters) —
   ore-processing chains, machine recipes, dependency data. Regeneration
   tools: `C:/Users/danii/orca/questbook-tools/`.
+- **In progress**: Item 258 — MC 1.7.10 core rebuild (spec written at
+  `specs/258-mc1710-core-engine/`; plan step pending).
 
-## 2. Engine Refactor Roadmap (stages 0–6)
+## 2. Engine Refactor Roadmap (stages 0–6) — SUPERSEDED
 
-The engine is being refactored into a pure core under `src/engine/next/` —
+> Superseded 2027-01-02 by Item 258 (MC 1.7.10 core rebuild, ADR 0002): the
+> from-scratch core on vanilla base + GTNH content replaces the parity-oracle
+> refactor; the parity oracle retires and stages 0–6 below are merged
+> history. Current rules live in Constitution Principle VI (v5.0.0).
+
+The engine was refactored into a pure core under `src/engine/next/` —
 host + registry + modules (stock, steam, production, legacy, vein, bridge) +
-codecs + persistence envelope v1. The old engine is the **parity oracle**
-until cutover; a **compat layer** carries the store/UI across the flip. The
-refactor ships as a **stacked-PR workflow**: each stage is one independently
-reviewable PR that keeps the game shippable. Rules live in Constitution
-Principle VI; each stage gets its own spec through the normal SDD flow.
+codecs + persistence envelope v1. The old engine was the **parity oracle**
+until cutover; a **compat layer** carried the store/UI across the flip. The
+refactor shipped as a **stacked-PR workflow**: each stage one independently
+reviewable PR that kept the game shippable.
 
 | Stage | Scope | Done when |
 |-------|-------|-----------|
@@ -121,9 +127,11 @@ another star. One era at a time — specced only when the previous ships.
 5. UI never computes gameplay; it renders state + dispatches intents.
 6. Extraction stays one composable pipeline: new mining mechanics are data +
    small pure stages, never a special-cased core swing.
-7. **No combat code anywhere** (Constitution VII) — no HP, attack, defence,
-   or enemy AI. The smoke test's combat-regex gate fails the build on combat
-   words in the rendered UI.
+7. **Combat is panel-based** (Constitution VII v5.0.0, ADR 0002) — MC 1.7.10
+   damage/armor formulas, equipment tiers, mob loot, click/auto attack; no
+   real-time movement, no world. The smoke test's combat-regex gate guards
+   the gathering/mining surfaces (forest, mine, hand, workshop); combat
+   screens are exempt.
 8. **No code comments** (Owner Rule 1) — in any file, in any language.
 
 ## 5. How to Add a New Feature (SDD loop)
@@ -148,3 +156,4 @@ another star. One era at a time — specced only when the previous ships.
 | 2026-12-27 | Vein save v2→v3 refill migration (owner: ship the one-time refill) | Pre-×5 saves loaded as effectively depleted |
 | 2026-12-28 | UI verification is element-by-element vs the mockup before reporting done; Forest screen order title → scene → content | Owner fidelity rules (now Constitution IX) |
 | 2027-01-02 | Constitution v4.0.0 rewrite; engine refactor to `src/engine/next/` adopted (Principle VI, stages 0–6); ledger trimmed | Match current reality; pure core with parity oracle and stacked PRs |
+| 2027-01-02 | MC 1.7.10 core rebuild adopted (Item 258, ADR 0002, constitution v5.0.0): vanilla base mechanics + GTNH content layer, panel-based combat, parity oracle retired, fresh saves/no migration, staged PRs alongside the old stack with cutover at the end | Owner grilling session 2027-01-02; spec `specs/258-mc1710-core-engine/spec.md` |
