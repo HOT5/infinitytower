@@ -49,6 +49,20 @@ function isMineNodes(value: unknown): boolean {
   );
 }
 
+function isFurnace(value: unknown): boolean {
+  if (!isPlainObject(value)) return false;
+  if (value.input !== null) {
+    if (!isPlainObject(value.input)) return false;
+    if (typeof value.input.itemId !== "string") return false;
+    if (typeof value.input.count !== "number" || !Number.isInteger(value.input.count) || value.input.count < 1) {
+      return false;
+    }
+  }
+  if (typeof value.fuelTicks !== "number" || !Number.isFinite(value.fuelTicks) || value.fuelTicks < 0) return false;
+  if (typeof value.progress !== "number" || !Number.isInteger(value.progress) || value.progress < 0) return false;
+  return true;
+}
+
 function isProfilePayload(value: unknown): value is CoreProfileState {
   if (!isPlainObject(value)) return false;
   if (value.version !== CORE_SAVE_VERSION) return false;
@@ -58,6 +72,7 @@ function isProfilePayload(value: unknown): value is CoreProfileState {
   if (typeof value.ticks !== "number" || !Number.isInteger(value.ticks)) return false;
   if (!Array.isArray(value.inventory) || !value.inventory.every(isItemStack)) return false;
   if (value.nodes !== undefined && !isMineNodes(value.nodes)) return false;
+  if (value.furnace !== undefined && !isFurnace(value.furnace)) return false;
   if (!isPlainObject(value.settings)) return false;
   return Object.values(value.settings).every(
     (entry) => typeof entry === "string" || typeof entry === "number" || typeof entry === "boolean",

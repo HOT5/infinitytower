@@ -244,3 +244,66 @@ describe("content catalog validator recipes", () => {
     expect(validateCatalog(baseCatalog())).toEqual([]);
   });
 });
+
+describe("content catalog validator smelting and fuels", () => {
+  function furnaceCatalog(): ContentCatalog {
+    const catalog = baseCatalog();
+    catalog.items.push(
+      { id: "vanilla:iron-ore", name: "Iron Ore", stackSize: 64 },
+      { id: "vanilla:iron-ingot", name: "Iron Ingot", stackSize: 64 },
+      { id: "vanilla:coal", name: "Coal", stackSize: 64 },
+    );
+    catalog.smelting = [{ id: "vanilla:iron-ingot-from-iron-ore", input: "vanilla:iron-ore", output: "vanilla:iron-ingot" }];
+    catalog.fuels = [{ itemId: "vanilla:coal", burnTicks: 1600 }];
+    return catalog;
+  }
+
+  it("accepts valid smelting recipes and fuel entries", () => {
+    expect(validateCatalog(furnaceCatalog())).toEqual([]);
+  });
+
+  it("rejects smelting recipes referencing unknown items and non-namespaced ids", () => {
+    const catalog = furnaceCatalog();
+    catalog.smelting = [{ id: "iron-ingot", input: "vanilla:missing", output: "vanilla:missing-out" }];
+    const errors = validateCatalog(catalog);
+    expect(errors.some((e) => e.path === "smelting[0].id")).toBe(true);
+    expect(errors.some((e) => e.path === "smelting[0].input")).toBe(true);
+    expect(errors.some((e) => e.path === "smelting[0].output")).toBe(true);
+  });
+
+  it("rejects fuel entries referencing unknown items and non-positive burn times", () => {
+    const catalog = furnaceCatalog();
+    catalog.fuels = [
+      { itemId: "vanilla:missing", burnTicks: 1600 },
+      { itemId: "vanilla:coal", burnTicks: 0 },
+    ];
+    const errors = validateCatalog(catalog);
+    expect(errors.some((e) => e.path === "fuels[0].itemId")).toBe(true);
+    expect(errors.some((e) => e.path === "fuels[1].burnTicks")).toBe(true);
+  });
+
+  it("rejects duplicate smelting ids and duplicate fuel entries", () => {
+    const catalog = furnaceCatalog();
+    catalog.smelting = [
+      { id: "vanilla:dup", input: "vanilla:iron-ore", output: "vanilla:iron-ingot" },
+      { id: "vanilla:dup", input: "vanilla:coal", output: "vanilla:dirt" },
+    ];
+    catalog.fuels = [
+      { itemId: "vanilla:coal", burnTicks: 1600 },
+      { itemId: "vanilla:coal", burnTicks: 300 },
+    ];
+    const errors = validateCatalog(catalog);
+    expect(errors.some((e) => e.path === "smelting[1].id" && e.message.includes("duplicate"))).toBe(true);
+    expect(errors.some((e) => e.path === "fuels[1].itemId" && e.message.includes("duplicate"))).toBe(true);
+  });
+
+  it("rejects duplicate smelting inputs even with distinct ids", () => {
+    const catalog = furnaceCatalog();
+    catalog.smelting = [
+      { id: "vanilla:ingot", input: "vanilla:iron-ore", output: "vanilla:iron-ingot" },
+      { id: "vanilla:other", input: "vanilla:iron-ore", output: "vanilla:dirt" },
+    ];
+    const errors = validateCatalog(catalog);
+    expect(errors.some((e) => e.path === "smelting[1].input" && e.message.includes("duplicate"))).toBe(true);
+  });
+});

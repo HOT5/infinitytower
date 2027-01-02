@@ -1,5 +1,6 @@
 import type { ContentCatalog, CoreAction, CoreStage, StageContext } from "./contracts";
 import { craftingStages } from "./crafting";
+import { furnaceStages } from "./furnace";
 import { inventoryStages } from "./inventory";
 import { miningStages } from "./mining";
 import { createRng } from "./rng";
@@ -29,7 +30,7 @@ const profileStage: CoreStage = {
   },
 };
 
-export const coreStages: readonly CoreStage[] = [timeStage, profileStage, ...inventoryStages, ...miningStages, ...craftingStages];
+export const coreStages: readonly CoreStage[] = [timeStage, profileStage, ...inventoryStages, ...miningStages, ...craftingStages, ...furnaceStages];
 
 export function createKernel(input: {
   content: ContentCatalog;

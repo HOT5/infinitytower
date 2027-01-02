@@ -1546,3 +1546,13 @@ body:has(.core-screen) { display: block; overflow: auto; background: var(--bg-de
 .core-crafting .recipe-info { display: grid; gap: 3px; }
 .core-crafting .recipe-output { font-weight: 700; }
 .core-crafting .recipe-inputs { font-size: 12px; }
+.core-furnace .furnace-status { display: grid; gap: 6px; }
+.core-furnace .furnace-slot { font-weight: 700; }
+.core-furnace .furnace-smelt { color: var(--mut); }
+.core-furnace .furnace-smelt.smelting { color: var(--gold); }
+.core-furnace .furnace-bar { height: 10px; overflow: hidden; border: 1px solid var(--edge); border-radius: var(--sketch-radius); background: var(--panel-2); }
+.core-furnace .furnace-bar-fill { height: 100%; background: var(--gold); }
+.core-furnace .furnace-recipes { display: grid; gap: 8px; }
+.core-furnace .furnace-fuels { display: grid; gap: 8px; }
+.core-furnace .furnace-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 8px 10px; border: 1px solid var(--edge); border-radius: var(--sketch-radius); background: var(--panel-2); }
+.core-furnace .furnace-row-label { font-size: 13px; }

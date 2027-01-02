@@ -13,6 +13,7 @@ export const vanillaBaseCatalog: ContentCatalog = {
     { id: "vanilla:ender-pearl", name: "Ender Pearl", stackSize: 16 },
     { id: "vanilla:coal", name: "Coal", stackSize: 64 },
     { id: "vanilla:iron-ore", name: "Iron Ore", stackSize: 64 },
+    { id: "vanilla:iron-ingot", name: "Iron Ingot", stackSize: 64 },
     { id: "vanilla:lapis-lazuli", name: "Lapis Lazuli", stackSize: 64 },
     { id: "vanilla:log", name: "Log", stackSize: 64 },
     { id: "vanilla:planks", name: "Planks", stackSize: 64 },
@@ -79,5 +80,12 @@ export const vanillaBaseCatalog: ContentCatalog = {
       ],
       output: { itemId: "vanilla:stone-pickaxe", count: 1 },
     },
+  ],
+  smelting: [
+    { id: "vanilla:iron-ingot-from-iron-ore", input: "vanilla:iron-ore", output: "vanilla:iron-ingot" },
+  ],
+  fuels: [
+    { itemId: "vanilla:coal", burnTicks: 1600 },
+    { itemId: "vanilla:planks", burnTicks: 300 },
   ],
 };

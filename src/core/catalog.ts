@@ -1,4 +1,4 @@
-import type { CatalogError, ContentCatalog, DropEntry, ItemCount, PickaxeTier, RecipeDef } from "./contracts";
+import type { CatalogError, ContentCatalog, DropEntry, FuelDef, ItemCount, PickaxeTier, RecipeDef, SmeltRecipe } from "./contracts";
 import { GRID_HEIGHT, GRID_WIDTH } from "./crafting";
 
 const NAMESPACED_ID = /^[a-z0-9-]+:[a-z0-9_-]+$/;
@@ -77,6 +77,48 @@ function checkRecipes(errors: CatalogError[], recipes: readonly RecipeDef[] | un
     checkCell(errors, `${path}.output`, recipe?.output, itemIds);
   });
   checkDuplicates(errors, "recipes", recipes.map((recipe) => String(recipe?.id)));
+}
+
+function checkSmelting(errors: CatalogError[], smelting: readonly SmeltRecipe[] | undefined, itemIds: Set<string>): void {
+  if (smelting === undefined) return;
+  if (!Array.isArray(smelting)) {
+    errors.push({ path: "smelting", message: "smelting must be an array" });
+    return;
+  }
+  const seenInputs = new Map<string, number>();
+  smelting.forEach((recipe, index) => {
+    const path = `smelting[${index}]`;
+    checkId(errors, path, recipe?.id);
+    if (typeof recipe?.input !== "string" || !itemIds.has(recipe.input)) {
+      errors.push({ path: `${path}.input`, message: `unknown item reference "${String(recipe?.input)}"` });
+    } else {
+      const first = seenInputs.get(recipe.input);
+      if (first === undefined) seenInputs.set(recipe.input, index);
+      else errors.push({ path: `${path}.input`, message: `duplicate smelting input "${recipe.input}" (first seen at smelting[${first}])` });
+    }
+    if (typeof recipe?.output !== "string" || !itemIds.has(recipe.output)) {
+      errors.push({ path: `${path}.output`, message: `unknown item reference "${String(recipe?.output)}"` });
+    }
+  });
+  checkDuplicates(errors, "smelting", smelting.map((recipe) => String(recipe?.id)));
+}
+
+function checkFuels(errors: CatalogError[], fuels: readonly FuelDef[] | undefined, itemIds: Set<string>): void {
+  if (fuels === undefined) return;
+  if (!Array.isArray(fuels)) {
+    errors.push({ path: "fuels", message: "fuels must be an array" });
+    return;
+  }
+  fuels.forEach((fuel, index) => {
+    const path = `fuels[${index}]`;
+    if (typeof fuel?.itemId !== "string" || !itemIds.has(fuel.itemId)) {
+      errors.push({ path: `${path}.itemId`, message: `unknown item reference "${String(fuel?.itemId)}"` });
+    }
+    if (typeof fuel?.burnTicks !== "number" || !Number.isFinite(fuel.burnTicks) || fuel.burnTicks <= 0) {
+      errors.push({ path: `${path}.burnTicks`, message: `burnTicks must be a finite number > 0, got ${String(fuel?.burnTicks)}` });
+    }
+  });
+  checkDuplicates(errors, "fuels", fuels.map((fuel) => String(fuel?.itemId)));
 }
 
 function checkDropEntries(errors: CatalogError[], path: string, entries: DropEntry[], itemIds: Set<string>): void {
@@ -166,6 +208,8 @@ export function validateCatalog(catalog: ContentCatalog): CatalogError[] {
   checkDuplicates(errors, "items", catalog.items.map((item) => String(item?.id)));
 
   checkRecipes(errors, catalog.recipes, itemIds);
+  checkSmelting(errors, catalog.smelting, itemIds);
+  checkFuels(errors, catalog.fuels, itemIds);
 
   catalog.blocks.forEach((block, index) => {
     const path = `blocks[${index}]`;
