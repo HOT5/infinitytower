@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { App } from "../../src/ui/App";
 
 beforeEach(() => {
@@ -27,6 +27,20 @@ describe("core shell smoke", () => {
     window.history.replaceState({}, "", "/?core=1");
     render(<App />);
     expect(localStorage.getItem("it-core-profile")).toBeNull();
+  });
+
+  it("opens the inventory screen from the core shell in Forest order", () => {
+    window.history.replaceState({}, "", "/?core=1");
+    const { container } = render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Inventory" }));
+
+    const section = container.querySelector(".core-inventory");
+    expect(section).not.toBeNull();
+    const children = Array.from(section?.children ?? []);
+    expect(children[0]?.classList.contains("screen-title")).toBe(true);
+    expect(children[1]?.classList.contains("scene-surface")).toBe(true);
+    expect(children[2]?.classList.contains("panel")).toBe(true);
+    expect(container.querySelectorAll(".core-inventory .slot")).toHaveLength(36);
   });
 
   it("keeps the steam shell as the default route", () => {

@@ -29,6 +29,20 @@ describe("core save round-trip", () => {
     expect(loadCoreProfile(7)).toEqual(state);
   });
 
+  it("authored stacks with durability round-trip exactly", () => {
+    const state: CoreProfileState = {
+      ...createFreshProfile(7),
+      inventory: [
+        { itemId: "vanilla:dirt", count: "64" },
+        { itemId: "vanilla:dirt", count: "6" },
+        { itemId: "vanilla:ender-pearl", count: "16" },
+        { itemId: "vanilla:wooden-pickaxe", count: "1", durability: "59" },
+      ],
+    };
+    expect(saveCoreProfile(state)).toBe(true);
+    expect(loadCoreProfile(7)).toEqual(state);
+  });
+
   it("a fresh machine starts a fresh profile with no save present", () => {
     const state = loadCoreProfile(77);
     expect(state.seed).toBe(77);

@@ -16,4 +16,5 @@ Domain vocabulary for Infiniti Tower. Keep entries one line each: term — defin
 - **Stacked PR** — each engine-refactor stage branches from the previous stage's head branch; PRs merge in stack order, branches are never deleted early.
 - **Forest order** — the screen layout rule: title → scene → content.
 - **Core kernel** — the new pure simulation core under `src/core/` (Item 258 rebuild): deterministic stage-fold kernel, load-time catalog validator, `core-profile` v1 save with no migration; the old layers retire at cutover.
+- **Item stack** — a group of identical items in one inventory slot, capped by the authored stack size (64 default; 16 and 1 exceptions); durability-bearing items never stack. Inventory ops (add/remove/split/move) are pure core functions behind the stage seam.
 - **Confidence label** — PR label (`confidence:high|medium|low`) set by the coordinator; auto-merge only for high with green CI.
