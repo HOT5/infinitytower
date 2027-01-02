@@ -94,7 +94,7 @@ export function applyWalkthroughStep(state: SteamState, step: WalkthroughStep, c
   return transition.state;
 }
 
-function withTutorialDone(state: SteamState): SteamState {
+export function withTutorialDone(state: SteamState): SteamState {
   const facts = { ...state.facts };
   for (const quest of QUESTS) {
     if (quest.chapter === "Tutorial") facts[quest.id] = true;
