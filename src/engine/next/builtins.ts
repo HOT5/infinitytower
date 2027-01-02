@@ -1,6 +1,7 @@
 import { steamCatalog } from "../../content/steam/catalog";
 import { Decimal, ZERO, d } from "./decimal";
 import { createStockModule } from "./modules/stock/stock";
+import { legacyModule } from "./modules/legacy/legacy";
 import { steamModule } from "./modules/steam/steam";
 import type { ModuleContext, ModuleDescriptor, ModuleTransition } from "./registry";
 
@@ -21,7 +22,7 @@ interface OrderSlice {
 }
 
 export const stockModule = createStockModule(steamCatalog.resources);
-export { steamModule };
+export { steamModule, legacyModule };
 
 function pressErrors(state: unknown): string[] {
   if (typeof state !== "object" || state === null) return ["state"];
@@ -163,5 +164,5 @@ export const orderModule: ModuleDescriptor = {
 };
 
 export function testBuiltins(): ModuleDescriptor[] {
-  return [stockModule, steamModule, pressModule, orderModule];
+  return [stockModule, steamModule, legacyModule, pressModule, orderModule];
 }

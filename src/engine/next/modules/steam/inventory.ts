@@ -1,5 +1,6 @@
+import { ZERO } from "../../decimal";
 import type { ModuleContext, ModuleTransition } from "../../registry";
-import { validStockState, type StockResult } from "../stock/stock";
+import { creditStock, debitStock, validStockState, type StockResult } from "../stock/stock";
 import type { StockState } from "../stock/model";
 import type { SteamState } from "./model";
 
@@ -49,4 +50,26 @@ export function transition(
 
 export function blocked(state: SteamState, blockReason: string): ModuleTransition {
   return { state, blockReason, facts: [] };
+}
+
+export function synchronizeInventory(
+  before: SteamState,
+  after: SteamState,
+  context: ModuleContext,
+): InventoryUpdate {
+  if (context.modules.stock === undefined) {
+    return { state: after, stock: null, blockReason: null };
+  }
+  const operations: ((stock: StockState) => StockResult)[] = [];
+  const resourceIds = new Set([...Object.keys(before.inventory), ...Object.keys(after.inventory)]);
+  for (const resourceId of resourceIds) {
+    const prior = before.inventory[resourceId] ?? ZERO;
+    const next = after.inventory[resourceId] ?? ZERO;
+    if (next.gt(prior)) {
+      operations.push((stock) => creditStock(stock, { [resourceId]: next.sub(prior) }));
+    } else if (next.lt(prior)) {
+      operations.push((stock) => debitStock(stock, { [resourceId]: prior.sub(next) }));
+    }
+  }
+  return updateInventory(after, context, operations);
 }
