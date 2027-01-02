@@ -36,7 +36,10 @@ UI shell (six-tab rail, Forest first, code-drawn scenes, Excalifont).
   ore-processing chains, machine recipes, dependency data. Regeneration
   tools: `C:/Users/danii/orca/questbook-tools/`.
 - **In progress**: Item 258 — MC 1.7.10 core rebuild (spec written at
-  `specs/258-mc1710-core-engine/`; plan step pending).
+  `specs/258-mc1710-core-engine/`; plan step pending). Story 01 (Item 259)
+  delivered on stacked branch `HOT5/258-story01-core-kernel`: pure
+  `src/core/` kernel + catalog validator + `core-profile` v1 save + `?core`
+  boot shell; old layers untouched until cutover.
 
 ## 2. Engine Refactor Roadmap (stages 0–6) — SUPERSEDED
 
@@ -69,6 +72,20 @@ owns its exact contract.
 
 One line each; specs carry the detail.
 
+- **258/01 — Core kernel skeleton + fresh save + boot shell** — pure
+  `src/core/` kernel (stage seam, seeded RNG threaded through state),
+  load-time catalog validator, `core-profile` v1 save (no migration;
+  corrupt/unknown/old-format → fresh + console warning, checksummed
+  writes), `?core` boot shell with Settings screen in Forest order;
+  stacked branch `HOT5/258-story01-core-kernel`, not yet on `main`.
+  Ponytail deferrals (owner rule 1: no code comments, so recorded here):
+  new core re-authors mulberry32 instead of importing `src/engine/rng.ts`
+  (ceiling: duplication until cutover, story 14); seed catalog lives in
+  `src/core/vanillaBase.ts` (ceiling: skeleton seed, FR-012 full vanilla
+  tables land via the content pipeline in later stories); persistence is
+  visibilitychange/pagehide saves only (ceiling: no autosave interval,
+  story 13 owns cadence); FNV-1a payload checksum (ceiling: non-cryptographic,
+  fine for torn-write detection).
 - **238 — Gathering Hand tab** — a Hand tab with animal drop sources; selected
   Hand portrait pinned beside Friendly animals.
 - **229 — Cobblestone + GTNH furnace recipe** — cobblestone item and its
@@ -157,3 +174,4 @@ another star. One era at a time — specced only when the previous ships.
 | 2026-12-28 | UI verification is element-by-element vs the mockup before reporting done; Forest screen order title → scene → content | Owner fidelity rules (now Constitution IX) |
 | 2027-01-02 | Constitution v4.0.0 rewrite; engine refactor to `src/engine/next/` adopted (Principle VI, stages 0–6); ledger trimmed | Match current reality; pure core with parity oracle and stacked PRs |
 | 2027-01-02 | MC 1.7.10 core rebuild adopted (Item 258, ADR 0002, constitution v5.0.0): vanilla base mechanics + GTNH content layer, panel-based combat, parity oracle retired, fresh saves/no migration, staged PRs alongside the old stack with cutover at the end | Owner grilling session 2027-01-02; spec `specs/258-mc1710-core-engine/spec.md` |
+| 2027-01-02 | Story 01: new core lives in `src/core/` (kernel + stage seam, catalog validator, `core-profile` v1 save, `?core` shell route); old layers stay untouched until cutover; wall clock enters only at the UI seam, never under `src/core/` | Item 259 brief; FR-014/FR-016/FR-018 |

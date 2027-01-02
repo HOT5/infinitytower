@@ -1,0 +1,27 @@
+export interface ItemStack {
+  itemId: string;
+  count: string;
+  durability?: string;
+}
+
+export interface CoreProfileState {
+  version: number;
+  seed: number;
+  rngState: number;
+  elapsedMs: number;
+  ticks: number;
+  inventory: ItemStack[];
+  settings: Record<string, string | number | boolean>;
+}
+
+export function createFreshProfile(seed: number): CoreProfileState {
+  return {
+    version: 1,
+    seed: seed >>> 0,
+    rngState: seed >>> 0,
+    elapsedMs: 0,
+    ticks: 0,
+    inventory: [],
+    settings: {},
+  };
+}
