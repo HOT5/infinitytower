@@ -74,7 +74,10 @@ export function splitStack(inventory: ItemStack[], slot: number, count: number):
   const current = countOf(stack);
   const moved = Math.min(count, current - 1);
   if (moved <= 0) return inventory;
-  return [...inventory, { ...stack, count: String(moved) }];
+  const next = [...inventory];
+  next[slot] = { ...stack, count: String(current - moved) };
+  next.push({ ...stack, count: String(moved) });
+  return next;
 }
 
 export function moveStack(
