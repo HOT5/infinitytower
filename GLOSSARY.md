@@ -1,0 +1,16 @@
+# Glossary
+
+Domain vocabulary for Infiniti Tower. Keep entries one line each: term — definition.
+
+- **Infiniti Tower** — the browser incremental game in this repo: React 18 + Vite 5 + TypeScript, Canvas 2D rendering, GTNH-flavored progression.
+- **Steam age** — the early-game tier of progression (steam machines, coal, bronze-tier processing).
+- **Vein** — a procedurally generated ore deposit (GTNH-style) mined cell by cell; vein mixes assign primary/secondary/in-between/sporadic materials.
+- **Bridge module** — the engine module that connects vein mining output to the stock/steam inventory through checked transactions.
+- **Stock module** — the engine module that owns inventory mutations through checked debit/credit/reserve operations.
+- **Pure core / engine next** — the new simulation engine under `src/engine/next/`: host, registry, modules, codecs. No React, no storage, no wall-clock.
+- **Parity oracle** — the shipped engine (`src/engine/`, `src/state/`); the new core must reproduce its observable behavior command by command.
+- **Compat layer** — `src/state/compat.ts`: preserves the shipped store/selectors API while the new engine becomes the authority underneath.
+- **Envelope v1** — the new outer save format in IndexedDB: source digest, parent revision, module payloads, pinned catalog, RNGs, jobs, sequence, committed time.
+- **Stacked PR** — each engine-refactor stage branches from the previous stage's head branch; PRs merge in stack order, branches are never deleted early.
+- **Forest order** — the screen layout rule: title → scene → content.
+- **Confidence label** — PR label (`confidence:high|medium|low`) set by the coordinator; auto-merge only for high with green CI.
