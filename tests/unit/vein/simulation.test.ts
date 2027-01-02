@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { d, ZERO, type Decimal } from "../../../src/lib/decimal";
+import { d, Decimal, ZERO } from "../../../src/lib/decimal";
 import { layerBlockBudget, VEIN_LAYER_COUNT, veinContent } from "../../../src/content/veins";
 import {
   applyVeinCommand,
   createInitialVeinState,
   equippedLevel,
 } from "../../../src/engine/vein";
+import { compileVeinCatalog, type VeinCatalog } from "../../../src/engine/next/modules/vein/content";
+import type { VeinSlice, VeinSliceTransition } from "../../../src/engine/next/modules/vein/model";
+import {
+  applyVeinCommand as nextApplyVeinCommand,
+  createInitialVeinSlice,
+} from "../../../src/engine/next/modules/vein/simulation";
+import type { StockState } from "../../../src/engine/next/modules/stock/model";
+import { creditStock, debitStock } from "../../../src/engine/next/modules/stock/stock";
 import { createRng, nextRng } from "../../../src/engine/rng";
 import { VEIN_SAVE_VERSION, deserializeVein, serializeVein } from "../../../src/engine/save/schema";
 import type { RngState, VeinCell, VeinCommand, VeinState } from "../../../src/engine/model";
@@ -205,5 +213,109 @@ describe("vein save load — stored remainders survive and keep mining safely", 
       if (step > 4 && !state.cells[1].identified) break;
     }
     expect(rng.counter).toBeGreaterThan(0);
+  });
+});
+
+describe("next simulation parity against the shipped oracle", () => {
+  function veinText(state: VeinState | VeinSlice): string {
+    const { rng, cells, pickaxesOwned, characterCell } = state;
+    return JSON.stringify(
+      { rng, cells, pickaxesOwned, characterCell },
+      (_key, entry: unknown) => (entry instanceof Decimal ? entry.toString() : entry),
+    );
+  }
+
+  function pickSessionCommand(
+    rng: RngState,
+    cells: readonly VeinCell[],
+  ): { command: VeinCommand; rng: RngState } {
+    const identified: number[] = [];
+    for (let index = 0; index < cells.length; index += 1) {
+      if (cells[index].identified) identified.push(index);
+    }
+    const options: VeinCommand[] = [
+      { kind: "discover" },
+      { kind: "mineBlock" },
+      { kind: "craftPickaxe", tier: 1 },
+      { kind: "craftPickaxe", tier: 2 },
+      { kind: "craftPickaxe", tier: 3 },
+    ];
+    for (const index of identified) options.push({ kind: "mineVein", cellIndex: index });
+    const roll = nextRng(rng);
+    return { command: options[Math.floor(roll.value * options.length)], rng: roll.rng };
+  }
+
+  function applyWithStock(
+    slice: VeinSlice,
+    command: VeinCommand,
+    catalog: VeinCatalog,
+    stock: StockState,
+  ): { transition: VeinSliceTransition; stock: StockState } {
+    const transition = nextApplyVeinCommand(slice, command, catalog);
+    if (transition.blockReason !== null || transition.spend === undefined) {
+      return { transition, stock };
+    }
+    const debited = debitStock(stock, transition.spend);
+    if (debited.blockReason !== null) {
+      return { transition: { state: slice, blockReason: debited.blockReason }, stock };
+    }
+    return { transition, stock: debited.state };
+  }
+
+  function amountText(amounts: Record<string, Decimal> | undefined): Record<string, string> {
+    return Object.fromEntries(Object.entries(amounts ?? {}).map(([id, qty]) => [id, qty.toString()]));
+  }
+
+  function runSession(seed: string, nowMs: number, steps: number, withInputs: boolean): void {
+    const catalog = compileVeinCatalog(veinContent);
+    let rng = createRng(seed);
+    let oracle = createInitialVeinState(nowMs, veinContent);
+    let slice = createInitialVeinSlice(nowMs, catalog);
+    expect(veinText(slice)).toBe(veinText(oracle));
+    const start: Record<string, Decimal> = withInputs
+      ? { wood: d(10), flint: d(5), copperIngot: d(5), ironIngot: d(8) }
+      : {};
+    let inventory: Record<string, Decimal> = { ...start };
+    let stock: StockState = {
+      inventory: Object.fromEntries(Object.entries(start).map(([id, qty]) => [id, qty])),
+      reserved: {},
+    };
+    for (let step = 0; step < steps; step += 1) {
+      const picked = pickSessionCommand(rng, oracle.cells);
+      rng = picked.rng;
+      const before = oracle.cells;
+      const oracleTransition = applyVeinCommand(oracle, picked.command, veinContent, inventory);
+      const applied = applyWithStock(slice, picked.command, catalog, stock);
+      stock = applied.stock;
+      expect(applied.transition.blockReason).toBe(oracleTransition.blockReason);
+      expect(veinText(applied.transition.state)).toBe(veinText(oracleTransition.state));
+      expect(amountText(applied.transition.gain)).toEqual(amountText(oracleTransition.gain));
+      expect(amountText(applied.transition.spend)).toEqual(amountText(oracleTransition.spend));
+      if (oracleTransition.blockReason === null) {
+        for (const [id, qty] of Object.entries(oracleTransition.gain ?? {})) {
+          inventory = { ...inventory, [id]: (inventory[id] ?? ZERO).add(qty) };
+        }
+        for (const [id, qty] of Object.entries(oracleTransition.spend ?? {})) {
+          inventory = { ...inventory, [id]: (inventory[id] ?? ZERO).sub(qty) };
+        }
+        if (applied.transition.gain !== undefined) {
+          const credited = creditStock(stock, applied.transition.gain);
+          expect(credited.blockReason).toBeNull();
+          stock = credited.state;
+        }
+      }
+      assertRespawnFresh(before, oracleTransition.state.cells, `${seed} step ${step}`);
+      oracle = oracleTransition.state;
+      slice = applied.transition.state;
+    }
+    if (withInputs) expect(equippedLevel(oracle)).toBeGreaterThanOrEqual(1);
+  }
+
+  it("matches applyVeinCommand command-for-command across a seeded session with inputs", () => {
+    runSession("next-parity-1", 0, 3000, true);
+  });
+
+  it("agrees on a second seeded session with an empty ledger", () => {
+    runSession("next-parity-2", 7, 1500, false);
   });
 });
