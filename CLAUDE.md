@@ -20,7 +20,7 @@ All quality gates must be green before merging: **typecheck**, **lint**, **test*
 
 ## What This Game Is
 
-**Infinity Miner** — a browser idle/incremental mining game (React 18 + Vite + TypeScript; Canvas 2D + DOM rendering). Mechanics are GTNH-flavored: a quest-book progression from the Stone Age toward Steam Age power — hand gathering, crafting, furnace/machine recipes, layered ore veins, steam ticks. **There is no combat anywhere** — no enemies, no HP, no attack/defence, and no countdowns or buried goals: objectives are always visible. Hazards (cave-ins, radiation, depleting veins) are environmental modifiers resolved by the extraction pipeline, never by fighting.
+**Infinity Miner** — a browser idle/incremental mining game (React 18 + Vite + TypeScript; Canvas 2D + DOM rendering). Mechanics pair a vanilla Minecraft 1.7.10 base ruleset (crafting, smelting, mining drops, tool/armor durability, mob loot) with a GTNH content layer (recipes, quests, machine stats; GTNH wins conflicts): a quest-book progression from the Stone Age toward Steam Age power — hand gathering, crafting, furnace/machine recipes, layered ore veins, steam ticks. **Combat is panel-based** (owner decision 2027-01-02, Constitution VII v5.0.0, ADR 0002): MC 1.7.10 damage/armor formulas, equipment tiers, mob loot tables, click/auto attack — no real-time movement, no world. There are no countdowns or buried goals: objectives are always visible. Hazards (cave-ins, radiation, depleting veins) remain environmental modifiers resolved by the extraction pipeline.
 
 ## Architecture
 
@@ -47,7 +47,7 @@ content/ → engine/ → state/ → ui/
 
 **`src/content/mining.ts`** — The single source of truth for all authored game content. Load-time validated.
 
-## Non-Negotiable Invariants (Constitution v4.0.0 — Principles I–IX + Owner Operating Rules)
+## Non-Negotiable Invariants (Constitution v5.0.0 — Principles I–IX + Owner Operating Rules)
 
 1. **Spec-Driven Development** — No feature ships without a spec in `specs/NNN-<name>/spec.md`. Flow: `constitution → spec → plan → tasks → implement`. Bugs fixing code-doesn't-match-spec need no spec update; bugs changing intended behavior do.
 
@@ -59,7 +59,7 @@ content/ → engine/ → state/ → ui/
 
 5. **Save Versioning** — Every breaking state change bumps the save version and ships a forward migration. Current: coal v21, steam v30, vein v4. `loadGame()` never throws to the UI — malformed/unknown saves start fresh with a console warning.
 
-6. **Composable Extraction Resolver (Constitution II/IV/VII)** — One pure `resolve()` folds ordered pure stages. New mechanics are data + one new stage handler. No combat code anywhere: no HP, attack, defence, or enemy AI. The smoke test has a combat-regex gate that fails the build if any of those words leak into the rendered UI.
+6. **Composable Extraction Resolver (Constitution II/IV/VII)** — One pure `resolve()` folds ordered pure stages. New mechanics are data + one new stage handler. Combat is panel-based (Constitution VII v5.0.0, ADR 0002): MC 1.7.10 damage/armor formulas, equipment tiers, mob loot tables, click/auto attack; no real-time movement, no world. The smoke test's combat-regex gate guards the gathering/mining surfaces (forest, mine, hand, workshop); combat screens are exempt.
 
 7. **Frontend-Design Skill Gate (Principle IX)** — Any change touching the visual/interactive surface (React components, CSS, layout, interaction patterns) MUST invoke `/frontend-design` before implementation begins. Data/engine-only changes skip this gate. When a designer mockup exists, fidelity is verified element by element before the UI is reported done; the Forest tab renders strictly title → scene → content.
 
@@ -69,7 +69,7 @@ content/ → engine/ → state/ → ui/
 
 10. **No Code Comments (Owner Rule 1)** — No comments in any file; deliberate simplifications are recorded in the spec/plan/ledger, never in code.
 
-11. **Engine Refactor (Principle VI)** — The pure core lands under `src/engine/next/` (host, registry, modules: stock, steam, production, legacy, vein, bridge; codecs; persistence envelope v1). The old engine is the parity oracle until cutover; a compat layer carries the store/UI across the flip; the refactor ships as stacked PRs (stages 0–6).
+11. **MC 1.7.10 Core Rebuild (Principle VI)** — The new core engine is written from scratch (vanilla MC 1.7.10 base mechanics + GTNH content layer; Item 258, ADR 0002), shipped as stacked PRs from `origin/main` alongside the existing stack. The parity oracle retires (behavior parity is not a goal); cutover removes the shipped `src/engine/`, `src/engine/next/`, and `src/state/compat.ts`; saves use a new format with no migration — all profiles start fresh.
 
 ## SDD Workflow (Mandatory)
 
@@ -117,11 +117,11 @@ An experimental **`coal-era`** branch carries the "Power Era MVP" sandbox (Featu
 
 **Research KB (Obsidian):** a combined GTNH + Twist Space Technology + GT: Not Leisure questbook vault at `C:/Users/danii/orca/questbook-vault` (~3.8k quests / 50 chapters) with ore-processing chains, machine-recipe and dependency data — collected from the modpack repos plus a GTNH 2.9.3 server-pack runtime recipe dump. It is the reference source for authoring GregTech-accurate content; regeneration tools live in `C:/Users/danii/orca/questbook-tools/`.
 
-No single active spec — features ship strictly sequentially through the SDD flow (Constitution v4.0.0, Development Workflow); `specs/` is the numbered history.
+No single active spec — features ship strictly sequentially through the SDD flow (Constitution v5.0.0, Development Workflow); `specs/` is the numbered history.
 
 ## Key Files for Context
 
-- `.specify/memory/constitution.md` — 9 governing principles + Owner Operating Rules (v4.0.0; read before any architectural change)
+- `.specify/memory/constitution.md` — 9 governing principles + Owner Operating Rules (v5.0.0; read before any architectural change)
 - `.specify/memory/roadmap.md` — Feature Ledger; current state + decision log; update after every story
 - `src/content/mining.ts` — all authored game content
 - `src/engine/steam.ts` — Steam Age engine module (commands, goals, machine state)
