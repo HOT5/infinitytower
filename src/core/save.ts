@@ -38,6 +38,17 @@ function isItemStack(value: unknown): value is ItemStack {
   return true;
 }
 
+function isMineNodes(value: unknown): boolean {
+  if (!isPlainObject(value)) return false;
+  return Object.values(value).every(
+    (node) =>
+      isPlainObject(node) &&
+      typeof node.progress === "number" &&
+      Number.isInteger(node.progress) &&
+      node.progress >= 0,
+  );
+}
+
 function isProfilePayload(value: unknown): value is CoreProfileState {
   if (!isPlainObject(value)) return false;
   if (value.version !== CORE_SAVE_VERSION) return false;
@@ -46,6 +57,7 @@ function isProfilePayload(value: unknown): value is CoreProfileState {
   if (typeof value.elapsedMs !== "number" || !Number.isFinite(value.elapsedMs)) return false;
   if (typeof value.ticks !== "number" || !Number.isInteger(value.ticks)) return false;
   if (!Array.isArray(value.inventory) || !value.inventory.every(isItemStack)) return false;
+  if (value.nodes !== undefined && !isMineNodes(value.nodes)) return false;
   if (!isPlainObject(value.settings)) return false;
   return Object.values(value.settings).every(
     (entry) => typeof entry === "string" || typeof entry === "number" || typeof entry === "boolean",

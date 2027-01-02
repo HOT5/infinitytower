@@ -5,8 +5,9 @@ import { vanillaBaseCatalog } from "../../../src/core/vanillaBase";
 
 function baseCatalog(): ContentCatalog {
   return {
+    tiers: [],
     items: [{ id: "vanilla:dirt", name: "Dirt", stackSize: 64 }],
-    blocks: [{ id: "vanilla:dirt", name: "Dirt", hardness: 0.5, drops: [{ item: "vanilla:dirt", min: 1, max: 1 }] }],
+    blocks: [{ id: "vanilla:dirt", name: "Dirt", hardness: 0.5, requiredTier: 0, drops: [{ item: "vanilla:dirt", min: 1, max: 1 }] }],
     mobs: [],
   };
 }
@@ -54,7 +55,7 @@ describe("content catalog validator", () => {
 
   it("rejects negative hardness and inverted drop ranges", () => {
     const catalog = baseCatalog();
-    catalog.blocks = [{ id: "vanilla:bad", name: "Bad", hardness: -1, drops: [{ item: "vanilla:dirt", min: 3, max: 1 }] }];
+    catalog.blocks = [{ id: "vanilla:bad", name: "Bad", hardness: -1, requiredTier: 0, drops: [{ item: "vanilla:dirt", min: 3, max: 1 }] }];
     const errors = validateCatalog(catalog);
     expect(errors.some((e) => e.path === "blocks[0].hardness")).toBe(true);
     expect(errors.some((e) => e.path === "blocks[0].drops[0]" && e.message.includes("max"))).toBe(true);
@@ -70,7 +71,56 @@ describe("content catalog validator", () => {
   });
 
   it("rejects a malformed catalog shape", () => {
-    const errors = validateCatalog({ items: [], blocks: null as unknown as [], mobs: [] });
+    const errors = validateCatalog({ tiers: [], items: [], blocks: null as unknown as [], mobs: [] });
     expect(errors.some((e) => e.path === "catalog")).toBe(true);
+  });
+
+  it("rejects negative required tiers on blocks", () => {
+    const catalog = baseCatalog();
+    catalog.blocks = [{ id: "vanilla:bad", name: "Bad", hardness: 1, requiredTier: -1, drops: [] }];
+    const errors = validateCatalog(catalog);
+    expect(errors.some((e) => e.path === "blocks[0].requiredTier")).toBe(true);
+  });
+
+  it("rejects items referencing an unknown pickaxe tier", () => {
+    const catalog = baseCatalog();
+    catalog.tiers = [{ tier: 1, name: "Wooden", durability: 59 }];
+    catalog.items = [{ id: "vanilla:pick", name: "Pick", stackSize: 1, durability: 59, tier: 9 }];
+    const errors = validateCatalog(catalog);
+    expect(errors.some((e) => e.path === "items[0].tier")).toBe(true);
+  });
+
+  it("rejects tiered items whose durability mismatches the tier table", () => {
+    const catalog = baseCatalog();
+    catalog.tiers = [{ tier: 1, name: "Wooden", durability: 59 }];
+    catalog.items = [{ id: "vanilla:pick", name: "Pick", stackSize: 1, durability: 60, tier: 1 }];
+    const errors = validateCatalog(catalog);
+    expect(errors.some((e) => e.path === "items[0].durability")).toBe(true);
+  });
+
+  it("rejects a tiered item with no durability", () => {
+    const catalog = baseCatalog();
+    catalog.tiers = [{ tier: 1, name: "Wooden", durability: 59 }];
+    catalog.items = [{ id: "vanilla:pick", name: "Pick", stackSize: 1, tier: 1 }];
+    const errors = validateCatalog(catalog);
+    expect(errors.some((e) => e.path === "items[0].durability" && e.message.includes("require durability"))).toBe(true);
+  });
+
+  it("rejects duplicate tier numbers", () => {
+    const catalog = baseCatalog();
+    catalog.tiers = [
+      { tier: 1, name: "Wooden", durability: 59 },
+      { tier: 1, name: "Stone", durability: 131 },
+    ];
+    const errors = validateCatalog(catalog);
+    expect(errors.some((e) => e.path === "tiers[1].id" && e.message.includes("duplicate"))).toBe(true);
+  });
+
+  it("accepts a catalog with tiers and matching tiered tools", () => {
+    const catalog = baseCatalog();
+    catalog.tiers = [{ tier: 1, name: "Wooden", durability: 59 }];
+    catalog.items = [{ id: "vanilla:pick", name: "Pick", stackSize: 1, durability: 59, tier: 1 }];
+    catalog.blocks = [{ id: "vanilla:stone", name: "Stone", hardness: 1.5, requiredTier: 1, drops: [{ item: "vanilla:pick", min: 1, max: 1 }] }];
+    expect(validateCatalog(catalog)).toEqual([]);
   });
 });

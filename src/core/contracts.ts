@@ -6,6 +6,7 @@ export interface ItemDef {
   name: string;
   stackSize: number;
   durability?: number;
+  tier?: number;
 }
 
 export interface DropEntry {
@@ -18,6 +19,7 @@ export interface BlockDef {
   id: string;
   name: string;
   hardness: number;
+  requiredTier: number;
   drops: DropEntry[];
 }
 
@@ -28,10 +30,17 @@ export interface MobDef {
   loot: DropEntry[];
 }
 
+export interface PickaxeTier {
+  tier: number;
+  name: string;
+  durability: number;
+}
+
 export interface ContentCatalog {
   items: ItemDef[];
   blocks: BlockDef[];
   mobs: MobDef[];
+  tiers: PickaxeTier[];
 }
 
 export interface CatalogError {
@@ -45,7 +54,8 @@ export type CoreAction =
   | { type: "inventory:add"; itemId: string; count: number }
   | { type: "inventory:remove"; itemId: string; count: number }
   | { type: "inventory:split"; slot: number; count: number }
-  | { type: "inventory:move"; from: number; to: number };
+  | { type: "inventory:move"; from: number; to: number }
+  | { type: "mine:block"; blockId: string };
 
 export interface StageContext {
   content: ContentCatalog;

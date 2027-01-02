@@ -1,4 +1,4 @@
-import type { CatalogError, ContentCatalog, DropEntry } from "./contracts";
+import type { CatalogError, ContentCatalog, DropEntry, PickaxeTier } from "./contracts";
 
 const NAMESPACED_ID = /^[a-z0-9-]+:[a-z0-9_-]+$/;
 
@@ -47,10 +47,32 @@ export function validateCatalog(catalog: ContentCatalog): CatalogError[] {
   const errors: CatalogError[] = [];
   const itemIds = new Set<string>();
 
-  if (!Array.isArray(catalog?.items) || !Array.isArray(catalog?.blocks) || !Array.isArray(catalog?.mobs)) {
-    errors.push({ path: "catalog", message: "catalog must have items, blocks, and mobs arrays" });
+  if (
+    !Array.isArray(catalog?.items) ||
+    !Array.isArray(catalog?.blocks) ||
+    !Array.isArray(catalog?.mobs) ||
+    !Array.isArray(catalog?.tiers)
+  ) {
+    errors.push({ path: "catalog", message: "catalog must have items, blocks, mobs, and tiers arrays" });
     return errors;
   }
+
+  const tiersByNumber = new Map<number, PickaxeTier>();
+  catalog.tiers.forEach((tier, index) => {
+    const path = `tiers[${index}]`;
+    if (!isInteger(tier?.tier) || tier.tier < 1) {
+      errors.push({ path: `${path}.tier`, message: `tier must be an integer >= 1, got ${String(tier?.tier)}` });
+    } else if (!tiersByNumber.has(tier.tier)) {
+      tiersByNumber.set(tier.tier, tier);
+    }
+    if (typeof tier?.name !== "string" || tier.name.length === 0) {
+      errors.push({ path: `${path}.name`, message: "name must be a non-empty string" });
+    }
+    if (!isInteger(tier?.durability) || tier.durability < 1) {
+      errors.push({ path: `${path}.durability`, message: `durability must be an integer >= 1, got ${String(tier?.durability)}` });
+    }
+  });
+  checkDuplicates(errors, "tiers", catalog.tiers.map((tier) => String(tier?.tier)));
 
   catalog.items.forEach((item, index) => {
     const path = `items[${index}]`;
@@ -65,6 +87,23 @@ export function validateCatalog(catalog: ContentCatalog): CatalogError[] {
     if (item?.durability !== undefined && (!isInteger(item.durability) || item.durability < 1)) {
       errors.push({ path: `${path}.durability`, message: `durability must be an integer >= 1, got ${String(item.durability)}` });
     }
+    if (item?.tier !== undefined) {
+      if (!isInteger(item.tier) || item.tier < 1) {
+        errors.push({ path: `${path}.tier`, message: `tier must be an integer >= 1, got ${String(item.tier)}` });
+      } else {
+        const tierEntry = tiersByNumber.get(item.tier);
+        if (tierEntry === undefined) {
+          errors.push({ path: `${path}.tier`, message: `unknown tier ${item.tier}` });
+        } else if (item.durability === undefined) {
+          errors.push({ path: `${path}.durability`, message: `tiered items require durability (tier ${item.tier} = ${tierEntry.durability})` });
+        } else if (item.durability !== tierEntry.durability) {
+          errors.push({
+            path: `${path}.durability`,
+            message: `durability ${String(item.durability)} does not match tier ${item.tier} durability ${tierEntry.durability}`,
+          });
+        }
+      }
+    }
   });
   checkDuplicates(errors, "items", catalog.items.map((item) => String(item?.id)));
 
@@ -76,6 +115,9 @@ export function validateCatalog(catalog: ContentCatalog): CatalogError[] {
     }
     if (typeof block?.hardness !== "number" || !Number.isFinite(block.hardness) || block.hardness < 0) {
       errors.push({ path: `${path}.hardness`, message: `hardness must be a finite number >= 0, got ${String(block?.hardness)}` });
+    }
+    if (!isInteger(block?.requiredTier) || block.requiredTier < 0) {
+      errors.push({ path: `${path}.requiredTier`, message: `requiredTier must be an integer >= 0, got ${String(block?.requiredTier)}` });
     }
     checkDropEntries(errors, `${path}.drops`, block?.drops, itemIds);
   });
