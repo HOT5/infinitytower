@@ -1,6 +1,7 @@
+import { VEIN_LAYER_COUNT, veinContent, type VeinContent } from "../../../content/veins";
+import { Decimal, ZERO } from "../decimal";
 import { miningContent } from "../../../content/mining";
 import type { SteamCatalog } from "../../../content/steam/catalog";
-import { ZERO } from "../decimal";
 import {
   isRecord,
   parseDecimal,
@@ -12,6 +13,9 @@ import {
   requireCount,
   requireFiniteNumber,
 } from "../modules/steam/migrate";
+import { veinErrors } from "../modules/vein/vein";
+import type { VeinSlice } from "../modules/vein/model";
+import type { VeinCell } from "../../model";
 import { furnaceFuels, furnaceSmeltables, isWholeAmount } from "../modules/steam/furnace";
 import type {
   ManualBatchState,
@@ -363,9 +367,115 @@ export function decodeStockPayload(raw: unknown): StockState {
   return state;
 }
 
+export interface SerializedVeinPayload {
+  rng: SerializedRng;
+  cells: {
+    mixId: string;
+    layerIndex: number;
+    remainders: [string, string, string, string];
+    discoveredProgress: number;
+    identified: boolean;
+  }[];
+  pickaxesOwned: number[];
+  characterCell: number;
+}
+
+export function encodeVeinPayload(state: VeinSlice): SerializedVeinPayload {
+  return {
+    rng: { ...state.rng },
+    cells: state.cells.map((cell) => ({
+      mixId: cell.mixId,
+      layerIndex: cell.layerIndex,
+      remainders: [
+        cell.remainders[0].toString(),
+        cell.remainders[1].toString(),
+        cell.remainders[2].toString(),
+        cell.remainders[3].toString(),
+      ],
+      discoveredProgress: cell.discoveredProgress,
+      identified: cell.identified,
+    })),
+    pickaxesOwned: [...state.pickaxesOwned],
+    characterCell: state.characterCell,
+  };
+}
+
+export function decodeVeinPayload(raw: unknown, content: VeinContent): VeinSlice {
+  if (!isRecord(raw)) throw new Error("invalid vein state");
+  const rng = parseRng(raw.rng);
+  if (!Array.isArray(raw.cells)) throw new Error("invalid cells");
+  if (raw.cells.length !== content.tuning.gridCells) {
+    throw new Error(`invalid cells length ${raw.cells.length}`);
+  }
+  const mixIds = new Set(content.mixes.map((mix) => mix.id));
+  const cells = raw.cells.map((rawCell, index) => {
+    const where = `cells[${index}]`;
+    if (!isRecord(rawCell)) throw new Error(`invalid ${where}`);
+    const mixId = rawCell.mixId;
+    if (typeof mixId !== "string" || !mixIds.has(mixId)) throw new Error(`unknown mix "${String(mixId)}"`);
+    const layerIndex = rawCell.layerIndex;
+    if (
+      typeof layerIndex !== "number" ||
+      !Number.isInteger(layerIndex) ||
+      layerIndex < 0 ||
+      layerIndex >= VEIN_LAYER_COUNT
+    ) {
+      throw new Error(`invalid ${where}.layerIndex`);
+    }
+    if (!Array.isArray(rawCell.remainders) || rawCell.remainders.length !== VEIN_LAYER_COUNT) {
+      throw new Error(`invalid ${where}.remainders`);
+    }
+    const remainders = rawCell.remainders.map((value, layer) => {
+      const qty = parseDecimal(value, `${where}.remainders[${layer}]`);
+      if (qty.lt(ZERO)) throw new Error(`negative remainder for ${where}.remainders[${layer}]`);
+      return qty;
+    }) as [Decimal, Decimal, Decimal, Decimal];
+    const discoveredProgress = rawCell.discoveredProgress;
+    if (
+      typeof discoveredProgress !== "number" ||
+      !Number.isInteger(discoveredProgress) ||
+      discoveredProgress < 0 ||
+      discoveredProgress > content.tuning.identificationThreshold
+    ) {
+      throw new Error(`invalid ${where}.discoveredProgress`);
+    }
+    if (typeof rawCell.identified !== "boolean") throw new Error(`invalid ${where}.identified`);
+    return { mixId, layerIndex, remainders, discoveredProgress, identified: rawCell.identified } satisfies VeinCell;
+  });
+  if (!Array.isArray(raw.pickaxesOwned)) throw new Error("invalid pickaxesOwned");
+  const pickaxesOwned = raw.pickaxesOwned.map((value, index) => {
+    if (
+      typeof value !== "number" ||
+      !Number.isSafeInteger(value) ||
+      value < 1 ||
+      value > content.pickaxes.length
+    ) {
+      throw new Error(`invalid pickaxesOwned[${index}]`);
+    }
+    return value;
+  });
+  const characterCell = raw.characterCell;
+  if (
+    typeof characterCell !== "number" ||
+    !Number.isInteger(characterCell) ||
+    characterCell < 0 ||
+    characterCell >= content.tuning.gridCells
+  ) {
+    throw new Error("invalid characterCell");
+  }
+  const state: VeinSlice = { rng, cells, pickaxesOwned, characterCell };
+  const errors = veinErrors(state);
+  if (errors.length > 0) throw new Error(`invalid vein slice: ${errors.join(", ")}`);
+  return state;
+}
+
 export interface ModuleCodec {
   encode(state: unknown): unknown;
   decode(raw: unknown, catalog: SteamCatalog): unknown;
+}
+
+export function decodeVeinModulePayload(raw: unknown): VeinSlice {
+  return decodeVeinPayload(raw, veinContent);
 }
 
 export const moduleCodecs: Readonly<Record<string, ModuleCodec>> = {

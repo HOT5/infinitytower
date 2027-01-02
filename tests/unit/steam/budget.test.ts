@@ -5,10 +5,11 @@ import { steamContent } from "../../../src/content/steam";
 import { veinContent } from "../../../src/content/veins";
 import { advanceSteam } from "../../../src/engine/steam";
 import { migrateV21ToSteam } from "../../../src/engine/save/migrate";
-import { loadVeinGame, saveSteamGame, saveVeinGame } from "../../../src/engine/save/storage";
+import { loadVeinGame } from "../../../src/engine/save/storage";
 import type { SteamLegacyState, SteamState } from "../../../src/engine/model";
 import { d, ZERO } from "../../../src/lib/decimal";
 import { store } from "../../../src/state/store";
+import { seedSteamSave, seedVeinSave } from "../../../src/state/compat";
 import { SteamMvpScreen } from "../../../src/ui/screens/SteamMvpScreen";
 import { runSteamWalkthrough, snapshotState, stock, v21SteamFixture } from "./fixtures";
 
@@ -110,7 +111,7 @@ describe("steam replay notification", () => {
 
   it("delivers one store emission for the whole replay", () => {
     const state = mixedLegacyMvp();
-    saveSteamGame(state, BASE_MS);
+    seedSteamSave(state, BASE_MS);
     let emissions = 0;
     const unsubscribe = store.subscribe(() => {
       emissions += 1;
@@ -132,9 +133,9 @@ describe("steam UI re-render neutrality", () => {
     localStorage.clear();
     vi.useFakeTimers({ toFake: ["Date", "performance", "requestAnimationFrame", "cancelAnimationFrame"] });
     vi.setSystemTime(BASE_MS);
-    saveSteamGame(runSteamWalkthrough(steamContent, BASE_MS), BASE_MS);
+    seedSteamSave(runSteamWalkthrough(steamContent, BASE_MS), BASE_MS);
     store.reinitSteam(BASE_MS);
-    saveVeinGame({ ...loadVeinGame(BASE_MS, veinContent), pickaxesOwned: [1] }, BASE_MS);
+    seedVeinSave({ ...loadVeinGame(BASE_MS, veinContent), pickaxesOwned: [1] }, BASE_MS);
     store.reinitVein(BASE_MS);
   });
 

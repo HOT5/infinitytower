@@ -7,15 +7,15 @@ import { createRng } from "../../../src/engine/rng";
 import { advanceSteam, applySteamCommand, createInitialSteamState } from "../../../src/engine/steam";
 import type { SteamState } from "../../../src/engine/model";
 import { SAVE_KEY, STEAM_BACKUP_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY } from "../../../src/engine/save/schema";
-import { saveSteamGame, saveVeinGame } from "../../../src/engine/save/storage";
 import { ZERO, d } from "../../../src/lib/decimal";
 import { selectSteamView } from "../../../src/state/steam-selectors";
 import { store } from "../../../src/state/store";
+import { NEXT_SAVE_KEY, seedSteamSave, seedVeinSave } from "../../../src/state/compat";
 import { SteamMvpScreen } from "../../../src/ui/screens/SteamMvpScreen";
 import { lvMvSetup, runSteamWalkthrough } from "../steam/fixtures";
 
 function seedSteam(state: SteamState, nowMs: number): void {
-  saveSteamGame(state, nowMs);
+  seedSteamSave(state, nowMs);
   store.reinitSteam(nowMs);
 }
 
@@ -288,7 +288,7 @@ describe("Steam MVP shell — inventory composition", () => {
 
 describe("Steam MVP shell — recovery and storage", () => {
   it("offers recovery controls for a corrupt save and starts a clean profile", () => {
-    localStorage.setItem(STEAM_SAVE_KEY, "{not json");
+    localStorage.setItem(NEXT_SAVE_KEY, "{not json");
     store.reinitSteam(0);
     render(<SteamMvpScreen />);
     expect(screen.getByText("Save recovery")).toBeInTheDocument();
@@ -343,7 +343,7 @@ describe("Steam MVP shell — selector stages", () => {
 
   it("applies the offline catch-up on return without an away report", () => {
     const state = runSteamWalkthrough(steamContent, 637000);
-    saveSteamGame(state, 637000);
+    seedSteamSave(state, 637000);
     store.reinitSteam(667000);
     render(<SteamMvpScreen />);
     expect(document.getElementById("offline")).toBeNull();
@@ -584,7 +584,7 @@ describe("Steam MVP shell — mine dig cobblestone row", () => {
 
   const seedPickaxe = (): void => {
     const state = store.getVein().state;
-    saveVeinGame({ ...state, pickaxesOwned: [1] }, 0);
+    seedVeinSave({ ...state, pickaxesOwned: [1] }, 0);
     store.reinitVein(0);
   };
 
@@ -680,7 +680,7 @@ describe("Steam MVP shell — mine ore list growth invariance", () => {
     const cells = state.cells.map((cell, index) =>
       index < count ? { ...cell, identified: true } : cell,
     );
-    saveVeinGame({ ...state, cells }, 0);
+    seedVeinSave({ ...state, cells }, 0);
     store.reinitVein(0);
   };
 
@@ -750,7 +750,7 @@ describe("Steam MVP shell — mine ore list growth invariance", () => {
       }
       return index === 0 || index === 2 ? { ...cell, identified: true } : cell;
     });
-    saveVeinGame({ ...state, cells, pickaxesOwned: [1] }, 0);
+    seedVeinSave({ ...state, cells, pickaxesOwned: [1] }, 0);
     store.reinitVein(0);
     openMine();
     const rowOf = (index: number): HTMLElement =>
@@ -819,7 +819,7 @@ describe("Steam MVP shell — mine row strike feedback", () => {
       if (index === 1) return { ...cell, identified: true, discoveredProgress: 10 };
       return cell;
     });
-    saveVeinGame({ ...state, cells, pickaxesOwned: [1], rng: createRng(copperGapSeed()) }, 0);
+    seedVeinSave({ ...state, cells, pickaxesOwned: [1], rng: createRng(copperGapSeed()) }, 0);
     store.reinitVein(0);
   };
 
@@ -861,15 +861,15 @@ describe("Steam MVP shell — mine row strike feedback", () => {
 });
 
 describe("Steam MVP shell — settings popover and reset progress", () => {
-  const GAME_KEYS = [SAVE_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY, STEAM_BACKUP_KEY];
+  const GAME_KEYS = [SAVE_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY, STEAM_BACKUP_KEY, NEXT_SAVE_KEY];
 
   const seedProgress = (): void => {
     const state = runSteamWalkthrough(steamContent, 637000);
-    saveSteamGame(state, 637000);
+    seedSteamSave(state, 637000);
     store.reinitSteam(637000);
     const veinState = store.getVein().state;
     const cells = veinState.cells.map((cell, index) => (index < 3 ? { ...cell, identified: true } : cell));
-    saveVeinGame({ ...veinState, cells }, 0);
+    seedVeinSave({ ...veinState, cells }, 0);
     store.reinitVein(0);
     localStorage.setItem(SAVE_KEY, "coal placeholder");
     localStorage.setItem(STEAM_BACKUP_KEY, "backup placeholder");
