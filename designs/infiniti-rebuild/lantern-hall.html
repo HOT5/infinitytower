@@ -1,0 +1,1011 @@
+<!doctype html>
+<html lang="en" data-variant="lantern-hall">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Hall · Infiniti Tower</title>
+<style>*{box-sizing:border-box}
+:root{
+  color-scheme:dark;
+  --bg:#1b1917;--panel:#28231f;--well:#1d1b19;--line:#57483b;
+  --text:#f6e8d4;--dim:#c6b8a4;--accent:#ebbf82;--accent-ink:#291d14;
+  --control:#302922;--selected:#443427;--pad:18px;--gap:12px;
+  --body:"Segoe UI",system-ui,sans-serif;--display:Georgia,serif;--mono:Consolas,monospace;
+  font:15px/1.45 var(--body);background:var(--bg);color:var(--text);
+  scrollbar-color:var(--line) var(--bg);accent-color:var(--accent);
+}
+body{margin:0;min-height:100vh}
+::selection{background:var(--accent);color:var(--accent-ink)}
+button,input,select{font:inherit;color:inherit}
+button,select,input[type=checkbox],input[type=range]{cursor:pointer}
+button,select,input[type=search]{
+  border:1px solid var(--line);border-radius:3px;background:var(--control);
+  min-height:36px;padding:7px 11px;
+}
+button:hover:enabled{border-color:var(--accent);background:var(--selected)}
+button:active:enabled{translate:0 1px}
+button:disabled{opacity:.52;cursor:default}
+button[aria-pressed=true],button[aria-current=page]{border-color:var(--accent);background:var(--selected);color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+h1,h2,p,figure{margin:0}
+h1{font:700 43px/1.02 var(--display);letter-spacing:-.032em}
+h2{font:700 20px/1.15 var(--display);letter-spacing:-.017em}
+small{font-size:.82rem;color:var(--dim)}
+p{max-width:70ch}
+b,strong{font-weight:650}
+a{color:inherit;text-decoration:none}
+input[type=search]{min-width:0;width:100%;caret-color:var(--accent)}
+input::placeholder{color:var(--dim)}
+select{max-width:100%}
+figure,section,main{min-width:0}
+.sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.pixel{display:block;width:30px;height:24px;flex:none;image-rendering:pixelated}
+#chrome{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 24px;min-height:62px;background:var(--well);border-bottom:1px solid var(--line)}
+.brand,.stock,.itemline{display:flex;align-items:center;gap:10px}
+.brand{flex:none}
+.brand .pixel{width:37.5px;height:30px}
+.brand b{font:700 20px/1.1 var(--display)}
+.brand small,.where small,.stock small,.itemline small{display:block}
+.where{text-align:center}
+.stock{gap:0;align-self:stretch}
+.stock span{display:grid;align-content:center;min-width:72px;padding:0 11px;border-left:1px solid var(--line)}
+.stock b{font-size:.87rem;font-variant-numeric:tabular-nums}
+#navigation{display:flex;gap:7px;padding:8px 24px;background:var(--well);border-bottom:1px solid var(--line)}
+#navigation button{display:flex;align-items:center;gap:7px;font-weight:650}
+#navigation .pixel{width:25px;height:20px}
+.nav-caption{display:none}
+#worksite{width:100%;padding:16px 24px 24px}
+.screen-heading{display:flex;justify-content:space-between;align-items:end;gap:8px 24px;margin:0 0 11px}
+.screen-heading p{color:var(--dim)}
+.screen-heading p span{color:var(--accent);padding:0 4px}
+.scene{padding:5px;background:var(--panel);border:1px solid var(--line)}
+.scene-window{height:clamp(190px,33vh,410px);background:#22202a}
+#scene-art{display:block;width:100%;height:100%;image-rendering:pixelated}
+figcaption{display:flex;justify-content:space-between;gap:6px;padding:5px 6px 1px;color:var(--dim);font:12px/1.3 var(--mono);letter-spacing:.035em}
+#screen-content{margin-top:var(--gap)}
+.work-panels{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:var(--gap);align-items:start}
+.panel{min-width:0;border:1px solid var(--line);background:var(--panel)}
+.panel>header{display:flex;justify-content:space-between;align-items:baseline;gap:5px 12px;flex-wrap:wrap;padding:9px var(--pad);border-bottom:1px solid var(--line)}
+.panel-body{padding:var(--pad)}
+.panel-body>p{margin-bottom:10px;color:var(--dim)}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:750}
+.primary:hover:enabled{background:var(--text);color:var(--accent-ink)}
+.toolbar,.tabs,.footerline,.pager,.result-meta,.inline,.station-tabs,.district-key{
+  display:flex;align-items:center;gap:7px 10px;flex-wrap:wrap;
+}
+.toolbar{margin-bottom:9px}
+.toolbar input{flex:1 1 190px}
+.toolbar select{min-width:98px}
+.footerline,.pager,.result-meta,.district-key{justify-content:space-between}
+.footerline{margin-top:11px}
+.station-tabs{margin-bottom:var(--gap)}
+.station-tabs>small{font-weight:650}
+.status{color:var(--accent);min-height:1.55em;margin:8px 0 0}
+.survey-head,.vein{display:grid;grid-template-columns:minmax(100px,1.35fr) minmax(75px,1fr) max-content;gap:6px 12px;align-items:center;width:100%;text-align:left}
+.survey-head{padding:0 10px 6px;color:var(--dim);font-size:.79rem}
+.veins{display:grid;gap:5px}
+.vein b,.result-row>b{font:600 .85rem var(--mono)}
+.vein .requirement{font-size:.85rem;color:var(--dim)}
+.inspect-item{margin-bottom:13px;font-size:1.08rem}
+.inspect-item>.pixel{width:45px;height:36px}
+.inline{justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)}
+.result-meta{margin:0 0 6px}
+.result-list{display:grid;gap:4px}
+.result-row{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;gap:6px 12px}
+.result-row small{line-height:1.2}
+.result-row b{flex:none}
+.pager{margin-top:8px}
+.assembly{display:flex;align-items:center;gap:clamp(8px,2vw,24px)}
+.transfer{color:var(--dim);font-size:1.45rem}
+.craft-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.slot{position:relative;display:grid;place-items:center;aspect-ratio:1;width:44px;min-height:0;background:var(--well);border:1px solid var(--line);padding:0;border-radius:2px}
+.slot.empty{opacity:.58}
+.slot-grid .slot{width:100%;min-width:0}
+.slot-grid .slot b{position:absolute;bottom:1px;right:4px;font:700 12px var(--mono);text-shadow:1px 1px #111,0 1px #111}
+.slot-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(43px,1fr));gap:5px}
+.ingredients{display:block;margin:10px 0}
+.smelt-line{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:12px}
+.smelt-line label,.smelt-fuel,.smelt-output{display:grid;align-content:start;justify-items:start;gap:5px}
+.smelt-line label,.smelt-output strong{font-size:.85rem}
+.smelt-line label select{width:100%}
+.smelt-fuel button{max-width:100%;overflow-wrap:anywhere}
+.fuel-body{padding:8px;border:1px solid var(--line);background:var(--well);margin-top:4px}
+#fuel-results{display:grid;gap:3px;max-height:180px;overflow:auto;margin-top:5px}
+#fuel-results .result-row{padding:5px;flex-wrap:wrap}
+.meter{display:grid;gap:4px;margin:4px 0;color:var(--dim)}
+.meter span{display:flex;justify-content:space-between;gap:6px}
+.meter b{font:600 .85rem var(--mono)}
+progress{display:block;width:100%;height:10px;appearance:none;background:var(--well);border:1px solid var(--line);border-radius:0}
+progress::-webkit-progress-bar{background:var(--well)}
+progress::-webkit-progress-value{background:var(--accent)}
+progress::-moz-progress-bar{background:var(--accent)}
+.bay-row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.bay-row b,.tier{font:.83rem var(--mono);color:var(--accent)}
+.encounter{display:grid;gap:8px}
+.encounter .pixel{width:50px;height:40px}
+.chapters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.chapters button{display:grid;grid-template-columns:30px 1fr;gap:1px 6px;text-align:left;align-items:center;padding:5px 6px}
+.chapters b{font-size:.89rem}
+.chapters small{grid-column:2}
+.quest-chain{display:grid;gap:5px}
+.quest-chain button{text-align:left}
+.quest-chain small{display:block}
+.quest-detail{padding-top:10px;margin-top:9px;border-top:1px solid var(--line)}
+.preferences{display:grid}
+.preferences label{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.preferences label:first-child{padding-top:0}
+.preferences input[type=range]{width:100%;margin:0}
+.preferences input[type=checkbox]{width:19px;height:19px}
+[data-density=Compact]{--pad:10px;--gap:8px}
+
+[data-variant=lantern-hall]{--bg:#1c1816;--panel:#2a221c;--well:#201914;--line:#644b37;--accent:#eabc78;--control:#322820;--selected:#493727}
+[data-variant=lantern-hall] body{background:linear-gradient(180deg,#2c211a,#191614 420px)}
+[data-variant=lantern-hall] #chrome{border-bottom:0}
+[data-variant=lantern-hall] #navigation{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;border-block:1px solid #6d5037;padding-block:9px;background:#302219}
+[data-variant=lantern-hall] #navigation button{display:grid;grid-template-columns:auto 1fr;text-align:left;column-gap:8px;row-gap:0;border-radius:0;box-shadow:inset 0 3px var(--line)}
+[data-variant=lantern-hall] #navigation button[aria-current]{box-shadow:inset 0 3px var(--accent)}
+[data-variant=lantern-hall] #navigation .pixel{grid-row:span 2}
+[data-variant=lantern-hall] #navigation small{grid-column:2}
+[data-variant=lantern-hall] .scene{padding:8px;border:1px solid #987049;border-top:5px solid #a4774d;box-shadow:0 8px 20px #0005}
+[data-variant=lantern-hall] .scene-window{height:clamp(215px,39vh,470px)}
+[data-variant=lantern-hall] .work-panels{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr)}
+[data-variant=lantern-hall] .panel>header{background:#33271e}
+[data-variant=lantern-hall] .vein{border-inline:0;background:transparent}
+[data-variant=lantern-hall] .vein[aria-pressed=true]{background:var(--selected)}
+
+[data-variant=shift-ledger]{--bg:#18201f;--well:#171c1c;--panel:#222b29;--line:#495d55;--text:#e9f1e7;--dim:#b8c7bb;--accent:#acd2be;--accent-ink:#18271f;--control:#293632;--selected:#344941;--display:"Segoe UI",system-ui,sans-serif;--pad:12px;--gap:8px}
+[data-variant=shift-ledger] body{display:grid;grid-template-columns:152px minmax(0,1fr);grid-template-rows:auto 1fr}
+[data-variant=shift-ledger] #chrome{grid-column:1/-1}
+[data-variant=shift-ledger] #navigation{flex-direction:column;align-items:stretch;border-right:1px solid var(--line);border-bottom:0;padding:16px 9px;gap:4px}
+[data-variant=shift-ledger] .nav-caption{display:block;padding:0 8px 6px;font-size:.81rem;color:var(--dim)}
+[data-variant=shift-ledger] #navigation button{border:0;border-radius:0;text-align:left;line-height:1.14;background:transparent;padding-inline:8px}
+[data-variant=shift-ledger] #navigation button:hover,[data-variant=shift-ledger] #navigation button[aria-current]{background:var(--selected)}
+[data-variant=shift-ledger] h1{font-size:34px}
+[data-variant=shift-ledger] h2{font-size:16px}
+[data-variant=shift-ledger] .scene{padding:0}
+[data-variant=shift-ledger] .scene-window{height:clamp(180px,30vh,355px)}
+[data-variant=shift-ledger] figcaption{padding:6px 9px;border-top:1px solid var(--line)}
+[data-variant=shift-ledger] .work-panels{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+[data-variant=shift-ledger] :is(.veins,.result-list,.chapters){gap:0}
+[data-variant=shift-ledger] :is(.vein,.result-row,.chapters button){border-radius:0;border-width:1px 0 0;background:transparent;min-height:35px;padding-block:4px}
+[data-variant=shift-ledger] :is(.vein,.result-row,.chapters button)[aria-pressed=true]{background:var(--selected)}
+
+[data-variant=prospector-atlas]{--bg:#292820;--well:#22231e;--panel:#32312a;--line:#686148;--text:#f2e7cb;--dim:#d2c8a9;--accent:#e2d291;--accent-ink:#2c281d;--control:#38372e;--selected:#4c4734;--display:Cambria,Georgia,serif}
+[data-variant=prospector-atlas] #worksite{padding-inline:clamp(20px,4vw,82px)}
+[data-variant=prospector-atlas] .scene{padding:14px 14px 5px;border:double 4px #a59266;background:#494431}
+[data-variant=prospector-atlas] .scene-window{height:clamp(190px,34vh,410px);outline:1px solid #c0aa75;outline-offset:3px}
+[data-variant=prospector-atlas] figcaption{padding-top:10px}
+[data-variant=prospector-atlas] #navigation{padding:8px 0;background:transparent;display:grid;grid-template-columns:auto repeat(6,minmax(0,1fr));border:0}
+[data-variant=prospector-atlas] .nav-caption{display:grid;align-content:center;font:700 14px var(--display);padding-right:7px}
+[data-variant=prospector-atlas] #navigation button{flex-wrap:wrap;justify-content:center;line-height:1.1;gap:4px}
+[data-variant=prospector-atlas] #navigation small{flex-basis:100%}
+[data-variant=prospector-atlas] #screen-content{margin-top:0}
+.district-key{padding:7px 10px;margin-bottom:7px;background:#d9c897;color:#332d20;font:14px var(--mono)}
+[data-variant=prospector-atlas] .work-panels{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:20px}
+[data-variant=prospector-atlas] .inspection{background:#3c382b;border-top:3px solid #a89664}
+[data-variant=prospector-atlas] .chapters{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+[data-variant=boiler-deck]{--bg:#222325;--well:#18191a;--panel:#303134;--line:#63605b;--text:#f3ece0;--dim:#c7c1b6;--accent:#ffac69;--accent-ink:#2b1d13;--control:#363638;--selected:#4c382d;--display:"Trebuchet MS",system-ui,sans-serif}
+[data-variant=boiler-deck] body{display:grid;grid-template-columns:188px minmax(0,1fr);grid-template-rows:auto 1fr}
+[data-variant=boiler-deck] #chrome{grid-column:1/-1;min-height:70px;border-bottom:3px solid #777069}
+[data-variant=boiler-deck] #navigation{flex-direction:column;align-items:stretch;gap:9px;padding:18px 13px;background:linear-gradient(90deg,#29292b,#363638,#29292b);border-right:4px double var(--line)}
+[data-variant=boiler-deck] .nav-caption{display:block;text-align:center;padding:5px;border:1px solid var(--line);background:var(--well);font-weight:700}
+[data-variant=boiler-deck] #navigation button{min-height:47px;border-radius:0;box-shadow:inset 0 1px #a39a8860,inset 0 -4px #151517;text-align:left}
+[data-variant=boiler-deck] #navigation button[aria-current]{box-shadow:inset 0 1px #a39a8860,inset 0 -4px #b77148}
+[data-variant=boiler-deck] .scene{padding:13px 15px 3px;border:2px solid #8e8477;background:radial-gradient(circle at 6px 6px,#b6a897 1px,#1b1b1d 2px,transparent 3px) 2px 2px/20px 20px,#333436}
+[data-variant=boiler-deck] .scene-window{height:clamp(185px,31vh,380px);outline:3px solid #19191b}
+[data-variant=boiler-deck] figcaption{background:var(--well);padding:5px 9px;margin-top:7px}
+[data-variant=boiler-deck] .work-panels{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+[data-variant=boiler-deck] .panel{border:2px solid var(--line);border-radius:6px}
+[data-variant=boiler-deck] .panel>header{background:linear-gradient(#424346,#303134);box-shadow:inset 0 1px #a5a18e66}
+[data-variant=boiler-deck] .station-tabs{background:var(--well);border:1px solid var(--line);padding:6px 9px}
+[data-variant=boiler-deck] .veins{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+[data-variant=boiler-deck] .survey-head{display:none}
+[data-variant=boiler-deck] .vein{display:flex;flex-direction:column;align-items:flex-start;padding:8px;gap:8px;background:var(--well)}
+[data-variant=boiler-deck] .vein .itemline{flex-wrap:wrap}
+[data-variant=boiler-deck] .vein>b::after{content:" units";font-size:.75rem}
+
+[data-variant=field-kit]{--bg:#21241c;--well:#1a1e17;--panel:#2b2f24;--line:#5c6447;--text:#eef0de;--dim:#c8ccb4;--accent:#bace8f;--accent-ink:#242a19;--control:#33392b;--selected:#414c32;--display:"Trebuchet MS",system-ui,sans-serif;--pad:13px}
+[data-variant=field-kit] body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;background:radial-gradient(ellipse at 50% 34%,#384035,#20241b 65%)}
+[data-variant=field-kit] #navigation{justify-content:center;border-top:2px solid var(--line);border-bottom:0;gap:5px;padding:6px 12px}
+[data-variant=field-kit] #navigation button{display:grid;justify-items:center;align-content:center;min-width:92px;gap:3px;font-size:.8rem;padding:4px 7px;line-height:1.15}
+[data-variant=field-kit] #worksite{max-width:1100px;margin-inline:auto;overflow:auto;scrollbar-gutter:stable both-edges}
+[data-variant=field-kit] .screen-heading{justify-content:center;text-align:center;align-items:center;flex-direction:column}
+[data-variant=field-kit] .scene{width:min(100%,clamp(235px,36vh,410px));margin-inline:auto;padding:8px;border:3px solid #646c51;border-radius:10px;background:#353d2d;box-shadow:inset 0 0 0 2px #1c2318,0 9px 26px #11181275}
+[data-variant=field-kit] .scene-window{height:auto;aspect-ratio:1;border:2px solid #171d17}
+[data-variant=field-kit] figcaption{font-size:11px}
+[data-variant=field-kit] .work-panels{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:stretch}
+[data-variant=field-kit] :is(.veins,.chapters){grid-template-columns:repeat(3,minmax(0,1fr))}
+[data-variant=field-kit] .survey-head{display:none}
+[data-variant=field-kit] .vein{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between}
+[data-variant=field-kit] .vein .itemline{flex-wrap:wrap}
+[data-variant=field-kit] .vein>b::after{content:" units";font-size:.75rem}
+[data-variant=field-kit] .panel{border-radius:6px}
+[data-variant=field-kit] .panel>header{background:#333a2c}
+[data-variant=field-kit] .slot-grid{grid-template-columns:repeat(auto-fill,minmax(53px,1fr))}
+[data-variant=field-kit] .station-tabs{justify-content:center}
+
+[data-variant=foremans-bench]{--bg:#201d1c;--well:#1c1919;--panel:#2a2524;--line:#695448;--text:#f7ecdf;--dim:#cdbdb1;--accent:#ebba84;--control:#332b29;--selected:#51382d}
+[data-variant=foremans-bench] #navigation{justify-content:center;gap:0;border-bottom:3px double var(--line);padding-block:0;background:#292220}
+[data-variant=foremans-bench] #navigation button{border-width:0 1px;border-radius:0;background:transparent;padding:10px 16px}
+[data-variant=foremans-bench] #navigation button[aria-current]{background:var(--selected);box-shadow:inset 0 -3px var(--accent)}
+[data-variant=foremans-bench] #worksite{padding-inline:clamp(18px,4vw,76px)}
+[data-variant=foremans-bench] .screen-heading{padding:8px 14px;border:1px solid var(--line);border-left:6px solid #b78a5a;background:#342823;margin-bottom:7px}
+[data-variant=foremans-bench] .scene{padding:7px;border:3px double #a88763;background:#292320}
+[data-variant=foremans-bench] .scene-window{height:clamp(200px,36vh,440px)}
+[data-variant=foremans-bench] .work-panels{grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:0;border:1px solid var(--line);background:var(--panel);align-items:stretch}
+[data-variant=foremans-bench] .panel{border:0}
+[data-variant=foremans-bench] .panel>header{background:#372b25}
+[data-variant=foremans-bench] .inspection{border-left:3px double #95724f;background:#342924}
+[data-variant=foremans-bench] .inspection .panel-body{padding-top:20px}
+
+@media(max-width:900px){
+  #worksite{padding-inline:16px}
+  #chrome,#navigation{padding-inline:12px}
+  [data-variant=lantern-hall] #navigation{grid-template-columns:repeat(3,minmax(0,1fr))}
+  [data-variant=prospector-atlas] #navigation{grid-template-columns:repeat(3,minmax(0,1fr))}
+  [data-variant=prospector-atlas] .nav-caption{display:none}
+  [data-variant=prospector-atlas] .chapters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  [data-variant=boiler-deck] body{grid-template-columns:142px minmax(0,1fr)}
+  [data-variant=shift-ledger] .work-panels,[data-variant=boiler-deck] .work-panels{grid-template-columns:1fr}
+}
+@media(max-width:680px){
+  :is([data-variant=shift-ledger],[data-variant=boiler-deck]) body{display:block}
+  :is([data-variant=shift-ledger],[data-variant=boiler-deck]) #navigation{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px 10px;border-right:0}
+  #navigation button{min-width:0!important;overflow-wrap:anywhere}
+  #navigation button>.pixel{display:none}
+  .nav-caption,.where{display:none!important}
+  #chrome{padding:6px 10px;gap:8px}
+  .brand .pixel{display:none}
+  .brand b{font-size:16px}
+  .stock span{min-width:0;padding:0 6px}
+  .stock b,.stock small{font-size:.72rem}
+  .screen-heading{align-items:flex-start;flex-direction:column}
+  h1{font-size:34px}
+  .scene-window{max-height:250px}
+  [data-variant=field-kit] .scene-window{max-height:none}
+  html[data-variant] .work-panels{grid-template-columns:1fr}
+  [data-variant=foremans-bench] .inspection{border-left:0;border-top:3px double var(--line)}
+  [data-variant=foremans-bench] #navigation{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  [data-variant=foremans-bench] #navigation button{padding:7px}
+  [data-variant=field-kit] #navigation{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding-inline:4px;gap:3px}
+  [data-variant=field-kit] #navigation button{padding:4px 2px;font-size:.66rem}
+  [data-variant=field-kit] #navigation .pixel{width:20px;height:16px}
+  [data-variant=field-kit] #navigation button>.pixel{display:block}
+  [data-variant=field-kit] .screen-heading{align-items:center}
+  [data-variant=lantern-hall] #navigation button{padding-inline:4px;gap:4px}
+  [data-variant=lantern-hall] #navigation .pixel{width:17px;height:14px}
+  .result-row>.itemline,.vein>.itemline{min-width:0}
+  .survey-head,.vein{grid-template-columns:minmax(90px,1.25fr) minmax(65px,1fr) auto;gap:5px}
+}
+@media(max-width:380px){
+  #navigation .pixel{display:none}
+  [data-variant=field-kit] #navigation .pixel{display:block}
+  [data-variant=lantern-hall] #navigation button{grid-template-columns:1fr}
+  [data-variant=lantern-hall] #navigation small{grid-column:1}
+  .chapters,[data-variant=prospector-atlas] .chapters,[data-variant=field-kit] .chapters{grid-template-columns:1fr}
+}
+</style>
+<body>
+<header id="chrome"></header>
+<nav id="navigation" aria-label="Stations"></nav>
+<main id="worksite"></main>
+<script>const variant = {"id":"lantern-hall","name":"Lantern Hall","subtitle":"The outpost after dusk"};
+function paintScene(canvas, screen, state, time) {
+  const c = canvas.getContext("2d");
+  const w = canvas.width;
+  const h = canvas.height;
+  const mid = Math.floor(w / 2);
+  let seed = 12059;
+  function random() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  function box(x, y, width, height, ink) {
+    c.fillStyle = ink;
+    c.fillRect(Math.floor(x), Math.floor(y), width, height);
+  }
+  function shape(ink, points) {
+    c.fillStyle = ink;
+    c.beginPath();
+    points.forEach(([x, y], i) => i ? c.lineTo(Math.floor(x), Math.floor(y)) : c.moveTo(Math.floor(x), Math.floor(y)));
+    c.closePath();
+    c.fill();
+  }
+  function glow(x,y,r,ink) {
+    const light = c.createRadialGradient(x,y,0,x,y,r);
+    light.addColorStop(0,ink);
+    light.addColorStop(1,"transparent");
+    box(x-r,y-r,r*2,r*2,light);
+  }
+  function grit(x,y,width,height,inks,count) {
+    for (let i=0;i<count;i++) {
+      box(x+random()*width,y+random()*height,1+Math.floor(random()*4),1,inks[i%inks.length]);
+    }
+  }
+  function pine(x,y,size,ink) {
+    box(x-1,y-size,3,size,ink);
+    for (let i=0;i<5;i++) {
+      const top = y-size+i*size*.14;
+      const half = size*(.08+i*.043);
+      shape(ink,[[x,top],[x+half,top+size*.36],[x+half*.7,top+size*.42],[x-half,top+size*.42],[x-half*.67,top+size*.31]]);
+    }
+  }
+  function plank(x,y,width,height) {
+    box(x-2,y-2,width+4,height+4,"#151518");
+    box(x,y,width,height,"#553a31");
+    for(let i=0;i<height;i+=6) box(x,y+i,width,1,"#8c5c40");
+    grit(x,y,width,height,["#3a2a27","#704835"],Math.floor(width*height/22));
+  }
+  function lamp(x,y) {
+    box(x-1,0,2,y,"#211e1a");
+    box(x-5,y-2,11,3,"#1b1917");
+    box(x-4,y+1,9,10,"#987247");
+    box(x-2,y+2,5,7,"#ffdf95");
+    box(x-5,y+11,11,2,"#29221d");
+    glow(x,y+5,35,"#ed9e4f38");
+  }
+  function rock(x,y,size,ink,low,speck) {
+    shape("#171a20",[[x-size,y],[x-size*.8,y-size*.66],[x-size*.4,y-size],[x+size*.48,y-size*.93],[x+size,y-size*.37],[x+size,y]]);
+    shape(low,[[x-size+2,y-2],[x-size*.77,y-size*.58],[x-size*.4,y-size+2],[x+size*.42,y-size+2],[x+size-2,y-size*.35],[x+size-2,y-2]]);
+    shape("#ffffff12",[[x-size*.77,y-size*.58],[x-size*.4,y-size+2],[x+size*.42,y-size+2],[x+size*.1,y-size*.61]]);
+    for(let i=0;i<12;i++){
+      const xx=x+(random()-.5)*size*1.35;
+      const yy=y-3-random()*size*.57;
+      box(xx,yy,2+Math.floor(random()*4),2,i%3 ? ink : speck);
+      if(i%3===0) box(xx,yy,2,1,"#ebd4b28c");
+    }
+  }
+  function floor(y, ink, flecks) {
+    box(0,y,w,h-y,ink);
+    for (let i=y;i<h;i+=9) {
+      box(0,i,w,1,"#17171a80");
+      for (let x=(i%2)*14;x<w;x+=28) box(x,i,1,8,"#17171a60");
+    }
+    grit(0,y,w,h-y,flecks,w);
+  }
+  function wall(mortar="#211f22",stones=["#383031","#342c2c","#3e3433","#302a2d"],edge="#554139",ground="#3b302b") {
+    box(0,0,w,h,mortar);
+    for (let y=0;y<108;y+=10) {
+      for (let x=-14+(y%20?13:0);x<w;x+=28) {
+        box(x,y,27,9,stones[Math.floor(random()*4)]);
+        box(x,y,27,1,edge);
+      }
+    }
+    floor(103,ground,[edge,mortar]);
+  }
+  function arch(x,y,width,height,ink){
+    const side=width/2;
+    shape("#242123",[[x-side-4,y+height],[x-side-4,y+12],[x-side+8,y-4],[x+side-8,y-4],[x+side+4,y+12],[x+side+4,y+height]]);
+    shape(ink,[[x-side,y+height],[x-side,y+14],[x-side+10,y],[x+side-10,y],[x+side,y+14],[x+side,y+height]]);
+    box(x-side-3,y+height,width+6,3,"#645451");
+  }
+  function motes(x,y,rise,ink) {
+    for(let i=0;i<14;i++){
+      const phase=(time/200+i*7)%rise;
+      box(x+Math.sin(i*12+phase*.06)*13,y-phase,i%4===0?2:1,1,ink);
+    }
+  }
+
+  if (screen === "mining") {
+    const sky=c.createLinearGradient(0,0,0,112);
+    sky.addColorStop(0,"#202a3a");
+    sky.addColorStop(.59,"#64535a");
+    sky.addColorStop(1,"#c18a61");
+    box(0,0,w,h,sky);
+    box(mid-66,20,16,14,"#d4b08a");
+    box(mid-64,18,12,18,"#d4b08a");
+    grit(0,4,w,32,["#948681","#b5a093"],Math.floor(w/11));
+    for(let ridge=0;ridge<4;ridge++){
+      const y=68+ridge*11;
+      const points=[[0,h]];
+      for(let x=0;x<w+9;x+=8) points.push([x,y+Math.sin(x*.025+ridge*2)*9+random()*7]);
+      points.push([w,h]);
+      shape(["#555460","#3d4850","#303f43","#243438"][ridge],points);
+      for(let x=0;x<w;x+=8+random()*10) pine(x,y+5+Math.sin(x*.025+ridge*2)*9,8+random()*(9+ridge*5),["#4d515b","#39464d","#2b3d41","#253639"][ridge]);
+    }
+    shape("#383536",[[0,99],[mid-91,87],[mid-49,98],[mid+49,96],[mid+90,85],[w,98],[w,h],[0,h]]);
+    shape("#524438",[[0,h],[mid-86,113],[mid-21,103],[mid+32,103],[mid+90,114],[w,h]]);
+    grit(0,106,w,h-106,["#665045","#312e32","#775943","#3d3636"],w*1.5);
+    for(let x=4;x<w;x+=14+random()*17) {
+      if(Math.abs(x-mid)>66) rock(x,116+random()*26,7+random()*13,"#5b5149","#423d3d","#727064");
+    }
+    const ore = [["#bd815c","#65493d","#edaf73"],["#9994a0","#4f4b52","#cfc3aa"],["#4d4952","#3e3a40","#8d7773"]];
+    ore.forEach(([ink,stone,glint],i)=>{
+      const x=mid+(i-1)*41;
+      const y=i===1?116:127;
+      if(i===state.vein) {
+        glow(x,y-12,36,"#ffc37f48");
+        box(x-16,y+3,32,2,"#f0b76b");
+        box(x-1,y-25,3,5,"#f5cb92");
+      }
+      rock(x,y,i===1?17:15,ink,stone,glint);
+    });
+    for(const x of [mid-80,mid+78]){
+      box(x,82,3,31,"#241c1c");
+      box(x-2,83,7,3,"#4b3830");
+      box(x-1,76,5,7,"#eab77b");
+      glow(x,80,27,"#f2a04b45");
+    }
+    if(state.spark>time) motes(mid+(state.vein-1)*41,121,22,"#ffd796");
+  }
+
+  if (screen === "crafting") {
+    wall();
+    for (const x of [mid-166,mid+161]) {
+      arch(x,13,74,89,"#29272a");
+      plank(x-30,65,58,5);
+      plank(x-30,92,58,5);
+      for(let i=0;i<5;i++){
+        box(x-27+i*10,54+(i%3)*2,7,11-(i%3)*2,["#794c39","#536665","#7d6a53"][i%3]);
+        rock(x-24+i*11,91,5,"#916e53","#5e4d44","#a48e75");
+      }
+    }
+    for(const x of [mid-80,mid+78]){
+      plank(x,0,7,105);
+      plank(x-30,44,31,5);
+      for(let i=0;i<3;i++) box(x-26+i*7,33+(i%2)*4,5,11-(i%2)*4,["#7b6250","#4e6663","#8a6758"][i]);
+    }
+    lamp(mid-63,20);
+    const furnace = state.station === "Furnace";
+    plank(mid-64,88,104,11);
+    plank(mid-61,99,7,26);
+    plank(mid+27,98,8,26);
+    box(mid-27,76,34,11,"#79614d");
+    box(mid-22,72,16,4,"#b8a185");
+    box(mid-68,79,20,8,"#565363");
+    box(mid-60,75,7,4,"#918c96");
+    for(let i=0;i<3;i++) {
+      box(mid+15+i*7,61+i*4,4,23-i*4,"#56382c");
+      box(mid+13+i*7,61+i*4,9,4,"#a69b83");
+    }
+    const x=mid+56;
+    box(x-15,41,31,80,"#1e1b21");
+    box(x-11,28,23,19,"#44383a");
+    for(let i=0;i<8;i++) {
+      box(x-13,45+i*9,27,8,i%2?"#69524d":"#755b51");
+      box(x-12+(i%2)*10,45+i*9,1,8,"#382e30");
+    }
+    box(x-9,88,19,21,"#2b1d22");
+    box(x-8,100,17,7,"#b9593c");
+    box(x-6,97,5,7,"#f6ae57");
+    box(x+2,96,5,9,"#f5ca76");
+    glow(x,99,furnace?57:32,furnace?"#ff8b426b":"#ff8b4240");
+    motes(x,26,23,"#8c787175");
+    if(furnace) motes(x,105,14,"#f0b161");
+  }
+
+  if (screen === "combat") {
+    wall("#252231",["#383443","#343341","#3e3848","#302d3b"],"#483d4e","#39323e");
+    for(const x of [mid-159,mid,mid+159]){
+      arch(x,16,x===mid?83:72,86,"#201e2b");
+      for(let i=0;i<5;i++) box(x-25+i*12,32,2,70,"#363140");
+    }
+    glow(mid,82,100,"#937e9e38");
+    for (const x of [mid-66,mid+66]) {
+      box(x-4,38,7,64,"#15161b");
+      box(x-2,54,4,9,"#b899e0");
+      glow(x,58,27,"#a980dc58");
+    }
+    shape("#18171f",[[mid-31,109],[mid-17,102],[mid+28,102],[mid+39,109],[mid+19,115],[mid-29,113]]);
+    if(state.mob>0) {
+      const y=68+Math.round(Math.sin(time/460)*3);
+      shape("#4e425c",[[mid-27,y+17],[mid-21,y-8],[mid-9,y-14],[mid+9,y-14],[mid+22,y-5],[mid+27,y+17],[mid+10,y+23],[mid-12,y+23]]);
+      shape("#796183",[[mid-22,y+3],[mid-15,y-11],[mid+10,y-12],[mid+21,y-2],[mid+14,y+3]]);
+      box(mid-17,y+2,34,7,"#211c2c");
+      box(mid-13,y+4,6,3,"#e9b9f4");
+      box(mid+7,y+4,6,3,"#e9b9f4");
+      box(mid-17,y-18,3,10,"#897295");
+      box(mid+15,y-19,4,12,"#897295");
+      motes(mid,y+22,49,"#d2a6df9e");
+    } else {
+      rock(mid,106,10,"#bd97d3","#65527b","#e2bfef");
+      glow(mid,98,30,"#bb8bdc66");
+    }
+  }
+
+  if (screen === "questbook") {
+    wall("#2c2525",["#4a3831","#42302c","#3d302a","#4a3431"],"#5a4538","#392d28");
+    for(const x of [mid-158,mid+158]){
+      plank(x-35,3,70,91);
+      for(let row=0;row<3;row++){
+        box(x-32,6+row*28,64,24,"#231b20");
+        for(let i=0;i<9;i++){
+          const height=11+Math.floor(random()*10);
+          box(x-29+i*6,28+row*28-height,4,height,["#735242","#58615b","#8a6246","#554652"][i%4]);
+        }
+      }
+    }
+    plank(0,97,w,53);
+    lamp(mid-82,23);
+    lamp(mid+81,23);
+    shape("#392727",[[mid-67,116],[mid-55,52],[mid-10,46],[mid,51],[mid+14,46],[mid+57,54],[mid+67,116],[mid,127]]);
+    shape("#dbc18b",[[mid-61,111],[mid-52,51],[mid-12,48],[mid,53],[mid,121]]);
+    shape("#ae9064",[[mid,53],[mid+14,48],[mid+53,53],[mid+62,111],[mid,121]]);
+    c.save();
+    c.beginPath();
+    c.rect(mid-49,56,100,57);
+    c.clip();
+    grit(mid-50,56,100,57,["#876c5140","#f3d9a855"],420);
+    c.restore();
+    box(mid-44,60,21,2,"#8d6a48");
+    box(mid-44,64,14,1,"#a08459");
+    for(let i=0;i<5;i++) box(mid+22,92+i*3,20-i*2,1,"#8d734d");
+    let lastX=mid-42;
+    let lastY=101;
+    for(let i=0;i<13;i++) {
+      const x=mid-43+i*7;
+      const y=102-i*3+Math.floor(Math.sin(i*2)*6);
+      box(lastX,y,x-lastX+1,1,"#68513e");
+      box(lastX,Math.min(y,lastY),1,Math.abs(y-lastY),"#68513e");
+      box(x-2,y-2,5,5,i===state.chapter?"#704222":i>1?"#8e7757":"#497363");
+      if(i===state.chapter) box(x-1,y-1,3,3,"#ffe5a7");
+      lastX=x;
+      lastY=y;
+    }
+    shape("#995b42",[[mid+3,115],[mid+12,114],[mid+16,136],[mid+10,131],[mid+6,137]]);
+  }
+
+  if (screen === "inventory") {
+    wall("#211f1e",["#3a3631","#36342d","#3e392e","#302d28"],"#50483a","#393429");
+    for(const x of [mid-152,mid+152]){
+      plank(x-29,46,57,38);
+      plank(x-33,84,66,34);
+      box(x-33,97,66,3,"#302528");
+      box(x-8,96,10,9,"#a68459");
+      for(let i=0;i<3;i++) box(x+11,54+i*5,10,2,"#bc9c7066");
+    }
+    lamp(mid-79,24);
+    plank(mid-50,19,100,89);
+    for(let j=0;j<2;j++) {
+      box(mid-46,22+j*38,92,34,"#2a2527");
+      for(let i=0;i<6;i++) {
+        const x=mid-40+i*15;
+        const y=53+j*38;
+        if(i%3===0) plank(x-4,y-15,10,14);
+        else rock(x,y-2,6+i%3,["#b77b57","#868a89","#818060"][i%3],"#4b4240","#af987e");
+      }
+    }
+    plank(mid-70,92,43,29);
+    box(mid-70,102,43,3,"#2d2526");
+    box(mid-50,100,7,9,"#ad8b59");
+    plank(mid+27,93,42,27);
+    box(mid+27,103,42,3,"#2d2526");
+    box(mid+46,101,7,9,"#ad8b59");
+    glow(mid,89,82,"#eb9c4438");
+  }
+
+  if (screen === "settings") {
+    wall("#212629",["#363d3e","#33393a","#343e3b","#2c3437"],"#475251","#343935");
+    for (const x of [mid-108,mid+108]) {
+      box(x-16,38,33,45,"#23292b");
+      box(x-14,40,29,41,"#53615a");
+      box(x-11,44,23,14,"#2c3638");
+      for(let i=0;i<4;i++) box(x-9+i*5,48,3,6,["#c3946b","#819b85","#a4a076","#5e7775"][i]);
+      box(x-10,63,20,3,"#31393a");
+      box(x-10,70,20,3,"#31393a");
+      box(x-1,0,2,38,"#1d2929");
+    }
+    const x=mid-54;
+    plank(x,24,108,88);
+    box(x+4,28,100,64,"#20292b");
+    for(let i=0;i<7;i++) {
+      box(x+8+i*12,32,12,43,["#323a3e","#5c6866","#788f82","#baa074","#dcaa77","#dd8e67","#f6d69d"][i]);
+    }
+    for(let y=33;y<76;y+=3) box(x+8,y,84,1,"#1b232345");
+    for(let i=0;i<12;i++) box(x+8+i*7,80,5,6,(i+Math.floor(time/150))%12===0?"#fbe1a0":"#4d5e59");
+    for(let i=0;i<3;i++) {
+      box(x+15+i*17,98,9,9,"#242326");
+      box(x+16+i*17,99,5,5,"#a68b66");
+    }
+    box(x+76,100,15,3,"#ccaa68");
+    lamp(mid-75,24);
+    lamp(mid+77,24);
+  }
+}
+
+const screens = {
+  mining: ["Mining","Cinder Ridge","Surface quarry","Ore outcrops on a terraced quarry below a pine forest at dusk"],
+  crafting: ["Crafting & Furnace","Foundry","Workshop","A timber workbench and an ember-lit masonry furnace"],
+  combat: ["Combat","Hollow Gate","Practice chamber","A floating violet quarry wisp in a lantern-lit chamber"],
+  questbook: ["Questbook","Archive","Progression atlas","An open field book with thirteen connected tier markers"],
+  inventory: ["Inventory","Storehouse","Field supplies","Wooden shelves with sorted ore, crates and supply chests"],
+  settings: ["Settings","Signal Room","Display calibration","A workshop monitor showing a seven-color calibration strip"],
+};
+const icons = {
+  mining:["0000011110","0001122221","0012200012","0003100002","0031000000","0310000000","3100000000"],
+  crafting:["0011111100","0112222110","0122222210","0111111110","0013333100","0013233100","0011111100"],
+  combat:["0110000110","0111001110","0122222210","1121221211","1122222211","0112222110","0011111100"],
+  questbook:["1111001111","1222112221","1232112321","1222112221","1232112321","1222112221","1111111111"],
+  inventory:["0011111100","0122222210","1122222211","1111111111","1233113321","1222222221","1111111111"],
+  settings:["0001111000","0111221110","0122222210","1121001211","1121001211","0122222210","0111111110"],
+  ore:["0001110000","0012221100","0123322210","1122332221","1222323221","0122222210","0011111100"],
+  ingot:["0001111110","0012222210","0122222110","1123333110","1222222110","1111111100"],
+  timber:["0111111100","1122222110","1222222211","1333333321","1222222221","1111111111"],
+  coal:["0001110000","0012321000","0122321100","1123232210","1232323221","0122222210","0011111100"],
+};
+const oreColors = ["#764b41","#c68358","#f2bb7b"];
+const metal = ["#55565d","#a5aaab","#e6d9bb"];
+const wood = ["#695042","#997351","#cdab77"];
+const coal = ["#51535d","#74717d","#b6a2a3"];
+const veins = [
+  ["Copper vein","Copper ore","Stone pickaxe",248,oreColors],
+  ["Iron seam","Iron ore","Stone pickaxe",146,metal],
+  ["Coal pocket","Coal","Wooden pickaxe",312,coal],
+];
+const chapters = [
+  ["Stone Age","Flint tools|Worktable|First furnace","Clear the surface camp and build the first set of survival tools."],
+  ["Steam Age","Bronze alloy|Small Coal Boiler|Steam Macerator","Smelt the first bronze and connect a steam machine."],
+  ["LV · Low Voltage","Rubber sheets|Basic circuits|LV Macerator","Build the first electric production line."],
+  ["MV · Medium Voltage","Aluminium|MV circuits|MV Assembler","Use aluminium to expand industrial assembly."],
+  ["HV · High Voltage","Stainless steel|HV circuits|Cleanroom","Prepare a new line for precision electronics."],
+  ["EV · Extreme Voltage","Titanium|EV circuits|Orbital mission","Unlock new materials for high-voltage machines."],
+  ["IV · Insane Voltage","Tungstensteel|IV circuits|Fusion research","Expand processing with advanced alloys."],
+  ["LuV · Ludicrous Voltage","Niobium-titanium|LuV circuits|Fusion reactor","Assemble the first fusion system."],
+  ["ZPM · Zero Point Module","Naquadah alloy|ZPM circuits|Advanced fusion","Scale the fusion and circuit chains."],
+  ["UV · Ultimate Voltage","Neutronium|UV circuits|Particle research","Build higher-throughput production."],
+  ["UHV · Ultra High Voltage","Cosmic materials|UHV circuits|Stellar logistics","Open a new branch of late-game industry."],
+  ["UEV · Ultra Excessive Voltage","Exotic alloys|UEV circuits|Interstellar systems","Extend the logistics network beyond the outpost."],
+  ["UIV · Ultra Immense Voltage","Transcendent materials|UIV circuits|Endgame assembly","Complete the final assembly chain in this roadmap."],
+];
+const recipes = [
+  ["Stone pickaxe","Tools","Workbench",0,["Cobblestone","Cobblestone","Cobblestone",null,"Stick",null,null,"Stick"],"mining"],
+  ["Workbench","Stations","Workbench",0,["Oak plank","Oak plank",null,"Oak plank","Oak plank"],"crafting"],
+  ["Stone furnace","Stations","Workbench",0,["Cobblestone","Cobblestone","Cobblestone","Cobblestone",null,"Cobblestone","Cobblestone","Cobblestone","Cobblestone"],"crafting"],
+  ["Torches","Tools","Workbench",0,[null,"Coal",null,null,"Stick"],"timber"],
+  ["Oak planks","Materials","Workbench",0,["Oak log"],"timber"],
+  ["Stick","Materials","Workbench",0,["Oak plank",null,null,"Oak plank"],"timber"],
+  ["Iron pickaxe","Tools","Workbench",0,["Iron ingot","Iron ingot","Iron ingot",null,"Stick",null,null,"Stick"],"mining"],
+  ["Copper ingot","Materials","Furnace",0,["Copper ore"],"ingot"],
+  ["Iron ingot","Materials","Furnace",0,["Iron ore"],"ingot"],
+  ["Charcoal","Materials","Furnace",0,["Oak log"],"coal"],
+  ["Bronze ingot","Materials","Alloy Smelter",1,["Copper ingot","Tin ingot"],"ingot"],
+  ["Small Coal Boiler","Machines","Workbench",1,["Bronze plate","Bronze plate","Bronze plate","Bronze plate","Bricks"],"crafting"],
+  ["Steam Macerator","Machines","Workbench",1,["Bronze plate","Diamond","Bronze plate","Piston","Bronze pipe"],"crafting"],
+  ["Basic circuit","Circuits","Assembler",2,["Coated board","Copper wire","Resistor"],"settings"],
+  ["LV Macerator","Machines","Workbench",2,["LV motor","Machine hull","Basic circuit"],"crafting"],
+  ["MV Assembler","Machines","Workbench",3,["MV motor","Machine hull","MV circuit"],"crafting"],
+];
+const items = [
+  ["Copper ore",48,"Materials","ore",oreColors],["Iron ore",26,"Materials","ore",metal],["Coal",32,"Materials","coal",coal],
+  ["Oak log",16,"Materials","timber",wood],["Cobblestone",64,"Materials","ore",metal],["Stick",24,"Materials","timber",wood],
+  ["Bronze ingot",12,"Materials","ingot",oreColors],["Iron ingot",8,"Materials","ingot",metal],["Stone pickaxe",1,"Equipment","mining",metal],
+  ["Iron pickaxe",1,"Equipment","mining",metal],["Leather cap",1,"Equipment","combat",wood],["Questbook",1,"Equipment","questbook",wood],
+];
+const fuels = [["Coal",32,8,"coal",coal],["Charcoal",12,8,"coal",metal],["Oak log",16,1.5,"timber",wood],["Oak planks",28,1.5,"timber",wood]];
+const state = {
+  screen:"mining", vein:0, tier:1, samples:[0,0,0], spark:0,
+  station:"Workbench", category:"All", recipe:0, recipeQuery:"", page:0, smelt:0, fuel:0, progress:0, output:false,
+  mob:100, health:100, loot:false, chapter:0, quest:0,
+  item:0, itemQuery:"", itemTab:"All", slots:24, equipped:"Stone pickaxe",
+  brightness:100, motion:!matchMedia("(prefers-reduced-motion: reduce)").matches, density:"Standard",
+  message:"",
+};
+const root = document.documentElement;
+const chrome = document.querySelector("#chrome");
+const nav = document.querySelector("#navigation");
+const main = document.querySelector("#worksite");
+const esc = (s) => String(s).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const pressed = (on) => `aria-pressed="${Boolean(on)}"`;
+const pixel = (type, colors) => `<canvas class="pixel" width="10" height="8" aria-hidden="true" data-icon="${type}"${colors?` data-inks="${colors.join(",")}"`:""}></canvas>`;
+const tally = (label,value) => `<span><small>${label}</small><b>${value}</b></span>`;
+const amount = (name,base) => base+(state.samples[veins.findIndex(vein=>vein[1]===name)]||0);
+const action = (id,label,style="primary") => `<button id="${id}" data-act="${id}" class="${style}">${label}</button>`;
+const tabs = (key,names,current) => `<div class="tabs" role="group" aria-label="${key}">${names.map(name=>`<button data-set="${key}" data-value="${name}" ${pressed(name===current)}>${name}</button>`).join("")}</div>`;
+const options = (values,current) => values.map(value=>`<option${value===current?" selected":""}>${value}</option>`).join("");
+const search = (id,label,value) => `<input type="search" id="${id}" aria-label="${label}" placeholder="${label}" value="${esc(value)}">`;
+const panel = (title,context,body,kind="") => `<section class="panel ${kind}"><header><h2>${title}</h2>${context?`<small>${context}</small>`:""}</header><div class="panel-body">${body}</div></section>`;
+const meter = (label,value,max=100) => `<label class="meter"><span>${label}<b>${value} / ${max}</b></span><progress max="${max}" value="${value}"></progress></label>`;
+const slot = (name,kind="ore") => `<span class="slot${name?"":" empty"}" title="${name||"Empty slot"}">${name?pixel(kind):""}<span class="sr">${name||"Empty slot"}</span></span>`;
+
+function chromeView(){
+  const [label,room]=screens[state.screen];
+  chrome.innerHTML=`<a class="brand" href="index.html">${pixel("crafting")}<span><b>Infiniti Tower</b><small>${variant.name}</small></span></a>
+    <div class="where"><b>${room}</b><small>Overworld outpost</small></div>
+    <div class="stock" aria-label="Quick stock">${tally("Era","T0 · Stone Age")}${tally("Copper",48+state.samples[0])}${tally("Coal",32+state.samples[2])}</div>`;
+  nav.innerHTML=`<span class="nav-caption">${variant.id==="prospector-atlas"?"Districts":variant.id==="boiler-deck"?"Station bank":"Stations"}</span>`+
+    Object.entries(screens).map(([id,[name,place]])=>`<button data-screen="${id}" ${id===state.screen?'aria-current="page"':""}>${pixel(id)}<span>${variant.id==="lantern-hall"||variant.id==="prospector-atlas"?place:name}</span>${variant.id==="lantern-hall"||variant.id==="prospector-atlas"?`<small>${name}</small>`:""}</button>`).join("");
+  document.title=`${label} · ${variant.name} · Infiniti Tower`;
+}
+
+function mining(){
+  const [name, material, required, size,colors]=veins[state.vein];
+  const tierNames=["Wooden pickaxe","Stone pickaxe","Bronze pickaxe"];
+  const ready=state.vein===2||state.tier>=1;
+  return panel("Vein survey","3 surface deposits",`<div class="survey-head"><span>Deposit</span><span>Tool required</span><span>Reserve</span></div>
+    <div class="veins">${veins.map(([vein,item,pick,count,inks],i)=>`<button class="vein" data-set="vein" data-value="${i}" ${pressed(i===state.vein)}><span class="itemline">${pixel("ore",inks)}<span><strong>${vein}</strong><small>${item}</small></span></span><span class="requirement">${pick}</span><b>${count-state.samples[i]}</b></button>`).join("")}</div>`,"action-panel") +
+    panel("Extraction","Surface quarry",`<div class="itemline inspect-item">${pixel("ore",colors)}<div><strong>${name}</strong><small>${material} · ${size-state.samples[state.vein]} in reserve</small></div></div>
+    <label class="inline">Mining tier <select id="mining-tier">${options(tierNames,tierNames[state.tier])}</select></label>
+    <div class="footerline"><small>${ready?"Yield · 1 "+material:"Requires "+required.toLowerCase()}</small><button class="primary" data-act="mine"${ready&&size>state.samples[state.vein]?"":" disabled"}>Extract sample</button></div>`,"inspection");
+}
+
+const pageSize = 5;
+const matchingRecipes = () => recipes.map((recipe,i)=>[recipe,i]).filter(([r])=>
+  (state.category==="All"||r[1]===state.category) &&
+  (recipeTier==="All tiers"||r[3]===Number(recipeTier.slice(5))) &&
+  [r[0],r[2],...r[4]].some(value=>value?.toLowerCase().includes(state.recipeQuery.trim().toLowerCase())));
+let recipeTier = "All tiers";
+function recipeResults(){
+  const matches=matchingRecipes();
+  const pages=Math.max(1,Math.ceil(matches.length/pageSize));
+  state.page=Math.min(state.page,pages-1);
+  return `<div class="result-meta"><small>${matches.length} sample ${matches.length===1?"recipe":"recipes"}</small><small>Page ${state.page+1} of ${pages}</small></div>
+    <div class="result-list">${matches.slice(state.page*pageSize,(state.page+1)*pageSize).map(([[name,category,machine,tier,,icon],i])=>`<button class="result-row" data-set="recipe" data-value="${i}" ${pressed(i===state.recipe)}><span class="itemline">${pixel(icon)}<span><strong>${name}</strong><small>${machine} · ${category}</small></span></span><b>T${tier}</b></button>`).join("")||"<p>No recipes match. Try an ingredient or clear the filters.</p>"}</div>
+    <div class="pager"><button data-act="prev" ${state.page===0?"disabled":""}>Previous</button><button data-act="next" ${state.page+1>=pages?"disabled":""}>Next</button></div>`;
+}
+function workbench(){
+  const [name,,station,tier,pattern,icon]=recipes[state.recipe];
+  const enabled=tier===0&&station==="Workbench";
+  return panel("Recipe library","Catalog target · ~13,000 recipes",`<div class="toolbar">${search("recipe-search","Search item, ingredient or station",state.recipeQuery)}<label><span class="sr">Recipe category</span><select id="recipe-category">${options(["All","Tools","Stations","Materials","Machines","Circuits"],state.category)}</select></label>
+    <label><span class="sr">Recipe tier</span><select id="recipe-tier">${options(["All tiers",...chapters.map((_,i)=>"Tier "+i)],recipeTier)}</select></label></div>
+    <div id="recipe-results"></div>`,"action-panel") +
+    panel(name,`T${tier} · ${station}`,`<div class="assembly"><div class="craft-grid">${Array.from({length:9},(_,i)=>slot(pattern[i],iconFor(pattern[i]))).join("")}</div><span class="transfer" aria-hidden="true">→</span>${slot(name,icon)}</div>
+    <small class="ingredients">${[...new Set(pattern.filter(Boolean))].map(material=>`${pattern.filter(value=>value===material).length} × ${material}`).join(" · ")}</small>
+    <div class="footerline"><small>${enabled?"Ready at workbench":tier>0?`Requires Tier ${tier} and ${station}`:"Use the Furnace bay"}</small>${enabled?action("craft","Craft "+name):station==="Furnace"?action("open-furnace","Open furnace",""): ""}</div>`,"inspection");
+}
+function iconFor(name){
+  if(!name) return "ore";
+  if(/ingot|plate/i.test(name)) return "ingot";
+  if(/charcoal|coal/i.test(name)) return "coal";
+  if(/log|stick|plank/i.test(name)) return "timber";
+  return "ore";
+}
+const batches=[["Copper ore","Copper ingot"],["Iron ore","Iron ingot"],["Oak log","Charcoal"]];
+function furnace(){
+  const [input,output]=batches[state.smelt];
+  const [fuel,,rate,icon]=fuels[state.fuel];
+  return panel("Stone furnace","Unit 01",`<div class="smelt-line">
+    <label>Input ${slot(input,iconFor(input))}<select id="smelt-input"${state.progress?" disabled":""}>${options(batches.map(row=>row[0]),input)}</select></label>
+    <div class="smelt-fuel"><small>Fuel</small>${slot(fuel,icon)}<button id="fuel-summary" data-act="toggle-fuel" aria-expanded="false" aria-controls="fuel"${state.progress?" disabled":""}>${fuel} ▾</button></div>
+    <div class="smelt-output"><small>Output</small>${slot(state.output?output:null,iconFor(output))}<strong>${output}</strong></div>
+    </div><div class="fuel-body" id="fuel" hidden>${search("fuel-search","Search fuel","")}<div id="fuel-results">${fuelRows("")}</div></div>
+    ${meter("Batch progress",state.progress)}<div class="footerline"><small>${rate} items per fuel unit</small>${state.progress&&!state.output?'<button class="primary" data-act="smelt" aria-disabled="true">Smelting…</button>':action("smelt",state.output?"Collect output":"Start smelting")}</div>`,"action-panel")+
+    panel("Machine tiers","Production bays",`<div class="bay-row"><b>Tier 0</b><span>Stone furnace</span><small>Installed</small></div><div class="bay-row"><b>Tier 1</b><span>Steam Alloy Smelter</span><small>Locked</small></div><div class="bay-row"><b>Tier 2</b><span>Basic Electric Furnace</span><small>Locked</small></div>`,"inspection");
+}
+function fuelRows(query){
+  return fuels.map((fuel,i)=>[fuel,i]).filter(([[name]])=>name.toLowerCase().includes(query.trim().toLowerCase())).map(([[name,count,rate,icon,inks],i])=>`<button class="result-row" data-set="fuel" data-value="${i}" ${pressed(i===state.fuel)}><span class="itemline">${pixel(icon,inks)}<span><strong>${name}</strong><small>${rate} items / unit</small></span></span><b>${amount(name,count)} held</b></button>`).join("")||"<p>No matching fuel.</p>";
+}
+function combat(){
+  const over=state.mob===0||state.health===0;
+  return panel("Quarry wisp","Practice encounter",`<div class="encounter"><span class="itemline">${pixel("combat",["#795887","#b38cc4","#e0b6ed"])}<span><strong>Quarry wisp</strong><small>${state.mob?"Hovering over the gate":"Encounter cleared"}</small></span></span>
+    ${meter("Wisp health",state.mob)}${meter("Your health",state.health)}</div>
+    <div class="footerline"><small>${over?"Practice round ended":"Choose an action"}</small><div class="tabs">${over?action("reset-encounter","Restart encounter"):action("strike","Strike")+action("guard","Guard","")}</div></div>`,"action-panel") +
+    panel("Loot","Practice rewards",`<div class="itemline inspect-item">${slot(state.mob===0?"Wisp dust":null,"combat")}<div><strong>Wisp dust</strong><small>${state.loot?"Collected":state.mob===0?"1 available":"Clear the encounter to reveal loot"}</small></div></div>${state.mob===0&&!state.loot?action("loot","Collect loot"):""}`,"inspection");
+}
+function questbook(){
+  const [name,list,description]=chapters[state.chapter];
+  const quests=list.split("|");
+  return panel("Progression","Tier 0 through Tier 12",`<div class="chapters">${chapters.map(([chapter],i)=>`<button data-set="chapter" data-value="${i}" ${pressed(state.chapter===i)}><span class="tier">T${i}</span><b>${chapter}</b><small>${i===0?"Active":i===1?"Next":"Locked"}</small></button>`).join("")}</div>`,"action-panel")+
+    panel(name,state.chapter===0?"Active chapter":`Requires Tier ${state.chapter-1}`,`<p>${description}</p><div class="quest-chain">${quests.map((quest,i)=>`<button data-set="quest" data-value="${i}" ${pressed(i===state.quest)}><b>${quest}</b><small>${state.chapter===0&&i===0?"Complete":i>0?`After ${quests[i-1]}`:state.chapter>0?`After ${chapters[state.chapter-1][0]}`:"Available"}</small></button>`).join("")}</div><p class="quest-detail"><strong>${quests[state.quest]}</strong><br>${state.chapter===0&&state.quest===0?"Reward · Flint tool recipes":state.quest>0?`Prerequisite · ${quests[state.quest-1]}`:`Prerequisite · ${chapters[state.chapter-1][0]}`}</p>`,"inspection");
+}
+function inventorySlots(){
+  const found=items.map((item,i)=>[item,i]).filter(([[name,,group]])=>(state.itemTab==="All"||group===state.itemTab)&&name.toLowerCase().includes(state.itemQuery.trim().toLowerCase()));
+  const fill=state.itemQuery||state.itemTab!=="All"?0:state.slots-found.length;
+  return found.length?`<div class="slot-grid">${found.map(([[name,n,,icon,inks],i])=>`<button class="slot" data-set="item" data-value="${i}" aria-label="${name}, ${amount(name,n)}" title="${name}" ${pressed(state.item===i)}>${pixel(icon,inks)}<b>${amount(name,n)}</b></button>`).join("")}${Array.from({length:fill},()=>slot(null)).join("")}</div>`:"<p>No matching items.</p>";
+}
+function inventory(){
+  const [name,count,group,icon,inks]=items[state.item];
+  return panel("Pack",`${items.length} / ${state.slots} slots used`,`<div class="toolbar">${tabs("itemTab",["All","Materials","Equipment"],state.itemTab)}${search("item-search","Search pack",state.itemQuery)}</div>
+    <div id="inventory-slots">${inventorySlots()}</div><div class="footerline"><small>Field pack · ${state.slots} slots</small>${state.slots<48?action("expand","Expand pack +8",""):""}</div>`,"action-panel")+
+    panel("Item & equipment","Loadout",`<div class="itemline inspect-item">${pixel(icon,inks)}<div><strong>${name}</strong><small>${group} · ${amount(name,count)} held</small></div></div>
+    <div class="bay-row"><b>Hand</b><span>${state.equipped}</span><small>Equipped</small></div>
+    ${group==="Equipment"&&icon==="mining"&&name!==state.equipped?action("equip","Equip "+name):""}`,"inspection");
+}
+function settings(){
+  return panel("Display","Interface preferences",`<div class="preferences">
+    <label>Scene brightness <output for="brightness" id="brightness-value">${state.brightness}%</output><input type="range" id="brightness" min="65" max="130" value="${state.brightness}"></label>
+    <label>Interface density <select id="density">${options(["Standard","Compact"],state.density)}</select></label>
+    <label>Animate scenes <input type="checkbox" id="motion"${state.motion?" checked":""}></label></div>`,"action-panel")+
+    panel("Preview preferences","This session",`<p>Brightness and motion apply to every station. Compact mode reduces spacing in work panels.</p>${action("reset-settings","Restore defaults","")}`,"inspection");
+}
+
+const renderers={ mining, crafting:()=>state.station==="Workbench"?workbench():furnace(), combat, questbook, inventory, settings };
+function drawIcons(within=document){
+  within.querySelectorAll("canvas[data-icon]").forEach(canvas=>{
+    const c=canvas.getContext("2d");
+    const inks=canvas.dataset.inks?.split(",")||["#765c47","#b79872","#ebcf9c"];
+    c.clearRect(0,0,10,8);
+    icons[canvas.dataset.icon].forEach((row,y)=>Array.from(row).forEach((value,x)=>{
+      if(value!=="0"){c.fillStyle=inks[Number(value)-1];c.fillRect(x,y,1,1);}
+    }));
+  });
+}
+function fillResults(){
+  const results=document.querySelector("#recipe-results");
+  if(!results) return;
+  results.innerHTML=recipeResults();
+  drawIcons(results);
+}
+function renderContent(){
+  const content=document.querySelector("#screen-content");
+  const stations=state.screen==="crafting"?`<div class="station-tabs"><small>Equipment bay</small>${tabs("station",["Workbench","Furnace"],state.station)}</div>`:"";
+  const districts=variant.id==="prospector-atlas"?`<div class="district-key"><b>${screens[state.screen][1]}</b><span>${screens[state.screen][2]}</span></div>`:"";
+  content.innerHTML=districts+stations+`<div class="work-panels">${renderers[state.screen]()}</div><p class="status" role="status">${state.message}</p>`;
+  fillResults();
+  drawIcons(content);
+}
+function renderScreen(){
+  chromeView();
+  const [label,room,caption,description]=screens[state.screen];
+  const coordinate={mining:"X 128 · Z −64",crafting:"X 136 · Z −60",combat:"Y −24",questbook:"T0–T12",inventory:"Pack & equipment",settings:"Color & motion"}[state.screen];
+  main.innerHTML=`<div class="screen-heading"><h1 id="screen-title" tabindex="-1">${label}</h1><p>${room} <span> / </span> ${caption}</p></div>
+    <figure class="scene"><div class="scene-window"><canvas id="scene-art" role="img" aria-label="${description}"></canvas></div><figcaption><span>${room}</span><span>${coordinate}</span></figcaption></figure>
+    <div id="screen-content"></div>`;
+  if(variant.id==="prospector-atlas") main.querySelector(".scene").after(nav);
+  renderContent();
+  drawIcons();
+  draw();
+}
+function draw(time=performance.now()){
+  const art=document.querySelector("#scene-art");
+  if(!art) return;
+  const width=Math.max(184,Math.round(150*art.clientWidth/Math.max(1,art.clientHeight)));
+  if(art.width!==width||art.height!==150){art.width=width;art.height=150;}
+  art.style.filter=`brightness(${state.brightness}%)`;
+  paintScene(art,state.screen,state,state.motion?time:0);
+}
+function announce(message){
+  state.message=message;
+  const status=document.querySelector(".status");
+  if(status) status.textContent=message;
+}
+function focusControl(selector){
+  document.querySelector(selector)?.focus({preventScroll:true});
+}
+function updateContent(selector){
+  renderContent();
+  if(selector) focusControl(selector);
+  draw();
+}
+function activateScreen(screen){
+  if(!Object.hasOwn(screens,screen)) return;
+  state.screen=screen;
+  state.message="";
+  renderScreen();
+  window.scrollTo(0,0);
+  main.scrollTo(0,0);
+  focusControl("#screen-title");
+}
+const operations={
+  mine(){
+    state.samples[state.vein]++;
+    state.spark=performance.now()+800;
+    announce("Collected 1 "+veins[state.vein][1]+".");
+    const stock=chrome.querySelectorAll(".stock b");
+    stock[1].textContent=48+state.samples[0];
+    stock[2].textContent=32+state.samples[2];
+    updateContent('[data-act="mine"]:enabled');
+  },
+  prev(){state.page--;fillResults();focusControl(".result-row");},
+  next(){state.page++;fillResults();focusControl(".result-row");},
+  craft(){announce("Crafted "+recipes[state.recipe][0]+".");},
+  "open-furnace"(){
+    state.station="Furnace";
+    if(!state.progress) state.smelt=batches.findIndex(([,output])=>output===recipes[state.recipe][0]);
+    updateContent(state.progress?'[data-act="smelt"]':"#smelt-input");
+  },
+  "toggle-fuel"(){
+    const drawer=document.querySelector("#fuel");
+    drawer.hidden=!drawer.hidden;
+    document.querySelector("#fuel-summary").setAttribute("aria-expanded",String(!drawer.hidden));
+    if(!drawer.hidden) focusControl("#fuel-search");
+  },
+  smelt(){
+    if(state.output){
+      announce("Collected 1 "+batches[state.smelt][1]+".");
+      state.progress=0;
+      state.output=false;
+      updateContent('[data-act="smelt"]');
+      return;
+    }
+    if(state.progress) return;
+    state.progress=1;
+    announce("Smelting "+batches[state.smelt][0]+".");
+    updateContent('[data-act="smelt"]');
+    const tick=setInterval(()=>{
+      state.progress=Math.min(100,state.progress+25);
+      if(state.progress===100){
+        clearInterval(tick);
+        state.output=true;
+        if(state.screen==="crafting"&&state.station==="Furnace"){
+          announce(batches[state.smelt][1]+" ready.");
+          updateContent(document.activeElement?.dataset.act==="smelt"?'[data-act="smelt"]':null);
+        }
+      }else if(state.screen==="crafting"&&state.station==="Furnace"){
+        const progress=document.querySelector("progress");
+        progress.value=state.progress;
+        progress.previousElementSibling.querySelector("b").textContent=state.progress+" / 100";
+      }
+    },320);
+  },
+  strike(){
+    state.mob=Math.max(0,state.mob-34);
+    if(state.mob) state.health=Math.max(0,state.health-12);
+    announce(state.mob?"The wisp took 34 damage.":"Encounter cleared. Wisp dust is ready.");
+    updateContent(state.mob&&state.health?'[data-act="strike"]':'[data-act="reset-encounter"]');
+  },
+  guard(){
+    state.health=Math.min(100,state.health+6);
+    announce("Guard held. Recovered up to 6 health.");
+    updateContent('[data-act="guard"]');
+  },
+  "reset-encounter"(){state.mob=100;state.health=100;state.loot=false;announce("Encounter restarted.");updateContent('[data-act="strike"]');},
+  loot(){state.loot=true;announce("Collected 1 Wisp dust.");updateContent('[data-act="reset-encounter"]');},
+  expand(){state.slots+=8;announce("Pack expanded to "+state.slots+" slots.");updateContent(state.slots<48?'[data-act="expand"]':'#item-search');},
+  equip(){state.equipped=items[state.item][0];announce("Equipped "+state.equipped+".");updateContent(`[data-set="item"][data-value="${state.item}"]`);},
+  "reset-settings"(){
+    state.brightness=100;
+    state.motion=!matchMedia("(prefers-reduced-motion: reduce)").matches;
+    state.density="Standard";
+    root.dataset.density=state.density;
+    announce("Restored display defaults.");
+    updateContent('[data-act="reset-settings"]');
+  },
+};
+
+document.addEventListener("click",event=>{
+  const button=event.target.closest("button");
+  if(!button) return;
+  const {screen,set,value,act}=button.dataset;
+  if(screen){
+    if(location.hash.slice(1)===screen) activateScreen(screen);
+    else location.hash=screen;
+    return;
+  }
+  if(act){operations[act]();return;}
+  if(!set) return;
+  if(set==="fuel"&&state.progress) return;
+  state[set]=["vein","recipe","fuel","chapter","quest","item"].includes(set)?Number(value):value;
+  if(set==="chapter") state.quest=0;
+  if(set==="fuel") announce("Fuel set to "+fuels[state.fuel][0]+".");
+  else state.message="";
+  updateContent(set==="fuel"?"#fuel-summary":`[data-set="${set}"][data-value="${value}"]`);
+});
+document.addEventListener("input",event=>{
+  const { id,value }=event.target;
+  if(id==="recipe-search"){state.recipeQuery=value;state.page=0;fillResults();}
+  if(id==="item-search"){
+    state.itemQuery=value;
+    const slots=document.querySelector("#inventory-slots");
+    slots.innerHTML=inventorySlots();
+    drawIcons(slots);
+  }
+  if(id==="fuel-search"){
+    const results=document.querySelector("#fuel-results");
+    results.innerHTML=fuelRows(value);
+    drawIcons(results);
+  }
+  if(id==="brightness"){
+    state.brightness=Number(value);
+    document.querySelector("#brightness-value").textContent=value+"%";
+    draw();
+  }
+});
+document.addEventListener("change",event=>{
+  const {id,value,checked,selectedIndex}=event.target;
+  if(id==="mining-tier"){state.tier=selectedIndex;announce("");updateContent("#mining-tier");}
+  if(id==="recipe-category"){state.category=value;state.page=0;fillResults();}
+  if(id==="recipe-tier"){recipeTier=value;state.page=0;fillResults();}
+  if(id==="smelt-input"){
+    if(!state.progress) state.smelt=selectedIndex;
+    updateContent("#smelt-input");
+  }
+  if(id==="density"){state.density=value;root.dataset.density=value;announce("Density set to "+value.toLowerCase()+".");}
+  if(id==="motion"){state.motion=checked;draw();announce(checked?"Scene motion on.":"Scene motion off.");}
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&event.target.closest("#fuel")){
+    document.querySelector("#fuel").hidden=true;
+    document.querySelector("#fuel-summary").setAttribute("aria-expanded","false");
+    focusControl("#fuel-summary");
+  }
+});
+window.addEventListener("hashchange",()=>activateScreen(location.hash.slice(1)||"mining"));
+window.addEventListener("resize",()=>draw());
+if(Object.hasOwn(screens,location.hash.slice(1))) state.screen=location.hash.slice(1);
+if(variant.id==="field-kit") main.after(nav);
+renderScreen();
+setInterval(()=>{if(state.motion&&!document.hidden) draw();},140);
+
+</script>
+</body>
+</html>

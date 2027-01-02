@@ -19,3 +19,9 @@ Commit each design change in one PR with the affected PXO, corresponding HTML or
 ## Quest Book
 
 Open [quest-book.html](quest-book.html) directly in a browser to browse the Steam Age demo offline. Rewards show gameplay outputs and unlocks. Open [quest-book.pxo](quest-book.pxo) in Pixelorama to edit the desktop composition. Text is rasterized on separate layers.
+
+## Infiniti Rebuild
+
+Open the [six-variant review index](infiniti-rebuild/index.html) locally. Each variant is a standalone offline prototype of all six stations with fixture interactions, a sample recipe library and a Tier 0–12 questbook. The library demonstrates search, category and tier filters, and paging for a target catalog of about 13,000 recipes.
+
+Edit [the shared layout](infiniti-rebuild/layout.css), [the fixtures and screen controls](infiniti-rebuild/prototype.js), or [the procedural art](infiniti-rebuild/scenes.js) and run `node designs/infiniti-rebuild/build.cjs` to refresh the previews. The standalone encounter is a design study. The previews run independently of the game engine.
