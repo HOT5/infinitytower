@@ -257,12 +257,19 @@ export function createStore(): Store {
     steamRuntime = { ...steam, state: { ...steam.state, pickaxeTier: tier } };
   };
 
+  const corruptSteamRuntime = (raw: string): SteamRuntime => ({
+    cohort: "steam",
+    state: null,
+    recovery: { reason: "invalid save data" },
+    originalRaw: raw,
+    storageProblem: null,
+    slotProtected: true,
+  });
+
   const initSteamRuntime = (nowMs: number): SteamRuntime => {
     let raw: string | null = null;
-    let legacyRaw: string | null = null;
     try {
       raw = localStorage.getItem(NEXT_SAVE_KEY);
-      legacyRaw = localStorage.getItem(SAVE_KEY);
     } catch {
       return {
         cohort: "steam",
@@ -273,28 +280,56 @@ export function createStore(): Store {
         slotProtected: true,
       };
     }
-    const slices = loadSlices(nowMs);
-    if (slices.steam === null) {
-      return {
+    if (raw !== null) {
+      lastRaw = raw;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        return corruptSteamRuntime(raw);
+      }
+      const decoded = decodeOuterSave(parsed, steamCatalog.digest);
+      if (!decoded.ok) return corruptSteamRuntime(raw);
+      envelope = decoded.value;
+      const steamPayload = decoded.value.modules.steam?.payload;
+      if (steamPayload === undefined) return corruptSteamRuntime(raw);
+      let steamState: SteamState;
+      try {
+        steamState = moduleCodecs.steam.decode(steamPayload, steamCatalog) as SteamState;
+      } catch {
+        return corruptSteamRuntime(raw);
+      }
+      const veinPayload = decoded.value.modules.vein?.payload;
+      let storedVein: VeinState | null = null;
+      if (veinPayload !== undefined) {
+        try {
+          storedVein = toVeinState(decodeVeinModulePayload(veinPayload) as VeinSlice);
+        } catch {
+          storedVein = null;
+        }
+      }
+      const advanced = advanceSteam(steamState, nowMs, steamCatalog).state;
+      const runtime: SteamRuntime = {
         cohort: "steam",
-        state: null,
-        recovery: { reason: raw === null ? "no save found" : "invalid save data" },
-        originalRaw: raw ?? legacyRaw,
-        storageProblem: raw === null ? STORAGE_PROBLEM : null,
-        slotProtected: raw !== null,
+        state: advanced,
+        recovery: null,
+        originalRaw: null,
+        storageProblem: null,
+        slotProtected: false,
       };
+      steamRuntime = runtime;
+      commitEnvelope(advanced, veinRuntime?.state ?? storedVein, nowMs);
+      return runtime;
     }
-    const advanced = advanceSteam(slices.steam, nowMs, steamCatalog).state;
     const runtime: SteamRuntime = {
-      cohort: raw !== null ? "steam" : "coal",
-      state: advanced,
+      cohort: "coal",
+      state: createInitialSteamState(nowMs, steamCatalog),
       recovery: null,
       originalRaw: null,
       storageProblem: null,
       slotProtected: false,
     };
     steamRuntime = runtime;
-    if (raw !== null) commitEnvelope(advanced, veinRuntime?.state ?? null, nowMs);
     return runtime;
   };
 
