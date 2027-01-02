@@ -66,6 +66,14 @@ push_remote: "origin"           # remote to push to (first push sets upstream)
   branch by git as usual.
 - If git is missing or the project is not a repository, the hook warns and exits
   successfully so `/speckit.specify` still proceeds.
+- **commit-push gotcha (PowerShell)**: `commit-push.ps1` can trip on git stderr
+  (`$ErrorActionPreference = 'Stop'` turns stderr writes into terminating errors),
+  producing a false failure mid-run. After any PowerShell run, verify the repo state
+  by hand (`git status`, `git log -1`) before retrying — see
+  `commands/speckit.git.commit-push.md` §Known gotchas.
+- `commit_add_all` stages the whole tree (`git add -A`); `.specify/extensions/.cache/`
+  is gitignored so the hook's auto-commits never sweep it. Keep new machine-generated
+  dirs gitignored too.
 
 ## Requirements
 

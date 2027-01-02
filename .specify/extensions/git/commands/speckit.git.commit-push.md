@@ -31,6 +31,21 @@ always committed and pushed. Also runnable on demand via `/speckit.git.commit-pu
 Configuration lives in `.specify/extensions/git/git-config.yml`
 (`commit_message_prefix`, `push_remote`, `auto_push`, `commit_add_all`).
 
+## Known gotchas
+
+- **The PowerShell wrapper can trip on git stderr.** `commit-push.ps1` runs with
+  `$ErrorActionPreference = 'Stop'`; when git writes anything to stderr (warnings,
+  progress, hints), the wrapper can abort mid-run and report a false failure — the
+  commit or push may or may not have happened. After any PowerShell run (success or
+  warning), **verify the repo state by hand** (`git status`, `git log -1`,
+  `git rev-parse @{u}..HEAD`) before trusting the reported `COMMITTED`/`PUSHED`
+  values or retrying.
+- **`git add -A` sweeps untracked files.** With `commit_add_all: true` the hook
+  stages everything in the tree. `.specify/extensions/.cache/` is gitignored for
+  exactly this reason — keep it (and any new machine-generated dir) in
+  `.gitignore`, and review `git status` before a forced auto-commit if you have
+  stray untracked files.
+
 ## Execution
 
 - **PowerShell**: `.specify/extensions/git/scripts/powershell/commit-push.ps1 -Json`
