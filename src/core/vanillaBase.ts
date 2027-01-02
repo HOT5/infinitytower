@@ -14,6 +14,9 @@ export const vanillaBaseCatalog: ContentCatalog = {
     { id: "vanilla:coal", name: "Coal", stackSize: 64 },
     { id: "vanilla:iron-ore", name: "Iron Ore", stackSize: 64 },
     { id: "vanilla:lapis-lazuli", name: "Lapis Lazuli", stackSize: 64 },
+    { id: "vanilla:log", name: "Log", stackSize: 64 },
+    { id: "vanilla:planks", name: "Planks", stackSize: 64 },
+    { id: "vanilla:stick", name: "Stick", stackSize: 64 },
     { id: "vanilla:wooden-pickaxe", name: "Wooden Pickaxe", stackSize: 1, durability: 59, tier: 1 },
     { id: "vanilla:stone-pickaxe", name: "Stone Pickaxe", stackSize: 1, durability: 131, tier: 2 },
     { id: "vanilla:iron-pickaxe", name: "Iron Pickaxe", stackSize: 1, durability: 250, tier: 3 },
@@ -27,5 +30,54 @@ export const vanillaBaseCatalog: ContentCatalog = {
   ],
   mobs: [
     { id: "vanilla:pig", name: "Pig", health: 10, loot: [{ item: "vanilla:porkchop", min: 1, max: 3 }] },
+  ],
+  recipes: [
+    {
+      id: "vanilla:planks-from-log",
+      source: "vanilla",
+      kind: "shapeless",
+      inputs: [{ itemId: "vanilla:log", count: 1 }],
+      output: { itemId: "vanilla:planks", count: 4 },
+    },
+    {
+      id: "vanilla:sticks",
+      source: "vanilla",
+      kind: "shaped",
+      pattern: [
+        [{ itemId: "vanilla:planks", count: 1 }],
+        [{ itemId: "vanilla:planks", count: 1 }],
+      ],
+      output: { itemId: "vanilla:stick", count: 4 },
+    },
+    {
+      id: "vanilla:wooden-pickaxe",
+      source: "vanilla",
+      kind: "shaped",
+      pattern: [
+        [
+          { itemId: "vanilla:planks", count: 1 },
+          { itemId: "vanilla:planks", count: 1 },
+          { itemId: "vanilla:planks", count: 1 },
+        ],
+        [null, { itemId: "vanilla:stick", count: 1 }, null],
+        [null, { itemId: "vanilla:stick", count: 1 }, null],
+      ],
+      output: { itemId: "vanilla:wooden-pickaxe", count: 1 },
+    },
+    {
+      id: "vanilla:stone-pickaxe",
+      source: "vanilla",
+      kind: "shaped",
+      pattern: [
+        [
+          { itemId: "vanilla:cobblestone", count: 1 },
+          { itemId: "vanilla:cobblestone", count: 1 },
+          { itemId: "vanilla:cobblestone", count: 1 },
+        ],
+        [null, { itemId: "vanilla:stick", count: 1 }, null],
+        [null, { itemId: "vanilla:stick", count: 1 }, null],
+      ],
+      output: { itemId: "vanilla:stone-pickaxe", count: 1 },
+    },
   ],
 };

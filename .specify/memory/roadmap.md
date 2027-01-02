@@ -44,8 +44,12 @@ UI shell (six-tab rail, Forest first, code-drawn scenes, Excalifont).
   move behind the stage seam) + Inventory screen. Story 03 (Item 261)
   delivered on stacked branch `HOT5/258-story-03-mining`: mining tracer
   bullet (hardness-gated break effort, pickaxe tier gates, seeded-RNG drop
-  tables, tool durability + break-at-zero) + Mining screen; old layers
-  untouched until cutover.
+  tables, tool durability + break-at-zero) + Mining screen. Story 04
+  (Item 262) delivered on stacked branch `HOT5/258-story-04-crafting`:
+  crafting tracer bullet (shaped/shapeless recipe resolution behind the
+  stage seam, vanilla|gtnh conflict suppression, minimal vanilla recipe
+  slice + tool ladder) + Crafting screen; old layers untouched until
+  cutover.
 
 ## 2. Engine Refactor Roadmap (stages 0–6) — SUPERSEDED
 
@@ -78,6 +82,50 @@ owns its exact contract.
 
 One line each; specs carry the detail.
 
+- **258/04 — Crafting table + tool ladder** — pure crafting module in
+  `src/core/crafting.ts` behind the `core.crafting` stage seam
+  (`craft:grid` action, flat 9-cell 3×3 grid): shaped recipes match by
+  pattern bounding box at any offset in the grid (itemId per cell; placed
+  stack counts ignored for shaped), shapeless recipes match an exact input
+  multiset; a match consumes the authored inputs via `inventory:remove`
+  and lands the output via `inventory:add` (crafted tiered tools carry the
+  story-03 tier durability — wooden pickaxe 59, stone pickaxe 131), a
+  non-match or insufficient inventory is a pure no-op and crafting
+  consumes no rng. Recipe data is authored content (`ContentCatalog.
+  recipes`, optional field — no save-shape change, v1 saves unaffected)
+  with a `source: vanilla | gtnh` tag; `resolveRecipeConflicts` suppresses
+  a vanilla entry whenever a gtnh entry produces the same output
+  (gtnh wins on same item + same inputs per the spec "Recipe ambiguity"
+  edge case, and on conflicting inputs per the story brief — implemented
+  as same-output ⇒ vanilla suppressed; mechanism tested with a fixture,
+  real GTNH import is story 07; resolution runs at recipe-resolution time
+  over immutable content, equivalent to the spec's data-load-time
+  suppression); catalog validator extended (recipe ids,
+  source/kind tags, ≤3×3 patterns, item references, counts, duplicates).
+  Authored minimal vanilla slice: 1 log → 4 planks (shapeless, 1.7.10
+  count), 2 planks vertical → 4 sticks, planks×3 + sticks×2 → wooden
+  pickaxe, cobblestone×3 + sticks×2 → stone pickaxe. CraftingScreen in
+  Forest order (3×3 recipe-grid previews, ingredient/output labels,
+  click-to-craft disabled when inputs are missing) reachable from the
+  `?core` nav; steam shell default route untouched. Stacked branch
+  `HOT5/258-story-04-crafting`, not yet on `main`. Ponytail deferrals
+  (owner rule 1: no code comments, so recorded here): shaped matching
+  allows any offset in the 3×3 grid (vanilla 1.7.10 allows vertical shifts
+  only, plus optional mirroring) — ceiling: full offset/mirror fidelity is
+  a story-06 revisit; shaped cells match on itemId only and consumption is
+  the authored pattern count, not placed stack contents (ceiling:
+  per-cell exact-count enforcement deferred); click-to-craft from the
+  recipe list with no free-form grid-placement UI (ceiling: story 12
+  visual/interaction pass owns the crafting-table surface); conflict
+  suppression keys on the output item alone — any gtnh recipe for an
+  output suppresses every vanilla recipe for it (ceiling: per-output
+  gtnh multiplicity / partial vanilla retention revisited with the
+  story-07 import); recipe slice is
+  4 recipes (ceiling: story 06/07 replace it with the full curated vanilla
+  tables per FR-012); no log source in the world yet — the ladder starts
+  from `inventory:add` logs (ceiling: woodcutting/gathering source is a
+  later story); recipe counts use native numbers (ceiling: bounded by
+  authored recipe data and stackSize ≤ 64, same ceiling as stories 02/03).
 - **258/03 — Mining tracer bullet: hardness, tier gates, drops,
   durability** — pure mining module in `src/core/mining.ts` behind the
   `core.mining` stage seam (`mine:block` action): break effort accumulates

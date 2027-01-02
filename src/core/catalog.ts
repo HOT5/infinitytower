@@ -1,6 +1,8 @@
-import type { CatalogError, ContentCatalog, DropEntry, PickaxeTier } from "./contracts";
+import type { CatalogError, ContentCatalog, DropEntry, ItemCount, PickaxeTier, RecipeDef } from "./contracts";
+import { GRID_HEIGHT, GRID_WIDTH } from "./crafting";
 
 const NAMESPACED_ID = /^[a-z0-9-]+:[a-z0-9_-]+$/;
+
 
 function isInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value);
@@ -19,6 +21,62 @@ function checkDuplicates(errors: CatalogError[], path: string, ids: string[]): v
     if (first === undefined) seen.set(id, index);
     else errors.push({ path: `${path}[${index}].id`, message: `duplicate entry "${id}" (first seen at ${path}[${first}])` });
   });
+}
+
+function checkCell(errors: CatalogError[], path: string, cell: ItemCount | null | undefined, itemIds: Set<string>): void {
+  if (cell === null || cell === undefined || typeof cell.itemId !== "string" || !itemIds.has(cell.itemId)) {
+    errors.push({ path: `${path}.itemId`, message: `unknown item reference "${String(cell?.itemId)}"` });
+  } else if (!isInteger(cell.count) || cell.count < 1) {
+    errors.push({ path: `${path}.count`, message: `count must be an integer >= 1, got ${String(cell.count)}` });
+  }
+}
+
+function checkRecipes(errors: CatalogError[], recipes: readonly RecipeDef[] | undefined, itemIds: Set<string>): void {
+  if (recipes === undefined) return;
+  if (!Array.isArray(recipes)) {
+    errors.push({ path: "recipes", message: "recipes must be an array" });
+    return;
+  }
+  recipes.forEach((recipe, index) => {
+    const path = `recipes[${index}]`;
+    checkId(errors, path, recipe?.id);
+    if (recipe?.source !== "vanilla" && recipe?.source !== "gtnh") {
+      errors.push({ path: `${path}.source`, message: `source must be "vanilla" or "gtnh", got ${String(recipe?.source)}` });
+    }
+    if (recipe?.kind !== "shaped" && recipe?.kind !== "shapeless") {
+      errors.push({ path: `${path}.kind`, message: `kind must be "shaped" or "shapeless", got ${String(recipe?.kind)}` });
+    }
+    if (recipe?.kind === "shaped") {
+      const pattern = recipe.pattern;
+      if (!Array.isArray(pattern) || pattern.length === 0 || pattern.length > GRID_HEIGHT) {
+        errors.push({ path: `${path}.pattern`, message: `shaped pattern must be a non-empty grid of at most ${GRID_HEIGHT} rows` });
+        return;
+      }
+      let filled = 0;
+      pattern.forEach((row, r) => {
+        if (!Array.isArray(row) || row.length > GRID_WIDTH) {
+          errors.push({ path: `${path}.pattern[${r}]`, message: `pattern rows must have at most ${GRID_WIDTH} cells` });
+          return;
+        }
+        row.forEach((cell, c) => {
+          if (cell === null || cell === undefined) return;
+          filled += 1;
+          checkCell(errors, `${path}.pattern[${r}][${c}]`, cell, itemIds);
+        });
+      });
+      if (filled === 0) errors.push({ path: `${path}.pattern`, message: "shaped pattern must have at least one item cell" });
+    }
+    if (recipe?.kind === "shapeless") {
+      const inputs = recipe.inputs;
+      if (!Array.isArray(inputs) || inputs.length === 0) {
+        errors.push({ path: `${path}.inputs`, message: "shapeless recipe must have at least one input" });
+        return;
+      }
+      inputs.forEach((input, i) => checkCell(errors, `${path}.inputs[${i}]`, input, itemIds));
+    }
+    checkCell(errors, `${path}.output`, recipe?.output, itemIds);
+  });
+  checkDuplicates(errors, "recipes", recipes.map((recipe) => String(recipe?.id)));
 }
 
 function checkDropEntries(errors: CatalogError[], path: string, entries: DropEntry[], itemIds: Set<string>): void {
@@ -106,6 +164,8 @@ export function validateCatalog(catalog: ContentCatalog): CatalogError[] {
     }
   });
   checkDuplicates(errors, "items", catalog.items.map((item) => String(item?.id)));
+
+  checkRecipes(errors, catalog.recipes, itemIds);
 
   catalog.blocks.forEach((block, index) => {
     const path = `blocks[${index}]`;

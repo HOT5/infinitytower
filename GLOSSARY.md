@@ -21,4 +21,5 @@ Domain vocabulary for Infiniti Tower. Keep entries one line each: term — defin
 - **Tier gate** — the vanilla mining rule that a block drops nothing when the equipped pickaxe tier is below the block's `requiredTier`; the gated hit is a pure no-op (action processed, node unconsumed).
 - **Hardness** — the vanilla block property governing break effort; a mine click adds +1 progress and the block breaks at `progress >= hardness` (per-block cost = ceil(hardness)), then progress resets.
 - **Drop table** — the authored per-block list of min–max item drops, rolled from the seeded rng on a successful break and landed via `inventory:add`.
+- **Recipe** — an authored crafting rule: shaped (ordered grid layout within the 3×3 grid) or shapeless (input multiset) inputs → output, tagged `source: vanilla | gtnh`; recipe resolution suppresses the vanilla entry whenever a GTNH recipe produces the same output (GTNH wins — spec edge case "Recipe ambiguity").
 - **Confidence label** — PR label (`confidence:high|medium|low`) set by the coordinator; auto-merge only for high with green CI.

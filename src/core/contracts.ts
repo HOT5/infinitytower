@@ -36,11 +36,30 @@ export interface PickaxeTier {
   durability: number;
 }
 
+export interface ItemCount {
+  itemId: string;
+  count: number;
+}
+
+export type RecipeSource = "vanilla" | "gtnh";
+
+export interface RecipeDef {
+  id: string;
+  source: RecipeSource;
+  kind: "shaped" | "shapeless";
+  pattern?: readonly (readonly (ItemCount | null)[])[];
+  inputs?: readonly ItemCount[];
+  output: ItemCount;
+}
+
+export type GridCell = ItemCount;
+
 export interface ContentCatalog {
   items: ItemDef[];
   blocks: BlockDef[];
   mobs: MobDef[];
   tiers: PickaxeTier[];
+  recipes?: readonly RecipeDef[];
 }
 
 export interface CatalogError {
@@ -55,7 +74,8 @@ export type CoreAction =
   | { type: "inventory:remove"; itemId: string; count: number }
   | { type: "inventory:split"; slot: number; count: number }
   | { type: "inventory:move"; from: number; to: number }
-  | { type: "mine:block"; blockId: string };
+  | { type: "mine:block"; blockId: string }
+  | { type: "craft:grid"; grid: readonly (GridCell | null)[] };
 
 export interface StageContext {
   content: ContentCatalog;

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { App } from "../../src/ui/App";
 import { bootCoreKernel } from "../../src/ui/core/useCoreKernel";
 
@@ -68,5 +68,50 @@ describe("core shell smoke", () => {
     const { container } = render(<App />);
     expect(container.querySelector(".steam-screen")).not.toBeNull();
     expect(container.querySelector(".core-screen")).toBeNull();
+  });
+
+  it("opens the crafting screen from the core shell in Forest order", () => {
+    window.history.replaceState({}, "", "/?core=1");
+    const { container } = render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Crafting" }));
+
+    const section = container.querySelector(".core-crafting");
+    expect(section).not.toBeNull();
+    const children = Array.from(section?.children ?? []);
+    expect(children[0]?.classList.contains("screen-title")).toBe(true);
+    expect(children[1]?.classList.contains("scene-surface")).toBe(true);
+    expect(children[2]?.classList.contains("panel")).toBe(true);
+    expect(container.querySelectorAll(".core-crafting .recipe")).toHaveLength(4);
+  });
+
+  it("crafts the tool ladder through the crafting screen and mines stone with the crafted pickaxe", () => {
+    window.history.replaceState({}, "", "/?core=1");
+    const { container } = render(<App />);
+    const kernel = bootCoreKernel();
+    act(() => {
+      kernel.dispatch({ type: "profile:reset", seed: 4242 });
+      kernel.dispatch({ type: "inventory:add", itemId: "vanilla:log", count: 2 });
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Crafting" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Craft Planks" }));
+    fireEvent.click(screen.getByRole("button", { name: "Craft Stick" }));
+    fireEvent.click(screen.getByRole("button", { name: "Craft Planks" }));
+    fireEvent.click(screen.getByRole("button", { name: "Craft Wooden Pickaxe" }));
+
+    const crafted = kernel.getState().inventory;
+    expect(crafted.some((stack) => stack.itemId === "vanilla:wooden-pickaxe" && stack.durability === "59")).toBe(true);
+    expect(crafted.some((stack) => stack.itemId === "vanilla:planks" && stack.count === "3")).toBe(true);
+    expect(crafted.some((stack) => stack.itemId === "vanilla:stick" && stack.count === "2")).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Mining" }));
+    const stoneNode = container.querySelectorAll(".core-mining .node")[1];
+    expect(stoneNode).not.toBeNull();
+    fireEvent.click(stoneNode as HTMLElement);
+    fireEvent.click(stoneNode as HTMLElement);
+
+    const mined = kernel.getState().inventory;
+    expect(mined.some((stack) => stack.itemId === "vanilla:cobblestone" && stack.count === "1")).toBe(true);
+    expect(mined.some((stack) => stack.itemId === "vanilla:wooden-pickaxe" && stack.durability === "58")).toBe(true);
   });
 });

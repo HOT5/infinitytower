@@ -124,3 +124,123 @@ describe("content catalog validator", () => {
     expect(validateCatalog(catalog)).toEqual([]);
   });
 });
+
+describe("content catalog validator recipes", () => {
+  function recipeCatalog(): ContentCatalog {
+    const catalog = baseCatalog();
+    catalog.recipes = [
+      {
+        id: "vanilla:compacted-dirt",
+        source: "vanilla",
+        kind: "shaped",
+        pattern: [[{ itemId: "vanilla:dirt", count: 1 }], [{ itemId: "vanilla:dirt", count: 1 }]],
+        output: { itemId: "vanilla:dirt", count: 1 },
+      },
+      {
+        id: "vanilla:dirt-ball",
+        source: "gtnh",
+        kind: "shapeless",
+        inputs: [{ itemId: "vanilla:dirt", count: 2 }],
+        output: { itemId: "vanilla:dirt", count: 1 },
+      },
+    ];
+    return catalog;
+  }
+
+  it("accepts valid shaped and shapeless recipes", () => {
+    expect(validateCatalog(recipeCatalog())).toEqual([]);
+  });
+
+  it("rejects recipes referencing unknown items in pattern, inputs, and output", () => {
+    const catalog = recipeCatalog();
+    catalog.recipes = [
+      {
+        id: "vanilla:bad",
+        source: "vanilla",
+        kind: "shaped",
+        pattern: [[{ itemId: "vanilla:missing", count: 1 }]],
+        output: { itemId: "vanilla:missing-out", count: 1 },
+      },
+      {
+        id: "vanilla:bad-2",
+        source: "vanilla",
+        kind: "shapeless",
+        inputs: [{ itemId: "vanilla:missing-in", count: 1 }],
+        output: { itemId: "vanilla:dirt", count: 1 },
+      },
+    ];
+    const errors = validateCatalog(catalog);
+    expect(errors.some((e) => e.path === "recipes[0].pattern[0][0].itemId")).toBe(true);
+    expect(errors.some((e) => e.path === "recipes[0].output.itemId")).toBe(true);
+    expect(errors.some((e) => e.path === "recipes[1].inputs[0].itemId")).toBe(true);
+  });
+
+  it("rejects non-integer or non-positive recipe counts", () => {
+    const catalog = recipeCatalog();
+    catalog.recipes = [
+      {
+        id: "vanilla:bad",
+        source: "vanilla",
+        kind: "shapeless",
+        inputs: [{ itemId: "vanilla:dirt", count: 0 }],
+        output: { itemId: "vanilla:dirt", count: 2.5 },
+      },
+    ];
+    const errors = validateCatalog(catalog);
+    expect(errors.some((e) => e.path === "recipes[0].inputs[0].count")).toBe(true);
+    expect(errors.some((e) => e.path === "recipes[0].output.count")).toBe(true);
+  });
+
+  it("rejects patterns larger than 3x3", () => {
+    const catalog = recipeCatalog();
+    const dirt = { itemId: "vanilla:dirt", count: 1 };
+    catalog.recipes = [
+      { id: "vanilla:rows", source: "vanilla", kind: "shaped", pattern: [[dirt], [dirt], [dirt], [dirt]], output: { itemId: "vanilla:dirt", count: 1 } },
+      { id: "vanilla:cols", source: "vanilla", kind: "shaped", pattern: [[dirt, dirt, dirt, dirt]], output: { itemId: "vanilla:dirt", count: 1 } },
+    ];
+    const errors = validateCatalog(catalog);
+    expect(errors.some((e) => e.path === "recipes[0].pattern")).toBe(true);
+    expect(errors.some((e) => e.path === "recipes[1].pattern[0]")).toBe(true);
+  });
+
+  it("rejects empty shaped patterns and empty shapeless inputs", () => {
+    const catalog = recipeCatalog();
+    catalog.recipes = [
+      { id: "vanilla:empty", source: "vanilla", kind: "shaped", pattern: [[null, null], [null, null]], output: { itemId: "vanilla:dirt", count: 1 } },
+      { id: "vanilla:empty-2", source: "vanilla", kind: "shapeless", inputs: [], output: { itemId: "vanilla:dirt", count: 1 } },
+    ];
+    const errors = validateCatalog(catalog);
+    expect(errors.some((e) => e.path === "recipes[0].pattern")).toBe(true);
+    expect(errors.some((e) => e.path === "recipes[1].inputs")).toBe(true);
+  });
+
+  it("rejects unknown source and kind tags", () => {
+    const catalog = recipeCatalog();
+    catalog.recipes = [
+      {
+        id: "vanilla:bad",
+        source: "forge" as unknown as "vanilla",
+        kind: "fusion" as unknown as "shaped",
+        inputs: [{ itemId: "vanilla:dirt", count: 1 }],
+        output: { itemId: "vanilla:dirt", count: 1 },
+      },
+    ];
+    const errors = validateCatalog(catalog);
+    expect(errors.some((e) => e.path === "recipes[0].source")).toBe(true);
+    expect(errors.some((e) => e.path === "recipes[0].kind")).toBe(true);
+  });
+
+  it("rejects duplicate recipe ids", () => {
+    const catalog = recipeCatalog();
+    catalog.recipes = [
+      { id: "vanilla:dup", source: "vanilla", kind: "shapeless", inputs: [{ itemId: "vanilla:dirt", count: 1 }], output: { itemId: "vanilla:dirt", count: 1 } },
+      { id: "vanilla:dup", source: "gtnh", kind: "shapeless", inputs: [{ itemId: "vanilla:dirt", count: 2 }], output: { itemId: "vanilla:dirt", count: 1 } },
+    ];
+    const errors = validateCatalog(catalog);
+    expect(errors.some((e) => e.path === "recipes[1].id" && e.message.includes("duplicate"))).toBe(true);
+  });
+
+  it("accepts a catalog without a recipes field", () => {
+    expect(validateCatalog(baseCatalog())).toEqual([]);
+  });
+});
