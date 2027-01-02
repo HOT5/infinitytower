@@ -38,12 +38,23 @@ export function createKernel(input: {
   const listeners = new Set<() => void>();
 
   const dispatch = (action: CoreAction): void => {
-    const ctx: StageContext = { content: input.content, rng: createRng(state.rngState) };
+    const rng = createRng(state.rngState);
+    let consumed = false;
+    const ctx: StageContext = {
+      content: input.content,
+      rng: {
+        next: () => {
+          consumed = true;
+          return rng.next();
+        },
+        state: () => rng.state(),
+      },
+    };
     let next = state;
     for (const stage of stages) {
       if (stage.applies(action)) next = stage.apply(next, action, ctx);
     }
-    next = { ...next, rngState: ctx.rng.state() };
+    if (consumed) next = { ...next, rngState: rng.state() };
     if (next === state) return;
     state = next;
     for (const listener of listeners) listener();

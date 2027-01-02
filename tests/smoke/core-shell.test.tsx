@@ -5,6 +5,7 @@ import { App } from "../../src/ui/App";
 beforeEach(() => {
   localStorage.clear();
   vi.restoreAllMocks();
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => null);
 });
 
 describe("core shell smoke", () => {
