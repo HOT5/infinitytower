@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { App } from "../../src/ui/App";
+import { bootCoreKernel } from "../../src/ui/core/useCoreKernel";
 
 beforeEach(() => {
   localStorage.clear();
@@ -41,6 +42,25 @@ describe("core shell smoke", () => {
     expect(children[1]?.classList.contains("scene-surface")).toBe(true);
     expect(children[2]?.classList.contains("panel")).toBe(true);
     expect(container.querySelectorAll(".core-inventory .slot")).toHaveLength(36);
+  });
+
+  it("opens the mining screen from the core shell in Forest order and mines a dirt node", () => {
+    window.history.replaceState({}, "", "/?core=1");
+    const { container } = render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Mining" }));
+
+    const section = container.querySelector(".core-mining");
+    expect(section).not.toBeNull();
+    const children = Array.from(section?.children ?? []);
+    expect(children[0]?.classList.contains("screen-title")).toBe(true);
+    expect(children[1]?.classList.contains("scene-surface")).toBe(true);
+    expect(children[2]?.classList.contains("panel")).toBe(true);
+
+    const node = container.querySelector<HTMLElement>(".core-mining .node");
+    expect(node).not.toBeNull();
+    fireEvent.click(node as HTMLElement);
+    const inventory = bootCoreKernel().getState().inventory;
+    expect(inventory.some((stack) => stack.itemId === "vanilla:dirt" && stack.count === "1")).toBe(true);
   });
 
   it("keeps the steam shell as the default route", () => {

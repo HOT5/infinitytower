@@ -17,4 +17,8 @@ Domain vocabulary for Infiniti Tower. Keep entries one line each: term — defin
 - **Forest order** — the screen layout rule: title → scene → content.
 - **Core kernel** — the new pure simulation core under `src/core/` (Item 258 rebuild): deterministic stage-fold kernel, load-time catalog validator, `core-profile` v1 save with no migration; the old layers retire at cutover.
 - **Item stack** — a group of identical items in one inventory slot, capped by the authored stack size (64 default; 16 and 1 exceptions); durability-bearing items never stack. Inventory ops (add/remove/split/move) are pure core functions behind the stage seam.
+- **Pickaxe tier** — the mining tool grade (wooden=1, stone=2, iron=3 in the minimal slice); tools carry a `tier`, blocks carry a `requiredTier`, and the tier table authors each tier's name + vanilla durability.
+- **Tier gate** — the vanilla mining rule that a block drops nothing when the equipped pickaxe tier is below the block's `requiredTier`; the gated hit is a pure no-op (action processed, node unconsumed).
+- **Hardness** — the vanilla block property governing break effort; a mine click adds +1 progress and the block breaks at `progress >= hardness` (per-block cost = ceil(hardness)), then progress resets.
+- **Drop table** — the authored per-block list of min–max item drops, rolled from the seeded rng on a successful break and landed via `inventory:add`.
 - **Confidence label** — PR label (`confidence:high|medium|low`) set by the coordinator; auto-merge only for high with green CI.

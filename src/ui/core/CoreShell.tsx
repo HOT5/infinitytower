@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { InventoryScreen } from "./InventoryScreen";
+import { MiningScreen } from "./MiningScreen";
 import { SettingsScreen } from "./SettingsScreen";
 import { useCoreKernel } from "./useCoreKernel";
 
 export function CoreShell() {
   const state = useCoreKernel();
-  const [view, setView] = useState<"settings" | "inventory">("settings");
+  const [view, setView] = useState<"settings" | "inventory" | "mining">("settings");
 
   return (
     <div className="core-screen">
@@ -27,10 +28,25 @@ export function CoreShell() {
           >
             Inventory
           </button>
+          <button
+            className={`button${view === "mining" ? " active" : ""}`}
+            type="button"
+            onClick={() => setView("mining")}
+          >
+            Mining
+          </button>
         </nav>
         <span className="muted clock">t+{String(state.ticks)}</span>
       </header>
-      <main>{view === "settings" ? <SettingsScreen /> : <InventoryScreen />}</main>
+      <main>
+        {view === "settings" ? (
+          <SettingsScreen />
+        ) : view === "inventory" ? (
+          <InventoryScreen />
+        ) : (
+          <MiningScreen />
+        )}
+      </main>
     </div>
   );
 }

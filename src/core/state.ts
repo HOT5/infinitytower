@@ -4,6 +4,10 @@ export interface ItemStack {
   durability?: string;
 }
 
+export interface MineNodeState {
+  progress: number;
+}
+
 export interface CoreProfileState {
   version: number;
   seed: number;
@@ -11,6 +15,7 @@ export interface CoreProfileState {
   elapsedMs: number;
   ticks: number;
   inventory: ItemStack[];
+  nodes?: Record<string, MineNodeState>;
   settings: Record<string, string | number | boolean>;
 }
 
@@ -22,6 +27,7 @@ export function createFreshProfile(seed: number): CoreProfileState {
     elapsedMs: 0,
     ticks: 0,
     inventory: [],
+    nodes: {},
     settings: {},
   };
 }

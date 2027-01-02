@@ -41,8 +41,11 @@ UI shell (six-tab rail, Forest first, code-drawn scenes, Excalifont).
   `src/core/` kernel + catalog validator + `core-profile` v1 save + `?core`
   boot shell. Story 02 (Item 260) delivered on stacked branch
   `HOT5/item-260-inventory-stacks`: inventory + stacks (add/remove/split/
-  move behind the stage seam) + Inventory screen; old layers untouched
-  until cutover.
+  move behind the stage seam) + Inventory screen. Story 03 (Item 261)
+  delivered on stacked branch `HOT5/258-story-03-mining`: mining tracer
+  bullet (hardness-gated break effort, pickaxe tier gates, seeded-RNG drop
+  tables, tool durability + break-at-zero) + Mining screen; old layers
+  untouched until cutover.
 
 ## 2. Engine Refactor Roadmap (stages 0–6) — SUPERSEDED
 
@@ -75,6 +78,43 @@ owns its exact contract.
 
 One line each; specs carry the detail.
 
+- **258/03 — Mining tracer bullet: hardness, tier gates, drops,
+  durability** — pure mining module in `src/core/mining.ts` behind the
+  `core.mining` stage seam (`mine:block` action): break effort accumulates
+  +1/click and breaks at `progress >= hardness` (per-block cost =
+  ceil(hardness); progress resets to 0 on break, no carry-over); pickaxe
+  tier gates drop nothing below the block's `requiredTier` (gated hit is a
+  pure no-op — no drop, no durability, no progress, no rng); drops roll the
+  authored vanilla min–max tables from the seeded rng and land via
+  `inventory:add`; every break costs 1 durability on the equipped tool and
+  removes it at zero (vanilla order: drop granted first, then tool breaks).
+  Authored minimal slice in `vanillaBase.ts`: tier table (wooden 59 / stone
+  131 / iron 250 — MC 1.7.10 durabilities), blocks dirt/stone/coal-ore/
+  iron-ore/lapis-ore with 1.7.10 hardness + tier requirements + drop tables
+  (lapis 4–8 exercises the rng range); catalog validator extended (tier
+  table, `requiredTier`, item↔tier durability cross-check). MiningScreen in
+  Forest order (click-to-mine node panels, tier-gate feedback, equipped-tool
+  durability) reachable from the `?core` nav; save round-trips node progress
+  (optional `nodes` profile field, no version bump — v1 saves without it load
+  with defaults). Stacked branch `HOT5/258-story-03-mining`, not yet on
+  `main`. Ponytail deferrals (owner rule 1: no code comments, so recorded
+  here): equipped tool = highest-tier pickaxe in inventory, tie → lowest
+  slot (ceiling: no equip UI; story 04+ may add explicit equip selection);
+  durability decrements per block broken (the brief's "every block broken
+  costs 1 durability"), not per click — a multi-click block (hardness > 1,
+  e.g. stone = 2 clicks) costs 1 durability per break, while vanilla MC wears
+  the tool per hit; tier-gated hits never break the block and cost no
+  durability either way (ceiling: per-hit wear is a story-06 vanilla-fidelity
+  revisit);
+  no mining-speed gate by tier yet (ceiling: `tier` field gates drops only;
+  speed-by-tier deferred); hardness/tier/drop tables are a minimal slice
+  (ceiling: story 06 replaces them with the full curated vanilla tables);
+  drop/count arithmetic uses native numbers (ceiling: bounded by authored
+  drop ranges and stackSize ≤ 64, FR-015 "unbounded" does not apply — same
+  ceiling as story 02); node progress lives in an optional profile `nodes`
+  field with no save-version bump (ceiling: within-rebuild continuity, no
+  migration per the Item 258 no-migration decision — bump if the shape must
+  become mandatory).
 - **258/02 — Inventory + stacks + Inventory screen** — pure inventory
   ops in `src/core/inventory.ts` (add/remove/split/move behind the
   `core.inventory` stage seam; merge is move-onto-identical), dense
