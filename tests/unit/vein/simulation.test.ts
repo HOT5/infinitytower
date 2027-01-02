@@ -269,8 +269,8 @@ describe("next simulation parity against the shipped oracle", () => {
   function runSession(seed: string, nowMs: number, steps: number, withInputs: boolean): void {
     const catalog = compileVeinCatalog(veinContent);
     let rng = createRng(seed);
-    const oracle = createInitialVeinState(nowMs, veinContent);
-    const slice = createInitialVeinSlice(nowMs, catalog);
+    let oracle = createInitialVeinState(nowMs, veinContent);
+    let slice = createInitialVeinSlice(nowMs, catalog);
     expect(veinText(slice)).toBe(veinText(oracle));
     const start: Record<string, Decimal> = withInputs
       ? { wood: d(10), flint: d(5), copperIngot: d(5), ironIngot: d(8) }
@@ -305,6 +305,8 @@ describe("next simulation parity against the shipped oracle", () => {
         }
       }
       assertRespawnFresh(before, oracleTransition.state.cells, `${seed} step ${step}`);
+      oracle = oracleTransition.state;
+      slice = applied.transition.state;
     }
     if (withInputs) expect(equippedLevel(oracle)).toBeGreaterThanOrEqual(1);
   }

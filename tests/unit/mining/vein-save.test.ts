@@ -401,7 +401,8 @@ describe("next vein slice round trip", () => {
     const slice = createInitialVeinSlice(0, veinCatalog);
     expect(() => veinModule.migrateOne(slice, 2, 0)).toThrow("unsupported vein save 2");
     expect(veinErrors(slice)).toEqual([]);
-    expect(veinModule.validate({})).toEqual(["state"]);
+    expect(veinModule.validate(null)).toEqual(["state"]);
+    expect(veinModule.validate({})).toEqual(["rng", "cells", "pickaxesOwned", "characterCell"]);
     expect(veinModule.validate({ ...slice, cells: "nope" })).toContain("cells");
     expect(veinModule.validate({ ...slice, rng: { seed: 5, counter: 0 } })).toContain("rng");
     expect(veinModule.validate({ ...slice, pickaxesOwned: [0] })).toContain("pickaxesOwned");
