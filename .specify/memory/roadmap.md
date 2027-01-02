@@ -48,8 +48,12 @@ UI shell (six-tab rail, Forest first, code-drawn scenes, Excalifont).
   (Item 262) delivered on stacked branch `HOT5/258-story-04-crafting`:
   crafting tracer bullet (shaped/shapeless recipe resolution behind the
   stage seam, vanilla|gtnh conflict suppression, minimal vanilla recipe
-  slice + tool ladder) + Crafting screen; old layers untouched until
-  cutover.
+  slice + tool ladder) + Crafting screen. Story 05 (Item 263) delivered
+  on stacked branch `HOT5/258-05-furnace-smelting`: furnace smelting +
+  fuel burn (continuous tick-budget fuel behind the `core.furnace` stage
+  seam, pause/resume on fuel exhaustion, minimal vanilla smelting slice:
+  iron ore → iron ingot, coal 1600 ticks = 8 items) + Furnace screen;
+  old layers untouched until cutover.
 
 ## 2. Engine Refactor Roadmap (stages 0–6) — SUPERSEDED
 
@@ -82,6 +86,58 @@ owns its exact contract.
 
 One line each; specs carry the detail.
 
+- **258/05 — Furnace smelting + fuel burn** — pure furnace module in
+  `src/core/furnace.ts` behind the `core.furnace` stage seam
+  (`furnace:load-input` / `furnace:load-fuel` actions + `time:advance`
+  ticks): the furnace holds one input stack (itemId + count, loads up to
+  the item's stackSize) and a continuous fuel budget in ticks
+  (`fuelTicks`); each tick with a smeltable input and fuel left burns
+  exactly 1 tick and advances per-item smelt progress by 1 tick, and at
+  `SMELT_TICKS_PER_ITEM` = 200 (vanilla 1.7.10 furnace rule — questbook
+  vault `ores/Fuels.md`: "1 smelted item = 200 burn ticks") the output
+  lands via `inventory:add`, the input stack decrements, and progress
+  resets; fuel exhaustion pauses smelting with partial progress retained
+  (not lost, not doubled) and resumes when fuel is added; fuel burns only
+  while smelting is possible (no input / no recipe / fuel empty = pure
+  no-op, fuel retained); smelting consumes no rng (deterministic replay).
+  Fuel data is authored content (`ContentCatalog.fuels`: itemId →
+  vanilla burnTicks) and smelting recipes (`ContentCatalog.smelting`: id
+  + input/output itemIds — vanilla furnace semantics are strictly 1 input
+  item → 1 output item); catalog validator extended (smelting ids/item
+  refs/duplicate-input conflicts per FR-013, fuel item refs/duplicate
+  itemIds/burnTicks > 0).
+  Authored minimal vanilla slice: iron ore → iron ingot (1:1, spec US2),
+  coal 1600 burn ticks = 8 items, planks 300 = 1.5 items (questbook
+  vault `ores/Fuels.md` vanilla baseline table); iron-ingot item added to
+  the catalog. Furnace state is an optional additive `furnace` field on
+  the v1 core-profile save (input/fuelTicks/progress, validated on load;
+  v1 saves without it load unchanged — no version bump, consistent with
+  the no-migration owner decision). FurnaceScreen in Forest order
+  (input/fuel/progress status + progress bar, recipe and fuel rows with
+  click-to-load disabled when unavailable, screen-local 50ms tick loop =
+  20 ticks/s vanilla cadence while actively smelting) reachable from the
+  `?core` nav; steam shell default route untouched. Stacked branch
+  `HOT5/258-05-furnace-smelting`, not yet on `main`. Ponytail deferrals
+  (owner rule 1: no code comments, so recorded here): burn is a
+  continuous tick budget rather than vanilla's per-item fuel-slot charge
+  (ceiling: observably equivalent — 200 ticks/item, coal = 8 items,
+  fractional mid-item exhaustion included); true mid-item fuel exhaustion
+  is unreachable with coal-only fuel because 1600 ≡ 0 (mod 200) — planks
+  fuel (300 ticks) is authored to exercise the spec's "partial item
+  retained" edge case; smelting recipes carry no source tag yet (ceiling:
+  vanilla|gtnh conflict rule for smelting lands with the story-07 GTNH
+  import); 1 input → 1 output shape only (ceiling: multiplicity/machine
+  recipes extend the data shape in story 06/07); no take-back for a
+  loaded input (ceiling: slot retrieval is a story 12 interaction-pass
+  item); output lands straight in the inventory with no output slot
+  (ceiling: matches the mining/crafting precedent; vanilla output slot is
+  a story 12 surface); smelting advances only while the Furnace screen is
+  mounted and actively smelting (ceiling: global core tick loop /
+  offline smelting is a later story); fuel/input counts use native
+  numbers (ceiling: bounded by stackSize ≤ 64 and fuel stacks, same
+  ceiling as stories 02/03/04); wood/logs still have no gathering source
+  (known gap from story 04 — planks fuel is test-only via
+  `inventory:add` until woodcutting lands).
 - **258/04 — Crafting table + tool ladder** — pure crafting module in
   `src/core/crafting.ts` behind the `core.crafting` stage seam
   (`craft:grid` action, flat 9-cell 3×3 grid): shaped recipes match by

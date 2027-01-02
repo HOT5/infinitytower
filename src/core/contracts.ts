@@ -54,12 +54,25 @@ export interface RecipeDef {
 
 export type GridCell = ItemCount;
 
+export interface SmeltRecipe {
+  id: string;
+  input: string;
+  output: string;
+}
+
+export interface FuelDef {
+  itemId: string;
+  burnTicks: number;
+}
+
 export interface ContentCatalog {
   items: ItemDef[];
   blocks: BlockDef[];
   mobs: MobDef[];
   tiers: PickaxeTier[];
   recipes?: readonly RecipeDef[];
+  smelting?: readonly SmeltRecipe[];
+  fuels?: readonly FuelDef[];
 }
 
 export interface CatalogError {
@@ -75,7 +88,9 @@ export type CoreAction =
   | { type: "inventory:split"; slot: number; count: number }
   | { type: "inventory:move"; from: number; to: number }
   | { type: "mine:block"; blockId: string }
-  | { type: "craft:grid"; grid: readonly (GridCell | null)[] };
+  | { type: "craft:grid"; grid: readonly (GridCell | null)[] }
+  | { type: "furnace:load-input"; itemId: string }
+  | { type: "furnace:load-fuel"; itemId: string };
 
 export interface StageContext {
   content: ContentCatalog;

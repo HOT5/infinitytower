@@ -8,6 +8,17 @@ export interface MineNodeState {
   progress: number;
 }
 
+export interface FurnaceInput {
+  itemId: string;
+  count: number;
+}
+
+export interface FurnaceState {
+  input: FurnaceInput | null;
+  fuelTicks: number;
+  progress: number;
+}
+
 export interface CoreProfileState {
   version: number;
   seed: number;
@@ -16,6 +27,7 @@ export interface CoreProfileState {
   ticks: number;
   inventory: ItemStack[];
   nodes?: Record<string, MineNodeState>;
+  furnace?: FurnaceState;
   settings: Record<string, string | number | boolean>;
 }
 

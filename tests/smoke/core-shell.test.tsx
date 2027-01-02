@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { App } from "../../src/ui/App";
 import { bootCoreKernel } from "../../src/ui/core/useCoreKernel";
@@ -7,6 +7,10 @@ beforeEach(() => {
   localStorage.clear();
   vi.restoreAllMocks();
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => null);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("core shell smoke", () => {
@@ -113,5 +117,44 @@ describe("core shell smoke", () => {
     const mined = kernel.getState().inventory;
     expect(mined.some((stack) => stack.itemId === "vanilla:cobblestone" && stack.count === "1")).toBe(true);
     expect(mined.some((stack) => stack.itemId === "vanilla:wooden-pickaxe" && stack.durability === "58")).toBe(true);
+  });
+
+  it("opens the furnace screen from the core shell in Forest order", () => {
+    window.history.replaceState({}, "", "/?core=1");
+    const { container } = render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Furnace" }));
+
+    const section = container.querySelector(".core-furnace");
+    expect(section).not.toBeNull();
+    const children = Array.from(section?.children ?? []);
+    expect(children[0]?.classList.contains("screen-title")).toBe(true);
+    expect(children[1]?.classList.contains("scene-surface")).toBe(true);
+    expect(children[2]?.classList.contains("panel")).toBe(true);
+  });
+
+  it("loads iron ore and coal through the furnace screen and smelts an ingot on the screen tick loop", () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    window.history.replaceState({}, "", "/?core=1");
+    const { container } = render(<App />);
+    const kernel = bootCoreKernel();
+    act(() => {
+      kernel.dispatch({ type: "profile:reset", seed: 4242 });
+      kernel.dispatch({ type: "inventory:add", itemId: "vanilla:iron-ore", count: 1 });
+      kernel.dispatch({ type: "inventory:add", itemId: "vanilla:coal", count: 1 });
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Furnace" }));
+    fireEvent.click(screen.getByRole("button", { name: "Load Iron Ore" }));
+    fireEvent.click(screen.getByRole("button", { name: "Load Coal" }));
+
+    act(() => {
+      vi.advanceTimersByTime(200 * 50);
+    });
+
+    const inventory = kernel.getState().inventory;
+    expect(inventory.some((stack) => stack.itemId === "vanilla:iron-ingot" && stack.count === "1")).toBe(true);
+    expect(inventory.some((stack) => stack.itemId === "vanilla:iron-ore")).toBe(false);
+    expect(kernel.getState().furnace?.fuelTicks).toBe(1400);
+    expect(kernel.getState().furnace?.input).toBeNull();
+    expect(container.querySelector(".core-furnace .furnace-smelt")).not.toBeNull();
   });
 });
