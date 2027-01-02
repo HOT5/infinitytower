@@ -7,6 +7,7 @@ import {
   type VeinContent,
   type VeinMixDef,
 } from "../../../src/content/veins";
+import { compileVeinCatalog } from "../../../src/engine/next/modules/vein/content";
 
 const CONTRACT_MIXES: readonly [string, number, number, string, string, string, string][] = [
   ["Coal", 80, 5, "coal", "coal", "coal", "lignite"],
@@ -334,5 +335,40 @@ describe("validateVeinContent — contract §7 rules reject mutations with named
     expect(
       joined({ ...veinContent, tuning: { ...veinContent.tuning, gridCells: 41 } }),
     ).toContain("lattice share infeasible");
+  });
+});
+
+describe("compiled vein catalog", () => {
+  it("indexes every mix and material with stable references", () => {
+    const catalog = compileVeinCatalog(veinContent);
+    expect(validateVeinContent(catalog.content)).toEqual([]);
+    expect(Object.keys(catalog.mixById)).toHaveLength(veinContent.mixes.length);
+    expect(Object.keys(catalog.materialLevel)).toHaveLength(veinContent.materials.length);
+    for (const mix of veinContent.mixes) {
+      expect(catalog.mixById[mix.id]).toBe(mix);
+    }
+    for (const material of veinContent.materials) {
+      expect(catalog.materialLevel[material.id]).toBe(material.level);
+    }
+  });
+
+  it("rejects unsafe catalog ids before indexing", () => {
+    const mixes = veinContent.mixes.map((mix, index) => (index === 0 ? { ...mix, id: "__proto__" } : mix));
+    expect(() => compileVeinCatalog({ ...veinContent, mixes })).toThrow("unsafe vein mix id");
+  });
+
+  it("pins a stable digest that changes with content", () => {
+    const catalog = compileVeinCatalog(veinContent);
+    expect(catalog.digest).toBe(compileVeinCatalog(veinContent).digest);
+    const tuned = { ...veinContent, tuning: { ...veinContent.tuning, guaranteedPerMix: 3 } };
+    expect(compileVeinCatalog(tuned).digest).not.toBe(catalog.digest);
+  });
+
+  it("carries the pickaxe chain, smelt recipes, exemptions and tuning verbatim", () => {
+    const catalog = compileVeinCatalog(veinContent);
+    expect(catalog.content.pickaxes).toEqual(veinContent.pickaxes);
+    expect(catalog.content.smeltRecipes).toEqual(veinContent.smeltRecipes);
+    expect(catalog.content.directUseExempt).toEqual(veinContent.directUseExempt);
+    expect(catalog.content.tuning).toEqual(veinContent.tuning);
   });
 });
