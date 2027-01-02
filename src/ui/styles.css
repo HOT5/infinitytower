@@ -1538,3 +1538,11 @@ body:has(.core-screen) { display: block; overflow: auto; background: var(--bg-de
 .core-mining .node-meta { font-size: 11px; color: var(--mut); text-align: center; }
 .core-mining .node-drops { font-size: 11px; text-align: center; }
 .core-mining .node-progress { font-size: 11px; font-weight: 700; font-variant-numeric: var(--num-features); }
+.core-crafting .recipe-list { display: grid; gap: 10px; }
+.core-crafting .recipe { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding: 10px; border: 1px solid var(--edge); border-radius: var(--sketch-radius); background: var(--panel-2); }
+.core-crafting .recipe-grid { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; }
+.core-crafting .recipe-cell { min-height: 44px; display: grid; place-items: center; padding: 3px; font-size: 10px; line-height: 1.15; text-align: center; border: 1px solid var(--edge); border-radius: var(--sketch-radius); background: var(--panel); }
+.core-crafting .recipe-cell.empty { opacity: 0.4; }
+.core-crafting .recipe-info { display: grid; gap: 3px; }
+.core-crafting .recipe-output { font-weight: 700; }
+.core-crafting .recipe-inputs { font-size: 12px; }
