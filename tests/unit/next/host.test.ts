@@ -51,7 +51,7 @@ describe("next host dispatch validation", () => {
     expect(unknown.state).toBe(state);
     const unrelated = dispatch(state, registry, {
       module: "steam",
-      command: { kind: "startRecipe", recipeId: "build-workbench", nowMs: 0 },
+      command: { kind: "unknown", nowMs: 0 },
       nowMs: 0,
       sequence: 1,
     });
