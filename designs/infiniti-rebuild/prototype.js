@@ -215,6 +215,7 @@ function renderContent(){
   const stations=state.screen==="crafting"?`<div class="station-tabs"><small>Equipment bay</small>${tabs("station",["Workbench","Furnace"],state.station)}</div>`:"";
   const districts=variant.id==="prospector-atlas"?`<div class="district-key"><b>${screens[state.screen][1]}</b><span>${screens[state.screen][2]}</span></div>`:"";
   content.innerHTML=districts+stations+`<div class="work-panels">${renderers[state.screen]()}</div><p class="status" role="status">${state.message}</p>`;
+  workflow?.decorate(content);
   fillResults();
   drawIcons(content);
 }
@@ -238,10 +239,11 @@ function draw(time=performance.now()){
   art.style.filter=`brightness(${state.brightness}%)`;
   paintScene(art,state.screen,state,state.motion?time:0);
 }
-function announce(message){
+function announce(message,kind="Action"){
   state.message=message;
   const status=document.querySelector(".status");
   if(status) status.textContent=message;
+  if(message) workflow?.record(kind,message);
 }
 function focusControl(selector){
   document.querySelector(selector)?.focus({preventScroll:true});
@@ -255,6 +257,7 @@ function activateScreen(screen){
   if(!Object.hasOwn(screens,screen)) return;
   state.screen=screen;
   state.message="";
+  workflow?.enter(screen);
   renderScreen();
   window.scrollTo(0,0);
   main.scrollTo(0,0);
@@ -276,6 +279,7 @@ const operations={
   "open-furnace"(){
     state.station="Furnace";
     if(!state.progress) state.smelt=batches.findIndex(([,output])=>output===recipes[state.recipe][0]);
+    workflow?.select("station");
     updateContent(state.progress?'[data-act="smelt"]':"#smelt-input");
   },
   "toggle-fuel"(){
@@ -301,10 +305,11 @@ const operations={
       if(state.progress===100){
         clearInterval(tick);
         state.output=true;
+        const message=batches[state.smelt][1]+" ready.";
         if(state.screen==="crafting"&&state.station==="Furnace"){
-          announce(batches[state.smelt][1]+" ready.");
+          announce(message);
           updateContent(document.activeElement?.dataset.act==="smelt"?'[data-act="smelt"]':null);
-        }
+        }else workflow?.record("Action",message,"crafting");
       }else if(state.screen==="crafting"&&state.station==="Furnace"){
         const progress=document.querySelector("progress");
         progress.value=state.progress;
@@ -351,8 +356,9 @@ document.addEventListener("click",event=>{
   if(set==="fuel"&&state.progress) return;
   state[set]=["vein","recipe","fuel","chapter","quest","item"].includes(set)?Number(value):value;
   if(set==="chapter") state.quest=0;
-  if(set==="fuel") announce("Fuel set to "+fuels[state.fuel][0]+".");
+  if(set==="fuel") announce("Fuel set to "+fuels[state.fuel][0]+".","Selection");
   else state.message="";
+  workflow?.select(set);
   updateContent(set==="fuel"?"#fuel-summary":`[data-set="${set}"][data-value="${value}"]`);
 });
 document.addEventListener("input",event=>{
@@ -372,6 +378,7 @@ document.addEventListener("input",event=>{
   if(id==="brightness"){
     state.brightness=Number(value);
     document.querySelector("#brightness-value").textContent=value+"%";
+    workflow?.refresh();
     draw();
   }
 });
@@ -382,9 +389,10 @@ document.addEventListener("change",event=>{
   if(id==="recipe-tier"){recipeTier=value;state.page=0;fillResults();}
   if(id==="smelt-input"){
     if(!state.progress) state.smelt=selectedIndex;
+    workflow?.select("smelt");
     updateContent("#smelt-input");
   }
-  if(id==="density"){state.density=value;root.dataset.density=value;announce("Density set to "+value.toLowerCase()+".");}
+  if(id==="density"){state.density=value;root.dataset.density=value;announce("Density set to "+value.toLowerCase()+".");workflow?.refresh();}
   if(id==="motion"){state.motion=checked;draw();announce(checked?"Scene motion on.":"Scene motion off.");}
 });
 document.addEventListener("keydown",event=>{
@@ -398,5 +406,6 @@ window.addEventListener("hashchange",()=>activateScreen(location.hash.slice(1)||
 window.addEventListener("resize",()=>draw());
 if(Object.hasOwn(screens,location.hash.slice(1))) state.screen=location.hash.slice(1);
 if(variant.id==="field-kit") main.after(nav);
+const workflow=typeof createWorkflow==="function"?createWorkflow():null;
 renderScreen();
 setInterval(()=>{if(state.motion&&!document.hidden) draw();},140);
