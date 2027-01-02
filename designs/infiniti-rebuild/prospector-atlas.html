@@ -887,7 +887,7 @@ const operations={
     const drawer=document.querySelector("#fuel");
     drawer.hidden=!drawer.hidden;
     document.querySelector("#fuel-summary").setAttribute("aria-expanded",String(!drawer.hidden));
-    if(!drawer.hidden) focusControl("#fuel-search");
+    if(!drawer.hidden) drawer.querySelector("input").focus();
   },
   smelt(){
     if(state.output){
