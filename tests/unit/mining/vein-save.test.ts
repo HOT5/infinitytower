@@ -1,14 +1,25 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
-import { d } from "../../../src/lib/decimal";
+import { d, Decimal } from "../../../src/lib/decimal";
 import { miningContent } from "../../../src/content/mining";
 import { steamContent } from "../../../src/content/steam";
 import { layerBlockBudget, veinContent } from "../../../src/content/veins";
 import { createInitialMiningState } from "../../../src/engine/state";
 import { createInitialSteamState } from "../../../src/engine/steam";
 import { loadVeinGame, saveVeinGame } from "../../../src/engine/save/storage";
-import { applyVeinCommand } from "../../../src/engine/vein";
+import { applyVeinCommand, createInitialVeinState } from "../../../src/engine/vein";
 import { SAVE_KEY, STEAM_SAVE_KEY, VEIN_SAVE_KEY, toEnvelope, toSteamEnvelope } from "../../../src/engine/save/schema";
-import type { SteamLegacyState, SteamState } from "../../../src/engine/model";
+import { stockModule, veinModule } from "../../../src/engine/next/builtins";
+import { createHost, restore, snapshot } from "../../../src/engine/next/host";
+import { createRegistry } from "../../../src/engine/next/registry";
+import { veinCatalog } from "../../../src/engine/next/modules/vein/content";
+import type { VeinSlice } from "../../../src/engine/next/modules/vein/model";
+import {
+  applyVeinCommand as nextApplyVeinCommand,
+  createInitialVeinSlice,
+} from "../../../src/engine/next/modules/vein/simulation";
+import { veinErrors } from "../../../src/engine/next/modules/vein/vein";
+import { createRng, nextRng } from "../../../src/engine/rng";
+import type { SteamLegacyState, SteamState, VeinCell, VeinCommand, VeinState } from "../../../src/engine/model";
 
 const NOW = 1_700_000_000_000;
 
@@ -326,5 +337,74 @@ describe("vein save v2 → current refill migration (contract §Invariants)", ()
       expect(state.cells[i].remainders.map(String), `cell ${i}`).toEqual(["1", "2", "3", "4"]);
     }
     expect(state.characterCell).toBe(42);
+  });
+});
+
+describe("next vein slice round trip", () => {
+  function veinText(state: VeinState | VeinSlice): string {
+    const { rng, cells, pickaxesOwned, characterCell } = state;
+    return JSON.stringify(
+      { rng, cells, pickaxesOwned, characterCell },
+      (_key, entry: unknown) => (entry instanceof Decimal ? entry.toString() : entry),
+    );
+  }
+
+  function pickNext(
+    rng: { seed: string; counter: number },
+    cells: readonly VeinCell[],
+  ): { command: VeinCommand; rng: { seed: string; counter: number } } {
+    const identified: number[] = [];
+    for (let index = 0; index < cells.length; index += 1) {
+      if (cells[index].identified) identified.push(index);
+    }
+    const options: VeinCommand[] = [
+      { kind: "discover" },
+      { kind: "mineBlock" },
+      { kind: "craftPickaxe", tier: 1 },
+    ];
+    for (const index of identified) options.push({ kind: "mineVein", cellIndex: index });
+    const roll = nextRng(rng);
+    return { command: options[Math.floor(roll.value * options.length)], rng: roll.rng };
+  }
+
+  it("a fresh slice matches the shipped initial state and survives snapshot and restore", () => {
+    const registry = createRegistry([stockModule, veinModule]);
+    const host = createHost(registry, NOW);
+    const slice = host.modules.vein as VeinSlice;
+    expect(veinText(slice)).toBe(veinText(createInitialVeinState(NOW, veinContent)));
+    const restored = restore(registry, snapshot(host));
+    expect(veinText(restored.modules.vein as VeinSlice)).toBe(veinText(slice));
+  });
+
+  it("a played slice round-trips through migrateOne and restore with identical draws", () => {
+    const registry = createRegistry([stockModule, veinModule]);
+    let slice = createInitialVeinSlice(0, veinCatalog);
+    let rng = createRng("vein-save-next");
+    for (let step = 0; step < 300; step += 1) {
+      const picked = pickNext(rng, slice.cells);
+      rng = picked.rng;
+      slice = nextApplyVeinCommand(slice, picked.command, veinCatalog).state;
+    }
+    const migrated = veinModule.migrateOne(slice, 1, 0);
+    expect(veinErrors(migrated)).toEqual([]);
+    const fixture = snapshot(createHost(registry, 0));
+    fixture.modules.vein = slice;
+    const restored = restore(registry, fixture);
+    expect(veinText(restored.modules.vein as VeinSlice)).toBe(veinText(slice));
+    const continued = nextApplyVeinCommand(restored.modules.vein as VeinSlice, { kind: "mineBlock" }, veinCatalog);
+    const direct = nextApplyVeinCommand(slice, { kind: "mineBlock" }, veinCatalog);
+    expect(continued.blockReason).toBe(direct.blockReason);
+    expect(veinText(continued.state)).toBe(veinText(direct.state));
+  });
+
+  it("rejects unsupported versions and malformed slices", () => {
+    const slice = createInitialVeinSlice(0, veinCatalog);
+    expect(() => veinModule.migrateOne(slice, 2, 0)).toThrow("unsupported vein save 2");
+    expect(veinErrors(slice)).toEqual([]);
+    expect(veinModule.validate({})).toEqual(["state"]);
+    expect(veinModule.validate({ ...slice, cells: "nope" })).toContain("cells");
+    expect(veinModule.validate({ ...slice, rng: { seed: 5, counter: 0 } })).toContain("rng");
+    expect(veinModule.validate({ ...slice, pickaxesOwned: [0] })).toContain("pickaxesOwned");
+    expect(veinModule.validate({ ...slice, characterCell: -1 })).toContain("characterCell");
   });
 });

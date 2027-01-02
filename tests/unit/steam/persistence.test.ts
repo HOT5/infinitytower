@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { d } from "../../../src/lib/decimal";
+import { d, Decimal } from "../../../src/lib/decimal";
 import { steamContent } from "../../../src/content/steam";
 import { veinContent } from "../../../src/content/veins";
 import { QUESTS, REMOVED_GOAL_IDS } from "../../../src/content/quest-book";
 import { advanceSteam, applySteamCommand, createInitialSteamState } from "../../../src/engine/steam";
-import type { SteamState } from "../../../src/engine/model";
+import { bridgeModule, stockModule, steamModule, veinModule } from "../../../src/engine/next/builtins";
+import { createHost, dispatch, type HostState } from "../../../src/engine/next/host";
+import type { HostTransition } from "../../../src/engine/next/model";
+import { createRegistry, type Registry } from "../../../src/engine/next/registry";
+import type { VeinSlice } from "../../../src/engine/next/modules/vein/model";
+import type { StockState } from "../../../src/engine/next/modules/stock/model";
+import type { SteamState, VeinCommand, VeinState } from "../../../src/engine/model";
 import {
   exportSteamSave,
   importSteamSave,
@@ -643,4 +649,129 @@ it("drops the removed furnace fuel limit from old saves and stops writing it", (
   expect(started.blockReason).toBeNull();
   expect(started.state.furnaceWork[0].fire?.reserved.toString()).toBe("2");
   expect(stock(started.state, "charcoal")).toBe("0");
+});
+
+describe("vein bridge durable transaction", () => {
+  beforeEach(() => localStorage.clear());
+
+  function bridgeRegistry(): Registry {
+    return createRegistry([stockModule, steamModule, veinModule, bridgeModule]);
+  }
+
+  function seedInputs(host: HostState, registry: Registry): HostState {
+    const result = dispatch(host, registry, {
+      module: "steam",
+      command: { kind: "adjust", gain: { flint: d(5), wood: d(2) }, spend: {}, nowMs: 0 },
+      nowMs: 0,
+      sequence: host.sequence + 1,
+    });
+    expect(result.blockReason).toBeNull();
+    return result.state;
+  }
+
+  function dispatchVein(host: HostState, registry: Registry, command: VeinCommand): HostTransition<HostState> {
+    return dispatch(host, registry, {
+      module: "steam-vein",
+      command: { kind: "dispatchVein", command },
+      nowMs: host.nowMs,
+      sequence: host.sequence + 1,
+    });
+  }
+
+  function veinText(state: VeinState | VeinSlice): string {
+    const { rng, cells, pickaxesOwned, characterCell } = state;
+    return JSON.stringify(
+      { rng, cells, pickaxesOwned, characterCell },
+      (_key, entry: unknown) => (entry instanceof Decimal ? entry.toString() : entry),
+    );
+  }
+
+  it("commits vein gain, checked stock and the steam mirror in one dispatch", () => {
+    const registry = bridgeRegistry();
+    const host = seedInputs(createHost(registry, 0), registry);
+    const crafted = dispatchVein(host, registry, { kind: "craftPickaxe", tier: 1 });
+    expect(crafted.blockReason).toBeNull();
+    const vein = crafted.state.modules.vein as VeinSlice;
+    const stockSlice = crafted.state.modules.stock as StockState;
+    const steamSlice = crafted.state.modules.steam as SteamState;
+    expect(vein.pickaxesOwned).toEqual([1]);
+    expect(stockSlice.inventory.flint?.toString()).toBe("0");
+    expect(stockSlice.inventory.wood?.toString()).toBe("0");
+    expect(steamSlice.pickaxeTier).toBe(1);
+    expect(steamSlice.counters["q-tut-tools#0"]).toBe(1);
+    expect(steamSlice.inventory.flint?.toString()).toBe("0");
+    expect(steamSlice.inventory.wood?.toString()).toBe("0");
+
+    const mined = dispatchVein(crafted.state, registry, { kind: "mineBlock" });
+    expect(mined.blockReason).toBeNull();
+    const minedVein = mined.state.modules.vein as VeinSlice;
+    const minedStock = mined.state.modules.stock as StockState;
+    const minedSteam = mined.state.modules.steam as SteamState;
+    expect(minedVein.rng.counter).toBe(1);
+    expect(minedVein.cells[0].discoveredProgress).toBe(1);
+    const coal = minedStock.inventory.coal?.toString() ?? "0";
+    const lignite = minedStock.inventory.lignite?.toString() ?? "0";
+    expect(coal === "1" || lignite === "1").toBe(true);
+    expect(minedSteam.inventory.coal?.toString() ?? "0").toBe(coal);
+    expect(minedSteam.inventory.lignite?.toString() ?? "0").toBe(lignite);
+  });
+
+  it("rolls back the whole transaction when inputs are missing", () => {
+    const registry = bridgeRegistry();
+    const host = createHost(registry, 0);
+    const result = dispatchVein(host, registry, { kind: "craftPickaxe", tier: 1 });
+    expect(result.blockReason).toBe("missing-input");
+    expect(result.state.sequence).toBe(0);
+    const vein = result.state.modules.vein as VeinSlice;
+    const steamSlice = result.state.modules.steam as SteamState;
+    const stockSlice = result.state.modules.stock as StockState;
+    expect(vein.pickaxesOwned).toEqual([]);
+    expect(steamSlice.pickaxeTier).toBe(0);
+    expect(stockSlice.inventory.flint?.toString() ?? "0").toBe("0");
+  });
+
+  it("locks tier 2 without tier 1 and rejects re-crafting an owned tier", () => {
+    const registry = bridgeRegistry();
+    const seeded = seedInputs(createHost(registry, 0), registry);
+    const skipped = dispatchVein(seeded, registry, { kind: "craftPickaxe", tier: 2 });
+    expect(skipped.blockReason).toBe("locked");
+    expect(skipped.state.sequence).toBe(seeded.sequence);
+    const crafted = dispatchVein(seeded, registry, { kind: "craftPickaxe", tier: 1 });
+    expect(crafted.blockReason).toBeNull();
+    const recraft = dispatchVein(crafted.state, registry, { kind: "craftPickaxe", tier: 1 });
+    expect(recraft.blockReason).toBe("already-installed");
+    expect(recraft.state.sequence).toBe(crafted.state.sequence);
+  });
+
+  it("matches the shipped store dispatchVein on the same seed", () => {
+    const registry = bridgeRegistry();
+    let host = seedInputs(createHost(registry, 0), registry);
+    const crafted = dispatchVein(host, registry, { kind: "craftPickaxe", tier: 1 });
+    expect(crafted.blockReason).toBeNull();
+    host = crafted.state;
+    host = dispatchVein(host, registry, { kind: "mineBlock" }).state;
+    host = dispatchVein(host, registry, { kind: "mineBlock" }).state;
+
+    const testStore = createStore();
+    testStore.reinitSteam(0);
+    testStore.reinitVein(0);
+    testStore.dispatchSteam({ kind: "adjust", gain: { flint: d(5), wood: d(2) }, spend: {} });
+    const shippedCraft = testStore.dispatchVein({ kind: "craftPickaxe", tier: 1 });
+    expect(shippedCraft.blockReason).toBeNull();
+    expect(testStore.dispatchVein({ kind: "mineBlock" }).blockReason).toBeNull();
+    expect(testStore.dispatchVein({ kind: "mineBlock" }).blockReason).toBeNull();
+
+    expect(veinText(testStore.getVein().state)).toBe(veinText(host.modules.vein as VeinSlice));
+    const shippedSteam = testStore.getSteam().state;
+    if (shippedSteam === null) throw new Error("expected steam state");
+    const nextSteam = host.modules.steam as SteamState;
+    expect(shippedSteam.pickaxeTier).toBe(nextSteam.pickaxeTier);
+    expect(shippedSteam.counters).toEqual(nextSteam.counters);
+    expect(shippedSteam.facts).toEqual(nextSteam.facts);
+    const nextStock = host.modules.stock as StockState;
+    for (const [id, amount] of Object.entries(nextStock.inventory)) {
+      expect(shippedSteam.inventory[id]?.toString() ?? "0").toBe(amount.toString());
+      expect(nextSteam.inventory[id]?.toString() ?? "0").toBe(amount.toString());
+    }
+  });
 });

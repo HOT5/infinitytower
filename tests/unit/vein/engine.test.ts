@@ -12,7 +12,21 @@ import {
   nextUnknownCell,
   respawnVein,
   veinRequiredLevel,
+  weightedPick,
 } from "../../../src/engine/vein";
+import { veinCatalog } from "../../../src/engine/next/modules/vein/content";
+import {
+  createInitialVeinSlice,
+  drawLayerMaterial as nextDrawLayerMaterial,
+  equippedLevel as nextEquippedLevel,
+  generateVeinField as nextGenerateVeinField,
+  layerDrawEntries as nextLayerDrawEntries,
+  layerRequiredLevel as nextLayerRequiredLevel,
+  nextUnknownCell as nextNextUnknownCell,
+  respawnVein as nextRespawnVein,
+  veinRequiredLevel as nextVeinRequiredLevel,
+  weightedPick as nextWeightedPick,
+} from "../../../src/engine/next/modules/vein/simulation";
 import { createRng } from "../../../src/engine/rng";
 import type { RngState } from "../../../src/engine/model";
 import type { VeinCell } from "../../../src/engine/model";
@@ -573,5 +587,100 @@ describe("applyVeinCommand — discover, mineBlock, mineVein (US1 / US3 / SC-001
     expect(applyVeinCommand(state, { kind: "mineVein", cellIndex: -1 }, veinContent, {}).blockReason).toBe("invalid-command");
     expect(applyVeinCommand(state, { kind: "mineVein", cellIndex: 120 }, veinContent, {}).blockReason).toBe("invalid-command");
     expect(applyVeinCommand(state, { kind: "mineVein", cellIndex: 0 }, veinContent, {}).blockReason).toBe("invalid-command");
+  });
+});
+
+describe("next vein engine parity", () => {
+  it("weightedPick matches the shipped draw for the same seed, counter and entries", () => {
+    const entries = [
+      { weight: 1, value: "sporadic" },
+      { weight: 6, value: "primary" },
+    ];
+    for (let counter = 0; counter < 60; counter += 1) {
+      const rng = { seed: `wp-${counter % 7}`, counter };
+      const shipped = weightedPick(rng, entries);
+      const next = nextWeightedPick(rng, entries);
+      expect(next.value).toBe(shipped.value);
+      expect(next.rng).toEqual(shipped.rng);
+    }
+    expect(() => nextWeightedPick({ seed: "s", counter: 0 }, [])).toThrow(
+      "weightedPick requires at least one entry",
+    );
+  });
+
+  it("generates the same lattice field as the shipped generator", () => {
+    const shippedCells = generateVeinField(veinContent);
+    const nextCells = nextGenerateVeinField(veinCatalog);
+    expect(nextCells).toHaveLength(shippedCells.length);
+    for (let index = 0; index < shippedCells.length; index += 1) {
+      expect(nextCells[index].mixId).toBe(shippedCells[index].mixId);
+      expect(nextCells[index].layerIndex).toBe(0);
+      expect(nextCells[index].identified).toBe(false);
+      expect(nextCells[index].discoveredProgress).toBe(0);
+      for (let layer = 0; layer < VEIN_LAYER_COUNT; layer += 1) {
+        expect(nextCells[index].remainders[layer].toString()).toBe(shippedCells[index].remainders[layer].toString());
+      }
+    }
+  });
+
+  it("draws identical layer entries and required levels for every mix and layer", () => {
+    for (const mix of veinContent.mixes) {
+      for (let layerIndex = 0; layerIndex < VEIN_LAYER_COUNT; layerIndex += 1) {
+        const shippedEntries = layerDrawEntries(veinContent, mix.id, layerIndex);
+        const nextEntries = nextLayerDrawEntries(veinCatalog, mix.id, layerIndex);
+        expect(nextEntries.map((entry) => [entry.value, entry.weight])).toEqual(
+          shippedEntries.map((entry) => [entry.value, entry.weight]),
+        );
+        expect(nextVeinRequiredLevel(veinCatalog, mix.id)).toBe(veinRequiredLevel(veinContent, mix.id));
+        expect(nextLayerRequiredLevel(veinCatalog, mix.id, layerIndex)).toBe(
+          layerRequiredLevel(veinContent, mix.id, layerIndex),
+        );
+      }
+    }
+  });
+
+  it("draws the same layer material for the same seed", () => {
+    const rng = createRng("draw-parity");
+    const shipped = drawLayerMaterial(veinContent, "Coal", 0, rng);
+    const next = nextDrawLayerMaterial(veinCatalog, "Coal", 0, rng);
+    expect(next.value).toBe(shipped.value);
+    expect(next.rng).toEqual(shipped.rng);
+  });
+
+  it("equippedLevel follows the owned pickaxe maximum", () => {
+    const slice = createInitialVeinSlice(0, veinCatalog);
+    expect(nextEquippedLevel(slice)).toBe(0);
+    expect(nextEquippedLevel({ ...slice, pickaxesOwned: [2] })).toBe(2);
+    expect(nextEquippedLevel({ ...slice, pickaxesOwned: [1, 3] })).toBe(3);
+    expect(equippedLevel(createInitialVeinState(0, veinContent))).toBe(0);
+  });
+
+  it("respawn mirrors the shipped lottery and honors the guaranteed floor without spending rng", () => {
+    const cells = generateVeinField(veinContent);
+    const nextCells = nextGenerateVeinField(veinCatalog);
+    const rng = createRng("respawn-parity");
+    const shipped = respawnVein(cells, 0, rng, veinContent);
+    const next = nextRespawnVein(nextCells, 0, rng, veinCatalog);
+    expect(next.value.mixId).toBe(shipped.value.mixId);
+    expect(next.rng).toEqual(shipped.rng);
+
+    const coal = cells.filter((cell) => cell.mixId === "Coal").slice(0, 2);
+    const floorRng = createRng("respawn-floor");
+    const floorShipped = respawnVein(coal, 0, floorRng, veinContent);
+    const floorNext = nextRespawnVein(coal, 0, floorRng, veinCatalog);
+    expect(floorShipped.value.mixId).toBe("Coal");
+    expect(floorNext.value.mixId).toBe("Coal");
+    expect(floorShipped.rng).toEqual(floorRng);
+    expect(floorNext.rng).toEqual(floorRng);
+  });
+
+  it("nextUnknownCell skips identified cells exactly like the shipped scan", () => {
+    const cells = nextGenerateVeinField(veinCatalog).map((cell, index) =>
+      index < 3 ? { ...cell, identified: true } : cell,
+    );
+    expect(nextNextUnknownCell(cells, 0)).toBe(3);
+    expect(nextUnknownCell(cells, 0)).toBe(3);
+    const all = cells.map((cell) => ({ ...cell, identified: true }));
+    expect(nextNextUnknownCell(all, 1)).toBeNull();
   });
 });

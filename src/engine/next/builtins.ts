@@ -2,7 +2,9 @@ import { steamCatalog } from "../../content/steam/catalog";
 import { Decimal, ZERO, d } from "./decimal";
 import { createStockModule } from "./modules/stock/stock";
 import { legacyModule } from "./modules/legacy/legacy";
+import { bridgeModule } from "./modules/steam-vein/bridge";
 import { steamModule } from "./modules/steam/steam";
+import { veinModule } from "./modules/vein/vein";
 import type { ModuleContext, ModuleDescriptor, ModuleTransition } from "./registry";
 
 interface PressSlice {
@@ -22,7 +24,7 @@ interface OrderSlice {
 }
 
 export const stockModule = createStockModule(steamCatalog.resources);
-export { steamModule, legacyModule };
+export { steamModule, legacyModule, veinModule, bridgeModule };
 
 function pressErrors(state: unknown): string[] {
   if (typeof state !== "object" || state === null) return ["state"];
