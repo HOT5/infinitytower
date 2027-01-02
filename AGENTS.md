@@ -4,9 +4,9 @@ Guidance for coding agents (Codex and others) working in this repository. Claude
 
 ## What this game is
 
-**Infinity Miner / Infiniti Tower** — a browser idle/incremental mining game (React 18 + Vite + TypeScript; Canvas 2D + DOM rendering). Mechanics are GTNH-flavored: the Steam Age MVP (feature 085) and its quest-book progression are live — hand gathering, crafting, workbench/furnace, steam tick, versioned saves, and a code-drawn Forest scene. There is no combat anywhere. Objectives are always visible; hazards are environmental modifiers resolved by the extraction pipeline.
+**Infinity Miner / Infiniti Tower** — a browser idle/incremental mining game (React 18 + Vite + TypeScript; Canvas 2D + DOM rendering). Mechanics are GTNH-flavored: the Steam Age MVP (feature 085) and its quest-book progression are live — hand gathering, crafting, workbench/furnace, steam tick, versioned saves, and a code-drawn Forest scene. Combat is panel-based (owner decision 2027-01-02, Constitution VII v5.0.0, ADR 0002): MC 1.7.10 damage/armor formulas, equipment tiers, mob loot tables, click/auto attack — no real-time movement, no world. Objectives are always visible; hazards are environmental modifiers resolved by the extraction pipeline.
 
-Read `CLAUDE.md` for the full architecture, invariants (Constitution v4.0.0, Principles I–IX + Owner Operating Rules), and the SDD workflow. Read `.specify/memory/constitution.md` before any architectural change and `.specify/memory/roadmap.md` (Feature Ledger) for current state.
+Read `CLAUDE.md` for the full architecture, invariants (Constitution v5.0.0, Principles I–IX + Owner Operating Rules), and the SDD workflow. Read `.specify/memory/constitution.md` before any architectural change and `.specify/memory/roadmap.md` (Feature Ledger) for current state.
 
 ## Commands
 
@@ -31,14 +31,14 @@ content/ → engine/ → state/ → ui/
 - `src/state/` — framework-agnostic store (`getState`, `subscribe`, `dispatch`).
 - `src/ui/` — React 18. The Steam Age screen is `src/ui/screens/SteamMvpScreen.tsx`; the Forest scene is `src/ui/components/ForestScene.tsx` + `forestSceneArt.ts` (code-drawn, no image assets).
 
-## Non-negotiable invariants (Constitution v4.0.0)
+## Non-negotiable invariants (Constitution v5.0.0)
 
 1. **Spec-Driven Development** — every feature ships with a spec; flow: constitution → spec → plan → tasks → implement.
 2. **Data-Driven Content** — tools, nodes, recipes, hazards are declarative data; no engine edits for new content.
 3. **Decimal Everywhere** — unbounded quantities use `Decimal` via `src/lib/decimal.ts`.
 4. **Deterministic Engine** — pure `resolve()`; seeded RNG only.
 5. **Save Versioning** — breaking state changes bump the version and ship a forward migration; `loadGame()` never throws to the UI.
-6. **No combat** — no HP, attack, defence, or enemy AI anywhere.
+6. **Panel-based combat** — MC 1.7.10 damage/armor formulas, equipment tiers, mob loot tables, click/auto attack; no real-time movement, no world. The smoke test's combat-regex gate guards the gathering/mining surfaces (forest, mine, hand, workshop); combat screens are exempt.
 7. **Frontend-Design Skill Gate (IX)** — any visual/interactive change invokes `/frontend-design` before implementation.
 8. **Ponytail Minimalism (VIII)** — shortest working code; run `/ponytail-debt` after implementing.
 

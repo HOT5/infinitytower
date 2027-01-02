@@ -7,17 +7,21 @@
 
 Infinity Miner is a browser idle/incremental mining game: React 18 + Vite +
 TypeScript, rendered with Canvas 2D and DOM on the active surface — no
-Phaser, no Three, no PixiJS. Mechanics are GregTech: New Horizons (GTNH)-
-flavored: a quest-book progression from the Stone Age toward the Steam Age —
-hand gathering, crafting, furnace and machine recipes, layered ore veins,
-steam power. The game respects the player: offline progress is credited with
+Phaser, no Three, no PixiJS. The rebuilt core (Item 258, ADR 0002) pairs a
+**vanilla Minecraft 1.7.10 base ruleset** — crafting, smelting, mining drops,
+tool/armor durability, mob loot — with a **GTNH content layer** (recipes,
+quests, machine stats); where GTNH data conflicts with a vanilla value, GTNH
+wins. Progression follows the GTNH questbook, "Tier 0 - Stone Age" through
+"Tier 12". The game respects the player: offline progress is credited with
 a bounded cap, numbers are honest, no dark patterns, and goals are always
 visible — no countdowns, no hidden deadlines, no buried objectives.
 
-**There is no combat anywhere in the game** — no enemies, no HP, no
-attack/defence, no enemy AI. Conflict is environmental (cave-ins, radiation,
-depleting veins, power shortages) and is resolved by engineering — tools,
-research, automation — never by fighting.
+**Combat is panel-based** (owner decision 2027-01-02, ADR 0002): MC 1.7.10
+damage/armor formulas — weapon damage, crits, armor reduction — equipment
+tiers, mob loot tables, click/auto attack on an authored cadence. There is
+no real-time movement and no world (the game is a 2D incremental); mining
+hazards (cave-ins, radiation, depleting veins) remain environmental
+modifiers resolved by the extraction pipeline.
 
 The game is built to grow forever: new content arrives as data and small
 pure modules, never as a core rewrite.
@@ -70,34 +74,43 @@ warning. Current schemas: coal **v21** (`CURRENT_SAVE_VERSION`), steam
 **v30** (`STEAM_SAVE_VERSION`), vein **v4** (`VEIN_SAVE_VERSION`). Persistence
 is local-first (localStorage), serializable to plain JSON, autosaved on an
 interval and on visibility change; offline catch-up is bounded (8 h cap) and
-computed in O(1)/bounded steps.
+computed in O(1)/bounded steps. Exception for the MC 1.7.10 core rebuild
+(Item 258): the new core ships a fresh save format with **no migration** —
+all profiles start fresh (owner decision 2027-01-02); the never-crash load
+rule still holds.
 
-### VI. Engine Refactor — Pure Core, Parity Oracle, Stacked PRs (NON-NEGOTIABLE)
+### VI. MC 1.7.10 Core Rebuild — From Scratch, Stacked PRs, Cutover (NON-NEGOTIABLE)
 
-The engine is being refactored into a pure core under `src/engine/next/`:
-a **host** (wiring and lifecycle), a **registry** (module and command
-registration), and modules — **stock** (inventory), **steam**
-(gathering/crafting/tick), **production** (furnace/workbench), **legacy**
-(carry-over), **vein** (mining), **bridge** (old-engine interop) — plus
-per-module **codecs** and a single **persistence envelope v1**. Rules:
+The core engine is being rebuilt from scratch on the vanilla MC 1.7.10 base
+ruleset + GTNH content layer (Item 258, ADR 0002). Rules:
 
-- The old engine stays the **parity oracle** until cutover: the new core
-  reproduces its behavior, and parity tests assert equivalence on shared
-  inputs and seeds.
-- At cutover a **compat layer** keeps the store/UI on the old API while the
-  new core takes over; the flip happens behind that layer, never in parallel.
-- The refactor ships as a **stacked-PR workflow**: stages 0–6 (tracked in the
-  Feature Ledger), each stage an independently reviewable PR that keeps the
-  game shippable. No stage lands the game broken.
+- The rebuild ships as **stacked PRs** branched from `origin/main`, built
+  **alongside** the existing stack; the old layers — shipped `src/engine/`,
+  `src/engine/next/`, and the `src/state/compat.ts` compat layer — are removed
+  only at final cutover.
+- The **parity oracle retires**: behavior parity with the shipped game is not
+  a goal. The earlier `src/engine/next/` parity refactor (ADR 0001, stages
+  0–6) is superseded; its merged stages are history.
+- **Saves start fresh**: a new save format, no migration, every profile
+  begins new (Principle V exception); unknown/corrupt/old-format saves start
+  fresh with a console warning and never crash the UI.
+- Each stage is an independently reviewable, shippable PR; no stage lands the
+  game broken. GTNH machines and higher tiers are added progressively after
+  the initial vanilla base set, guided by the questbook — content data plus
+  at most one small pure handler per mechanic (Principle II).
 
-### VII. No Combat — Ever
+### VII. Panel-Based Combat
 
-The engine must not contain fight loops, HP/damage exchanges, attack/defence
-stats, or enemy AI — in the current engine, in `src/engine/next/`, in content,
-or in UI. Hazards are environmental modifiers resolved by the extraction
-pipeline, mitigated by tools, research, and automation. The smoke test's
-combat-regex gate fails the build if any combat word leaks into the rendered
-UI.
+Combat is **panel-based** (owner decision 2027-01-02, ADR 0002): the engine
+models MC 1.7.10 damage/armor formulas — weapon damage, critical hits, armor
+reduction — with equipment tiers, mob loot tables, and click/auto attack on
+an authored tick cadence. There is no real-time movement, no world, and no
+enemy AI roaming terrain; encounters are authored panels, and all combat
+rolls stay deterministic under the seeded RNG (Principle IV). Environmental
+hazards remain modifiers resolved by the extraction pipeline. The smoke
+test's combat-regex gate guards the gathering/mining surfaces (forest, mine,
+hand, workshop) against combat vocabulary; combat screens are exempt by
+design.
 
 ### VIII. Ponytail Minimalism (NON-NEGOTIABLE)
 
@@ -196,8 +209,16 @@ the constitution wins; resolve by amendment, not by exception-in-code.
   backward-incompatible governance change; MINOR — adding a principle/section
   or materially expanding guidance; PATCH — clarifications and wording.
 
-**Version**: 4.0.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2027-01-02
+**Version**: 5.0.0 | **Ratified**: 2026-06-14 | **Last Amended**: 2027-01-02
 
+> v5.0.0 (2027-01-02, MAJOR): MC 1.7.10 core rebuild direction adopted
+> (Item 258, ADR 0002) — Principle VI redefined (from-scratch core on
+> vanilla base + GTNH content layer, parity oracle retired, fresh saves,
+> cutover removes the old layers); Principle VII amended (panel-based combat
+> in scope: MC 1.7.10 damage/armor formulas, no real-time movement);
+> Purpose & Vision updated to the vanilla-base/GTNH-content layering;
+> Principle V gains the rebuild's no-migration save exception.
+>
 > v4.0.0 (2027-01-02, MAJOR): full rewrite to match current reality —
 > GTNH-flavored purpose; engine-refactor principle added (Principle VI);
 > owner operating rules codified; UI discipline consolidated (Principle IX).

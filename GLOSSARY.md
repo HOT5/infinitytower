@@ -4,6 +4,8 @@ Domain vocabulary for Infiniti Tower. Keep entries one line each: term — defin
 
 - **Infiniti Tower** — the browser incremental game in this repo: React 18 + Vite 5 + TypeScript, Canvas 2D rendering, GTNH-flavored progression.
 - **Steam age** — the early-game tier of progression (steam machines, coal, bronze-tier processing).
+- **Vanilla base** — the MC 1.7.10 mechanics ruleset (crafting, smelting, mining drops, tool/armor durability, mob loot) that forms the foundation of the rebuilt core engine.
+- **GTNH extension layer** — the content layer (recipes, quests, machine stats) sourced from GTNH data on top of the vanilla base; GTNH values win where they conflict with vanilla.
 - **Vein** — a procedurally generated ore deposit (GTNH-style) mined cell by cell; vein mixes assign primary/secondary/in-between/sporadic materials.
 - **Bridge module** — the engine module that connects vein mining output to the stock/steam inventory through checked transactions.
 - **Stock module** — the engine module that owns inventory mutations through checked debit/credit/reserve operations.
