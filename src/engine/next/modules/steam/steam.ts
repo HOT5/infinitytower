@@ -2,6 +2,7 @@ import { steamCatalog } from "../../../../content/steam/catalog";
 import type { ModuleDescriptor, ModuleContext, ModuleTransition } from "../../registry";
 import { validAmounts } from "../stock/stock";
 import { handleSteamCommand } from "./commands";
+import { productionPhase } from "./production";
 import { migrateSteam } from "./migrate";
 import type { SteamState } from "./model";
 import { createInitialSteamState, steamErrors } from "./state";
@@ -101,7 +102,7 @@ export const steamModule: ModuleDescriptor = {
       "setAllFurnaceFuel",
     ].map((kind) => [kind, validCommand]),
   ),
-  phases: [],
+  phases: [productionPhase],
   init(nowMs) {
     return createInitialSteamState(nowMs, steamCatalog);
   },

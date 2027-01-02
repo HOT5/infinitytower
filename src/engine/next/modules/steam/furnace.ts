@@ -1,6 +1,7 @@
 import { ONE, ZERO, d, type Decimal } from "../../decimal";
 import { SMELT_BATCH_SIZE } from "../../../../content/steam/steam";
 import type { SteamCatalog } from "../../../../content/steam/catalog";
+import type { SmeltDef } from "../../../../content/veins";
 import type { ModuleContext, ModuleTransition } from "../../registry";
 import { creditStock, debitStock } from "../stock/stock";
 import { blocked, transition, updateInventory } from "./inventory";
@@ -12,9 +13,12 @@ export interface FurnaceSmeltable {
   recipeId: string | null;
 }
 
-export function furnaceSmeltables(catalog: SteamCatalog): Record<string, FurnaceSmeltable> {
+export function furnaceSmeltables(
+  catalog: SteamCatalog,
+  smeltRecipes: readonly SmeltDef[] = catalog.smeltRecipes,
+): Record<string, FurnaceSmeltable> {
   const table: Record<string, FurnaceSmeltable> = {};
-  for (const recipe of catalog.smeltRecipes) {
+  for (const recipe of smeltRecipes) {
     for (const source of recipe.sources) {
       table[source] = { outputId: recipe.ingotId, perUnit: ONE, recipeId: null };
     }
@@ -146,4 +150,39 @@ export function applyFurnaceCommand(
     { ...updated.state, furnaceWork: { ...updated.state.furnaceWork, [index]: next } },
     updated,
   );
+}
+
+export function smeltFurnaceItem(
+  load: FurnaceLoad,
+  fuels: ReturnType<typeof furnaceFuels>,
+  smeltables: Record<string, FurnaceSmeltable>,
+) {
+  const fire = load.fire;
+  const oreId = Object.keys(load.ores)[0];
+  if (!fire || !oreId) return null;
+  const fuel = fuels.find((candidate) => candidate.resourceId === fire.resourceId);
+  if (!fuel) return null;
+  const entry = smeltables[oreId];
+  if (!entry) return null;
+  const consumed = fire.heat.lt(ONE) ? fire.reserved.min(ONE) : ZERO;
+  const reserved = fire.reserved.sub(consumed);
+  const heat = fire.heat.add(consumed.mul(fuel.orePerUnit)).sub(ONE);
+  const ores = { ...load.ores, [oreId]: load.ores[oreId].sub(ONE) };
+  if (!ores[oreId].gt(ZERO)) delete ores[oreId];
+  const waiting = Object.keys(ores).length > 0;
+  const continuing = waiting && (heat.gte(ONE) || reserved.gt(ZERO));
+  const next: FurnaceLoad = {
+    ...load,
+    ores,
+    fire: continuing ? { ...fire, reserved, heat, smelted: fire.smelted.add(ONE) } : null,
+    exhausted: waiting && !continuing,
+  };
+  return {
+    next,
+    outputId: entry.outputId,
+    amount: entry.perUnit,
+    recipeId: entry.recipeId,
+    refund: continuing ? ZERO : reserved,
+    fuelId: fire.resourceId,
+  };
 }
