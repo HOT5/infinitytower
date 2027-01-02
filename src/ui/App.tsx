@@ -1,9 +1,14 @@
 import { useEffect } from "react";
 import { store } from "../state/store";
+import { CoreShell } from "./core/CoreShell";
 import { SteamMvpScreen } from "./screens/SteamMvpScreen";
 
 export function App() {
-  useEffect(() => store.start(), []);
+  const core = new URLSearchParams(window.location.search).has("core");
 
-  return <SteamMvpScreen />;
+  useEffect(() => {
+    if (!core) store.start();
+  }, [core]);
+
+  return core ? <CoreShell /> : <SteamMvpScreen />;
 }

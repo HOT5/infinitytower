@@ -15,4 +15,5 @@ Domain vocabulary for Infiniti Tower. Keep entries one line each: term — defin
 - **Envelope v1** — the new outer save format in IndexedDB: source digest, parent revision, module payloads, pinned catalog, RNGs, jobs, sequence, committed time.
 - **Stacked PR** — each engine-refactor stage branches from the previous stage's head branch; PRs merge in stack order, branches are never deleted early.
 - **Forest order** — the screen layout rule: title → scene → content.
+- **Core kernel** — the new pure simulation core under `src/core/` (Item 258 rebuild): deterministic stage-fold kernel, load-time catalog validator, `core-profile` v1 save with no migration; the old layers retire at cutover.
 - **Confidence label** — PR label (`confidence:high|medium|low`) set by the coordinator; auto-merge only for high with green CI.
