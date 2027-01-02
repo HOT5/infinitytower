@@ -39,7 +39,10 @@ UI shell (six-tab rail, Forest first, code-drawn scenes, Excalifont).
   `specs/258-mc1710-core-engine/`; plan step pending). Story 01 (Item 259)
   delivered on stacked branch `HOT5/258-story01-core-kernel`: pure
   `src/core/` kernel + catalog validator + `core-profile` v1 save + `?core`
-  boot shell; old layers untouched until cutover.
+  boot shell. Story 02 (Item 260) delivered on stacked branch
+  `HOT5/item-260-inventory-stacks`: inventory + stacks (add/remove/split/
+  move behind the stage seam) + Inventory screen; old layers untouched
+  until cutover.
 
 ## 2. Engine Refactor Roadmap (stages 0–6) — SUPERSEDED
 
@@ -72,6 +75,31 @@ owns its exact contract.
 
 One line each; specs carry the detail.
 
+- **258/02 — Inventory + stacks + Inventory screen** — pure inventory
+  ops in `src/core/inventory.ts` (add/remove/split/move behind the
+  `core.inventory` stage seam; merge is move-onto-identical), dense
+  36-slot inventory (slot = array index; overflow past 36 stacks is
+  discarded), stack sizes from authored catalog data (64 default, 16
+  ender pearl, 1 wooden pickaxe with durability 59 — durability-bearing
+  items never merge), Inventory screen in Forest order reachable from
+  the `?core` shell nav (click-to-move/merge + split-half); stacked
+  branch `HOT5/item-260-inventory-stacks`, not yet on `main`. Ponytail
+  deferrals (owner rule 1: no code comments, so recorded here): dense
+  slot list instead of fixed 36 null-holes (ceiling: positional slots
+  shift on removal; story 12 visual pass may want fixed slots); no
+  remove/drop UI control (ceiling: inventory:add/remove actions exist,
+  UI wiring lands with the mining story); split UI is half-only
+  (ceiling: MC split-take-all/one-key modifiers deferred to story 12);
+  overflow past the 36-stack cap drops deterministically — the plan's
+  authored-rule decision for the spec edge case "inventory full during
+  drops/loot" (story 03 mining owns any drop-to-ground surfacing);
+  durability decrement-on-use and remove-at-zero (US3 scenario 3)
+  deferred to story 03, which owns the tool use path; tool tier /
+  harvest-tier fields deferred to story 03 (mining speed gate data);
+  stack-count arithmetic uses native numbers, not Decimal (ceiling:
+  counts are bounded by catalog-validated stackSize ≤ 64, so FR-015
+  "unbounded quantities" does not apply; upgrade if counts ever become
+  unbounded).
 - **258/01 — Core kernel skeleton + fresh save + boot shell** — pure
   `src/core/` kernel (stage seam, seeded RNG threaded through state),
   load-time catalog validator, `core-profile` v1 save (no migration;
@@ -175,3 +203,4 @@ another star. One era at a time — specced only when the previous ships.
 | 2027-01-02 | Constitution v4.0.0 rewrite; engine refactor to `src/engine/next/` adopted (Principle VI, stages 0–6); ledger trimmed | Match current reality; pure core with parity oracle and stacked PRs |
 | 2027-01-02 | MC 1.7.10 core rebuild adopted (Item 258, ADR 0002, constitution v5.0.0): vanilla base mechanics + GTNH content layer, panel-based combat, parity oracle retired, fresh saves/no migration, staged PRs alongside the old stack with cutover at the end | Owner grilling session 2027-01-02; spec `specs/258-mc1710-core-engine/spec.md` |
 | 2027-01-02 | Story 01: new core lives in `src/core/` (kernel + stage seam, catalog validator, `core-profile` v1 save, `?core` shell route); old layers stay untouched until cutover; wall clock enters only at the UI seam, never under `src/core/` | Item 259 brief; FR-014/FR-016/FR-018 |
+| 2027-01-02 | Story 02: inventory ops are pure functions behind the `core.inventory` stage seam (`src/core/inventory.ts`); merge semantics = move-onto-identical-stack; dense 36-slot inventory (slot = index, overflow discarded); durability-bearing items never stack; stack sizes come from authored catalog data only | Item 260 brief; US3 acceptance scenarios 1–4 |

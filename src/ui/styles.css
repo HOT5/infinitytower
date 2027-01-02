@@ -1515,3 +1515,16 @@ body:has(.core-screen) { display: block; overflow: auto; background: var(--bg-de
 .core-screen .muted { color: var(--mut); }
 .core-screen .button { min-height: 44px; padding: 8px 16px; font: inherit; color: var(--txt); background: var(--panel-2); border: 1px solid var(--edge); border-radius: var(--sketch-radius); cursor: pointer; }
 .core-screen .button:hover { border-color: var(--gold); }
+.core-screen .button:disabled { opacity: 0.5; cursor: default; }
+.core-screen .button:disabled:hover { border-color: var(--edge); }
+.core-screen .core-nav { display: flex; gap: 8px; }
+.core-screen .core-nav .button { min-height: 36px; padding: 4px 12px; font-size: 13px; }
+.core-screen .core-nav .button.active { border-color: var(--gold); }
+.core-inventory .slot-grid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 8px; }
+.core-inventory .slot { min-height: 64px; display: grid; gap: 2px; align-content: center; justify-items: center; padding: 6px; font: inherit; color: var(--txt); background: var(--panel-2); border: 1px solid var(--edge); border-radius: var(--sketch-radius); cursor: pointer; }
+.core-inventory .slot.empty { opacity: 0.45; }
+.core-inventory .slot.selected { border-color: var(--gold); }
+.core-inventory .slot-name { font-size: 11px; line-height: 1.2; text-align: center; }
+.core-inventory .slot-count { font-size: 13px; font-weight: 700; font-variant-numeric: var(--num-features); }
+.core-inventory .slot-durability { font-size: 10px; color: var(--mut); }
+.core-inventory .slot-actions { display: flex; gap: 8px; }
