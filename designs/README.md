@@ -19,3 +19,9 @@ Commit each design change in one PR with the affected PXO, corresponding HTML or
 ## Quest Book
 
 Open [quest-book.html](quest-book.html) directly in a browser to browse the Steam Age demo offline. Rewards show gameplay outputs and unlocks. Open [quest-book.pxo](quest-book.pxo) in Pixelorama to edit the desktop composition. Text is rasterized on separate layers.
+
+## Infiniti Rebuild
+
+Open the [review index](infiniti-rebuild/index.html) locally. Round 1 compares six visual systems. Round 2 develops Shift Ledger and Boiler Deck into four station workflows with a combined console and log, a persistent switchboard, a navigable work record, and a collapsible inspector. Each variant is a standalone offline prototype of all six stations with fixture interactions, a sample recipe library and a Tier 0–12 questbook. The library demonstrates search, category and tier filters, and paging for a target catalog of about 13,000 recipes.
+
+Edit [the shared layout](infiniti-rebuild/layout.css), [the fixtures and screen controls](infiniti-rebuild/prototype.js), [the procedural art](infiniti-rebuild/scenes.js), or the round-two [layout](infiniti-rebuild/workflow.css) and [interactions](infiniti-rebuild/workflow.js). Run `node designs/infiniti-rebuild/build.cjs` to refresh the previews. The standalone encounter is a design study. The previews run independently of the game engine.
