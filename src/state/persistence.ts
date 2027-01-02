@@ -232,7 +232,7 @@ export function createPersistenceSession(options: SessionOptions): PersistenceSe
 
   async function commit(hostState: HostState, jobs: readonly SaveJob[]): Promise<CommitOutcome> {
     volatileState = hostState;
-    if (current !== null && hostState.sequence <= current.sequence) {
+    if (current !== null && hostState.sequence <= current.sequence && hostState.nowMs <= current.committedMs) {
       warning = null;
       return { ok: true, revision: current.revision, duplicate: true };
     }

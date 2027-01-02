@@ -186,7 +186,7 @@ describe("persistence session lifecycle", () => {
     const loaded = await mismatched.session.load();
     if (!loaded.ok) throw new Error(loaded.reason);
     await mismatched.session.commit(loaded.state, []);
-    const rival = harness();
+    const rival = harness({ storage: mismatched.storage });
     const rivalLoad = await rival.session.load();
     expect(rivalLoad).toMatchObject({ ok: false, reason: "catalog mismatch" });
   });

@@ -31,7 +31,12 @@ export function requireBoolean(value: unknown, field: string): boolean {
 
 export function parseDecimal(value: unknown, field: string): Decimal {
   if (typeof value !== "string") throw new Error(`invalid ${field}`);
-  const result = d(value);
+  let result: Decimal;
+  try {
+    result = d(value);
+  } catch {
+    throw new Error(`invalid ${field}`);
+  }
   if (!Number.isFinite(result.mantissa) || !Number.isFinite(result.exponent)) {
     throw new Error(`invalid ${field}`);
   }

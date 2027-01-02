@@ -211,7 +211,7 @@ describe("outer envelope v1", () => {
 describe("digest helpers", () => {
   it("stringifies Decimals and hashes deterministically", () => {
     expect(stableText({ x: d(1500), y: [d(2)] })).toBe('{"x":"1500","y":["2"]}');
-    expect(stableText({ x: d(5) })).toBe(`{"x":${d(5).toString()}}`);
+    expect(stableText({ x: d(5) })).toBe('{"x":"5"}');
     expect(digestValue({ x: d(5) })).toBe(digestValue({ x: d(5) }));
     expect(digestValue({ x: d(5) })).not.toBe(digestValue({ x: d(6) }));
     expect(digest("abc")).toBe(digest("abc"));
