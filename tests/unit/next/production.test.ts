@@ -104,7 +104,8 @@ describe("next production parity", () => {
     const actual = advanceSteam(won.state, 668000, steamCatalog);
     expect(actual.state).toEqual(expected.state);
     expect(actual.summary.wonDuringReplay).toBe(false);
-    expect(actual.state.proof.batches).toBe(6);
+    expect(actual.state.proof.batches).toBe(0);
+    expect(actual.state.facts["q-steam-proven"]).toBe(true);
     expect(stock(actual.state, "copperIngot")).toBe("26");
   });
 
